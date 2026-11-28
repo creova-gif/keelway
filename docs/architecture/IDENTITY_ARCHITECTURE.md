@@ -10,8 +10,8 @@ The local runtime's principals (`core/security/auth.py`):
 | Principal | Minted by | Scope | Storage |
 |---|---|---|---|
 | Launch token | `keelway dev` / `KEELWAY_API_TOKEN` | owner role | process env |
-| Named API token `kwt_…` | `keelway token create`, `POST /v1/auth/tokens` | 1 of 5 roles (`rbac.py`) | SHA-256 hash only |
-| Pairing code `kwp_…` | `POST /v1/auth/pair` | one-time redeem | hash, TTL'd |
+| Named API token `keelway_…` | `keelway token create`, `POST /v1/auth/tokens` | 1 of 5 roles (`rbac.py`) | SHA-256 hash only |
+| Pairing code `keelway_pair_…` | `POST /v1/auth/pairing-codes` | one-time redeem at `/v1/auth/pair` | hash, TTL'd |
 | Phone token | redeem pairing code | `PHONE_ROUTES` allowlist | hash, expiring |
 
 Properties: no user table, no passwords, no cookies/sessions; principals are

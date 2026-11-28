@@ -17,7 +17,7 @@
 | **CLI distribution** | [VERIFIED] | `Formula/keelway.rb` Homebrew formula, v1.1.0, installs from git tag |
 | **Mobile companion** | [VERIFIED] | `mobile/` Expo 58 "Mission Control" — pairs to a local server via `POST /v1/auth/pair` phone-role token |
 | **Website** | [VERIFIED] | `web-next/` Next.js on Vercel (`kora-sable.vercel.app`) — marketing + `/signup` + `/api/early-access` |
-| **Local identity/auth** | [VERIFIED] | `core/security/auth.py`: launch token (owner), named API tokens (`kwt_` prefix, SHA-256-hashed at rest), pairing codes → phone-role tokens scoped to `PHONE_ROUTES` |
+| **Local identity/auth** | [VERIFIED] | `core/security/auth.py`: launch token (owner), named API tokens (`keelway_` prefix, SHA-256-hashed at rest), pairing codes → phone-role tokens scoped to `PHONE_ROUTES` |
 | **Keelway Cloud accounts** | [MISSING] | No account system, no user DB, no SSO/OIDC, no password or session model. The website's magic-link form posts to `/api/early-access`, which forwards to a **private intake webhook** (`EARLY_ACCESS_WEBHOOK_URL`) — it is a waitlist, not authentication |
 | **Tier/quota model** | [PARTIAL] | `core/platform/subscription.py`: 5 tiers (community / BYOM $15 / Pro $29 / enterprise / marketplace 85-15) + deterministic quota engine — policy only, no payment rail |
 | **Offline licensing** | [PARTIAL] | `core/billing/entitlements.py`: Ed25519-signed offline entitlement certificates, grace periods, seat limits, replay-protected billing webhooks. **`licence_keys.TRUSTED_LICENCE_KEYS` is empty → every licence check refuses (fail-closed). Nothing can be licensed yet** |

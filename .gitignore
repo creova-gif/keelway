@@ -94,3 +94,7 @@ dev-app/coverage/
 .next/
 *.tsbuildinfo
 test-results/
+
+# Keelway Desktop (Tauri) build artifacts
+desktop/src-tauri/target/
+desktop/node_modules/

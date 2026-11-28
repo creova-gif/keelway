@@ -35,7 +35,7 @@ why there is no registration flow.
 ## 3. Local profiles (accountless)
 
 For Mode A, identity needs are already met: role-scoped API tokens
-(`kwt_…`, hashed at rest) act as *local principals* — per-human audit
+(`keelway_…`, hashed at rest) act as *local principals* — per-human audit
 attribution is a Mode-B enhancement (named principals, option B in the SSO
 draft), not an account.
 
@@ -44,8 +44,9 @@ draft), not an account.
 - **Launch token**: printed by `keelway dev` or `KEELWAY_API_TOKEN`; owner role.
 - **Named tokens**: `keelway token create` / `POST /v1/auth/tokens`; SHA-256
   at rest; role-scoped (5 roles in `rbac.py`).
-- **Pairing codes**: `POST /v1/auth/pair` → `kwp_…` code → phone-role token,
-  expiring, hard-scoped to `PHONE_ROUTES`.
+- **Pairing codes**: `POST /v1/auth/pairing-codes` → `keelway_pair_…` code,
+  redeemed once at `POST /v1/auth/pair` → phone-role token, expiring,
+  hard-scoped to `PHONE_ROUTES` (verified: 403 outside the allowlist).
 - No passwords, no sessions, no cookies, no user table — by design.
 
 ## 5. Cloud auth (proposed)

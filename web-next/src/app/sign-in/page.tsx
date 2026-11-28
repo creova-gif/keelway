@@ -5,7 +5,7 @@ import { MagicLinkForm } from "@/components/site/magic-link-form";
 export const metadata: Metadata = {
   alternates: { canonical: "/sign-in" },
   title: "Sign in — Keelway",
-  description: "Sign in to Keelway Cloud. SAML/OIDC on Pro and Enterprise — magic link only, no passwords stored.",
+  description: "Sign in to Keelway Cloud (private preview). SAML/OIDC planned for Pro and Enterprise — magic link only, no passwords stored.",
 };
 
 export default function SignInPage() {
@@ -19,7 +19,7 @@ export default function SignInPage() {
           type="button"
           className="h-9 w-full rounded-sm border border-border-strong bg-surface px-4 text-sm text-fg opacity-60"
           disabled
-          title="Available on Pro and Enterprise"
+          title="Planned for Pro and Enterprise"
         >
           Continue with SSO
         </button>
@@ -27,7 +27,7 @@ export default function SignInPage() {
           type="button"
           className="h-9 w-full rounded-sm border border-border-strong bg-surface px-4 text-sm text-fg opacity-60"
           disabled
-          title="Available on Pro and Enterprise"
+          title="Planned for Pro and Enterprise"
         >
           Continue with GitHub
         </button>
@@ -39,7 +39,7 @@ export default function SignInPage() {
       </div>
       <MagicLinkForm />
       <p className="mt-7 text-[12px] leading-relaxed text-fg-muted">
-        SAML/OIDC on Pro &amp; Enterprise.<br />No passwords stored — magic link only.
+        SAML/OIDC planned for Pro &amp; Enterprise.<br />No passwords stored — magic link only.
       </p>
     </main>
   );

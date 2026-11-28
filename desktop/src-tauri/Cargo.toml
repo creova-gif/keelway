@@ -1,0 +1,23 @@
+[package]
+name = "keelway-desktop"
+version = "0.1.0"
+description = "Keelway Desktop shell — local runtime sidecar + managed webview"
+edition = "2021"
+license = "Apache-2.0"
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-process = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rand = "0.8"
+signal-hook = "0.3"
+
+[profile.release]
+panic = "abort"
+opt-level = "z"
+lto = true
+codegen-units = 1
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }

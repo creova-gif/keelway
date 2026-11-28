@@ -43,7 +43,7 @@ const PRIVACY = [
   {
     id: "P-02",
     title: "Magic-link only",
-    body: "Keelway Cloud sign-in stores a work email — nothing else. No passwords exist to leak. SAML/OIDC on Pro and Enterprise keeps identity in your IdP.",
+    body: "Keelway Cloud sign-in stores a work email — nothing else. No passwords exist to leak. SAML/OIDC is planned for Pro and Enterprise to keep identity in your IdP.",
   },
   {
     id: "P-03",
