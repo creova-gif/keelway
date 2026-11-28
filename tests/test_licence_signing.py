@@ -62,7 +62,11 @@ def test_old_hmac_style_licence_is_refused():
 def test_verifier_holds_no_signing_material():
     raw = base64.urlsafe_b64decode(TRUSTED["sorvex-1"] + "=")
     assert len(raw) == 32
-    assert ent.TRUSTED_LICENCE_KEYS == {}
+    # Shipping trust store may hold production release public keys — assert it
+    # contains ONLY 32-byte Ed25519 public keys, never signing material.
+    for key_id, key_b64 in ent.TRUSTED_LICENCE_KEYS.items():
+        assert len(base64.urlsafe_b64decode(key_b64 + "=")) == 32, key_id
+        assert "PRIVATE" not in key_b64 and len(key_b64) < 100
 
 
 def test_community_fallback_works_once_a_key_is_trusted(tmp_path):
@@ -92,7 +96,11 @@ def test_cli_keygen_issue_install(tmp_path, monkeypatch, capsys):
 
     monkeypatch.setattr(ent, "_GLOBAL_ENTITLEMENT_MANAGER", EntitlementManager(storage_path=tmp_path / "e.json"))
     assert _run(["entitlements", "install", str(lic)]) == 1
-    assert "no trusted licence signing key" in capsys.readouterr().out
+    # Post-ceremony the shipping trust store holds the release key, so a cert
+    # signed by an unrelated key still fails closed — with the accurate reason.
+    out = capsys.readouterr().out
+    assert "Licence refused" in out
+    assert "no trusted licence signing key" in out or "UNKNOWN_SIGNING_KEY" in out
 
     mgr = EntitlementManager(storage_path=tmp_path / "e.json", trusted_keys={"sorvex-1": public})
     monkeypatch.setattr(ent, "_GLOBAL_ENTITLEMENT_MANAGER", mgr)
