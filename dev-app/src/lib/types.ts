@@ -7,6 +7,7 @@ import type React from "react";
 export type RailSection = "tasks" | "files" | "record" | "settings";
 
 export type PlatformViewId =
+  | "home"
   | "ide"
   | "agents"
   | "chat"

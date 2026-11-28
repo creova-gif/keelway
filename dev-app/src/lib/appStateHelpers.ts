@@ -216,6 +216,7 @@ export function resolveMainAriaLabel(
   activeSection: RailSection,
 ): string {
   if (platformView !== "ide") {
+    if (platformView === "home") return "Home overview dashboard";
     if (platformView === "security") return "Record audit ledger";
     if (platformView === "chat") return "Chat agent thread";
     return "Agent workspace";
