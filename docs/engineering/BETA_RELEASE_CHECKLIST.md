@@ -1,6 +1,8 @@
 # Beta Release Checklist — Local-First Verification
 
 > Record actual evidence per run; no invented benchmarks. Owner: release lead.
+> Current per-item state lives in `BETA_RELEASE_READINESS.md` — this sheet is
+> the run record; keep the two in sync.
 
 ## Install & first run
 
@@ -49,7 +51,7 @@
 
 | Gate | Owner | Status |
 |---|---|---|
-| `EARLY_ACCESS_WEBHOOK_URL` value set | release owner | open |
-| Licence signing key ceremony | owner | open — blocks paid tiers |
+| `EARLY_ACCESS_WEBHOOK_URL` value set | release owner | **done** — verified via Vercel API 2026-11-28: URL → `/api/early-access-intake`, secret (`sensitive`), `EARLY_ACCESS_INTAKE_DATABASE_URL` set; prod+preview |
+| Licence signing key ceremony | owner | **done** — `keelway-release-1` pub key in `TRUSTED_LICENCE_KEYS` (verified in-repo); `creova` ENTERPRISE cert `ACTIVE`; private key custodian-only |
 | MOB-006 device pass | device owner | open |
 | SSO/multi-tenancy direction | product | open — draft on main |
