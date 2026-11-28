@@ -11,7 +11,7 @@
 | Fresh install (CLI) | clean VM/container, brew or pip path | duration, steps |
 | Accountless start | no network, no signup anywhere | screenshots |
 | Offline startup | `keelway dev` with WAN disabled | runs, dev-app loads |
-| Onboarding resume | kill mid-onboarding, relaunch | resumes without loss |
+| Onboarding resume | kill mid-onboarding, relaunch | **verified 2026-11-28** — reloaded at step 2 → modal re-presents (unfinished not lost); completed → persisted, no re-prompt |
 | Time to first workspace | install→repo open | measure |
 | Time to first agent task | install→first receipt | measure |
 | Runtime startup / memory | `keelway doctor`, ps | measure |
@@ -27,7 +27,7 @@
 ## Functionality
 
 - [ ] Local inference (Ollama/vLLM) end-to-end
-- [ ] BYOM inference end-to-end; invalid key → clear error, no retry storm
+- [x] BYOM credential validation live-verified 2026-11-28: consumer web token → `CREDENTIAL_TYPE_UNSUPPORTED_CONSUMER_SUBSCRIPTION` (clear msg); unsupported provider → `UNSUPPORTED_BYOM_PROVIDER`; inference no-key → sanitized 502 `model_unavailable` in 241ms (single attempt — adapter issues one POST, no retry loop). Full live-provider E2E still needs a real key.
 - [ ] Permission denial → agent cannot escalate; tape records denial
 - [ ] CLI + dev-app simultaneously → shared sessions, no state corruption
 - [ ] Mobile pair → approvals, receipts; revoked phone token → 401/403
