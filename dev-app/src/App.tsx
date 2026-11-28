@@ -41,6 +41,9 @@ import type {
 const TasksWorkspace = lazy(() =>
   import("@/components/screens/TasksWorkspace").then((m) => ({ default: m.TasksWorkspace })),
 );
+const HomeOverviewView = lazy(() =>
+  import("@/components/screens/HomeOverviewView").then((m) => ({ default: m.HomeOverviewView })),
+);
 const ChatWorkspaceView = lazy(() =>
   import("@/components/screens/ChatWorkspaceView").then((m) => ({ default: m.ChatWorkspaceView })),
 );
@@ -268,6 +271,14 @@ export function App({
       }
     },
     [activeSection, setPlatformView, settingsSubSection, syncUrlParams],
+  );
+
+  const handleOpenTaskFromHome = useCallback(
+    (taskId: string) => {
+      setActiveTaskId(taskId);
+      handleSelectPlatformView("chat");
+    },
+    [handleSelectPlatformView],
   );
 
   const handleSelectSettingsSubSection = useCallback(
@@ -734,7 +745,22 @@ export function App({
         onSelectCompanionTab={setCompanionTab}
       >
         <Suspense fallback={lazyScreenFallback}>
-        {platformView !== "ide" && platformView !== "chat" ? (
+        {platformView === "home" ? (
+          <HomeOverviewView
+            tasks={tasks}
+            agents={agents}
+            egress={egress}
+            driftedRulesCount={driftedRulesCount}
+            pendingApprovalCount={pendingApprovalCount}
+            recordSeqLatest={recordSeqLatest}
+            platformHydration={platformHydration}
+            workspaceBranch={workspaceBranch}
+            activeModelLabel={activeModelLabel}
+            onSelectView={handleSelectPlatformView}
+            onJumpToApproval={handleJumpToApprovalHeading}
+            onSelectTask={handleOpenTaskFromHome}
+          />
+        ) : platformView !== "ide" && platformView !== "chat" ? (
           renderPlatformCanvas({
             selectedSeq: recordSelectedSeq,
             onSelectSeq: setRecordSelectedSeq,

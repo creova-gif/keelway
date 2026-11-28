@@ -32,6 +32,7 @@ export interface CommandPaletteProps {
 }
 
 export const PLATFORM_VIEW_COMMANDS: CommandPaletteActionItem[] = [
+  { id: "view-home", label: "Open Home Overview", category: "workspace", description: "Attention items, gates, fleet & sovereignty at a glance", platformView: "home" },
   { id: "view-ide", label: "Open IDE Workspace", category: "workspace", description: "Jump to Tasks, Files, Diff Review & Sandbox shell", platformView: "ide" },
   { id: "view-agents", label: "Open Agents View", category: "workspace", description: "12 specialized lifecycle agents & multi-agent squads", platformView: "agents" },
   { id: "view-chat", label: "Open Chat View", category: "workspace", description: "Agent thread, session switcher & P-10 approvals", platformView: "chat" },

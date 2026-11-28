@@ -55,6 +55,7 @@ const GOLDEN_STAGES: ReadonlyArray<GoldenStageSpec> = [
 
 export function resolveGoldenStageId(view: PlatformViewId): GoldenStageId {
   switch (view) {
+    case "home":
     case "nocode":
     case "product":
     case "pm":

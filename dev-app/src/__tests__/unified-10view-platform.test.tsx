@@ -14,8 +14,8 @@ afterEach(() => {
   window.history.replaceState({}, "", "/app/");
 });
 
-describe("Unified 11-View Keelway Platform & Dual Builder / Guided Non-Coder Experience", () => {
-  it("switches cleanly across all 11 views while preserving shared project context, composer draft, and pending P-10 state", async () => {
+describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Experience", () => {
+  it("switches cleanly across all 12 views while preserving shared project context, composer draft, and pending P-10 state", async () => {
     const user = userEvent.setup();
     render(
       <React.StrictMode>
@@ -35,11 +35,19 @@ describe("Unified 11-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(within(contextBar).getByText(/1 P-10 pending/i)).toBeInTheDocument();
 
     const composer = screen.getByRole("textbox", { name: /Ask agent|Instruction|Composer/i });
-    await user.type(composer, "Preserve this draft across all 11 platform views");
-    expect(composer).toHaveValue("Preserve this draft across all 11 platform views");
+    await user.type(composer, "Preserve this draft across all 12 platform views");
+    expect(composer).toHaveValue("Preserve this draft across all 12 platform views");
 
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
     expect(within(platformNav).getByRole("button", { name: /^IDE$/i })).toHaveAttribute("aria-current", "page");
+
+    // 1b. Visit Home — first-class rail entry above IDE (artboard 12.8): attention items, fleet, sovereignty, ledger
+    await user.click(within(platformNav).getByRole("button", { name: /^Home$/i }));
+    expect(await screen.findByRole("heading", { name: /Home · Overview/i })).toBeInTheDocument();
+    expect(screen.getByRole("main", { name: "Home overview dashboard" })).toBeInTheDocument();
+    const attentionSection = await screen.findByRole("region", { name: /Needs attention/i });
+    expect(within(attentionSection).getByText(/waiting on a P-10 human gate/i)).toBeInTheDocument();
+    expect(within(attentionSection).getByRole("button", { name: /Jump to approval/i })).toBeInTheDocument();
 
     // 2. Visit Agents
     await user.click(within(platformNav).getByRole("button", { name: /^Agents$/i }));
@@ -94,7 +102,7 @@ describe("Unified 11-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     // Return to IDE -> verify composer draft, project context, and pending P-10 approval are 100% intact
     await user.click(within(platformNav).getByRole("button", { name: /^IDE$/i }));
     const restoredComposer = (await screen.findByRole("textbox", { name: /Ask agent|Instruction|Composer/i }));
-    expect(restoredComposer).toHaveValue("Preserve this draft across all 11 platform views");
+    expect(restoredComposer).toHaveValue("Preserve this draft across all 12 platform views");
     expect(screen.getByRole("heading", { name: /Run pytest Studio CSP suite/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Jump to pending approval \(1\)/i })).toBeInTheDocument();
     expect(within(contextBar).getByText("/workspace/keelway")).toBeInTheDocument();
@@ -614,12 +622,12 @@ describe("Unified 11-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("supports Cmd+K CommandPalette 11-view navigation, Agent Session Supervisor dry-runs, Automation DAG step authoring, Cluster Workload Placement, and No-Code Live App Preview", async () => {
+  it("supports Cmd+K CommandPalette 12-view navigation, Agent Session Supervisor dry-runs, Automation DAG step authoring, Cluster Workload Placement, and No-Code Live App Preview", async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
 
-    // 1. Open CommandPalette and jump directly to Documentation Knowledge Base via 11-view command
+    // 1. Open CommandPalette and jump directly to Documentation Knowledge Base via 12-view command
     await user.click(screen.getByRole("button", { name: /Open command palette/i }));
     const paletteSearch = await screen.findByRole("combobox", { name: /Search commands, tasks, files/i });
     await user.type(paletteSearch, "Open Documentation Knowledge Base");
