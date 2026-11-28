@@ -38,3 +38,28 @@ value · MOB-006 device pass · first paid cloud service decision
 
 Desktop: runtime bundling (PyInstaller sidecar), real icons, keyring
 plugin, updater + signing/notarization → installable DMG → beta checklist.
+
+## Sprint 03 increment (second PR)
+
+- **Licence activation E2E**: 10/10 isolated-storage checks — keygen
+  roundtrip, issue/install/reload, feature grant+deny (tier ceiling:
+  PRO can't enable `marketplace`), tamper→INVALID_SIGNATURE, expired→
+  EXPIRED, unknown key→UNKNOWN_SIGNING_KEY, empty trust→refused.
+  `docs/engineering/LICENCE_VALIDATION_REPORT.md` — incl. honest finding:
+  entitlement gating is storage/CLI-level, **not** request-path.
+- **Performance bench**: cold boot→health 1.52s; authed endpoints 2–9ms
+  p50; doctor 777ms; merkle-root 72ms (1s cold first call). Measured, not
+  estimated → `PERFORMANCE_BENCHMARK.md`.
+- **Security validation matrix**: all 6 invariants mapped to evidence;
+  gaps disclosed → `LOCAL_FIRST_SECURITY_VALIDATION.md`.
+- **Beta readiness**: scored vs BETA_RELEASE_CHECKLIST — Mode-A ~70%
+  verified; shortest sign-off path listed → `BETA_RELEASE_READINESS.md`.
+- **Sprint 04 design**: `ACCOUNT_SERVICE_ROADMAP.md` — Mode-B service
+  boundaries, non-goals, build order; recommendation stands (hosted
+  inference), still founder-gated.
+- **Competitive matrix**: `COMPETITIVE_FEATURE_MATRIX.md` — registry-
+  anchored cells; wedge = local-first rows where competitors are blank.
+- Skipped as covered: MODEL_PROVIDER_COMPATIBILITY
+  (MODEL_COMPATIBILITY_MATRIX.md canonical), DESIGN_SYSTEM
+  (docs/beta/05_DESIGN_SYSTEM.md + DESIGN.md), MOBILE_DEVICE_TEST_REPORT
+  (founder-gated, device needed).
