@@ -148,10 +148,12 @@ def test_evidence_api_endpoints():
     resp_ent = client.get("/v1/entitlements/status")
     assert resp_ent.status_code == 200
     ent_data = resp_ent.json()
+    # Post-ceremony the shipped store trusts keelway-release-1, so cert-less orgs
+    # resolve to the COMMUNITY fallback tier (valid, community features granted).
     assert ent_data["tier"] == "community"
-    assert ent_data["is_valid"] is False
-    assert ent_data["status"] == "NO_TRUSTED_KEY"
-    assert not any(ent_data["features"].values())
+    assert ent_data["is_valid"] is True
+    assert ent_data["status"] == "COMMUNITY"
+    assert all(ent_data["features"].values())
 
     # 6. CycloneDX SBOM
     resp_sbom = client.get("/v1/sbom")
