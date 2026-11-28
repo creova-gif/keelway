@@ -5,6 +5,7 @@ import {
   resolveEgressDisplay,
   StatusBarEgress,
 } from "@/components/shell/StatusBarEgress";
+import { DesktopTitleBar } from "@/components/shell/DesktopTitleBar";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/Button";
 import { SemanticBadge, type SemanticBadgeKind } from "@/components/ui/SemanticBadge";
@@ -420,6 +421,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
 
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-canvas text-fg">
+      <DesktopTitleBar />
       <div className="flex items-center gap-2">
         <a
           href="#kw-main-workspace"
