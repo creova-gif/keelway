@@ -225,7 +225,7 @@ export const SUBSCRIPTION_TIERS: Record<SubscriptionTierId, SubscriptionTierInfo
     dailyOpenWeightTokens: "unlimited_local",
     rpmLimit: 1000,
     maxConcurrentAgents: 64,
-    summary: "Dedicated sovereign VPC or air-gapped on-prem GPU clusters, SAML/SSO, RBAC & dual-human quorum.",
+    summary: "Dedicated sovereign VPC or air-gapped on-prem GPU clusters, SAML/SSO (roadmap), RBAC & dual-human quorum.",
   },
 };
 

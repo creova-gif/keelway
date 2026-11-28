@@ -7,8 +7,8 @@
 | Credential | Used for | Storage today | Target |
 |---|---|---|---|
 | Launch token | local owner API | process env (printed by `keelway dev`) | same |
-| Named API tokens `kwt_` | local API, CI | SHA-256 hash at rest | same — correct |
-| Pairing codes `kwp_` / phone tokens | mobile pairing | hash + TTL at rest | same — correct |
+| Named API tokens `keelway_` | local API, CI | SHA-256 hash at rest | same — correct |
+| Pairing codes `keelway_pair_` / phone tokens | mobile pairing | hash + TTL at rest | same — correct |
 | Model provider keys | BYOM inference | user-managed config | **OS secure storage** (Keychain / libsecret / DPAPI) via the desktop shell |
 | Git vendor creds | repo ops | user's git config/ssh | user's domain — we don't store |
 | Keelway account credential | Mode B/C/D (future) | — | scoped device cert, OS secure storage |
