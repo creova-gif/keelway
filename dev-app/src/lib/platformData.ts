@@ -31,6 +31,8 @@ export interface LifecycleAgentItem {
   status: "ready" | "running" | "needs_approval";
   isCustom?: boolean;
   instructions?: string;
+  registration?: "registered" | "draft";
+  manifestDigest?: string;
 }
 
 export interface MultiAgentTeamStep {

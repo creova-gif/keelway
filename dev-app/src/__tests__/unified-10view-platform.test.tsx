@@ -63,6 +63,18 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(within(profile).getByText(/Idea-to-Production Squad/i)).toBeInTheDocument();
     await user.click(within(profile).getByRole("button", { name: /Close profile/i }));
 
+    // 2c. Agent builder (artboard 12.10): template picker, compiled AgentSpec v1 preview, honest draft outcome
+    const createSection = screen.getByRole("region", { name: /Create custom lifecycle agent/i });
+    await user.selectOptions(within(createSection).getByLabelText("Agent template"), "test-fixer");
+    expect(within(createSection).getByLabelText("Custom agent role")).toHaveValue("Test Fixer");
+    await user.clear(within(createSection).getByLabelText("Custom agent name"));
+    await user.type(within(createSection).getByLabelText("Custom agent name"), "migration-guardian");
+    await user.click(within(createSection).getByText("Preview compiled AgentSpec v1"));
+    expect(within(createSection).getByText(/keelway\.spec\/v1/)).toBeInTheDocument();
+    await user.click(within(createSection).getByRole("button", { name: /^Create custom agent$/i }));
+    expect(await screen.findByText(/Local draft only/i)).toBeInTheDocument();
+    expect(await screen.findByText("Local draft")).toBeInTheDocument();
+
     // 3. Visit Project Manager
     await user.click(within(platformNav).getByRole("button", { name: /^Project Manager$/i }));
     expect(await screen.findByRole("heading", { name: /Project Manager · Linear-Style Issues & Sprints/i })).toBeInTheDocument();

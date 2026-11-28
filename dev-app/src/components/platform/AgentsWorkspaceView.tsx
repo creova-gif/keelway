@@ -16,6 +16,10 @@ import type {
 } from "@/lib/platformData";
 import type { RbacRoleId } from "@/lib/platformRuntimeApi";
 import type { AgentRegistryRecord } from "@/lib/types";
+import {
+  buildAgentSpec, fetchAgentBuilderTemplates, scaffoldAgentSpec, slugifyAgentName,
+  type AgentBuilderTemplate, type AgentScaffoldOutcome,
+} from "@/lib/agentBuilderApi";
 
 export interface AgentsWorkspaceViewProps {
   experienceMode: ExperienceMode;
@@ -63,6 +67,15 @@ export function AgentsWorkspaceView({
   const [customTools, setCustomTools] = useState("read_file, ast_graph, run_tests");
   const [customModel, setCustomModel] = useState("keelway-reasoning:14b");
   const [customP10, setCustomP10] = useState(true);
+  const [builderTemplates, setBuilderTemplates] = useState<AgentBuilderTemplate[]>([]);
+  const [customTemplateId, setCustomTemplateId] = useState("");
+  const [customBudgetUsd, setCustomBudgetUsd] = useState("0.50");
+  const [customMaxSteps, setCustomMaxSteps] = useState("50");
+  const [customTestCommand, setCustomTestCommand] = useState("pytest -q");
+  const [customRouting, setCustomRouting] = useState<"local_first" | "local_only" | "cloud_only">("local_first");
+  const [customDeployTarget, setCustomDeployTarget] = useState<"local" | "worktree" | "container">("worktree");
+  const [scaffoldOutcome, setScaffoldOutcome] = useState<AgentScaffoldOutcome | null>(null);
+  const [scaffoldBusy, setScaffoldBusy] = useState(false);
   const [searchFilter, setSearchFilter] = useState("");
 
   const [supervisedAgentId, setSupervisedAgentId] = useState<string | null>(null);
@@ -170,12 +183,53 @@ export function AgentsWorkspaceView({
     ]);
   };
 
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    let cancelled = false;
+    fetchAgentBuilderTemplates().then((templates) => {
+      if (!cancelled) setBuilderTemplates(templates);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  const applyTemplate = (templateId: string) => {
+    setCustomTemplateId(templateId);
+    const tpl = builderTemplates.find((t) => t.id === templateId);
+    if (!tpl) return;
+    setCustomRole(tpl.name);
+    setCustomInstructions(tpl.description);
+    setCustomTools(tpl.tools.join(", "));
+    setCustomBudgetUsd(String(tpl.maxBudgetUsd));
+  };
+
+  const compiledSpec = useMemo(() => {
     const cleanName = customName.trim();
     const cleanRole = customRole.trim();
-    if (!cleanName || !cleanRole) return;
-    const slug = cleanName.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+    if (!cleanName || !cleanRole) return null;
+    return buildAgentSpec({
+      name: cleanName,
+      description: cleanRole,
+      instructions: customInstructions.trim() || cleanRole,
+      author: workspaceId,
+      tools: customTools.split(",").map((t) => t.trim()).filter(Boolean),
+      routing: customRouting,
+      autonomy: customP10 ? "confirm_mutation" : "autonomous",
+      maxUsdPerRun: Number.parseFloat(customBudgetUsd) || 0.5,
+      maxSteps: Number.parseInt(customMaxSteps, 10) || 50,
+      testCommand: customTestCommand.trim() || "pytest -q",
+      maxLatencyMs: 30000,
+      deploymentTarget: customDeployTarget,
+    });
+  }, [customName, customRole, customInstructions, customTools, customRouting, customP10, customBudgetUsd, customMaxSteps, customTestCommand, customDeployTarget, workspaceId]);
+
+  const handleCreate = async () => {
+    if (!compiledSpec || scaffoldBusy) return;
+    const cleanName = customName.trim();
+    const cleanRole = customRole.trim();
+    setScaffoldBusy(true);
+    const outcome = await scaffoldAgentSpec(compiledSpec);
+    setScaffoldBusy(false);
+    setScaffoldOutcome(outcome);
+    const slug = slugifyAgentName(cleanName) || `agent-${Date.now()}`;
     const created: LifecycleAgentItem = {
       id: `custom-${slug}-${Date.now()}`,
       name: cleanName,
@@ -183,12 +237,14 @@ export function AgentsWorkspaceView({
       plainSummary: customInstructions.trim() || cleanRole,
       stage: "Custom Lifecycle",
       defaultModel: customModel,
-      tools: customTools.split(",").map((t) => t.trim()).filter(Boolean),
+      tools: compiledSpec.tools as string[],
       requiresP10: customP10,
       promptVersion: "p-14",
       status: "ready",
       isCustom: true,
       instructions: customInstructions.trim(),
+      registration: outcome.registered ? "registered" : "draft",
+      manifestDigest: outcome.manifestDigest,
     };
     setLocalAgents((prev) => [created, ...prev]);
     onCreateCustomAgent(created);
@@ -250,7 +306,11 @@ export function AgentsWorkspaceView({
                   <h3 className="font-mono text-xs font-semibold text-fg">{agent.name}</h3>
                   <div className="flex items-center gap-1.5">
                     <SemanticBadge kind={agent.status === "needs_approval" ? "needs-approval" : "ready"} />
-                    {agentRegistry === null ? null : !reg ? (
+                    {agent.registration === "registered" ? (
+                      <SemanticBadge kind="live" detail={agent.manifestDigest ? `digest ${agent.manifestDigest.replace(/^sha256:/, "").slice(0, 8)}` : "registry"} />
+                    ) : agent.registration === "draft" ? (
+                      <SemanticBadge kind="not-saved" labelOverride="Local draft" />
+                    ) : agentRegistry === null ? null : !reg ? (
                       <SemanticBadge kind="unmeasured" labelOverride="Unregistered" />
                     ) : !reg.enabled ? (
                       <SemanticBadge kind="locked" labelOverride="Disabled" />
@@ -498,7 +558,24 @@ export function AgentsWorkspaceView({
 
       <section aria-label="Create custom lifecycle agent" className="rounded-md border border-border-strong bg-surface p-4">
         <h2 className="text-sm font-semibold text-fg">Create Custom Agent</h2>
-        <form onSubmit={handleCreate} className="mt-3 grid gap-3 md:grid-cols-2">
+        <p className="mt-1 text-xs text-fg-muted">
+          Compiles an AgentSpec v1 manifest and registers it via the builder when a live backend is reachable.
+        </p>
+        <form onSubmit={(e) => { e.preventDefault(); void handleCreate(); }} className="mt-3 grid gap-3 md:grid-cols-2">
+          <label className="flex flex-col gap-1 text-xs text-fg-muted md:col-span-2">
+            <span>Start from template</span>
+            <select
+              aria-label="Agent template"
+              value={customTemplateId}
+              onChange={(e) => applyTemplate(e.target.value)}
+              className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2 py-1 text-xs text-fg"
+            >
+              <option value="">Blank custom agent</option>
+              {builderTemplates.map((t) => (
+                <option key={t.id} value={t.id}>{t.name} — {t.description}</option>
+              ))}
+            </select>
+          </label>
           <label className="flex flex-col gap-1 text-xs text-fg-muted">
             <span>Custom agent name</span>
             <input
@@ -541,6 +618,62 @@ export function AgentsWorkspaceView({
               className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2.5 py-1 font-mono text-xs text-fg"
             />
           </label>
+          <label className="flex flex-col gap-1 text-xs text-fg-muted">
+            <span>Model routing policy</span>
+            <select
+              aria-label="Model routing policy"
+              value={customRouting}
+              onChange={(e) => setCustomRouting(e.target.value as "local_first" | "local_only" | "cloud_only")}
+              className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2 py-1 text-xs text-fg"
+            >
+              <option value="local_first">local_first (prefer local, cloud fallback)</option>
+              <option value="local_only">local_only (air-gapped)</option>
+              <option value="cloud_only">cloud_only</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-fg-muted">
+            <span>Deployment target</span>
+            <select
+              aria-label="Deployment target"
+              value={customDeployTarget}
+              onChange={(e) => setCustomDeployTarget(e.target.value as "local" | "worktree" | "container")}
+              className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2 py-1 font-mono text-xs text-fg"
+            >
+              <option value="worktree">worktree</option>
+              <option value="local">local</option>
+              <option value="container">container</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-fg-muted">
+            <span>Budget cap (USD / run)</span>
+            <input
+              type="number" min="0.01" max="1000" step="0.05"
+              aria-label="Budget cap USD per run"
+              value={customBudgetUsd}
+              onChange={(e) => setCustomBudgetUsd(e.target.value)}
+              className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2.5 py-1 font-mono text-xs text-fg"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-fg-muted">
+            <span>Max steps / run</span>
+            <input
+              type="number" min="1" max="500" step="1"
+              aria-label="Max steps per run"
+              value={customMaxSteps}
+              onChange={(e) => setCustomMaxSteps(e.target.value)}
+              className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2.5 py-1 font-mono text-xs text-fg"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-fg-muted md:col-span-2">
+            <span>Evaluation gate command</span>
+            <input
+              type="text"
+              aria-label="Evaluation test command"
+              value={customTestCommand}
+              onChange={(e) => setCustomTestCommand(e.target.value)}
+              className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2.5 py-1 font-mono text-xs text-fg"
+            />
+          </label>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <label className="flex flex-col gap-1 text-xs text-fg-muted">
               <span>Default model</span>
@@ -564,9 +697,32 @@ export function AgentsWorkspaceView({
               <input type="checkbox" checked={customP10} onChange={(e) => setCustomP10(e.target.checked)} />
               <span>Require P-10 human gate on mutations</span>
             </label>
-            <Button type="submit" size="sm" variant="primary">Create custom agent</Button>
+            <Button
+              type="button" size="sm" variant="primary"
+              disabled={!compiledSpec || scaffoldBusy}
+              onClick={() => void handleCreate()}
+            >
+              {scaffoldBusy ? "Scaffolding…" : "Create custom agent"}
+            </Button>
           </div>
         </form>
+        {scaffoldOutcome ? (
+          <p role="status" className="mt-2 text-xs text-fg-muted">
+            {scaffoldOutcome.registered
+              ? `Registered in workspace registry${scaffoldOutcome.manifestDigest ? ` — digest ${scaffoldOutcome.manifestDigest.replace(/^sha256:/, "").slice(0, 12)}` : ""}${scaffoldOutcome.testsPassed === false ? " — initial test harness FAILED" : ""}${scaffoldOutcome.targetDir ? ` — scaffolded at ${scaffoldOutcome.targetDir}` : ""}`
+              : scaffoldOutcome.offline
+                ? "Local draft only — backend unreachable, agent is not registered in the workspace registry."
+                : `Local draft only — scaffold request rejected${scaffoldOutcome.error ? `: ${scaffoldOutcome.error}` : ""}`}
+          </p>
+        ) : null}
+        {compiledSpec ? (
+          <details className="mt-2">
+            <summary className="cursor-pointer text-xs text-fg-muted">Preview compiled AgentSpec v1</summary>
+            <pre className="mt-1.5 max-h-52 overflow-auto rounded-sm border border-border bg-canvas p-2 font-mono text-[10px] text-fg-muted">
+              {JSON.stringify(compiledSpec, null, 2)}
+            </pre>
+          </details>
+        ) : null}
       </section>
 
       <ShadowCacheAndDistillationPanel workspaceId={workspaceId} activeRbacRole={activeRbacRole} />
