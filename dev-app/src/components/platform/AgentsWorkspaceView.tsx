@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { AgentProfilePanel } from "@/components/platform/AgentProfilePanel";
 import { FlightTapeDebuggerPanel } from "@/components/platform/FlightTapeDebuggerPanel";
 import { LiveExecutionDrawer } from "@/components/platform/LiveExecutionDrawer";
 import { McpInspectorPanel } from "@/components/platform/McpInspectorPanel";
@@ -65,6 +66,7 @@ export function AgentsWorkspaceView({
   const [searchFilter, setSearchFilter] = useState("");
 
   const [supervisedAgentId, setSupervisedAgentId] = useState<string | null>(null);
+  const [profiledAgentId, setProfiledAgentId] = useState<string | null>(null);
   const [dryRunObjective, setDryRunObjective] = useState(
     "Audit module boundaries and synthesize zero-downtime implementation plan",
   );
@@ -95,6 +97,10 @@ export function AgentsWorkspaceView({
   const supervisedAgent = useMemo(
     () => localAgents.find((a) => a.id === supervisedAgentId) ?? null,
     [localAgents, supervisedAgentId],
+  );
+  const profiledAgent = useMemo(
+    () => localAgents.find((a) => a.id === profiledAgentId) ?? null,
+    [localAgents, profiledAgentId],
   );
 
   const handleLaunchLiveStream = (target?: LifecycleAgentItem) => {
@@ -299,6 +305,15 @@ export function AgentsWorkspaceView({
                   >
                     Inspect &amp; Supervise
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-expanded={profiledAgentId === agent.id}
+                    aria-label={`Open profile for ${agent.name}`}
+                    onClick={() => setProfiledAgentId((prev) => (prev === agent.id ? null : agent.id))}
+                  >
+                    Profile
+                  </Button>
                   {reg && onToggleRegistryEntry ? (
                     <Button
                       size="sm"
@@ -398,6 +413,16 @@ export function AgentsWorkspaceView({
             </div>
           </div>
         </section>
+      ) : null}
+
+      {profiledAgent ? (
+        <AgentProfilePanel
+          agent={profiledAgent}
+          registryRecord={agentRegistry?.get(profiledAgent.id) ?? agentRegistry?.get(profiledAgent.name) ?? null}
+          teams={localTeams}
+          onClose={() => setProfiledAgentId(null)}
+          onOpenSupervisor={() => handleToggleSupervise(profiledAgent)}
+        />
       ) : null}
 
       <section aria-label="Coordinated multi-agent teams" className="space-y-3">

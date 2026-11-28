@@ -48,6 +48,13 @@ describe("Unified 11-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(screen.getByRole("heading", { name: "issue-triager" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "nocode-app-builder" })).toBeInTheDocument();
 
+    // 2b. Open agent profile (artboard 12.9): permission envelope + squad run history
+    await user.click(screen.getByRole("button", { name: /Open profile for feature-coder/i }));
+    const profile = await screen.findByRole("region", { name: /Agent profile · feature-coder/i });
+    expect(within(profile).getByRole("region", { name: /Permission envelope for feature-coder/i })).toBeInTheDocument();
+    expect(within(profile).getByText(/Idea-to-Production Squad/i)).toBeInTheDocument();
+    await user.click(within(profile).getByRole("button", { name: /Close profile/i }));
+
     // 3. Visit Project Manager
     await user.click(within(platformNav).getByRole("button", { name: /^Project Manager$/i }));
     expect(await screen.findByRole("heading", { name: /Project Manager · Linear-Style Issues & Sprints/i })).toBeInTheDocument();
