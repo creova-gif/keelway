@@ -161,6 +161,9 @@ def _resolve_sqlite_target(db_path: Optional[Union[str, Path]], env_var: str = "
     raw = str(db_path).strip() if db_path is not None else os.environ.get(env_var, "").strip()
     if raw == ":memory:":
         return ":memory:", ":memory:"
+    if not raw:
+        state_dir = os.environ.get("KEELWAY_STATE_DIR", "").strip()
+        raw = str(Path(state_dir).expanduser() / "platform_runtime.db") if state_dir else ""
     target = Path(raw).expanduser().resolve() if raw else (Path.home() / ".keelway" / "platform_runtime.db")
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
