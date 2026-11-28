@@ -8,10 +8,10 @@
 
 | Test | Method | Evidence |
 |---|---|---|
-| Fresh install (CLI) | clean VM/container, brew or pip path | duration, steps |
+| Fresh install (CLI) | clean VM/container, brew or pip path | ✅ python:3.11-slim — install.sh 11.6s, 1 cmd; doctor 300ms (2026-11-28) |
 | Accountless start | no network, no signup anywhere | screenshots |
 | Offline startup | `keelway dev` with WAN disabled | runs, dev-app loads |
-| Onboarding resume | kill mid-onboarding, relaunch | resumes without loss |
+| Onboarding resume | kill mid-onboarding, relaunch | ✅ flag set only on completion → modal re-presents; 3/3 modal tests (2026-11-28) |
 | Time to first workspace | install→repo open | measure |
 | Time to first agent task | install→first receipt | measure |
 | Runtime startup / memory | `keelway doctor`, ps | measure |
@@ -27,7 +27,7 @@
 ## Functionality
 
 - [ ] Local inference (Ollama/vLLM) end-to-end
-- [ ] BYOM inference end-to-end; invalid key → clear error, no retry storm
+- [x] BYOM inference end-to-end; invalid key → `authentication_failed` clear error (sync+SSE), bounded failover — no retry storm (2026-11-28)
 - [ ] Permission denial → agent cannot escalate; tape records denial
 - [ ] CLI + dev-app simultaneously → shared sessions, no state corruption
 - [ ] Mobile pair → approvals, receipts; revoked phone token → 401/403

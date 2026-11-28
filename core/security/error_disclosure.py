@@ -15,6 +15,7 @@ PUBLIC_ERROR_CATEGORIES = frozenset(
         "routing_failure",
         "model_unavailable",
         "provider_error",
+        "authentication_failed",
         "timeout",
         "invalid_request",
         "airgap_blocked",
@@ -26,6 +27,7 @@ _FIXED_MESSAGES: Mapping[str, str] = {
     "routing_failure": "Model routing failed before a provider completed this request.",
     "model_unavailable": "No model is available to complete this request.",
     "provider_error": "The model provider failed before completing this request.",
+    "authentication_failed": "The model provider rejected the configured API key. Verify the BYOM credential and retry.",
     "timeout": "The model provider timed out before completing this request.",
     "invalid_request": "The request was rejected before inference ran.",
     "airgap_blocked": "Air-gap policy blocked outbound model providers for this request.",
@@ -35,6 +37,8 @@ _FIXED_MESSAGES: Mapping[str, str] = {
 
 def classify_inference_error(exc: BaseException) -> str:
     """Map an exception to one allowlisted public category. Never returns raw text."""
+    if type(exc).__name__ == "ProviderAuthenticationError":
+        return "authentication_failed"
     text = str(exc)
     lower = text.lower()
     if "air-gap" in lower or "air gap" in lower or "zero-egress" in lower:
