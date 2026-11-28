@@ -48,3 +48,13 @@ KEELWAY_STATE_DIR=/tmp/bench/state python3 -m uvicorn core.main:app \
   --host 127.0.0.1 --port 8641 &
 # poll /health for ready time; curl -w '%{time_total}' per endpoint
 ```
+
+## Local inference (Ollama, measured 2026-11-28)
+
+| Call | Latency |
+|---|---|
+| `POST /v1/chat/completions` medgemma:4b cold (first call) | 2745ms |
+| same, warm | 390ms |
+
+Provider `local` → `OpenWeightProviderAdapter` → Ollama `/api/chat`
+(127.0.0.1:11434). Token usage tracked in `keelway_metadata`.

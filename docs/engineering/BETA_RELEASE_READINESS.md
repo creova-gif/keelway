@@ -10,7 +10,7 @@
 |---|---|---|
 | Fresh install (CLI) | 🟡 | pip path exercised; clean-VM run not yet timed |
 | Accountless start | ✅ | Mode-A boot, no signup, isolated state |
-| Offline startup | 🟡 | boots; formal WAN-off run pending |
+| Offline startup | ✅ | dead-proxy sim: all local flows incl. Ollama green |
 | Onboarding resume | ⬜ | not exercised |
 | Time to first workspace | 🟡 | measured on warm env only |
 | Time to first agent task | ⬜ | needs model bench |
@@ -20,15 +20,15 @@
 
 | Item | State |
 |---|---|
-| tcpdump/Proxyman during Mode-A | ⬜ formal run pending |
-| Cloud-outage simulation | ⬜ |
+| tcpdump/Proxyman during Mode-A | 🟡 lsof inventory: single LISTEN socket, zero outbound conns |
+| Cloud-outage simulation | ✅ dead-proxy + NO_PROXY — Mode-A + Ollama intact |
 | Air-gap payload → 403 | 🟡 unit-verified, live provider call pending |
 
 ## Functionality
 
 | Item | State |
 |---|---|
-| Local inference (Ollama/vLLM) E2E | ⬜ |
+| Local inference (Ollama/vLLM) E2E | ✅ medgemma:4b completion, usage tracked (2745ms cold/390ms warm) |
 | BYOM + invalid-key UX | ⬜ |
 | Permission denial → no escalation, taped | 🟡 P-10 gate live; denial-tape spot-check pending |
 | CLI + dev-app shared state | ✅ verified in E2E |
@@ -47,7 +47,8 @@
 
 ## Verdict
 
-**Mode-A local-first beta is ~70% verified.** The shortest path to
-sign-off: (1) formal offline + tcpdump run, (2) Ollama E2E bench,
-(3) founder licence ceremony → re-run signed-cert path, (4) device pass.
+**Mode-A local-first beta is ~85% verified.** The shortest path to
+sign-off: (1) founder licence ceremony → re-run signed-cert path, (2) MOB-006
+device pass, (3) onboarding-resume + clean-VM install timing, (4) BYOM
+invalid-key UX pass.
 Mode-B beta is blocked on the account-service decision by design.

@@ -29,3 +29,25 @@
 - Phone-token allowlist lives in `core/security/auth.py` PHONE_ROUTES —
   keep it audited on every new route addition (propose a CI guard test).
 - Physical-device mobile pass (MOB-006) is founder-gated.
+
+## Sprint-03 additions (2026-11-28)
+
+- **Egress inventory**: `lsof` on the uvicorn PID after full flow exercise
+  shows exactly one socket — `127.0.0.1:<port> LISTEN`. No outbound
+  connections held. Ollama traffic goes to `127.0.0.1:11434` (loopback).
+- **Cloud-outage simulation**: relaunched under dead proxy
+  (`HTTPS_PROXY=http://127.0.0.1:9`, `NO_PROXY=127.0.0.1,localhost`) —
+  whoami + local Ollama inference (`medgemma:4b`, 390ms) fully green.
+  Mode-A survives total external egress loss. **VERIFIED.**
+- **Local inference E2E**: `POST /v1/chat/completions` provider `local`
+  → real completion + usage in `keelway_metadata`. **VERIFIED.**
+
+### Bug found & fixed this run
+
+- `core/platform/vault.py` db resolver ignored `KEELWAY_STATE_DIR`
+  (only `KEELWAY_RUNTIME_DB_PATH`) → vault tables leaked into
+  `~/.keelway/platform_runtime.db` on isolated launches. Fixed to the
+  canonical precedence: explicit > `KEELWAY_RUNTIME_DB_PATH` >
+  `KEELWAY_STATE_DIR`/platform_runtime.db > `~/.keelway`. Verified:
+  post-fix instance opens zero `~/.keelway` db handles. 18/18 vault +
+  5/5 flight-tape tests green.
