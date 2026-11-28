@@ -33,10 +33,18 @@
   acceptable at interactive frequency, and the amplitude (1s) only
   appears on cold first read.
 
+## Clean-container install (python:3.11-slim, measured 2026-11-28)
+
+| Metric | Value |
+|---|---|
+| `scripts/install.sh` wall time (venv + pip deps, cold cache) | **11.6s** |
+| Steps | 1 command (`install.sh`); binary at `~/.local/bin/keelway` |
+| `keelway doctor --json` | 300ms — `DEGRADED` only on model providers absent (bare box, expected); DB/WAL, air-gap 5/5, entitlements COMMUNITY, SBOM provenance all OK |
+
 ## Not yet measured (follow-ups)
 
 - Install→first-workspace and install→first-receipt wall time on a clean
-  machine (BETA_RELEASE_CHECKLIST §Install — needs the clean-VM harness).
+  machine (install itself now benched above; workspace/receipt steps pending).
 - Agent run latency (model-dependent; needs BYOM/Ollama bench pass).
 - Tape write throughput under sustained agent load.
 - Memory footprint trend over a long session.

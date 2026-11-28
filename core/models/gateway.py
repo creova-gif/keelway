@@ -24,6 +24,7 @@ from core.models.provider import (
     BaseModelProvider,
     ChatCompletionRequest,
     ChatCompletionResponse,
+    ProviderAuthenticationError,
     StreamChunk,
 )
 from core.security.firewall import SecurityGateway
@@ -168,6 +169,7 @@ class ModelGateway:
         provider_order, reason = self.explain_route(sanitized_request)
         chat_request = ChatCompletionRequest.model_validate(sanitized_request.model_dump())
         last_error: Optional[Exception] = None
+        auth_error: Optional[Exception] = None
 
         for provider in provider_order:
             # Enforce Air-Gap Zero-Egress restriction if enabled
@@ -211,9 +213,14 @@ class ModelGateway:
             except Exception as e:
                 logger.warning(f"Provider {provider.value} failed: {e}. Attempting fallback...")
                 last_error = e
+                if auth_error is None and isinstance(e, ProviderAuthenticationError):
+                    auth_error = e
 
         if not provider_order:
             raise RuntimeError("No model provider allowed for this request.")
+        if auth_error is not None:
+            logger.warning("Provider authentication failure surfaced to caller.")
+            raise auth_error
         if last_error is not None:
             logger.warning("All model providers failed or unavailable. Last error: %s", last_error)
         raise RuntimeError("All model providers failed or unavailable.")
@@ -231,6 +238,7 @@ class ModelGateway:
         sanitized_request = request.model_copy(update={"messages": sanitized_messages})
         provider_order, reason = self.explain_route(sanitized_request)
         last_error: Optional[Exception] = None
+        auth_error: Optional[Exception] = None
 
         for provider in provider_order:
             if self.air_gap.enabled and provider != Provider.LOCAL:
@@ -284,9 +292,14 @@ class ModelGateway:
             except Exception as e:
                 logger.warning(f"Provider {provider.value} failed: {e}. Attempting fallback...")
                 last_error = e
+                if auth_error is None and isinstance(e, ProviderAuthenticationError):
+                    auth_error = e
 
         if not provider_order:
             raise RuntimeError("No model provider allowed for this request.")
+        if auth_error is not None:
+            logger.warning("Provider authentication failure surfaced to caller.")
+            raise auth_error
         if last_error is not None:
             logger.warning("All model providers failed or unavailable. Last error: %s", last_error)
         raise RuntimeError("All model providers failed or unavailable.")

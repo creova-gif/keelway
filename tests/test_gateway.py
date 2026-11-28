@@ -14,6 +14,7 @@ from core.api.schemas import (
 )
 from core.models.gateway import ModelGateway
 from core.models.adapters.base import ModelAdapter
+from core.models.provider import ProviderAuthenticationError
 
 
 class MockAdapter(ModelAdapter):
@@ -146,3 +147,24 @@ def test_unpriced_cloud_provider_never_fits_a_budget(monkeypatch):
     monkeypatch.setattr(g, "PRICE_PER_MTOK", {Provider.LOCAL: (0.0, 0.0)})
     order, _ = _gw(Provider.OPENAI, Provider.LOCAL).explain_route(_req(required_capabilities=["vision"], max_cost_usd=0.0))
     assert order == [Provider.LOCAL]
+
+
+class _AuthFailAdapter(MockAdapter):
+    async def complete(self, request):
+        self.call_count += 1
+        raise ProviderAuthenticationError(
+            "Invalid or missing OpenAI API key.", provider=self.provider, status_code=401
+        )
+
+
+@pytest.mark.asyncio
+async def test_gateway_surfaces_authentication_error_over_generic_last_error():
+    """A bad BYOM key must surface as the actionable auth error, not be masked
+    by a later provider's unrelated failure (beta: clear invalid-key UX)."""
+    gw = ModelGateway(adapters={
+        Provider.OPENAI: _AuthFailAdapter(provider=Provider.OPENAI),
+        Provider.LOCAL: MockAdapter(provider=Provider.LOCAL, should_fail=True),
+    })
+    with pytest.raises(ProviderAuthenticationError):
+        await gw.complete(_req(preferred_provider=Provider.OPENAI))
+    assert gw.adapters[Provider.OPENAI].call_count == 1

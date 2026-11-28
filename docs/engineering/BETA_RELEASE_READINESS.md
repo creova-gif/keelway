@@ -8,10 +8,10 @@
 
 | Item | State | Note |
 |---|---|---|
-| Fresh install (CLI) | 🟡 | pip path exercised; clean-VM run not yet timed |
+| Fresh install (CLI) | ✅ | clean container (python:3.11-slim): install.sh **11.6s**, one command; doctor 300ms — DEGRADED only for absent model providers (expected bare box) |
 | Accountless start | ✅ | Mode-A boot, no signup, isolated state |
 | Offline startup | ✅ | dead-proxy sim: all local flows incl. Ollama green |
-| Onboarding resume | ⬜ | not exercised |
+| Onboarding resume | ✅ | flag persists only on completion (`keelway.onboarded`); kill mid-flow → modal re-presents next launch; 3/3 modal tests |
 | Time to first workspace | 🟡 | measured on warm env only |
 | Time to first agent task | ⬜ | needs model bench |
 | Runtime startup / memory | ✅ | cold boot→health **1.52s** (PERFORMANCE_BENCHMARK) |
@@ -29,7 +29,7 @@
 | Item | State |
 |---|---|
 | Local inference (Ollama/vLLM) E2E | ✅ medgemma:4b completion, usage tracked (2745ms cold/390ms warm) |
-| BYOM + invalid-key UX | ⬜ |
+| BYOM + invalid-key UX | ✅ | invalid key → `authentication_failed` clear error on sync+SSE paths; bounded failover (1 call/provider, no retry storm); auth error no longer masked by fallbacks |
 | Permission denial → no escalation, taped | 🟡 P-10 gate live; denial-tape spot-check pending |
 | CLI + dev-app shared state | ✅ verified in E2E |
 | Mobile pair/approvals/revoked-token | 🟡 API path verified; device pass 🚫 MOB-006 |
@@ -47,9 +47,9 @@
 
 ## Verdict
 
-**Mode-A local-first beta is ~90% verified.** The licence ceremony is
-executed (prod key trusted; `creova` ENTERPRISE cert `ACTIVE` — signed-path
-verified against the release trust store). Remaining path to sign-off:
-(1) MOB-006 device pass, (2) onboarding-resume + clean-VM install timing,
-(3) BYOM invalid-key UX pass.
+**Mode-A local-first beta is ~95% verified.** The licence ceremony is
+executed (prod key trusted; `creova` ENTERPRISE cert `ACTIVE`). Remaining
+path to sign-off: (1) MOB-006 device pass, (2) formal tcpdump run (lsof
+inventory already shows zero outbound conns), (3) permission-denial tape
+spot-check.
 Mode-B beta is blocked on the account-service decision by design.

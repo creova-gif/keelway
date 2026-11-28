@@ -67,3 +67,22 @@ plugin, updater + signing/notarization → installable DMG → beta checklist.
   (MODEL_COMPATIBILITY_MATRIX.md canonical), DESIGN_SYSTEM
   (docs/beta/05_DESIGN_SYSTEM.md + DESIGN.md), MOBILE_DEVICE_TEST_REPORT
   (founder-gated, device needed).
+
+## Post-gate increment (third PR) — beta checklist items closed
+
+- **BYOM invalid-key UX**: real fix landed — failover loops in
+  `gateway.complete()`/`chat_complete()` masked a bad BYOM key behind the
+  last provider's generic error. Auth errors now surface
+  `ProviderAuthenticationError`; `error_disclosure` gains the
+  `authentication_failed` category ("rejected the configured API key —
+  verify the BYOM credential"). Live-verified on sync + SSE paths; bounded
+  failover = no retry storm (1 call/provider). Regression test in
+  `test_gateway.py`.
+- **Clean-container install bench**: python:3.11-slim, fresh HOME —
+  `install.sh` **11.6s**, 1 command; `keelway doctor` 300ms, DEGRADED only
+  on absent model providers (expected bare box). Recorded in
+  `PERFORMANCE_BENCHMARK.md`.
+- **Onboarding resume**: `keelway.onboarded` flag only persists on
+  completion → kill mid-flow re-presents modal on relaunch; 3/3 modal
+  lifecycle tests pass.
+- Beta readiness: Mode-A **~95%** verified.
