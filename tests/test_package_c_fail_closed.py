@@ -477,19 +477,25 @@ def test_without_trusted_licence_key_nothing_is_active_even_for_a_community_feat
         expires_at=now + 86400,
     )
     certificate.sign(_ENTITLEMENT_SIGNER, "k1")
-    valid, status = certificate.is_valid()
+    # Empty trust store still refuses outright.
+    valid, status = certificate.is_valid(trusted_keys={})
     assert valid is False
     assert status == "NO_TRUSTED_KEY"
+    # Shipped store trusts keelway-release-1 post-ceremony; "k1" is an untrusted signer.
+    valid, status = certificate.is_valid()
+    assert valid is False
+    assert status == "UNKNOWN_SIGNING_KEY"
 
-    manager = EntitlementManager(storage_path=tmp_path / "entitlements.json")
+    manager = EntitlementManager(storage_path=tmp_path / "entitlements.json", trusted_keys={})
     granted, reason = manager.check_feature_access("org_status", EnterpriseFeature.GUIDED_BUILDER)
     assert granted is False
     assert "no trusted licence signing key" in reason.lower()
     assert "community" not in reason.lower()
     assert not (tmp_path / "entitlements.json").exists()
 
+    # With a trusted release key shipped, cert-less orgs resolve to the COMMUNITY tier.
     rc = cmd_entitlements("status", org="org-with-no-explicit-certificate")
     printed = capsys.readouterr().out
     assert rc == 0
     assert "[✓] ACTIVE" not in printed
-    assert "NO_TRUSTED_KEY" in printed
+    assert "COMMUNITY" in printed

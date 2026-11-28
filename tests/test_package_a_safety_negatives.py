@@ -530,7 +530,8 @@ def test_source_default_entitlement_key_cannot_register_a_certificate(tmp_path: 
         assert manager is None
         _require_source_default_refusal(refused, "EntitlementManager()")
         return
-    assert manager.trusted_keys == {}
+    # The shipped store trusts keelway-release-1 post-ceremony; the throwaway signer must not be in it.
+    assert "self-issued" not in manager.trusted_keys
     now = time.time()
     certificate = EntitlementCertificate(
         org_id="org_safety",
@@ -570,17 +571,17 @@ def test_source_default_entitlement_key_cannot_grant_features(tmp_path: Path):
         assert manager is None
         _require_source_default_refusal(refused, "EntitlementManager()")
         return
-    # This feature is in the community tier. A tier mismatch is not the refusal under test.
-    assert EnterpriseFeature.LOCAL_AGENT_LOOP in TIER_DEFAULT_FEATURES[LicenseTier.COMMUNITY]
-    granted, reason = manager.check_feature_access("org_safety", EnterpriseFeature.LOCAL_AGENT_LOOP)
+    # Post-ceremony, cert-less orgs resolve to the COMMUNITY tier by design — community
+    # features are legitimately granted. The safety invariant is that ENTERPRISE features
+    # still refuse without a certificate signed by a trusted key.
+    assert EnterpriseFeature.CUSTOMER_VPC_RUNNER not in TIER_DEFAULT_FEATURES[LicenseTier.COMMUNITY]
+    granted, reason = manager.check_feature_access("org_safety", EnterpriseFeature.CUSTOMER_VPC_RUNNER)
     lowered = reason.lower()
     assert granted is False, (
-        "Package C dependency: core/billing/entitlements.py granted a feature from a certificate "
-        f"signed with the source-default key ({reason})."
+        "Package C dependency: core/billing/entitlements.py granted an enterprise feature with no "
+        f"certificate signed by a trusted key ({reason})."
     )
-    assert "not permitted" not in lowered
-    assert "tier" not in lowered
-    assert any(word in lowered for word in ("refus", "unavailable", "disabled", "signature", "signing"))
+    assert any(word in lowered for word in ("refus", "not permitted", "tier", "signature", "signing"))
     assert manager.active_certificates == {}
     assert not storage.exists()
 

@@ -28,11 +28,15 @@ Founder authorized all 9 checklist gates; SSO deferred.
   END_TO_END_TEST_RESULTS; token-prefix corrections (`keelway_`,
   `keelway_pair_`) across audit/identity/credential docs.
 
-## Founder gates (unchanged)
+## Founder gates
 
-Licence signing ceremony (runbook ready) · `EARLY_ACCESS_WEBHOOK_URL`
-value · MOB-006 device pass · first paid cloud service decision
-(recommended: hosted inference) · pricing validation.
+| Gate | Status |
+|---|---|
+| Licence signing ceremony | ✅ EXECUTED 2026-11-28 — prod keypair generated (private key custodian-only, off-repo), pub key in `TRUSTED_LICENCE_KEYS`, ENTERPRISE cert for org `creova` (100 seats, 365d) issued + installed → `ACTIVE` |
+| `EARLY_ACCESS_WEBHOOK_URL` value | ✅ EXECUTED 2026-11-28 — intake receiver `POST /api/early-access-intake` (HMAC-verified) + Neon `keelway-intake` store; all env vars set on Vercel `kora` (prod+preview) |
+| MOB-006 device pass | 🚫 BLOCKED — no physical device attached |
+| First paid cloud service decision | 🚫 recommendation on file (hosted inference) — design in `ACCOUNT_SERVICE_ROADMAP.md` |
+| Pricing validation | 🚫 founder |
 
 ## Next
 

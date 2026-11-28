@@ -36,8 +36,8 @@
 | Entitlement cert verify | VERIFIED | 13/13 tests; live refusal |
 | keygen/issue/install CLI | VERIFIED | argparse wiring exercised |
 | Fail-closed empty trust | VERIFIED | live `NO_TRUSTED_KEY_REFUSAL` |
-| Production signing key | BLOCKED | awaiting founder ceremony |
-| Paid tier activation | BLOCKED | same gate |
+| Production signing key | VERIFIED | ceremony executed; pub key in `TRUSTED_LICENCE_KEYS` |
+| Paid tier activation | VERIFIED | `creova` ENTERPRISE cert (100 seats) installed → `ACTIVE` |
 | Subscription billing rail | MISSING | modeled in `subscription.py` only |
 
 ## Surfaces
@@ -50,7 +50,7 @@
 | Desktop app | MISSING → Sprint 02 Tauri feasibility approved |
 | Cloud control plane | MISSING |
 | web-next marketing | VERIFIED-honest (post-SSO-label fix) |
-| Early-access intake | IMPLEMENTED-verified (hardened route; webhook unconfigured) |
+| Early-access intake | VERIFIED-live (webhook → HMAC receiver → Neon store; env configured) |
 
 ## Model ecosystem
 

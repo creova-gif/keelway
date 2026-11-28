@@ -214,5 +214,9 @@ def test_cli_sbom_and_entitlements_commands(tmp_path):
     rc_ent_status = cmd_entitlements("status", org="default-org")
     assert rc_ent_status == 0
 
+    # Post-ceremony a release key is trusted → unlicensed orgs get COMMUNITY
+    # fallback, which grants local_agent_loop but not enterprise features.
     rc_ent_check = cmd_entitlements("check", org="default-org", feature="local_agent_loop")
+    assert rc_ent_check == 0
+    rc_ent_check = cmd_entitlements("check", org="default-org", feature="two_human_quorum")
     assert rc_ent_check == 1

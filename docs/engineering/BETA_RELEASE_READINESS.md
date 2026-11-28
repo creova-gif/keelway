@@ -33,7 +33,7 @@
 | Permission denial → no escalation, taped | 🟡 P-10 gate live; denial-tape spot-check pending |
 | CLI + dev-app shared state | ✅ verified in E2E |
 | Mobile pair/approvals/revoked-token | 🟡 API path verified; device pass 🚫 MOB-006 |
-| Licence unsigned→refused / signed→entitled | ✅ unsigned refused live; signed path 10/10 on test key — prod cert 🚫 ceremony |
+| Licence unsigned→refused / signed→entitled | ✅ unsigned refused live; signed path 10/10 on test key; **prod cert chain verified** — `creova` ENTERPRISE cert issued by release key → `ACTIVE` |
 
 ## Cloud surfaces — ⬜ all (Mode B design-only; see ACCOUNT_SERVICE_ROADMAP)
 
@@ -47,8 +47,9 @@
 
 ## Verdict
 
-**Mode-A local-first beta is ~85% verified.** The shortest path to
-sign-off: (1) founder licence ceremony → re-run signed-cert path, (2) MOB-006
-device pass, (3) onboarding-resume + clean-VM install timing, (4) BYOM
-invalid-key UX pass.
+**Mode-A local-first beta is ~90% verified.** The licence ceremony is
+executed (prod key trusted; `creova` ENTERPRISE cert `ACTIVE` — signed-path
+verified against the release trust store). Remaining path to sign-off:
+(1) MOB-006 device pass, (2) onboarding-resume + clean-VM install timing,
+(3) BYOM invalid-key UX pass.
 Mode-B beta is blocked on the account-service decision by design.

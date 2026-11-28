@@ -35,9 +35,37 @@ then flip to `--mode enforce` once the team trusts the verdict stream.
 
 ### 2.2 Required configuration (production checklist)
 
-- [ ] `EARLY_ACCESS_WEBHOOK_URL` — private HTTPS CRM/intake webhook endpoint (never a public GitHub repository issue API).
-- [ ] `EARLY_ACCESS_WEBHOOK_SECRET` — HMAC-SHA256 shared secret verified by the private intake receiver.
-- [ ] `EARLY_ACCESS_ALLOWED_ORIGINS` — comma-separated production origins allowed to submit the form.
+- [x] `EARLY_ACCESS_WEBHOOK_URL` — `https://kora-sable.vercel.app/api/early-access-intake`
+  (set on project `kora`, production + preview). Private HTTPS, same-project
+  function route — passes the sender's SSRF guard.
+- [x] `EARLY_ACCESS_WEBHOOK_SECRET` — sensitive var, pre-configured on `kora`.
+  Sender and receiver read the same project env, so the shared secret stays
+  consistent automatically. Sender signs, receiver verifies with
+  timing-safe compare; `401` on bad/missing signature.
+- [ ] `EARLY_ACCESS_ALLOWED_ORIGINS` — comma-separated production origins
+  allowed to submit the form. *Optional*: the route's built-in allowlist
+  already covers `kora-sable.vercel.app` and `*.vercel.app` previews; set this
+  only when a custom domain goes live.
+
+### 2.2.1 Intake receiver and store (configured 2026-11-28)
+
+- **Receiver**: `POST /api/early-access-intake`
+  (`web-next/src/app/api/early-access-intake/route.ts`). Verifies
+  `X-Keelway-Signature-256` (HMAC-SHA256 over the raw body), validates
+  `reference_id` (`KW-[0-9A-F]{8}`) + email, then inserts. Bounded body
+  (8 KB), `413` beyond, `503` on missing config, `502` on insert failure.
+  Never logs submitter PII.
+- **Store**: Neon Postgres — project `keelway-intake` (aws-us-east-1, PG 18),
+  table `early_access_submissions(reference_id PK, email, interest, role,
+  region, source JSONB, created_at)`; `ON CONFLICT DO NOTHING` makes webhook
+  retries idempotent.
+- **Connection**: `EARLY_ACCESS_INTAKE_DATABASE_URL` (sensitive var on `kora`,
+  production + preview) — Neon pooled connection string consumed by the
+  `@neondatabase/serverless` HTTP driver in the receiver.
+- **Read submissions**: Neon console or `neon run_sql` on project
+  `keelway-intake`:
+  `SELECT reference_id, email, interest, role, region, created_at FROM
+  early_access_submissions ORDER BY created_at DESC;`
 
 ### 2.3 Triage SLA (proposed, founder to confirm)
 
@@ -59,15 +87,15 @@ then flip to `--mode enforce` once the team trusts the verdict stream.
      say so explicitly.
 3. **Deliver** — send the quickstart + `agents setup` instructions; offer a
    paired install session for `founder_ops`/`cto_vp`.
-4. **Close the loop** — comment the outcome on the GitHub issue (or log it if
-   fallback path), then close with the reference ID.
+4. **Close the loop** — mark the row `processed` in `early_access_submissions`
+   (or record the outcome in the CRM), keyed by the `KW-…` reference ID.
 
 ### 2.5 Known intake risks
 
-- No-token deployments lose submissions into logs — treat as P1 config bug.
-- GitHub issue creation failure is warn-logged but still returns `ok: true`
-  to the user (intentional UX choice; monitor `early-access: upstream sync`
-  warnings).
+- Missing `EARLY_ACCESS_WEBHOOK_URL`/`EARLY_ACCESS_INTAKE_DATABASE_URL` →
+  fail-closed `503` on the public form — treat as a P1 config bug, not UX.
+- Receiver insert failure → sender surfaces `502` to the submitter after the
+  retry budget; monitor `early-access-intake: insert failed` Vercel logs.
 - Rate limiter is per-instance memory — serverless cold starts reset it;
   acceptable for beta, note for scale.
 
