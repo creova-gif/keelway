@@ -44,6 +44,7 @@ import {
   type MarketplacePublishPayload,
 } from "@/lib/platformApi";
 import { fetchAgentRegistry, postAgentRegistryToggle } from "@/lib/api";
+import { initialAgentPool, persistCustomAgent } from "@/lib/customAgents";
 import { recordDiagnostic } from "@/lib/diagnostics";
 import type { AgentRegistryRecord } from "@/lib/types";
 import {
@@ -100,7 +101,7 @@ export function useUnifiedPlatformState(options: {
   const [workspaces, setWorkspaces] = useState<WorkspaceDirectoryItem[]>(DEFAULT_WORKSPACES);
   const [activeRbacRole, setActiveRbacRole] = useState<RbacRoleId>("owner");
 
-  const [agents, setAgents] = useState<LifecycleAgentItem[]>(INITIAL_LIFECYCLE_AGENTS);
+  const [agents, setAgents] = useState<LifecycleAgentItem[]>(initialAgentPool);
   const [agentRegistry, setAgentRegistry] = useState<Map<string, AgentRegistryRecord> | null>(null);
 
   const refreshAgentRegistry = useCallback(async () => {
@@ -200,6 +201,7 @@ export function useUnifiedPlatformState(options: {
 
   const handleCreateCustomAgent = useCallback((agent: LifecycleAgentItem) => {
     setAgents((prev) => [agent, ...prev]);
+    persistCustomAgent(agent);
   }, []);
 
   const handleDispatchTeam = useCallback(

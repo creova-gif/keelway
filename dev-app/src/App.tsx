@@ -35,7 +35,7 @@ import {
   INITIAL_PROPOSALS, INITIAL_TASKS,
   mergeFocusedDiffHunks, readInitialUrlState, resolveMainAriaLabel,
 } from "@/lib/appStateHelpers";
-import { INITIAL_LIFECYCLE_AGENTS } from "@/lib/platformData";
+import { isKnownAgentId } from "@/lib/customAgents";
 import type {
   CodeSymbolItem, DensityMode, EgressTelemetryState, FileDiffHunk, LocaleCode,
   OpenCoreWeightItem, P10ApprovalDecisionPayload, P10ApprovalReceipt, P10ScopedRuleSpec,
@@ -215,7 +215,7 @@ export function App({
 
   const [recordSelectedSeq, setRecordSelectedSeq] = useState<number | null | undefined>(urlInit.seq);
   const [activeAgentProfileId, setActiveAgentProfileId] = useState<string | null>(
-    urlInit.agent && INITIAL_LIFECYCLE_AGENTS.some((a) => a.id === urlInit.agent)
+    urlInit.agent && isKnownAgentId(urlInit.agent)
       ? urlInit.agent
       : null,
   );
@@ -340,7 +340,7 @@ export function App({
       recordDiagnostic("route-failure", "routing", "unknown task id — opened default task");
       setPoliteAnnouncement("Unknown task in the URL — opened the default task.");
     }
-    if (urlInit.agent && !INITIAL_LIFECYCLE_AGENTS.some((a) => a.id === urlInit.agent)) {
+    if (urlInit.agent && !isKnownAgentId(urlInit.agent)) {
       recordDiagnostic("route-failure", "routing", "unknown agent id — opened agent registry");
       setPoliteAnnouncement("Unknown agent in the URL — opened the agent registry.");
     }
