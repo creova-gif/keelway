@@ -53,7 +53,7 @@ execution-run ids, session ids, repository/workspace selection beyond the active
 workspace, approval-proposal ids, artifact/log deep links. Adding addressable
 state for these is tracked as a remaining gap.
 
-*(KEEL-APP-096: per-agent profile selection is now addressable via `?agent=`.)*
+*(KEEL-APP-096: per-agent profile selection is now addressable via `?agent=`. KEEL-APP-098: builder-created custom agents persist to localStorage (`keelway.custom-agents`), so their `?agent=` links are stable across reloads.)*
 
 ## Behavior contract
 
@@ -69,6 +69,7 @@ unknown `agent` → agent registry + announced + `route-failure` diagnostic.
 
 - `dev-app/src/lib/routing.ts` — `ROUTABLE_VIEW_IDS`, `isPlatformViewId`, `parseKeelwayRoute`, `applyRouteToUrl`, `routeDocumentTitle`
 - `dev-app/src/lib/appStateHelpers.ts` — `readInitialUrlState` (extended: `view`, `task`, `seq`, `agent`, `invalidView`, `invalidSeq`)
-- `dev-app/src/components/platform/useUnifiedPlatformState.tsx` — `initialView` option
+- `dev-app/src/components/platform/useUnifiedPlatformState.tsx` — `initialView` option; `agents` initial = persisted customs ∪ seed
+- `dev-app/src/lib/customAgents.ts` — localStorage persistence for builder agents; `isKnownAgentId` boot-time pool check
 - `dev-app/src/App.tsx` — URL-sync effect (pushState/replaceState), `popstate` restore, `document.title`, invalid-route announcement
 - `dev-app/src/__tests__/url-routing.test.tsx` — 11 tests (parse/serialize, deep links, back/forward, refresh remount, invalid-route recovery)

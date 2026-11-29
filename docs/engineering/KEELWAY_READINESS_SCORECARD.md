@@ -9,7 +9,7 @@
 
 | Area | Score | Basis |
 | --- | --- | --- |
-| URL routing & deep links | **10/10** | 12/12 views addressable, per-agent profile deep links (`?agent=`), back/forward, refresh-safe, titles, invalid-route recovery — all automated + live-verified. Caveat: runtime-created custom agents aren't link-stable across reloads (same constraint as `task`, documented). |
+| URL routing & deep links | **10/10** | 12/12 views addressable, per-agent profile deep links (`?agent=`), back/forward, refresh-safe, titles, invalid-route recovery — all automated + live-verified. Builder-created custom agents persist locally and are link-stable across reloads (`customAgents.ts`). |
 | Error recovery & resilience | **10/10** | Per-view isolation + shell fallback + recovery actions; live fault-injection exercised end-to-end (`__KEELWAY_FAULT_VIEW__` → real render crash → boundary fallback → `render-error` diagnostic → "Return to IDE" recovery → clean re-render); backend-kill drill proves the shell stays interactive (palette, navigation, degraded views, sanitized `api-failure` via real api.ts path). |
 | Crash diagnostics & privacy | **10/10** | Local-only ring buffer, sanitization (creds/tokens/paths), user-initiated export, zero egress — asserted in tests. |
 | Connectivity & continuity | **10/10** | Offline/online diagnostics + proven rehydration on reconnect (live `Network.emulateNetworkConditions` evidence); cross-tab air-gap posture sync via `BroadcastChannel` (single-caller semantics — only the toggling tab calls the API; siblings adopt posture + `cross-tab` diagnostic + polite announcement). Execution continuity rests on backend-authoritative runs (documented, correct-by-design). |
