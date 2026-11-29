@@ -353,10 +353,24 @@ export function App({
       setPoliteAnnouncement("Unknown agent in the URL — opened the agent registry.");
     }
     if (urlInit.workspace && !isKnownWorkspaceId(urlInit.workspace)) {
-      recordDiagnostic("route-failure", "routing", "unknown workspace id — opened default workspace");
+      pendingWorkspaceIdRef.current = urlInit.workspace;
+      recordDiagnostic("route-failure", "routing", "unknown workspace id — opened default workspace (pending directory)");
       setPoliteAnnouncement("Unknown workspace in the URL — opened the default workspace.");
     }
   }, [urlInit]);
+
+  // Boot-time workspace ids that failed validation may resolve once the
+  // backend directory merges (fetchWorkspacesList) — adopt on arrival.
+  const pendingWorkspaceIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const pending = pendingWorkspaceIdRef.current;
+    if (pending && workspaces.some((w) => w.id === pending)) {
+      pendingWorkspaceIdRef.current = null;
+      setActiveWorkspaceId(pending);
+      recordDiagnostic("route-recovery", "routing", `workspace ${pending} resolved after directory load`);
+      setPoliteAnnouncement("Workspace in the URL resolved — switched to it.");
+    }
+  }, [workspaces, setActiveWorkspaceId]);
 
   const handleSelectSection = useCallback(
     (next: RailSection) => {
