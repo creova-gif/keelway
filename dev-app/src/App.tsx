@@ -27,6 +27,7 @@ import {
 import { getFallbackDiffHunks } from "@/lib/apiFallbacks";
 import { applyRouteToUrl, routeDocumentTitle } from "@/lib/routing";
 import { installGlobalDiagnostics, recordDiagnostic } from "@/lib/diagnostics";
+import { publishAirGapState, subscribeCrossTabState } from "@/lib/crossTabSync";
 import { ShellErrorFallback, ViewErrorBoundary } from "@/components/shell/ViewErrorBoundary";
 import { pushToast } from "@/lib/toasts";
 import {
@@ -415,6 +416,17 @@ export function App({
     return () => sub.close();
   }, []);
 
+  // Adopt air-gap posture broadcast by sibling tabs — the toggle is
+  // server-side state, so we mirror it without re-calling the API.
+  useEffect(() => {
+    return subscribeCrossTabState((msg) => {
+      if (!mountedRef.current) return;
+      airGapLockedRef.current = msg.airGapLocked;
+      setEgress((curr) => ({ ...curr, airGapLocked: msg.airGapLocked, mode: msg.mode }));
+      recordDiagnostic("cross-tab", "air-gap", `posture adopted from sibling tab: ${msg.airGapLocked ? "locked" : "unlocked"}`);
+    });
+  }, []);
+
   const handleToggleAirGap = useCallback(async (explicitNext?: boolean) => {
     const previous = airGapLockedRef.current;
     const desired = explicitNext ?? !previous;
@@ -430,6 +442,7 @@ export function App({
       if (!mountedRef.current || reqSeq !== airGapReqSeqRef.current) return;
       airGapLockedRef.current = res.airGapEnabled;
       setEgress((curr) => ({ ...curr, airGapLocked: res.airGapEnabled, mode: res.mode, lastCheckedAt: res.verifiedAt }));
+      publishAirGapState(res.airGapEnabled, res.mode);
     } catch {
       if (!mountedRef.current || reqSeq !== airGapReqSeqRef.current) return;
       airGapLockedRef.current = previous;
