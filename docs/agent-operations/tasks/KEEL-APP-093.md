@@ -60,7 +60,29 @@ Full suite **163/163** green; tsc clean.
 | F6 landmark cycling (sidebar→main→review→logs→status) | `shell-and-palette.test.tsx` |
 | ⌘1/⌘3 focus jumps, ⌘K open, palette prefix filters, Escape clears query | `shell-and-palette.test.tsx` |
 | Palette focus in on open + restore to invoker on Escape | this task |
-| VoiceOver / NVDA live verification | honestly pending — needs live stack + screen reader, see `verify-keelway` skill for the CDP path |
+| VoiceOver / NVDA live verification | honestly pending — needs a real screen reader pass; jsdom + CDP evidence below is the current ceiling |
+
+### Live-stack evidence (verify-keelway CDP, headless Chrome)
+
+Ran the isolated stack (`control-keelway launch`, ephemeral token, isolated
+`platform_runtime.db`) against the rebuilt `dev_app_dist` and drove real
+`Input.dispatchKeyEvent` + `Network.emulateNetworkConditions` —
+`docs/agent-operations/evidence/KEEL-APP-093/` holds the driver script and
+result JSON. **7/7 checks pass:**
+
+- Tab order reaches skip-link → rail → workspace controls (no BODY focus loss)
+- F6 cycles MAIN ↔ ASIDE ↔ FOOTER landmarks live
+- ⌘K opens palette, `INPUT`/combobox focused
+- Escape closes palette and restores the invoker landmark (the WCAG fix,
+  verified on the real browser — previously landed on `document.body`)
+- Palette `>security` + Enter navigates: URL gains `?view=marketplace`,
+  `document.title` → "Keelway — Marketplace"
+- `Network.emulateNetworkConditions(offline)` → `api-failure`/`connectivity`
+  recorded in `keelway.diagnostics`; restore → `reconnect`/`connectivity`
+  recorded **and** `GET /v1/platform/overview` returns 200 after reconnect
+- One live nit observed: `>security` palette query resolves to the
+  "Marketplace & Security Validator" view — fuzzy match is intentional, noted
+  for honesty
 
 Bundle impact: main chunk ~545.5 kB (connectivity/focus deltas are inside
 existing modules — no new imports).
