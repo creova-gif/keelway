@@ -1,0 +1,66 @@
+{
+  "checks": [
+    {
+      "name": "Every interactive element has an accessible name",
+      "pass": true,
+      "detail": "0 unnamed controls"
+    },
+    {
+      "name": "Landmark coverage: nav + main + complementary + contentinfo present",
+      "pass": true,
+      "detail": "{\"banner\":1,\"navigation\":2,\"main\":1,\"complementary\":1,\"contentinfo\":1,\"region\":3}"
+    },
+    {
+      "name": "Dialogs are labelled and marked modal",
+      "pass": true,
+      "detail": "[]"
+    },
+    {
+      "name": "Live regions present for announcements",
+      "pass": true,
+      "detail": "status=polite | contentinfo=polite"
+    },
+    {
+      "name": "No heading-level skips",
+      "pass": true,
+      "detail": "levels=[1,2,3] skips=0"
+    },
+    {
+      "name": "All images carry alt text",
+      "pass": true,
+      "detail": "0 unlabeled images"
+    },
+    {
+      "name": "All form inputs are labelled",
+      "pass": true,
+      "detail": "0 unlabeled inputs"
+    },
+    {
+      "name": "Focus-ring --border-focus resolves (dark)",
+      "pass": true,
+      "detail": "ring=#c9a45c"
+    },
+    {
+      "name": "Focus-ring vs canvas >= 3:1 (dark, WCAG 1.4.11)",
+      "pass": true,
+      "detail": "ring-vs-canvas=8.49:1 ring-vs-surface=7.93:1"
+    },
+    {
+      "name": "Focus-ring --border-focus resolves (light)",
+      "pass": true,
+      "detail": "ring=#a8854a"
+    },
+    {
+      "name": "Focus-ring vs canvas >= 3:1 (light, WCAG 1.4.11)",
+      "pass": true,
+      "detail": "ring-vs-canvas=3.29:1 ring-vs-surface=3.43:1"
+    },
+    {
+      "name": "Computed :focus-visible outline present on a real button",
+      "pass": true,
+      "detail": "{\"outlineColor\":\"rgb(201, 164, 92)\",\"outlineStyle\":\"solid\",\"outlineWidth\":\"2px\"}"
+    }
+  ],
+  "failures": 0,
+  "at": "2026-11-29T11:55:21.277Z"
+}

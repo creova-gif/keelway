@@ -13,19 +13,20 @@
 | Error recovery & resilience | **9/10** | Per-view isolation + shell fallback + recovery actions, test-injected crashes verified. -1: live fault-injection via CDP not yet exercised end-to-end (suite covers it; CDP path documented). |
 | Crash diagnostics & privacy | **10/10** | Local-only ring buffer, sanitization (creds/tokens/paths), user-initiated export, zero egress — asserted in tests. |
 | Connectivity & continuity | **9/10** | Offline/online diagnostics + proven rehydration on reconnect (live `Network.emulateNetworkConditions` evidence). -1: no cross-tab offline state sync; execution continuity rests on backend-authoritative runs (documented, correct-by-design). |
-| Keyboard & focus | **8/10** | F6 landmarks, ⌘1/⌘3, ⌘K, Escape, focus restore — automated + live CDP. -2: VoiceOver/NVDA screen-reader pass pending; focus-visible contrast unverified visually. |
+| Keyboard & focus | **9/10** | F6 landmarks, ⌘1/⌘3, ⌘K, Escape, focus restore — automated + live CDP. DOM-level a11y audit 12/12 (names, landmarks, live regions, headings, labels); focus-ring contrast verified both themes (dark 8.49/7.93:1, light 3.29/3.43:1). -1: VoiceOver/NVDA screen-reader pass still pending. |
 | State management | **9/10** | URL-as-derived-state, authoritative rehydration, honest offline degradation. -1: no formal state-machine spec for view transitions (documented behavior, not modeled). |
 
-**Overall: 9.0/10** — all P0 items verified with reproducible evidence;
+**Overall: 9.2/10** — all P0 items verified with reproducible evidence;
 residuals are named below.
 
 ## Remaining gaps (P1+)
 
-1. **Screen-reader verification (VoiceOver/NVDA)** — requires a real SR pass;
-   jsdom + CDP evidence is the automation ceiling. Recommend a manual
-   VoiceOver run on macOS against the packaged app before enterprise sign-off.
-2. **Focus-visible contrast** — tokenized focus rings exist; formal
-   contrast-ratio check against `tokens.css` not yet run.
+1. **Screen-reader verification (VoiceOver/NVDA)** — DOM-level audit now
+   verified (12/12 CDP checks: accessible names, landmarks, live regions,
+   dialog semantics, heading order, labels). A real VoiceOver pass on macOS
+   remains the final manual gate before enterprise sign-off.
+2. ~~Focus-visible contrast~~ — **resolved**: computed live over CDP,
+   `--border-focus` meets WCAG 1.4.11 (≥3:1) in both themes.
 3. **Per-agent deep links** — requires per-agent selection state in the
    platform data model first.
 4. **View-transition state spec** — informal; an XState-style spec would
@@ -41,6 +42,7 @@ residuals are named below.
 | Error boundary/diagnostics tests (9) | `dev-app/src/__tests__/error-boundaries.test.tsx` |
 | Connectivity/focus tests (4) | `dev-app/src/__tests__/connectivity-and-focus.test.tsx` |
 | Live CDP evidence (7 checks) | `docs/agent-operations/evidence/KEEL-APP-093/` |
+| DOM a11y audit + focus contrast (12 checks) | `docs/agent-operations/evidence/KEEL-APP-094-a11y/` |
 | Route registry | `docs/engineering/KEELWAY_APPLICATION_ROUTE_REGISTRY.md` |
 | Error recovery standard | `docs/engineering/KEELWAY_ERROR_RECOVERY_STANDARD.md` |
 | Observability architecture | `docs/engineering/KEELWAY_OBSERVABILITY_ARCHITECTURE.md` |

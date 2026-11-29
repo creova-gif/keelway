@@ -1,0 +1,48 @@
+{
+  "themes": {
+    "dark": {
+      "ring": [
+        201,
+        164,
+        92
+      ],
+      "canvas": [
+        8,
+        9,
+        10
+      ],
+      "surface": [
+        18,
+        19,
+        20
+      ],
+      "ringVsCanvas": 8.49,
+      "ringVsSurface": 7.93
+    },
+    "light": {
+      "ring": [
+        168,
+        133,
+        74
+      ],
+      "canvas": [
+        250,
+        250,
+        250
+      ],
+      "surface": [
+        255,
+        255,
+        255
+      ],
+      "ringVsCanvas": 3.29,
+      "ringVsSurface": 3.43
+    }
+  },
+  "outlineInfo": {
+    "outlineColor": "rgb(201, 164, 92)",
+    "outlineStyle": "solid",
+    "outlineWidth": "2px"
+  },
+  "originalTheme": "dark"
+}

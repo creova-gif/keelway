@@ -1,0 +1,24 @@
+{
+  "unnamed": [],
+  "landmarks": {
+    "banner": 1,
+    "navigation": 2,
+    "main": 1,
+    "complementary": 1,
+    "contentinfo": 1,
+    "region": 3
+  },
+  "dialogs": [],
+  "liveRegions": [
+    "status=polite",
+    "contentinfo=polite"
+  ],
+  "headings": [
+    1,
+    2,
+    3
+  ],
+  "imgsNoAlt": [],
+  "inputsNoLabel": [],
+  "headingSkips": 0
+}

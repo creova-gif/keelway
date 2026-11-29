@@ -57,8 +57,20 @@
 | Escape semantics | closes palette, query reset on reopen | suite ✅ |
 | Focus restore on dialog close | `handlePaletteOpenChange` captures invoker, restores on close (WCAG 2.4.3 — previously dropped to `document.body`) | suite + live CDP ✅ |
 | Tab order | skip-link → rail → workspace controls | live CDP trail ✅ |
-| VoiceOver / NVDA | — | 🟡 honestly pending: needs a real screen-reader pass (VoiceOver not automatable via CDP) |
-| Focus-visible styling contrast | tokenized focus rings | 🟡 visual/manual |
+| VoiceOver / NVDA | — | 🟡 DOM-level audit verified (12/12 CDP checks); real SR pass still pending |
+| Focus-visible styling contrast | `--border-focus` token, 2px `:focus-visible` outline | ✅ computed live: dark 8.49/7.93:1, light 3.29/3.43:1 vs canvas/surface — passes WCAG 1.4.11 |
+
+## 5a. DOM-level accessibility audit (live CDP, `evidence/KEEL-APP-094-a11y/`)
+
+| Requirement | Result | Evidence |
+| --- | --- | --- |
+| Accessible names on all interactive elements | 0 unnamed controls | `a11y-dom-audit.json` ✅ |
+| Landmark coverage | banner ×1, navigation ×2, main ×1, complementary ×1, contentinfo ×1, regions ×3 | same ✅ |
+| Dialog semantics | labelled + modal (none open at audit time; palette verified in APP-093 run) | same ✅ |
+| Live regions | `role=status` polite + status-bar polite | same ✅ |
+| Heading order | h1→h2→h3, zero skips | same ✅ |
+| Images alt / form labels | 0 unlabeled images, 0 unlabeled inputs | same ✅ |
+| `:focus-visible` computed | 2px solid `rgb(201,164,92)` on real button | `focus-contrast.json` ✅ |
 
 ## 6. State management & persistence
 
@@ -77,4 +89,4 @@
 | Diagnostics | covered in EB + connectivity suites | ✅ buffer persisted | — | verified |
 | Connectivity | 4 tests | ✅ 2 cycles | — | verified |
 | Keyboard/focus | 4+ tests | ✅ 7 checks | — | verified except screen reader |
-| Screen reader | — | — | 🟡 pending | open |
+| Screen reader | — | DOM audit 12/12 | 🟡 real SR pass pending | partial |
