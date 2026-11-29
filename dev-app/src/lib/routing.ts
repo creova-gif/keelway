@@ -48,7 +48,7 @@ export function isPlatformViewId(value: string | null | undefined): value is Pla
 
 /** Route params owned by the router — anything else in the query string
  *  (token, chrome, companion, onboarding, dev flags) is preserved untouched. */
-const OWNED_PARAMS = ["view", "section", "settings", "task", "seq", "agent"] as const;
+const OWNED_PARAMS = ["view", "section", "settings", "task", "seq", "agent", "workspace"] as const;
 
 export interface KeelwayRoute {
   view?: PlatformViewId;
@@ -57,6 +57,7 @@ export interface KeelwayRoute {
   task?: string;
   seq?: number;
   agent?: string;
+  workspace?: string;
 }
 
 export interface ParsedRoute extends KeelwayRoute {
@@ -89,6 +90,10 @@ export function parseKeelwayRoute(search: string): ParsedRoute {
     if (rawAgent !== null && rawAgent.length > 0 && rawAgent.length <= 128 && !/[?&#]/.test(rawAgent)) {
       parsed.agent = rawAgent;
     }
+    const rawWorkspace = params.get("workspace");
+    if (rawWorkspace !== null && rawWorkspace.length > 0 && rawWorkspace.length <= 128 && !/[?&#]/.test(rawWorkspace)) {
+      parsed.workspace = rawWorkspace;
+    }
   } catch {
     /* constrained env — return defaults */
   }
@@ -106,6 +111,7 @@ export function applyRouteToUrl(url: URL, route: KeelwayRoute): void {
   if (route.task) url.searchParams.set("task", route.task);
   if (typeof route.seq === "number") url.searchParams.set("seq", String(route.seq));
   if (route.agent) url.searchParams.set("agent", route.agent);
+  if (route.workspace) url.searchParams.set("workspace", route.workspace);
 }
 
 const VIEW_TITLES: Record<PlatformViewId, string> = {
