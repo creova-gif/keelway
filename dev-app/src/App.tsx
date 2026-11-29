@@ -26,6 +26,8 @@ import {
 } from "@/lib/api";
 import { getFallbackDiffHunks } from "@/lib/apiFallbacks";
 import { applyRouteToUrl, routeDocumentTitle } from "@/lib/routing";
+import { installGlobalDiagnostics } from "@/lib/diagnostics";
+import { ShellErrorFallback, ViewErrorBoundary } from "@/components/shell/ViewErrorBoundary";
 import { pushToast } from "@/lib/toasts";
 import {
   buildApprovalReceipt, buildPaletteModelsAndSettings,
@@ -57,6 +59,12 @@ const RecordAuditLedger = lazy(() =>
 const SettingsWorkspace = lazy(() =>
   import("@/components/screens/SettingsWorkspace").then((m) => ({ default: m.SettingsWorkspace })),
 );
+
+/** Render-time fault injector — armed only via the `__KEELWAY_FAULT_VIEW__`
+ *  test/CDP global; never triggered by shipping code paths. */
+function FaultThrower({ view }: { view: string }): never {
+  throw new Error(`Injected render fault for view "${view}"`);
+}
 
 const lazyScreenFallback = (
   <div className="flex h-full items-center justify-center font-mono text-[11px] uppercase tracking-[0.14em] text-fg-dim">
@@ -257,6 +265,8 @@ export function App({
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, [setPlatformView, tasks]);
+
+  useEffect(() => installGlobalDiagnostics(), []);
 
   const urlSyncMountedRef = useRef(false);
   useEffect(() => {
@@ -662,7 +672,16 @@ export function App({
     />
   );
 
+  const faultView =
+    typeof globalThis !== "undefined"
+      ? (globalThis as Record<string, unknown>).__KEELWAY_FAULT_VIEW__
+      : undefined;
+
   return (
+    <ViewErrorBoundary
+      boundaryName="Application shell"
+      fallback={<ShellErrorFallback boundaryName="Application shell" />}
+    >
     <>
       <DevAppShell
         activeSection={activeSection}
@@ -787,8 +806,15 @@ export function App({
         activeCompanionTab={companionTab}
         onSelectCompanionTab={setCompanionTab}
       >
+        <ViewErrorBoundary
+          boundaryName={`${platformView} view`}
+          resetKey={platformView}
+          onRecoverNavigation={() => handleSelectPlatformView("ide")}
+        >
         <Suspense fallback={lazyScreenFallback}>
-        {platformView === "home" ? (
+        {faultView === platformView ? (
+          <FaultThrower view={platformView} />
+        ) : platformView === "home" ? (
           <HomeOverviewView
             tasks={tasks}
             agents={agents}
@@ -870,6 +896,7 @@ export function App({
           />
         )}
         </Suspense>
+        </ViewErrorBoundary>
       </DevAppShell>
 
       <CommandPalette
@@ -915,6 +942,7 @@ export function App({
 
       <ToastViewport />
     </>
+    </ViewErrorBoundary>
   );
 }
 export default App;
