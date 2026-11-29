@@ -36,6 +36,7 @@ import {
   mergeFocusedDiffHunks, readInitialUrlState, resolveMainAriaLabel,
 } from "@/lib/appStateHelpers";
 import { isKnownAgentId } from "@/lib/customAgents";
+import { isKnownWorkspaceId } from "@/lib/workspaceLinks";
 import type {
   CodeSymbolItem, DensityMode, EgressTelemetryState, FileDiffHunk, LocaleCode,
   OpenCoreWeightItem, P10ApprovalDecisionPayload, P10ApprovalReceipt, P10ScopedRuleSpec,
@@ -274,6 +275,7 @@ export function App({
     onJumpToIdeComposer: handleJumpToIdeComposer,
     onBumpRecordSeq: handleBumpRecordSeq,
     initialView: urlInit.view,
+    initialWorkspaceId: urlInit.workspace,
   });
 
   useEffect(() => {
@@ -288,10 +290,15 @@ export function App({
       setActiveAgentProfileId(
         next.agent && agents.some((a) => a.id === next.agent) ? next.agent : null,
       );
+      setActiveWorkspaceId(
+        next.workspace && workspaces.some((w) => w.id === next.workspace)
+          ? next.workspace
+          : "default",
+      );
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [setPlatformView, tasks, agents]);
+  }, [setPlatformView, tasks, agents, workspaces, setActiveWorkspaceId]);
 
   useEffect(() => installGlobalDiagnostics(), []);
 
@@ -310,6 +317,7 @@ export function App({
           platformView === "agents" && agents.some((a) => a.id === activeAgentProfileId)
             ? (activeAgentProfileId ?? undefined)
             : undefined,
+        workspace: activeWorkspaceId !== "default" ? activeWorkspaceId : undefined,
       });
       const next = `${url.pathname}${url.search}${url.hash}`;
       const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -323,7 +331,7 @@ export function App({
     } catch {
       /* constrained env — URL sync is best-effort */
     }
-  }, [platformView, activeSection, settingsSubSection, activeTaskId, recordSelectedSeq, activeAgentProfileId, agents]);
+  }, [platformView, activeSection, settingsSubSection, activeTaskId, recordSelectedSeq, activeAgentProfileId, agents, activeWorkspaceId]);
 
   useEffect(() => {
     if (typeof document !== "undefined") document.title = routeDocumentTitle(platformView);
@@ -343,6 +351,10 @@ export function App({
     if (urlInit.agent && !isKnownAgentId(urlInit.agent)) {
       recordDiagnostic("route-failure", "routing", "unknown agent id — opened agent registry");
       setPoliteAnnouncement("Unknown agent in the URL — opened the agent registry.");
+    }
+    if (urlInit.workspace && !isKnownWorkspaceId(urlInit.workspace)) {
+      recordDiagnostic("route-failure", "routing", "unknown workspace id — opened default workspace");
+      setPoliteAnnouncement("Unknown workspace in the URL — opened the default workspace.");
     }
   }, [urlInit]);
 

@@ -45,6 +45,7 @@ import {
 } from "@/lib/platformApi";
 import { fetchAgentRegistry, postAgentRegistryToggle } from "@/lib/api";
 import { initialAgentPool, persistCustomAgent } from "@/lib/customAgents";
+import { initialWorkspacePool, isKnownWorkspaceId, persistWorkspace } from "@/lib/workspaceLinks";
 import { recordDiagnostic } from "@/lib/diagnostics";
 import type { AgentRegistryRecord } from "@/lib/types";
 import {
@@ -76,6 +77,7 @@ import {
 } from "@/lib/platformData";
 import {
   DEFAULT_WORKSPACES,
+  fetchWorkspacesList,
   postCreateWorkspace,
   type RbacRoleId,
   type WorkspaceDirectoryItem,
@@ -91,14 +93,19 @@ export function useUnifiedPlatformState(options: {
   onJumpToIdeComposer: (prefill: string) => void;
   onBumpRecordSeq: () => number;
   initialView?: PlatformViewId;
+  initialWorkspaceId?: string;
 }) {
   const { onJumpToIdeComposer, onBumpRecordSeq } = options;
 
   const [platformView, setPlatformView] = useState<PlatformViewId>(options.initialView ?? "ide");
   const [experienceMode, setExperienceMode] = useState<ExperienceMode>("builder");
   const [subscriptionTier, setSubscriptionTier] = useState<SubscriptionTierId>("pro");
-  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("default");
-  const [workspaces, setWorkspaces] = useState<WorkspaceDirectoryItem[]>(DEFAULT_WORKSPACES);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(
+    options.initialWorkspaceId && isKnownWorkspaceId(options.initialWorkspaceId)
+      ? options.initialWorkspaceId
+      : "default",
+  );
+  const [workspaces, setWorkspaces] = useState<WorkspaceDirectoryItem[]>(initialWorkspacePool);
   const [activeRbacRole, setActiveRbacRole] = useState<RbacRoleId>("owner");
 
   const [agents, setAgents] = useState<LifecycleAgentItem[]>(initialAgentPool);
@@ -112,6 +119,20 @@ export function useUnifiedPlatformState(options: {
   useEffect(() => {
     void refreshAgentRegistry();
   }, [refreshAgentRegistry]);
+
+  // Workspace directory rehydrates from the backend like every other pool —
+  // backend-created workspaces join the switcher + deep-link pool.
+  useEffect(() => {
+    let cancelled = false;
+    void fetchWorkspacesList().then((list) => {
+      if (!cancelled && list) {
+        setWorkspaces((prev) => [...prev, ...list.filter((w) => !prev.some((p) => p.id === w.id))]);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleToggleRegistryEntry = useCallback(
     async (name: string, version: string, enabled: boolean): Promise<boolean> => {
@@ -193,6 +214,7 @@ export function useUnifiedPlatformState(options: {
         isolationMode: "sqlite_wal_local",
       };
       setWorkspaces((prev) => [entry, ...prev.filter((w) => w.id !== ws.id)]);
+      persistWorkspace(entry);
       setActiveWorkspaceId(ws.id);
       void postCreateWorkspace(ws);
     },

@@ -71,3 +71,47 @@ describe("runtime custom-agent deep links (?agent=)", () => {
     expect(screen.queryByRole("region", { name: /Agent profile ·/i })).not.toBeInTheDocument();
   });
 });
+
+describe("workspace deep links (?workspace=)", () => {
+  it("activates a non-default workspace from a boot deep link", async () => {
+    window.history.replaceState({}, "", "/app/?workspace=hipaa-intake");
+    render(<App />);
+    const switcher = (await screen.findByLabelText(/Active workspace switcher/i)) as HTMLSelectElement;
+    expect(switcher.value).toBe("hipaa-intake");
+    await screen.findByRole("navigation", { name: "Unified platform views" });
+    expect(window.location.search).toContain("workspace=hipaa-intake");
+  });
+
+  it("serializes a workspace switch into the URL and keeps default clean", async () => {
+    window.history.replaceState({}, "", "/app/?view=agents");
+    render(<App />);
+    const switcher = (await screen.findByLabelText(/Active workspace switcher/i)) as HTMLSelectElement;
+    expect(switcher.value).toBe("default");
+    expect(window.location.search).not.toContain("workspace=");
+
+    switcher.value = "finops-eu";
+    switcher.dispatchEvent(new Event("change", { bubbles: true }));
+    await screen.findByRole("navigation", { name: "Unified platform views" });
+    await vi.waitFor(() => expect(window.location.search).toContain("workspace=finops-eu"));
+  });
+
+  it("recovers with route-failure for unknown workspace ids", async () => {
+    window.history.replaceState({}, "", "/app/?workspace=nope-ws");
+    render(<App />);
+    const switcher = (await screen.findByLabelText(/Active workspace switcher/i)) as HTMLSelectElement;
+    expect(switcher.value).toBe("default");
+    const diags = JSON.parse(localStorage.getItem("keelway.diagnostics") || "[]") as Array<{ type: string }>;
+    expect(diags.some((d) => d.type === "route-failure")).toBe(true);
+  });
+
+  it("makes persisted custom workspaces link-stable", async () => {
+    window.localStorage.setItem(
+      "keelway.workspaces",
+      JSON.stringify([{ id: "lab-eu-2", name: "EU Lab 2", branch: "main", path: "/workspace/lab-eu-2" }]),
+    );
+    window.history.replaceState({}, "", "/app/?workspace=lab-eu-2");
+    render(<App />);
+    const switcher = (await screen.findByLabelText(/Active workspace switcher/i)) as HTMLSelectElement;
+    expect(switcher.value).toBe("lab-eu-2");
+  });
+});
