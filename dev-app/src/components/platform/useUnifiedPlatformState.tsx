@@ -88,10 +88,11 @@ function mergeById<T extends { id: string }>(incoming: T[], existing: T[]): T[] 
 export function useUnifiedPlatformState(options: {
   onJumpToIdeComposer: (prefill: string) => void;
   onBumpRecordSeq: () => number;
+  initialView?: PlatformViewId;
 }) {
   const { onJumpToIdeComposer, onBumpRecordSeq } = options;
 
-  const [platformView, setPlatformView] = useState<PlatformViewId>("ide");
+  const [platformView, setPlatformView] = useState<PlatformViewId>(options.initialView ?? "ide");
   const [experienceMode, setExperienceMode] = useState<ExperienceMode>("builder");
   const [subscriptionTier, setSubscriptionTier] = useState<SubscriptionTierId>("pro");
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("default");
