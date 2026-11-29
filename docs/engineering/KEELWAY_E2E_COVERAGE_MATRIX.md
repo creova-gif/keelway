@@ -10,7 +10,7 @@
 | Requirement | Mechanism | Evidence |
 | --- | --- | --- |
 | All 12 platform views addressable | `?view=` param for every `PlatformViewId` (`src/lib/routing.ts`) | `url-routing.test.tsx` 11/11 ✅ |
-| Contextual deep links | `?task=`, `?seq=`, `?section=`, `?settings=` (implemented entities only) | same suite ✅ |
+| Contextual deep links | `?task=`, `?seq=`, `?section=`, `?settings=`, `?agent=` (KEEL-APP-096: per-agent profile panel) | same suite ✅ + live CDP `?view=agents&agent=code-architect` ✅ |
 | Back/forward restores state | `pushState` per navigation + popstate full-route restore | suite + live CDP ✅ |
 | Refresh-safe boot | `readInitialUrlState` parses route params before first render | suite ✅ |
 | Per-view document title | `routeDocumentTitle` | live CDP: "Keelway — Marketplace" ✅ |
@@ -82,6 +82,8 @@
 | Heap after full sweep | 10.7MB JS heap after traversing all 12 views — no leak class | same ✅ |
 | Backend SIGTERM resilience | API unreachable (`network-fail`), palette opens, navigation works, degraded views render — no blank screen | `p1-evidence.json` `resilience` ✅ |
 | `api-failure` diagnostic via real api.ts path | `Alt+A` → `toggleAirGap` → `noteApiError` post-kill records sanitized `api-failure/<path>` | same ✅ |
+| Live view-crash fault injection (APP-096) | `__KEELWAY_FAULT_VIEW__` armed on packaged dist → real render crash → boundary fallback, shell/nav intact, `render-error` diagnostic, "Return to IDE" recovery, clean re-render after disarm | `fault-tbt-evidence.json` 7/7 ✅ |
+| TBT instrumentation | `PerformanceObserver` longtask capture across all-12-view sweep: TBT 32ms (1 task of 82ms) | same ✅ |
 
 Budgets are codified in `KEELWAY_PERF_BUDGET.md` (loopback/packaged-build caveats documented; LCP measured on fresh navigation only — synthetic input keeps LCP updating).
 
@@ -97,8 +99,8 @@ Budgets are codified in `KEELWAY_PERF_BUDGET.md` (loopback/packaged-build caveat
 
 | Area | Unit/integration | Live CDP | Manual/SR | Status |
 | --- | --- | --- | --- | --- |
-| Routing | 11 tests | ✅ | — | verified |
-| Error boundaries | 9 tests | — | — | verified |
+| Routing | 16 tests | ✅ incl. per-agent deep link | — | verified |
+| Error boundaries | 9 tests | ✅ live fault-injection drill 7/7 | — | verified |
 | Diagnostics | covered in EB + connectivity suites | ✅ buffer persisted | — | verified |
 | Connectivity | 4 tests | ✅ 2 cycles | — | verified |
 | Keyboard/focus | 4+ tests | ✅ 7 checks | — | verified except screen reader |
