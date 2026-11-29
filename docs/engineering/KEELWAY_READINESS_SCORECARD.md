@@ -10,11 +10,12 @@
 | Area | Score | Basis |
 | --- | --- | --- |
 | URL routing & deep links | **9/10** | 12/12 views addressable, back/forward, refresh-safe, titles, invalid-route recovery — all automated + live-verified. -1: no per-agent deep link (no per-agent selection state exists in the data model — honest limitation, not a bug). |
-| Error recovery & resilience | **9/10** | Per-view isolation + shell fallback + recovery actions, test-injected crashes verified. -1: live fault-injection via CDP not yet exercised end-to-end (suite covers it; CDP path documented). |
+| Error recovery & resilience | **9/10** | Per-view isolation + shell fallback + recovery actions, test-injected crashes verified; live backend-kill drill (SIGTERM on server PID) proves the shell stays interactive — palette, navigation, degraded views, sanitized `api-failure` diagnostic via real api.ts path. -1: live view-crash fault-injection via CDP not yet exercised end-to-end (suite covers it; CDP path documented). |
 | Crash diagnostics & privacy | **10/10** | Local-only ring buffer, sanitization (creds/tokens/paths), user-initiated export, zero egress — asserted in tests. |
 | Connectivity & continuity | **9/10** | Offline/online diagnostics + proven rehydration on reconnect (live `Network.emulateNetworkConditions` evidence). -1: no cross-tab offline state sync; execution continuity rests on backend-authoritative runs (documented, correct-by-design). |
 | Keyboard & focus | **9/10** | F6 landmarks, ⌘1/⌘3, ⌘K, Escape, focus restore — automated + live CDP. DOM-level a11y audit 12/12 (names, landmarks, live regions, headings, labels); focus-ring contrast verified both themes (dark 8.49/7.93:1, light 3.29/3.43:1). -1: VoiceOver/NVDA screen-reader pass still pending. |
 | State management | **9/10** | URL-as-derived-state, authoritative rehydration, honest offline degradation. -1: no formal state-machine spec for view transitions (documented behavior, not modeled). |
+| Performance & footprint | **9/10** | Real CDP `Performance.getMetrics` on the packaged dist: FCP/LCP 136ms, TTFB 8ms, 684KB wire across 6 assets (lazy chunks confirmed), JS heap 10.7MB after all-12-view sweep — budget doc `KEELWAY_PERF_BUDGET.md`. -1: TBT/INP not instrumented (idle-bound UI; named caveat). |
 
 **Overall: 9.2/10** — all P0 items verified with reproducible evidence;
 residuals are named below.
@@ -22,8 +23,9 @@ residuals are named below.
 ## Remaining gaps (P1+)
 
 1. **Screen-reader verification (VoiceOver/NVDA)** — DOM-level audit now
-   verified (12/12 CDP checks: accessible names, landmarks, live regions,
-   dialog semantics, heading order, labels). A real VoiceOver pass on macOS
+   verified on the shell (12/12 CDP checks) **and** per-view across all 12
+   views (0 unnamed controls, 0 unlabeled inputs/images, 0 heading skips,
+   landmarks present on every view). A real VoiceOver pass on macOS
    remains the final manual gate before enterprise sign-off.
 2. ~~Focus-visible contrast~~ — **resolved**: computed live over CDP,
    `--border-focus` meets WCAG 1.4.11 (≥3:1) in both themes.
@@ -42,6 +44,8 @@ residuals are named below.
 | Error boundary/diagnostics tests (9) | `dev-app/src/__tests__/error-boundaries.test.tsx` |
 | Connectivity/focus tests (4) | `dev-app/src/__tests__/connectivity-and-focus.test.tsx` |
 | Live CDP evidence (7 checks) | `docs/agent-operations/evidence/KEEL-APP-093/` |
+| DOM a11y audit + focus contrast (12 checks) | `docs/agent-operations/evidence/KEEL-APP-094-a11y/` |
+| P1 sweep: per-view a11y ×12, perf budget, backend-kill drill (22 checks) | `docs/agent-operations/evidence/KEEL-APP-095/` |
 | DOM a11y audit + focus contrast (12 checks) | `docs/agent-operations/evidence/KEEL-APP-094-a11y/` |
 | Route registry | `docs/engineering/KEELWAY_APPLICATION_ROUTE_REGISTRY.md` |
 | Error recovery standard | `docs/engineering/KEELWAY_ERROR_RECOVERY_STANDARD.md` |
