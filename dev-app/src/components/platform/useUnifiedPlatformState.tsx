@@ -44,6 +44,7 @@ import {
   type MarketplacePublishPayload,
 } from "@/lib/platformApi";
 import { fetchAgentRegistry, postAgentRegistryToggle } from "@/lib/api";
+import { recordDiagnostic } from "@/lib/diagnostics";
 import type { AgentRegistryRecord } from "@/lib/types";
 import {
   generateLocalBlueprint,
@@ -135,6 +136,7 @@ export function useUnifiedPlatformState(options: {
   const [blueprintCount, setBlueprintCount] = useState(0);
   const [retentionMode, setRetentionMode] = useState<EnterpriseRetentionMode>("standard_30d");
   const [platformHydration, setPlatformHydration] = useState<"loading" | "live" | "example">("loading");
+  const [connectivityNonce, setConnectivityNonce] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -157,7 +159,28 @@ export function useUnifiedPlatformState(options: {
     return () => {
       cancelled = true;
     };
-  }, [activeWorkspaceId]);
+  }, [activeWorkspaceId, connectivityNonce]);
+
+  // Reconnect recovery: when the browser reports connectivity restored,
+  // re-run platform hydration (authoritative state re-fetch) and record the
+  // transition into local diagnostics. Offline transitions are recorded too —
+  // hydration badges already degrade honestly to "example"/local data.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onOnline = () => {
+      recordDiagnostic("reconnect", "connectivity", "browser online event");
+      setConnectivityNonce((n) => n + 1);
+    };
+    const onOffline = () => {
+      recordDiagnostic("api-failure", "connectivity", "browser offline event");
+    };
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
 
   const handleCreateWorkspace = useCallback(
     (ws: { id: string; name: string; branch: string }) => {
