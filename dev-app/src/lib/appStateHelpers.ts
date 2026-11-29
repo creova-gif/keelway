@@ -43,6 +43,7 @@ export function readInitialUrlState(): {
   view?: PlatformViewId;
   task?: string;
   seq?: number;
+  agent?: string;
   invalidView: boolean;
   invalidSeq: boolean;
 } {
@@ -62,6 +63,7 @@ export function readInitialUrlState(): {
       view: route.view,
       task: route.task,
       seq: route.seq,
+      agent: route.agent,
       invalidView: route.invalidView,
       invalidSeq: route.invalidSeq,
     };
