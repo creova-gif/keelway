@@ -1,0 +1,372 @@
+{
+  "a11yPerView": {
+    "Home": {
+      "view": "home",
+      "title": "Keelway — Home",
+      "unnamed": 0,
+      "unnamedSample": [],
+      "landmarks": {
+        "banner": 1,
+        "navigation": 2,
+        "main": 1,
+        "complementary": 1,
+        "contentinfo": 1
+      },
+      "liveRegions": 2,
+      "headingSkips": 0,
+      "inputsNoLabel": 0,
+      "imgsNoAlt": 0
+    },
+    "IDE": {
+      "view": "ide",
+      "title": "Keelway — IDE",
+      "unnamed": 0,
+      "unnamedSample": [],
+      "landmarks": {
+        "banner": 1,
+        "navigation": 2,
+        "main": 1,
+        "complementary": 1,
+        "contentinfo": 1
+      },
+      "liveRegions": 2,
+      "headingSkips": 0,
+      "inputsNoLabel": 0,
+      "imgsNoAlt": 0
+    },
+    "Agents": {
+      "view": "agents",
+      "title": "Keelway — Agents",
+      "unnamed": 0,
+      "unnamedSample": [],
+      "landmarks": {
+        "banner": 0,
+        "navigation": 2,
+        "main": 1,
+        "complementary": 1,
+        "contentinfo": 1
+      },
+      "liveRegions": 2,
+      "headingSkips": 0,
+      "inputsNoLabel": 0,
+      "imgsNoAlt": 0
+    },
+    "Chat": {
+      "view": "chat",
+      "title": "Keelway — Chat",
+      "unnamed": 0,
+      "unnamedSample": [],
+      "landmarks": {
+        "banner": 1,
+        "navigation": 3,
+        "main": 1,
+        "complementary": 1,
+        "contentinfo": 1
+      },
+      "liveRegions": 2,
+      "headingSkips": 0,
+      "inputsNoLabel": 0,
+      "imgsNoAlt": 0
+    },
+    "Project Manager": {
+      "view": "pm",
+      "title": "Keelway — Project Manager",
+      "unnamed": 0,
+      "unnamedSample": [],
+      "landmarks": {
+        "banner": 0,
+        "navigation": 2,
+        "main": 1,
+        "complementary": 1,
+        "contentinfo": 1
+      },
+      "liveRegions": 2,
+      "headingSkips": 0,
+      "inputsNoLabel": 0,
+      "imgsNoAlt": 0
+    },
+    "Product": {
+      "view": "product",
+      "title": "Keelway — Product",
+      "unnamed": 0,
+      "unnamedSample": [],
+      "landmarks": {
+        "banner": 0,
+        "navigation": 2,
+        "main": 1,
+        "complementary": 1,
+        "contentinfo": 1
+      },
+      "liveRegions": 2,
+      "headingSkips": 0,
+      "inputsNoLabel": 0,
+      "imgsNoAlt": 0
+    },
+    "Automation": {
+      "view": "automation",
+      "title": "Keelway — Automation",
+      "unnamed": 0,
+      "unnamedSample": [],
+      "landmarks": {
+        "banner": 0,
+        "navigation": 2,
+        "main": 1,
+        "complementary": 1,
+        "contentinfo": 1
+      },
+      "liveRegions": 2,
+      "headingSkips": 0,
+      "inputsNoLabel": 0,
+      "imgsNoAlt": 0
+    },
+    "Marketplace": {
+      "view": "marketplace",
+      "title": "Keelway — Marketplace",
+      "unnamed": 0,
+      "unnamedSample": [],
+      "landmarks": {
+        "banner": 0,
+        "navigation": 2,
+        "main": 1,
+        "complementary": 1,
+        "contentinfo": 1
+      },
+      "liveRegions": 2,
+      "headingSkips": 0,
+      "inputsNoLabel": 0,
+      "imgsNoAlt": 0
+    },
+    "Security": {
+      "view": "security",
+      "title": "Keelway — Security",
+      "unnamed": 0,
+      "unnamedSample": [],
+      "landmarks": {
+        "banner": 1,
+        "navigation": 2,
+        "main": 1,
+        "complementary": 2,
+        "contentinfo": 1
+      },
+      "liveRegions": 3,
+      "headingSkips": 0,
+      "inputsNoLabel": 0,
+      "imgsNoAlt": 0
+    },
+    "Documentation": {
+      "view": "docs",
+      "title": "Keelway — Documentation",
+      "unnamed": 0,
+      "unnamedSample": [],
+      "landmarks": {
+        "banner": 0,
+        "navigation": 2,
+        "main": 1,
+        "complementary": 1,
+        "contentinfo": 1
+      },
+      "liveRegions": 2,
+      "headingSkips": 0,
+      "inputsNoLabel": 0,
+      "imgsNoAlt": 0
+    },
+    "Operations": {
+      "view": "operations",
+      "title": "Keelway — Operations",
+      "unnamed": 0,
+      "unnamedSample": [],
+      "landmarks": {
+        "banner": 0,
+        "navigation": 2,
+        "main": 1,
+        "complementary": 1,
+        "contentinfo": 1
+      },
+      "liveRegions": 3,
+      "headingSkips": 0,
+      "inputsNoLabel": 0,
+      "imgsNoAlt": 0
+    },
+    "No-Code Builder": {
+      "view": "nocode",
+      "title": "Keelway — No-Code Builder",
+      "unnamed": 0,
+      "unnamedSample": [],
+      "landmarks": {
+        "banner": 0,
+        "navigation": 2,
+        "main": 1,
+        "complementary": 1,
+        "contentinfo": 1
+      },
+      "liveRegions": 2,
+      "headingSkips": 0,
+      "inputsNoLabel": 0,
+      "imgsNoAlt": 0
+    }
+  },
+  "perf": {
+    "ttfb": 8,
+    "domInteractive": 16,
+    "domComplete": 93,
+    "fcp": 136,
+    "lcp": 136,
+    "jsHeapMB": 6.6,
+    "domNodes": 296,
+    "assets": [
+      {
+        "name": "inter-latin-wght.woff2",
+        "bytes": 48556,
+        "dur": 47
+      },
+      {
+        "name": "index-B2P9Bqa8.css",
+        "bytes": 33164,
+        "dur": 47
+      },
+      {
+        "name": "jetbrains-mono-latin-wght.woff2",
+        "bytes": 40704,
+        "dur": 47
+      },
+      {
+        "name": "index-BnlE3eRe.js",
+        "bytes": 546665,
+        "dur": 67
+      },
+      {
+        "name": "TasksWorkspace-CABaxQGr.js",
+        "bytes": 28875,
+        "dur": 0
+      },
+      {
+        "name": "CalloutBanner-uMddkbCH.js",
+        "bytes": 1985,
+        "dur": 0
+      }
+    ],
+    "totalAssetKB": 684,
+    "jsHeapAfterSweepMB": 10.7
+  },
+  "resilience": {
+    "apiResult": "network-fail",
+    "paletteUp": true,
+    "viewAfter": "ide",
+    "diags": [
+      "api-failure/<path>"
+    ],
+    "agentsRendered": true
+  },
+  "checks": [
+    {
+      "name": "FCP < 1.8s (packaged SPA on loopback)",
+      "pass": true,
+      "detail": "fcp=136ms ttfb=8ms domComplete=93ms"
+    },
+    {
+      "name": "LCP < 2.5s (Core Web Vitals 'good')",
+      "pass": true,
+      "detail": "lcp=136ms"
+    },
+    {
+      "name": "Transfer size sane (<1.5MB on wire for main+chunks)",
+      "pass": true,
+      "detail": "assets=684KB across 6 files"
+    },
+    {
+      "name": "View nav exposes 12 view buttons",
+      "pass": true,
+      "detail": "Home, IDE, Agents, Chat, Project Manager, Product, Automation, Marketplace, Security, Documentation, Operations, No-Code Builder"
+    },
+    {
+      "name": "a11y sweep: Home",
+      "pass": true,
+      "detail": "view=home unnamed=0 noLabel=0 noAlt=0 hSkips=0 lm={\"banner\":1,\"navigation\":2,\"main\":1,\"complementary\":1,\"contentinfo\":1}"
+    },
+    {
+      "name": "a11y sweep: IDE",
+      "pass": true,
+      "detail": "view=ide unnamed=0 noLabel=0 noAlt=0 hSkips=0 lm={\"banner\":1,\"navigation\":2,\"main\":1,\"complementary\":1,\"contentinfo\":1}"
+    },
+    {
+      "name": "a11y sweep: Agents",
+      "pass": true,
+      "detail": "view=agents unnamed=0 noLabel=0 noAlt=0 hSkips=0 lm={\"banner\":0,\"navigation\":2,\"main\":1,\"complementary\":1,\"contentinfo\":1}"
+    },
+    {
+      "name": "a11y sweep: Chat",
+      "pass": true,
+      "detail": "view=chat unnamed=0 noLabel=0 noAlt=0 hSkips=0 lm={\"banner\":1,\"navigation\":3,\"main\":1,\"complementary\":1,\"contentinfo\":1}"
+    },
+    {
+      "name": "a11y sweep: Project Manager",
+      "pass": true,
+      "detail": "view=pm unnamed=0 noLabel=0 noAlt=0 hSkips=0 lm={\"banner\":0,\"navigation\":2,\"main\":1,\"complementary\":1,\"contentinfo\":1}"
+    },
+    {
+      "name": "a11y sweep: Product",
+      "pass": true,
+      "detail": "view=product unnamed=0 noLabel=0 noAlt=0 hSkips=0 lm={\"banner\":0,\"navigation\":2,\"main\":1,\"complementary\":1,\"contentinfo\":1}"
+    },
+    {
+      "name": "a11y sweep: Automation",
+      "pass": true,
+      "detail": "view=automation unnamed=0 noLabel=0 noAlt=0 hSkips=0 lm={\"banner\":0,\"navigation\":2,\"main\":1,\"complementary\":1,\"contentinfo\":1}"
+    },
+    {
+      "name": "a11y sweep: Marketplace",
+      "pass": true,
+      "detail": "view=marketplace unnamed=0 noLabel=0 noAlt=0 hSkips=0 lm={\"banner\":0,\"navigation\":2,\"main\":1,\"complementary\":1,\"contentinfo\":1}"
+    },
+    {
+      "name": "a11y sweep: Security",
+      "pass": true,
+      "detail": "view=security unnamed=0 noLabel=0 noAlt=0 hSkips=0 lm={\"banner\":1,\"navigation\":2,\"main\":1,\"complementary\":2,\"contentinfo\":1}"
+    },
+    {
+      "name": "a11y sweep: Documentation",
+      "pass": true,
+      "detail": "view=docs unnamed=0 noLabel=0 noAlt=0 hSkips=0 lm={\"banner\":0,\"navigation\":2,\"main\":1,\"complementary\":1,\"contentinfo\":1}"
+    },
+    {
+      "name": "a11y sweep: Operations",
+      "pass": true,
+      "detail": "view=operations unnamed=0 noLabel=0 noAlt=0 hSkips=0 lm={\"banner\":0,\"navigation\":2,\"main\":1,\"complementary\":1,\"contentinfo\":1}"
+    },
+    {
+      "name": "a11y sweep: No-Code Builder",
+      "pass": true,
+      "detail": "view=nocode unnamed=0 noLabel=0 noAlt=0 hSkips=0 lm={\"banner\":0,\"navigation\":2,\"main\":1,\"complementary\":1,\"contentinfo\":1}"
+    },
+    {
+      "name": "JS heap < 100MB after all-views sweep",
+      "pass": true,
+      "detail": "heap=10.7MB"
+    },
+    {
+      "name": "API unreachable after backend SIGTERM",
+      "pass": true,
+      "detail": "GET /v1/platform/overview -> network-fail"
+    },
+    {
+      "name": "Palette still opens with backend dead (SPA interactive)",
+      "pass": true,
+      "detail": "combobox=true"
+    },
+    {
+      "name": "View navigation works with backend dead",
+      "pass": true,
+      "detail": "nav=nocode view=ide"
+    },
+    {
+      "name": "api-failure diagnostic recorded via real api path post-kill",
+      "pass": true,
+      "detail": "api-failure/<path>"
+    },
+    {
+      "name": "Agents view renders honestly with backend dead",
+      "pass": true,
+      "detail": "rendered=true"
+    }
+  ]
+}

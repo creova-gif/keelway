@@ -72,6 +72,19 @@
 | Images alt / form labels | 0 unlabeled images, 0 unlabeled inputs | same ✅ |
 | `:focus-visible` computed | 2px solid `rgb(201,164,92)` on real button | `focus-contrast.json` ✅ |
 
+## 5b. Per-view a11y sweep, performance budget & resilience drill (live CDP, `evidence/KEEL-APP-095/`)
+
+| Requirement | Result | Evidence |
+| --- | --- | --- |
+| A11y on every view, not just the shell | 12/12 views navigated + audited: 0 unnamed controls, 0 unlabeled inputs/images, 0 heading skips, landmarks present per view | `p1-evidence.json` `a11yPerView` ✅ |
+| Paint budgets on packaged dist | FCP/LCP 136ms, TTFB 8ms, DOM complete 93ms | `p1-evidence.json` `perf` ✅ |
+| Wire weight | 684KB across 6 assets; lazy chunks (`TasksWorkspace`, `CalloutBanner`) prove code-splitting | same ✅ |
+| Heap after full sweep | 10.7MB JS heap after traversing all 12 views — no leak class | same ✅ |
+| Backend SIGTERM resilience | API unreachable (`network-fail`), palette opens, navigation works, degraded views render — no blank screen | `p1-evidence.json` `resilience` ✅ |
+| `api-failure` diagnostic via real api.ts path | `Alt+A` → `toggleAirGap` → `noteApiError` post-kill records sanitized `api-failure/<path>` | same ✅ |
+
+Budgets are codified in `KEELWAY_PERF_BUDGET.md` (loopback/packaged-build caveats documented; LCP measured on fresh navigation only — synthetic input keeps LCP updating).
+
 ## 6. State management & persistence
 
 | Requirement | Mechanism | Evidence |
@@ -89,4 +102,6 @@
 | Diagnostics | covered in EB + connectivity suites | ✅ buffer persisted | — | verified |
 | Connectivity | 4 tests | ✅ 2 cycles | — | verified |
 | Keyboard/focus | 4+ tests | ✅ 7 checks | — | verified except screen reader |
-| Screen reader | — | DOM audit 12/12 | 🟡 real SR pass pending | partial |
+| Screen reader | — | DOM audit 12/12 shell + per-view sweep ×12 | 🟡 real SR pass pending | partial |
+| Performance budget | — | ✅ fresh-load FCP/LCP/TTFB/wire-weight/heap | — | verified |
+| Backend-kill resilience | — | ✅ SIGTERM drill, real api.ts diagnostic path | — | verified |
