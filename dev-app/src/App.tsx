@@ -26,7 +26,7 @@ import {
 } from "@/lib/api";
 import { getFallbackDiffHunks } from "@/lib/apiFallbacks";
 import { applyRouteToUrl, routeDocumentTitle } from "@/lib/routing";
-import { installGlobalDiagnostics } from "@/lib/diagnostics";
+import { installGlobalDiagnostics, recordDiagnostic } from "@/lib/diagnostics";
 import { ShellErrorFallback, ViewErrorBoundary } from "@/components/shell/ViewErrorBoundary";
 import { pushToast } from "@/lib/toasts";
 import {
@@ -156,6 +156,23 @@ export function App({
     } catch { /* private mode */ }
   }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  // The palette opens programmatically (no Dialog.Trigger), so Radix cannot
+  // restore focus on close — capture the invoker and return focus ourselves
+  // (WCAG 2.4.3 focus order continuity).
+  const paletteReturnFocusRef = useRef<HTMLElement | null>(null);
+  const handlePaletteOpenChange = useCallback((next: boolean) => {
+    if (next) {
+      paletteReturnFocusRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    } else {
+      const target = paletteReturnFocusRef.current;
+      paletteReturnFocusRef.current = null;
+      if (target && target.isConnected) {
+        window.setTimeout(() => target.focus(), 0);
+      }
+    }
+    setPaletteOpen(next);
+  }, []);
 
   const [tasks, setTasks] = useState<SidebarTaskItem[]>(INITIAL_TASKS);
   const [activeTaskId, setActiveTaskId] = useState<string>(
@@ -300,10 +317,13 @@ export function App({
 
   useEffect(() => {
     if (urlInit.invalidView) {
+      recordDiagnostic("route-failure", "routing", `unknown view param — fell back to ide`);
       setPoliteAnnouncement("Unknown view in the URL — opened the IDE workspace instead.");
     } else if (urlInit.invalidSeq) {
+      recordDiagnostic("route-failure", "routing", "invalid seq param — ignored");
       setPoliteAnnouncement("Invalid record sequence in the URL — ignored.");
     } else if (urlInit.task && !INITIAL_TASKS.some((t) => t.id === urlInit.task)) {
+      recordDiagnostic("route-failure", "routing", "unknown task id — opened default task");
       setPoliteAnnouncement("Unknown task in the URL — opened the default task.");
     }
   }, [urlInit]);
@@ -795,7 +815,7 @@ export function App({
         offlineSetting={true}
         onSwitchToLocalModel={() => handleSelectActiveModel("keelway-core:7b", "coder-7b v2.5.1")}
         onGoOffline={() => void handleToggleAirGap(true)}
-        onOpenCommandPalette={() => setPaletteOpen(true)}
+        onOpenCommandPalette={() => handlePaletteOpenChange(true)}
         workspaceBranch={workspaceBranch}
         activeModelLabel={activeModelLabel}
         recordSeqLatest={recordSeqLatest}
@@ -901,7 +921,7 @@ export function App({
 
       <CommandPalette
         open={paletteOpen}
-        onOpenChange={setPaletteOpen}
+        onOpenChange={handlePaletteOpenChange}
         disableGlobalShortcut={true}
         tasks={tasks}
         files={workspaceFiles}
