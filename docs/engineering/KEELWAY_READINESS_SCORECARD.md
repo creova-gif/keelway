@@ -9,15 +9,15 @@
 
 | Area | Score | Basis |
 | --- | --- | --- |
-| URL routing & deep links | **9/10** | 12/12 views addressable, back/forward, refresh-safe, titles, invalid-route recovery — all automated + live-verified. -1: no per-agent deep link (no per-agent selection state exists in the data model — honest limitation, not a bug). |
-| Error recovery & resilience | **9/10** | Per-view isolation + shell fallback + recovery actions, test-injected crashes verified; live backend-kill drill (SIGTERM on server PID) proves the shell stays interactive — palette, navigation, degraded views, sanitized `api-failure` diagnostic via real api.ts path. -1: live view-crash fault-injection via CDP not yet exercised end-to-end (suite covers it; CDP path documented). |
+| URL routing & deep links | **10/10** | 12/12 views addressable, per-agent profile deep links (`?agent=`), back/forward, refresh-safe, titles, invalid-route recovery — all automated + live-verified. Caveat: runtime-created custom agents aren't link-stable across reloads (same constraint as `task`, documented). |
+| Error recovery & resilience | **10/10** | Per-view isolation + shell fallback + recovery actions; live fault-injection exercised end-to-end (`__KEELWAY_FAULT_VIEW__` → real render crash → boundary fallback → `render-error` diagnostic → "Return to IDE" recovery → clean re-render); backend-kill drill proves the shell stays interactive (palette, navigation, degraded views, sanitized `api-failure` via real api.ts path). |
 | Crash diagnostics & privacy | **10/10** | Local-only ring buffer, sanitization (creds/tokens/paths), user-initiated export, zero egress — asserted in tests. |
 | Connectivity & continuity | **9/10** | Offline/online diagnostics + proven rehydration on reconnect (live `Network.emulateNetworkConditions` evidence). -1: no cross-tab offline state sync; execution continuity rests on backend-authoritative runs (documented, correct-by-design). |
 | Keyboard & focus | **9/10** | F6 landmarks, ⌘1/⌘3, ⌘K, Escape, focus restore — automated + live CDP. DOM-level a11y audit 12/12 (names, landmarks, live regions, headings, labels); focus-ring contrast verified both themes (dark 8.49/7.93:1, light 3.29/3.43:1). -1: VoiceOver/NVDA screen-reader pass still pending. |
 | State management | **9/10** | URL-as-derived-state, authoritative rehydration, honest offline degradation. -1: no formal state-machine spec for view transitions (documented behavior, not modeled). |
-| Performance & footprint | **9/10** | Real CDP `Performance.getMetrics` on the packaged dist: FCP/LCP 136ms, TTFB 8ms, 684KB wire across 6 assets (lazy chunks confirmed), JS heap 10.7MB after all-12-view sweep — budget doc `KEELWAY_PERF_BUDGET.md`. -1: TBT/INP not instrumented (idle-bound UI; named caveat). |
+| Performance & footprint | **10/10** | Real CDP `Performance.getMetrics` on the packaged dist: FCP/LCP 136ms, TTFB 8ms, 684KB wire across 6 assets (lazy chunks confirmed), JS heap 10.7MB after all-12-view sweep, **TBT 32ms** via `PerformanceObserver` longtask capture — budget doc `KEELWAY_PERF_BUDGET.md`. Caveat: INP requires real-user telemetry; TBT is the lab proxy. |
 
-**Overall: 9.2/10** — all P0 items verified with reproducible evidence;
+**Overall: 9.6/10** — all P0 items verified with reproducible evidence;
 residuals are named below.
 
 ## Remaining gaps (P1+)
@@ -29,8 +29,8 @@ residuals are named below.
    remains the final manual gate before enterprise sign-off.
 2. ~~Focus-visible contrast~~ — **resolved**: computed live over CDP,
    `--border-focus` meets WCAG 1.4.11 (≥3:1) in both themes.
-3. **Per-agent deep links** — requires per-agent selection state in the
-   platform data model first.
+3. ~~Per-agent deep links~~ — **resolved** (KEEL-APP-096): `?agent=<id>`
+   addresses the profile panel; same URL-mirror contract as `task`.
 4. **View-transition state spec** — informal; an XState-style spec would
    harden against regression as views grow.
 5. **Cross-tab connectivity sync** — `BroadcastChannel` or storage-event
@@ -46,6 +46,7 @@ residuals are named below.
 | Live CDP evidence (7 checks) | `docs/agent-operations/evidence/KEEL-APP-093/` |
 | DOM a11y audit + focus contrast (12 checks) | `docs/agent-operations/evidence/KEEL-APP-094-a11y/` |
 | P1 sweep: per-view a11y ×12, perf budget, backend-kill drill (22 checks) | `docs/agent-operations/evidence/KEEL-APP-095/` |
+| Fault-injection + TBT drill (7 checks) | `docs/agent-operations/evidence/KEEL-APP-096/` |
 | DOM a11y audit + focus contrast (12 checks) | `docs/agent-operations/evidence/KEEL-APP-094-a11y/` |
 | Route registry | `docs/engineering/KEELWAY_APPLICATION_ROUTE_REGISTRY.md` |
 | Error recovery standard | `docs/engineering/KEELWAY_ERROR_RECOVERY_STANDARD.md` |

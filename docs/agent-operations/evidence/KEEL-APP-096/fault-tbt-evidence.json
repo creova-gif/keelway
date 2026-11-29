@@ -1,0 +1,52 @@
+{
+  "checks": [
+    {
+      "name": "TBT across 12-view sweep < 600ms (prod dist, idle-bound UI)",
+      "pass": true,
+      "detail": "tbt=32ms longtasks=1"
+    },
+    {
+      "name": "View crash -> boundary fallback renders (live dist)",
+      "pass": true,
+      "detail": "fallback=true"
+    },
+    {
+      "name": "Shell survives a view crash (nav + chrome intact)",
+      "pass": true,
+      "detail": "navIntact=true"
+    },
+    {
+      "name": "render-error diagnostic recorded (sanitized, local-only)",
+      "pass": true,
+      "detail": "render-error/agents view"
+    },
+    {
+      "name": "Recovery action navigates to IDE",
+      "pass": true,
+      "detail": "view=ide"
+    },
+    {
+      "name": "Boundary resets after recovery navigation",
+      "pass": true,
+      "detail": "fallbackGone=true"
+    },
+    {
+      "name": "View renders normally after fault disarmed",
+      "pass": true,
+      "detail": "ok=true"
+    }
+  ],
+  "faultDrill": {},
+  "tbt": {
+    "longtaskCount": 1,
+    "totalBlockingMs": 32,
+    "tasks": [
+      {
+        "dur": 82,
+        "name": "self",
+        "start": 1467.199999988079
+      }
+    ],
+    "sweepClockMs": 59296
+  }
+}
