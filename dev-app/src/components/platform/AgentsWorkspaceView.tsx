@@ -33,6 +33,10 @@ export interface AgentsWorkspaceViewProps {
   onJumpToIdeTask: (promptPrefill: string) => void;
   workspaceId?: string;
   activeRbacRole?: RbacRoleId;
+  /** Controlled profile drill-down (URL deep link `?agent=`). When `undefined`
+   *  the panel is uncontrolled — internal state drives it. */
+  profiledAgentId?: string | null;
+  onProfiledAgentChange?: (agentId: string | null) => void;
 }
 
 interface DryRunTraceStep {
@@ -54,6 +58,8 @@ export function AgentsWorkspaceView({
   onJumpToIdeTask,
   workspaceId = "default",
   activeRbacRole = "owner",
+  profiledAgentId: controlledProfiledAgentId,
+  onProfiledAgentChange,
 }: AgentsWorkspaceViewProps): React.JSX.Element {
   const [localAgents, setLocalAgents] = useState<LifecycleAgentItem[]>(agents);
   const [pendingToggleId, setPendingToggleId] = useState<string | null>(null);
@@ -79,7 +85,13 @@ export function AgentsWorkspaceView({
   const [searchFilter, setSearchFilter] = useState("");
 
   const [supervisedAgentId, setSupervisedAgentId] = useState<string | null>(null);
-  const [profiledAgentId, setProfiledAgentId] = useState<string | null>(null);
+  const [internalProfiledAgentId, setInternalProfiledAgentId] = useState<string | null>(null);
+  const profiledAgentId =
+    controlledProfiledAgentId !== undefined ? controlledProfiledAgentId : internalProfiledAgentId;
+  const setProfiledAgent = (agentId: string | null): void => {
+    if (controlledProfiledAgentId !== undefined) onProfiledAgentChange?.(agentId);
+    else setInternalProfiledAgentId(agentId);
+  };
   const [dryRunObjective, setDryRunObjective] = useState(
     "Audit module boundaries and synthesize zero-downtime implementation plan",
   );
@@ -370,7 +382,7 @@ export function AgentsWorkspaceView({
                     variant="ghost"
                     aria-expanded={profiledAgentId === agent.id}
                     aria-label={`Open profile for ${agent.name}`}
-                    onClick={() => setProfiledAgentId((prev) => (prev === agent.id ? null : agent.id))}
+                    onClick={() => setProfiledAgent(profiledAgentId === agent.id ? null : agent.id)}
                   >
                     Profile
                   </Button>
@@ -480,7 +492,7 @@ export function AgentsWorkspaceView({
           agent={profiledAgent}
           registryRecord={agentRegistry?.get(profiledAgent.id) ?? agentRegistry?.get(profiledAgent.name) ?? null}
           teams={localTeams}
-          onClose={() => setProfiledAgentId(null)}
+          onClose={() => setProfiledAgent(null)}
           onOpenSupervisor={() => handleToggleSupervise(profiledAgent)}
         />
       ) : null}

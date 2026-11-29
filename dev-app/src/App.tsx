@@ -34,6 +34,7 @@ import {
   INITIAL_PROPOSALS, INITIAL_TASKS,
   mergeFocusedDiffHunks, readInitialUrlState, resolveMainAriaLabel,
 } from "@/lib/appStateHelpers";
+import { INITIAL_LIFECYCLE_AGENTS } from "@/lib/platformData";
 import type {
   CodeSymbolItem, DensityMode, EgressTelemetryState, FileDiffHunk, LocaleCode,
   OpenCoreWeightItem, P10ApprovalDecisionPayload, P10ApprovalReceipt, P10ScopedRuleSpec,
@@ -212,6 +213,11 @@ export function App({
   const [filesSidebarProps, setFilesSidebarProps] = useState<FilesExplorerSidebarProps | null>(null);
 
   const [recordSelectedSeq, setRecordSelectedSeq] = useState<number | null | undefined>(urlInit.seq);
+  const [activeAgentProfileId, setActiveAgentProfileId] = useState<string | null>(
+    urlInit.agent && INITIAL_LIFECYCLE_AGENTS.some((a) => a.id === urlInit.agent)
+      ? urlInit.agent
+      : null,
+  );
   const [recordVerifyNonce, setRecordVerifyNonce] = useState(0);
   const [recordSeqLatest, setRecordSeqLatest] = useState(1283);
 
@@ -278,10 +284,13 @@ export function App({
       setSettingsSubSection(next.settings ?? "permissions");
       if (next.task && tasks.some((t) => t.id === next.task)) setActiveTaskId(next.task);
       setRecordSelectedSeq(next.seq);
+      setActiveAgentProfileId(
+        next.agent && agents.some((a) => a.id === next.agent) ? next.agent : null,
+      );
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [setPlatformView, tasks]);
+  }, [setPlatformView, tasks, agents]);
 
   useEffect(() => installGlobalDiagnostics(), []);
 
@@ -296,6 +305,10 @@ export function App({
         settings: settingsSubSection,
         task: platformView === "ide" || platformView === "chat" ? activeTaskId : undefined,
         seq: typeof recordSelectedSeq === "number" ? recordSelectedSeq : undefined,
+        agent:
+          platformView === "agents" && agents.some((a) => a.id === activeAgentProfileId)
+            ? (activeAgentProfileId ?? undefined)
+            : undefined,
       });
       const next = `${url.pathname}${url.search}${url.hash}`;
       const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -309,7 +322,7 @@ export function App({
     } catch {
       /* constrained env — URL sync is best-effort */
     }
-  }, [platformView, activeSection, settingsSubSection, activeTaskId, recordSelectedSeq]);
+  }, [platformView, activeSection, settingsSubSection, activeTaskId, recordSelectedSeq, activeAgentProfileId, agents]);
 
   useEffect(() => {
     if (typeof document !== "undefined") document.title = routeDocumentTitle(platformView);
@@ -325,6 +338,10 @@ export function App({
     } else if (urlInit.task && !INITIAL_TASKS.some((t) => t.id === urlInit.task)) {
       recordDiagnostic("route-failure", "routing", "unknown task id — opened default task");
       setPoliteAnnouncement("Unknown task in the URL — opened the default task.");
+    }
+    if (urlInit.agent && !INITIAL_LIFECYCLE_AGENTS.some((a) => a.id === urlInit.agent)) {
+      recordDiagnostic("route-failure", "routing", "unknown agent id — opened agent registry");
+      setPoliteAnnouncement("Unknown agent in the URL — opened the agent registry.");
     }
   }, [urlInit]);
 
@@ -853,6 +870,8 @@ export function App({
           renderPlatformCanvas({
             selectedSeq: recordSelectedSeq,
             onSelectSeq: setRecordSelectedSeq,
+            profiledAgentId: activeAgentProfileId,
+            onProfiledAgentChange: setActiveAgentProfileId,
             verifyRequestNonce: recordVerifyNonce,
             onOpenDiffInReview: handleOpenDiffInReview,
           })

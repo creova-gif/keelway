@@ -524,6 +524,8 @@ export function useUnifiedPlatformState(options: {
     onSelectSeq: (seq: number | null) => void;
     verifyRequestNonce: number;
     onOpenDiffInReview: (diffPath: string, seq?: number) => void;
+    profiledAgentId?: string | null;
+    onProfiledAgentChange?: (agentId: string | null) => void;
   }): React.ReactNode => {
     switch (platformView) {
       case "agents":
@@ -543,6 +545,8 @@ export function useUnifiedPlatformState(options: {
               setPlatformView("ide");
               onJumpToIdeComposer(prefill);
             }}
+            profiledAgentId={recordProps.profiledAgentId}
+            onProfiledAgentChange={recordProps.onProfiledAgentChange}
           />
         );
       case "pm":

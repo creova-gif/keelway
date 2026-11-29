@@ -151,3 +151,60 @@ describe("routing — deep links, history and refresh-safe state", () => {
     expect(viewNav().getByRole("button", { name: "Operations" })).toHaveAttribute("aria-current", "page");
   });
 });
+
+describe("routing — per-agent deep links (?agent=)", () => {
+  it("parses the agent param and round-trips it through applyRouteToUrl", () => {
+    expect(parseKeelwayRoute("?view=agents&agent=code-architect")).toMatchObject({
+      view: "agents",
+      agent: "code-architect",
+    });
+    const url = new URL("http://localhost/app/?token=abc");
+    applyRouteToUrl(url, { view: "agents", agent: "code-architect" });
+    expect(url.search).toContain("agent=code-architect");
+    expect(url.search).toContain("token=abc");
+  });
+
+  it("deep link: ?view=agents&agent=<id> opens that agent's profile panel", async () => {
+    setUrl("/app/?view=agents&agent=code-architect");
+    render(<App />);
+    await screen.findByLabelText(/Agent profile · code-architect/i);
+    expect(window.location.search).toContain("agent=code-architect");
+  });
+
+  it("opening a profile writes ?agent= into the URL; closing drops it", async () => {
+    setUrl("/app/?view=agents");
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("main");
+    await user.click(await screen.findByRole("button", { name: /Open profile for code-architect/i }));
+    await screen.findByLabelText(/Agent profile · code-architect/i);
+    expect(window.location.search).toContain("agent=code-architect");
+
+    await user.click(screen.getByRole("button", { name: /Close profile/i }));
+    expect(window.location.search).not.toContain("agent=");
+  });
+
+  it("browser back closes the profile: URL state replays", async () => {
+    setUrl("/app/?view=agents");
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("main");
+    await user.click(await screen.findByRole("button", { name: /Open profile for pr-reviewer/i }));
+    await screen.findByLabelText(/Agent profile · pr-reviewer/i);
+
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(screen.queryByLabelText(/Agent profile ·/i)).not.toBeInTheDocument();
+    expect(window.location.search).not.toContain("agent=");
+  });
+
+  it("unknown agent id falls back honestly with a route-failure notice", async () => {
+    setUrl("/app/?view=agents&agent=bogus-agent");
+    render(<App />);
+    await screen.findByRole("main");
+    expect(screen.getByText(/Unknown agent in the URL/i)).toBeInTheDocument();
+    expect(window.location.search).not.toContain("agent=");
+  });
+});

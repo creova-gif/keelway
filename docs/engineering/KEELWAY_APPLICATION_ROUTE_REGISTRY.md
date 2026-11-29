@@ -9,7 +9,7 @@
 ## URL grammar
 
 ```
-/app/?view=<PlatformViewId>&section=<RailSection>&settings=<SubSection>&task=<taskId>&seq=<n>
+/app/?view=<PlatformViewId>&section=<RailSection>&settings=<SubSection>&task=<taskId>&seq=<n>&agent=<agentId>
 ```
 
 | Param | Values | Owned by router | Notes |
@@ -19,6 +19,7 @@
 | `settings` | `permissions\|models\|governance\|network\|appearance\|labs\|billing\|general\|keyboard` | yes | serialized only when `section=settings` |
 | `task` | `SidebarTaskItem.id` | yes | serialized only when `view=ide` or `view=chat` (task-addressable views) |
 | `seq` | positive integer | yes | selected record-ledger sequence number |
+| `agent` | `LifecycleAgentItem.id` | yes | open agent profile panel — serialized only when `view=agents` |
 | `token`, `chrome`, `companion`, `onboarding` | various | **no** | foreign params — preserved verbatim across every navigation |
 
 ## Primary view routes
@@ -48,23 +49,26 @@
 | `?view=security&seq=<n>` (or `?view=ide&section=record&seq=<n>`) | record ledger row `<n>` selected |
 
 **Not addressable (no underlying state today — intentional, no fabricated routes):**
-per-agent profile selection, execution-run ids, session ids, repository/workspace
-selection beyond the active workspace, approval-proposal ids, artifact/log deep
-links. Adding addressable state for these is tracked as a remaining gap.
+execution-run ids, session ids, repository/workspace selection beyond the active
+workspace, approval-proposal ids, artifact/log deep links. Adding addressable
+state for these is tracked as a remaining gap.
+
+*(KEEL-APP-096: per-agent profile selection is now addressable via `?agent=`.)*
 
 ## Behavior contract
 
 - **Refresh-safe**: any reachable nav state round-trips through the URL; remount rehydrates identically.
-- **Back/forward**: every user navigation `pushState`s one entry; `popstate` restores view + section + settings + task + seq (absent params → defaults).
+- **Back/forward**: every user navigation `pushState`s one entry; `popstate` restores view + section + settings + task + seq + agent (absent params → defaults).
 - **First mount**: initial URL is normalized via `replaceState` (no phantom history entry on load).
-- **Invalid input**: unknown `view` → IDE fallback + polite live-region announcement; non-integer `seq` → ignored + announced; unknown `task` → default task + announced.
+- **Invalid input**: unknown `view` → IDE fallback + polite live-region announcement; non-integer `seq` → ignored + announced; unknown `task` → default task + announced;
+unknown `agent` → agent registry + announced + `route-failure` diagnostic.
 - **No secrets in URLs**: route params carry ids and enum values only; `token` is a bootstrap auth param that is never written by the router.
 - **Loopback scope**: these are local deep links; they do not imply shareability across users or hosts.
 
 ## Files
 
 - `dev-app/src/lib/routing.ts` — `ROUTABLE_VIEW_IDS`, `isPlatformViewId`, `parseKeelwayRoute`, `applyRouteToUrl`, `routeDocumentTitle`
-- `dev-app/src/lib/appStateHelpers.ts` — `readInitialUrlState` (extended: `view`, `task`, `seq`, `invalidView`, `invalidSeq`)
+- `dev-app/src/lib/appStateHelpers.ts` — `readInitialUrlState` (extended: `view`, `task`, `seq`, `agent`, `invalidView`, `invalidSeq`)
 - `dev-app/src/components/platform/useUnifiedPlatformState.tsx` — `initialView` option
 - `dev-app/src/App.tsx` — URL-sync effect (pushState/replaceState), `popstate` restore, `document.title`, invalid-route announcement
 - `dev-app/src/__tests__/url-routing.test.tsx` — 11 tests (parse/serialize, deep links, back/forward, refresh remount, invalid-route recovery)
