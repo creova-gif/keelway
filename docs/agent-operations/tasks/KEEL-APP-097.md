@@ -9,9 +9,9 @@
 
 - [x] Cross-tab air-gap posture sync: one tab toggles air-gap → all sibling
       tabs adopt posture without calling the API (`src/lib/crossTabSync.ts`;
-      BroadcastChannel + `localStorage` fallback `keelway.airgap.crossTab`;
-      same-tab-id filtered via `TAB_ID`; publish fires only on
-      server-reconciled success inside `handleToggleAirGap`).
+      BroadcastChannel `"keelway.app-state"`; same-tab filtered via `origin`;
+      publish fires only on server-reconciled success inside
+      `handleToggleAirGap`).
 - [x] Sibling adoption is observable: `cross-tab` diagnostic event (new
       `DiagnosticEventType`) + polite live-region announcement; egress state +
       `airGapLockedRef` updated so status bar shows `Air-gapped · verified`.
@@ -43,10 +43,19 @@
   signature observed during KEEL-APP-096; pre-existing, not a regression.
 - `npx tsc --noEmit`: clean.
 
+## Live evidence (post-merge follow-up)
+
+`evidence/KEEL-APP-097/cross-tab-live.mjs` — real second tab opened via CDP
+`Target.createTarget` on the same verify-stack origin; trusted `Alt+A` in
+tab 1 → real `toggleAirGap` API path → server-reconciled publish → tab 2
+adopted posture with no API call (`cross-tab` diagnostic + status bar),
+and the unlock propagated bidirectionally. 7/7 checks.
+
 ## Known residuals
 
 - Cross-tab sync covers air-gap posture only (the security-relevant
   fail-closed case). View/task state is deliberately NOT synced — tabs are
   independent windows by design.
-- Live multi-tab BroadcastChannel verification over CDP was not run
-  (single-instance verify stack); behavior proven via shared-bus fake.
+- Transport is BroadcastChannel-only (universal in modern browsers); no
+  localStorage fallback — documented here since the design sketch
+  mentioned one that was simplified out of the shipped code.

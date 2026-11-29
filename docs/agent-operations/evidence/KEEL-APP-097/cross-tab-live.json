@@ -1,0 +1,41 @@
+{
+  "checks": [
+    {
+      "name": "tab1 baseline: app mounted, no air-gap",
+      "pass": true,
+      "detail": "mounted"
+    },
+    {
+      "name": "tab2 opened on same origin and mounted",
+      "pass": true,
+      "detail": "nav landmark present"
+    },
+    {
+      "name": "tab1 air-gapped after Alt+A",
+      "pass": true,
+      "detail": "status bar text"
+    },
+    {
+      "name": "tab2 adopted air-gap posture with NO api call (BroadcastChannel/localStorage path)",
+      "pass": true,
+      "detail": "status bar text"
+    },
+    {
+      "name": "tab2 recorded cross-tab diagnostic",
+      "pass": true,
+      "detail": "\"posture adopted from sibling tab: locked\""
+    },
+    {
+      "name": "sync delivered via BroadcastChannel (no storage fallback written by design)",
+      "pass": true,
+      "detail": "localStorage key absent — transport is BC-only"
+    },
+    {
+      "name": "tab2 adopted unlock posture (bidirectional sync)",
+      "pass": true,
+      "detail": "status bar reverted"
+    }
+  ],
+  "passed": 7,
+  "total": 7
+}
