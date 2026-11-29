@@ -3,6 +3,7 @@ import {
   type CommandPaletteSettingItem,
 } from "@/components/shell/CommandPalette";
 import { getFallbackDiffHunks } from "@/lib/apiFallbacks";
+import { parseKeelwayRoute } from "@/lib/routing";
 import type {
   FileDiffHunk,
   OpenCoreWeightItem,
@@ -39,22 +40,33 @@ export function readInitialUrlState(): {
   settings?: SettingsSubSection;
   companion: boolean;
   onboarding: boolean;
+  view?: PlatformViewId;
+  task?: string;
+  seq?: number;
+  invalidView: boolean;
+  invalidSeq: boolean;
 } {
   if (typeof window === "undefined") {
-    return { companion: false, onboarding: false };
+    return { companion: false, onboarding: false, invalidView: false, invalidSeq: false };
   }
   try {
     const params = new URLSearchParams(window.location.search);
     const rawSection = params.get("section");
     const rawSettings = params.get("settings");
+    const route = parseKeelwayRoute(window.location.search);
     return {
       section: isRailSection(rawSection) ? rawSection : undefined,
       settings: isSettingsSubSection(rawSettings) ? rawSettings : undefined,
       companion: params.get("companion") === "1",
       onboarding: params.get("onboarding") === "1",
+      view: route.view,
+      task: route.task,
+      seq: route.seq,
+      invalidView: route.invalidView,
+      invalidSeq: route.invalidSeq,
     };
   } catch {
-    return { companion: false, onboarding: false };
+    return { companion: false, onboarding: false, invalidView: false, invalidSeq: false };
   }
 }
 
@@ -172,24 +184,6 @@ export function mergeFocusedDiffHunks(
   return [...focused, ...others];
 }
 
-export function syncWorkspaceUrlParams(
-  nextSection: RailSection,
-  nextSettings: SettingsSubSection,
-): void {
-  if (typeof window === "undefined" || !window.history?.replaceState) return;
-  try {
-    const url = new URL(window.location.href);
-    url.searchParams.set("section", nextSection);
-    if (nextSection === "settings") {
-      url.searchParams.set("settings", nextSettings);
-    } else {
-      url.searchParams.delete("settings");
-    }
-    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-  } catch {
-    // Ignore URL update errors in constrained environments
-  }
-}
 
 export function buildApprovalReceipt(
   payload: P10ApprovalDecisionPayload,

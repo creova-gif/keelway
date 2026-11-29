@@ -25,11 +25,12 @@ import {
   fetchFilesTree, fetchOpenCoreWeights, fetchStudioDiff, toggleAirGap,
 } from "@/lib/api";
 import { getFallbackDiffHunks } from "@/lib/apiFallbacks";
+import { applyRouteToUrl, routeDocumentTitle } from "@/lib/routing";
 import { pushToast } from "@/lib/toasts";
 import {
   buildApprovalReceipt, buildPaletteModelsAndSettings,
   INITIAL_PROPOSALS, INITIAL_TASKS,
-  mergeFocusedDiffHunks, readInitialUrlState, resolveMainAriaLabel, syncWorkspaceUrlParams,
+  mergeFocusedDiffHunks, readInitialUrlState, resolveMainAriaLabel,
 } from "@/lib/appStateHelpers";
 import type {
   CodeSymbolItem, DensityMode, EgressTelemetryState, FileDiffHunk, LocaleCode,
@@ -129,17 +130,6 @@ export function App({
     return undefined;
   }, [themeMode]);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const onPopState = () => {
-      const next = readInitialUrlState();
-      if (next.section) setActiveSection(next.section);
-      if (next.settings) setSettingsSubSection(next.settings);
-    };
-    window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
-  }, []);
-
   const [workspacePath, setWorkspacePath] = useState("/workspace/keelway");
   const [workspaceBranch, setWorkspaceBranch] = useState("feat/unified-dev-app");
   const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() => {
@@ -160,7 +150,11 @@ export function App({
   const [paletteOpen, setPaletteOpen] = useState(false);
 
   const [tasks, setTasks] = useState<SidebarTaskItem[]>(INITIAL_TASKS);
-  const [activeTaskId, setActiveTaskId] = useState<string>(INITIAL_TASKS[0]!.id);
+  const [activeTaskId, setActiveTaskId] = useState<string>(
+    urlInit.task && INITIAL_TASKS.some((t) => t.id === urlInit.task)
+      ? urlInit.task
+      : INITIAL_TASKS[0]!.id,
+  );
   const [receiptsByProposalId, setReceiptsByProposalId] = useState<Record<string, P10ApprovalReceipt>>({});
   const [composerValue, setComposerValue] = useState("");
   const [politeAnnouncement, setPoliteAnnouncement] = useState("");
@@ -192,7 +186,7 @@ export function App({
   const [filesNavTarget, setFilesNavTarget] = useState<FilesNavigationTarget | undefined>(undefined);
   const [filesSidebarProps, setFilesSidebarProps] = useState<FilesExplorerSidebarProps | null>(null);
 
-  const [recordSelectedSeq, setRecordSelectedSeq] = useState<number | null | undefined>(undefined);
+  const [recordSelectedSeq, setRecordSelectedSeq] = useState<number | null | undefined>(urlInit.seq);
   const [recordVerifyNonce, setRecordVerifyNonce] = useState(0);
   const [recordSeqLatest, setRecordSeqLatest] = useState(1283);
 
@@ -208,7 +202,7 @@ export function App({
   airGapLockedRef.current = egress.airGapLocked;
   const airGapReqSeqRef = useRef(0);
 
-  const syncUrlParams = useCallback(syncWorkspaceUrlParams, []);
+
 
   const handleBumpRecordSeq = useCallback(() => {
     let nextVal = 1284;
@@ -223,10 +217,9 @@ export function App({
     (prefill: string) => {
       setComposerValue(prefill);
       setActiveSection("tasks");
-      syncUrlParams("tasks", settingsSubSection);
       setTimeout(() => composerTextareaRef.current?.focus(), 0);
     },
-    [settingsSubSection, syncUrlParams],
+    [],
   );
 
   const {
@@ -248,15 +241,69 @@ export function App({
   } = useUnifiedPlatformState({
     onJumpToIdeComposer: handleJumpToIdeComposer,
     onBumpRecordSeq: handleBumpRecordSeq,
+    initialView: urlInit.view,
   });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPopState = () => {
+      const next = readInitialUrlState();
+      setPlatformView(next.view ?? "ide");
+      setActiveSection(next.section ?? "tasks");
+      setSettingsSubSection(next.settings ?? "permissions");
+      if (next.task && tasks.some((t) => t.id === next.task)) setActiveTaskId(next.task);
+      setRecordSelectedSeq(next.seq);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [setPlatformView, tasks]);
+
+  const urlSyncMountedRef = useRef(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.history?.replaceState) return;
+    try {
+      const url = new URL(window.location.href);
+      applyRouteToUrl(url, {
+        view: platformView,
+        section: activeSection,
+        settings: settingsSubSection,
+        task: platformView === "ide" || platformView === "chat" ? activeTaskId : undefined,
+        seq: typeof recordSelectedSeq === "number" ? recordSelectedSeq : undefined,
+      });
+      const next = `${url.pathname}${url.search}${url.hash}`;
+      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (next === current) return;
+      if (!urlSyncMountedRef.current) {
+        urlSyncMountedRef.current = true;
+        window.history.replaceState(window.history.state, "", next);
+      } else {
+        window.history.pushState(window.history.state, "", next);
+      }
+    } catch {
+      /* constrained env — URL sync is best-effort */
+    }
+  }, [platformView, activeSection, settingsSubSection, activeTaskId, recordSelectedSeq]);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") document.title = routeDocumentTitle(platformView);
+  }, [platformView]);
+
+  useEffect(() => {
+    if (urlInit.invalidView) {
+      setPoliteAnnouncement("Unknown view in the URL — opened the IDE workspace instead.");
+    } else if (urlInit.invalidSeq) {
+      setPoliteAnnouncement("Invalid record sequence in the URL — ignored.");
+    } else if (urlInit.task && !INITIAL_TASKS.some((t) => t.id === urlInit.task)) {
+      setPoliteAnnouncement("Unknown task in the URL — opened the default task.");
+    }
+  }, [urlInit]);
 
   const handleSelectSection = useCallback(
     (next: RailSection) => {
       setPlatformView("ide");
       setActiveSection(next);
-      syncUrlParams(next, settingsSubSection);
     },
-    [setPlatformView, settingsSubSection, syncUrlParams],
+    [setPlatformView],
   );
 
   const handleSelectPlatformView = useCallback(
@@ -264,13 +311,11 @@ export function App({
       setPlatformView(nextView);
       if (nextView === "ide" && activeSection !== "tasks" && activeSection !== "files") {
         setActiveSection("tasks");
-        syncUrlParams("tasks", settingsSubSection);
       } else if (nextView === "security") {
         setActiveSection("record");
-        syncUrlParams("record", settingsSubSection);
       }
     },
-    [activeSection, setPlatformView, settingsSubSection, syncUrlParams],
+    [activeSection, setPlatformView],
   );
 
   const handleOpenTaskFromHome = useCallback(
@@ -285,9 +330,8 @@ export function App({
     (nextSub: SettingsSubSection) => {
       setPlatformView("ide");
       setSettingsSubSection(nextSub);
-      syncUrlParams("settings", nextSub);
     },
-    [setPlatformView, syncUrlParams],
+    [setPlatformView],
   );
 
   useEffect(() => {
@@ -492,10 +536,9 @@ export function App({
         setPlatformView("ide");
         setSettingsSubSection(item.settingsSection);
         setActiveSection("settings");
-        syncUrlParams("settings", item.settingsSection);
       }
     },
-    [handleSelectActiveModel, setPlatformView, syncUrlParams],
+    [handleSelectActiveModel, setPlatformView],
   );
 
   const handleOpenDiffInReview = useCallback(
