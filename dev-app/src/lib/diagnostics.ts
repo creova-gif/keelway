@@ -18,6 +18,7 @@ export type DiagnosticEventType =
   | "api-failure"
   | "stream-failure"
   | "cross-tab"
+  | "route-recovery"
   | "reconnect";
 
 export interface DiagnosticEvent {
