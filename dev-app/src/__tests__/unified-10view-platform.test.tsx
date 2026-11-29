@@ -8,6 +8,7 @@ import "@/styles/tokens.css";
 
 afterEach(() => {
   vi.restoreAllMocks();
+  window.localStorage.clear(); // custom-agent persistence leaks across renders otherwise
   document.documentElement.setAttribute("data-theme", "dark");
   document.documentElement.setAttribute("data-density", "default");
   document.documentElement.setAttribute("dir", "ltr");
