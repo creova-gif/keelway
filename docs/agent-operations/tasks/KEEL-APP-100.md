@@ -25,6 +25,13 @@ workspace directory merges into the pool.
 - `npx vitest run`: 180 passed (31 files)
 - `npm run build`: dist rebuilt
 
+## Live evidence
+- `docs/agent-operations/evidence/KEEL-APP-100/` — `pending-workspace-live.mjs`
+  (6/6): created `backend-live-ws` via `POST /v1/platform/workspaces` (invisible
+  to the app's static/persisted pool), booted `?workspace=backend-live-ws` →
+  adopted post-merge, `route-failure` + `route-recovery` diagnostics, id
+  re-serialized to URL.
+
 ## Residuals
 - Unknown ids that never resolve keep only the `route-failure` diagnostic —
   correct (there is nothing to wait for indefinitely).
