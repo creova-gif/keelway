@@ -1,4 +1,4 @@
-.PHONY: test test-verbose m1 bench studio desktop demo serve runner init-demo docker-up docker-down clean help infra-local infra-aws infra-k8s tier2-status tier2-verify package studio-css studio-css-check tokens-sync tokens-check
+.PHONY: test test-verbose m1 bench studio desktop demo serve runner init-demo docker-up docker-down clean help infra-local infra-aws infra-k8s tier2-status tier2-verify package studio-css studio-css-check tokens-sync tokens-check tokens-registry-check
 
 PYTHON ?= python3
 
@@ -69,6 +69,9 @@ tokens-check:
 	@printf '/* GENERATED from dev-app/src/styles/tokens.css — do not edit.\n   Run: make tokens-sync (then commit). Checked by: make tokens-check. */\n\n' > /tmp/web-next-tokens-check.css
 	@cat dev-app/src/styles/tokens.css >> /tmp/web-next-tokens-check.css
 	@cmp -s /tmp/web-next-tokens-check.css web-next/src/styles/tokens.css && echo "web-next tokens are fresh" || { echo "web-next tokens are STALE — run: make tokens-sync"; exit 1; }
+
+tokens-registry-check:
+	@$(PYTHON) scripts/check_design_tokens.py
 
 demo:
 	PYTHONPATH=. $(PYTHON) examples/run_developer_demo.py

@@ -100,7 +100,7 @@ system), responsive/mobile breakpoints for workspace surfaces.
 | **2 — Missing screens** | Artboards in Paper: Settings (8 panels) → P-10 card states → Tasks lane → onboarding modal → Automation/Security/Docs/PM-Product → billing/tier | Every screen in `SCREEN_INVENTORY.md` has an approved Paper artboard |
 | **3 — State matrix** | One Paper page: every view × {empty, loading, error, offline, permission-denied, P-10-pending} | State matrix artboarded |
 | **4 — Implement** | Per-view: `get_jsx`/`get_computed_styles` → component change → verify-keelway screenshot parity + axe gates | Each view ships via its own KEEL-APP-* PR with parity evidence |
-| **5 — Parity gate** | Optional CI check: exported Paper tokens vs `tokens.json` | Drift detectable like a failing test |
+| **5 — Parity gate** | CI check: `tokens.json` registry vs `tokens.css` (`make tokens-registry-check`, `scripts/check_design_tokens.py`) — every referenced `--var` must exist; `match`/`synced` entries assert canonical values (alias-resolved). Live Paper-export comparison stays a manual MCP step (no Paper credentials in CI) | Drift detectable like a failing test |
 
 ## 7. Working agreements
 
