@@ -10,8 +10,10 @@ import { getStudioToken } from "@/lib/api";
 import type {
   P10ApprovalKind,
   P10ApprovalProposal,
+  SidebarTaskItem,
   StepReceiptItem,
   StepReceiptKind,
+  TaskStatus,
 } from "@/lib/types";
 
 /* ============================== State shapes ============================= */
@@ -49,6 +51,25 @@ export interface AgentRunState {
   pending_approval: AgentPendingApproval | null;
   events_count: number;
   recent_events: AgentLoopEvent[];
+  /** Present on `/v1/agent/status/{id}` for sessions persisted across restarts. */
+  persisted?: boolean;
+  live?: boolean;
+  ended?: boolean;
+  resumable?: boolean;
+}
+
+export interface AgentRunSummary {
+  task_id: string;
+  goal: string;
+  status: string;
+  policy?: string | null;
+  steps_total: number;
+  steps_done: number;
+  pending_approval: AgentPendingApproval | null;
+  live: boolean;
+  ended: boolean;
+  resumable: boolean;
+  updated_at?: number | null;
 }
 
 export interface AgentRunResponse {
@@ -170,6 +191,16 @@ export async function approveAgentStep(
 
 export async function cancelAgentTask(taskId: string): Promise<AgentApiResult<{ agent_state?: AgentRunState }>> {
   return requestAgentJson(`/v1/agent/cancel/${encodeURIComponent(taskId)}`, { method: "POST", body: "{}" });
+}
+
+export async function listAgentRuns(): Promise<AgentApiResult<{ runs: AgentRunSummary[] }>> {
+  return requestAgentJson<{ runs: AgentRunSummary[] }>("/v1/agent/runs", { method: "GET" });
+}
+
+export async function resumeAgentRun(
+  taskId: string,
+): Promise<AgentApiResult<{ task_id?: string; state?: AgentRunState; agent_state?: AgentRunState }>> {
+  return requestAgentJson(`/v1/agent/resume/${encodeURIComponent(taskId)}`, { method: "POST", body: "{}" });
 }
 
 /* ============================== UI mappers =============================== */
@@ -294,3 +325,41 @@ export const STEPABLE_TOOLS = [
   "write_file",
   "run_command",
 ] as const;
+
+/* ========================= Run list → sidebar ============================ */
+
+function mapRunStatus(run: AgentRunSummary): TaskStatus {
+  if (run.pending_approval) return "needs_approval";
+  if (run.ended) {
+    if (run.status === "failed") return "failed";
+    // completed and cancelled are both terminal; the sidebar has no
+    // "cancelled" state, so terminal non-failures read as done.
+    return "done";
+  }
+  if (run.live) {
+    return run.status === "running" || run.status === "planning" ? "running" : "queued";
+  }
+  // Persisted but not live: resumable paused work reads as queued, not running.
+  return "queued";
+}
+
+function formatRunAge(updatedAt: number | null | undefined): string {
+  if (typeof updatedAt !== "number" || !Number.isFinite(updatedAt)) return "";
+  const secs = Math.max(0, Math.floor(Date.now() / 1000 - updatedAt));
+  if (secs < 60) return "just now";
+  if (secs < 3600) return `${Math.floor(secs / 60)}m ago`;
+  if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`;
+  return `${Math.floor(secs / 86400)}d ago`;
+}
+
+/** Map a `/v1/agent/runs` summary to the sidebar task row shape. */
+export function runSummaryToTaskItem(run: AgentRunSummary): SidebarTaskItem {
+  const title = run.goal.trim() || run.task_id;
+  return {
+    id: run.task_id,
+    title: title.length > 90 ? `${title.slice(0, 87)}…` : title,
+    status: mapRunStatus(run),
+    updatedAt: run.live ? "now" : formatRunAge(run.updated_at),
+    pendingApprovalId: run.pending_approval ? run.task_id : undefined,
+  };
+}

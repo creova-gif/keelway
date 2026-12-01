@@ -21,9 +21,10 @@ import {
 } from "@/components/screens/TasksDrawers";
 import {
   connectStudioWebSocket, createApprovalRule, execSandboxTerminal, fetchAirGapAudit,
-  fetchApprovalRules, fetchCodebaseSymbols,
+  fetchApprovalRules, fetchAuditEntries, fetchCodebaseSymbols,
   fetchFilesTree, fetchOpenCoreWeights, fetchStudioDiff, toggleAirGap,
 } from "@/lib/api";
+import { listAgentRuns, runSummaryToTaskItem } from "@/lib/agentLoopApi";
 import { getFallbackDiffHunks } from "@/lib/apiFallbacks";
 import { applyRouteToUrl, routeDocumentTitle } from "@/lib/routing";
 import { installGlobalDiagnostics, recordDiagnostic } from "@/lib/diagnostics";
@@ -177,25 +178,31 @@ export function App({
     setPaletteOpen(next);
   }, []);
 
-  const [tasks, setTasks] = useState<SidebarTaskItem[]>(INITIAL_TASKS);
-  const [activeTaskId, setActiveTaskId] = useState<string>(
-    urlInit.task && INITIAL_TASKS.some((t) => t.id === urlInit.task)
-      ? urlInit.task
-      : INITIAL_TASKS[0]!.id,
-  );
+  // Zero-demo policy: seeded fixtures exist only under the test runner.
+  // Production task state hydrates exclusively from `/v1/agent/runs`.
+  const isTestEnv = import.meta.env.MODE === "test";
+  const [tasks, setTasks] = useState<SidebarTaskItem[]>(() => (isTestEnv ? INITIAL_TASKS : []));
+  const [activeTaskId, setActiveTaskId] = useState<string>(() => {
+    if (urlInit.task) return urlInit.task;
+    return isTestEnv ? INITIAL_TASKS[0]!.id : "";
+  });
   const [receiptsByProposalId, setReceiptsByProposalId] = useState<Record<string, P10ApprovalReceipt>>({});
   const [composerValue, setComposerValue] = useState("");
   const [politeAnnouncement, setPoliteAnnouncement] = useState("");
 
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [diffHunks, setDiffHunks] = useState<FileDiffHunk[]>(() => getFallbackDiffHunks());
+  const [diffHunks, setDiffHunks] = useState<FileDiffHunk[]>(() =>
+    isTestEnv ? getFallbackDiffHunks() : [],
+  );
   const [reviewStatus, setReviewStatus] = useState<"pending" | "kept" | "reverted">("pending");
 
   const [logsOpen, setLogsOpen] = useState(false);
   const [logsTab, setLogsTab] = useState<LogsDrawerTab>("logs");
-  const [logLines, setLogLines] = useState<string[]>([
-    "[loopback] Seatbelt workspace isolation active · writes scoped to project root.",
-  ]);
+  const [logLines, setLogLines] = useState<string[]>(() =>
+    isTestEnv
+      ? ["[loopback] Seatbelt workspace isolation active · writes scoped to project root."]
+      : [],
+  );
   const [terminalCommand, setTerminalCommand] = useState("");
   const [terminalRunning, setTerminalRunning] = useState(false);
   const [terminalHistory, setTerminalHistory] = useState<TerminalExecEntry[]>([]);
@@ -221,7 +228,7 @@ export function App({
       : null,
   );
   const [recordVerifyNonce, setRecordVerifyNonce] = useState(0);
-  const [recordSeqLatest, setRecordSeqLatest] = useState(1283);
+  const [recordSeqLatest, setRecordSeqLatest] = useState(isTestEnv ? 1283 : 0);
 
   const [scopedRules, setScopedRules] = useState<ApprovalRuleItem[]>([]);
   const [activeModelId, setActiveModelId] = useState("keelway-core:7b");
@@ -230,12 +237,52 @@ export function App({
   const approvalHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const navNonceRef = useRef(0);
-  const taskSeqRef = useRef(3);
   const airGapLockedRef = useRef(egress.airGapLocked);
   airGapLockedRef.current = egress.airGapLocked;
   const airGapReqSeqRef = useRef(0);
 
+  // Server-authoritative task list: `/v1/agent/runs` merges live loops with
+  // persisted sessions (COL-002), so sidebar rows reflect real executions —
+  // including runs created before an app restart. Polls while the view is
+  // mounted; a failed fetch keeps the last known list (offline honesty).
+  useEffect(() => {
+    let cancelled = false;
+    const hydrateRuns = () => {
+      void listAgentRuns().then((res) => {
+        if (cancelled || !res.ok || !res.data || !Array.isArray(res.data.runs)) return;
+        const mapped = res.data.runs.map(runSummaryToTaskItem);
+        setTasks((prev) => {
+          if (!isTestEnv) return mapped;
+          const realIds = new Set(mapped.map((t) => t.id));
+          return [...mapped, ...prev.filter((t) => !realIds.has(t.id))];
+        });
+        setActiveTaskId((prev) =>
+          prev && mapped.some((t) => t.id === prev) ? prev : (mapped[0]?.id ?? prev),
+        );
+      });
+    };
+    hydrateRuns();
+    const interval = window.setInterval(hydrateRuns, 4000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
+  // Real audit head seq for receipt candidates — replaces the hardcoded 1283.
+  useEffect(() => {
+    if (isTestEnv) return;
+    void fetchAuditEntries(1)
+      .then((entries) => {
+        const seq = entries[0]?.seq;
+        if (typeof seq === "number") {
+          setRecordSeqLatest((prev) => Math.max(prev, seq));
+        }
+      })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleBumpRecordSeq = useCallback(() => {
     let nextVal = 1284;
@@ -655,12 +702,15 @@ export function App({
   );
 
   const activeTask = useMemo(
-    () => tasks.find((t) => t.id === activeTaskId) ?? tasks[0]!,
+    () => tasks.find((t) => t.id === activeTaskId) ?? tasks[0],
     [activeTaskId, tasks],
   );
   const activeTaskProposals = useMemo(
-    () => INITIAL_PROPOSALS.filter((p) => p.taskId === activeTask.id),
-    [activeTask.id],
+    () =>
+      isTestEnv && activeTask
+        ? INITIAL_PROPOSALS.filter((p) => p.taskId === activeTask.id)
+        : [],
+    [activeTask, isTestEnv],
   );
   const pendingGateProposal = useMemo(
     () => activeTaskProposals.find((p) => receiptsByProposalId[p.id] === undefined),
@@ -722,10 +772,11 @@ export function App({
 
   const tasksWorkspaceEl = (
     <TasksWorkspace
-      taskId={activeTask.id}
-      taskTitle={activeTask.title}
+      taskId={activeTask?.id ?? ""}
+      taskTitle={activeTask?.title ?? "New agent run"}
       workspaceBranch={workspaceBranch}
       activeModelLabel={activeModelLabel}
+      activeModelId={activeModelId}
 
       proposals={activeTaskProposals}
       receipts={receiptsByProposalId}
@@ -763,23 +814,17 @@ export function App({
         activeSection={activeSection}
         onSelectSection={handleSelectSection}
         tasks={tasks}
-        activeTaskId={activeTask.id}
+        activeTaskId={activeTask?.id ?? ""}
         onSelectTask={(id) => {
           setActiveTaskId(id);
           handleSelectSection("tasks");
         }}
         onNewTask={() => {
-          const id = `task-local-${++taskSeqRef.current}`;
-          const created: SidebarTaskItem = {
-            id,
-            title: `Workspace task #${taskSeqRef.current}`,
-            status: "ready",
-            branch: workspaceBranch,
-            modelLabel: activeModelLabel,
-            updatedAt: "just now",
-          };
-          setTasks((prev) => [created, ...prev]);
-          setActiveTaskId(id);
+          // A task only exists once a real `/v1/agent/run` is submitted —
+          // "New task" takes the user to the composer instead of fabricating
+          // a local-only row.
+          handleSelectSection("tasks");
+          setTimeout(() => composerTextareaRef.current?.focus(), 60);
         }}
         onJumpToApprovalHeading={handleJumpToApprovalHeading}
         contextSidebarContent={contextSidebarContent}
@@ -917,7 +962,7 @@ export function App({
         ) : platformView === "chat" ? (
           <ChatWorkspaceView
             tasks={tasks}
-            activeTaskId={activeTask.id}
+            activeTaskId={activeTask?.id ?? ""}
             onSelectTask={setActiveTaskId}
           >
             {tasksWorkspaceEl}

@@ -1867,6 +1867,7 @@ async def list_agent_runs() -> Dict[str, Any]:
             "live": True,
             "ended": agent_sessions.is_terminal({"state": state}),
             "resumable": False,
+            "updated_at": state.get("updated_at"),
         })
     for snap in agent_sessions.list_sessions():
         if snap["task_id"] in live_ids:
@@ -1884,6 +1885,7 @@ async def list_agent_runs() -> Dict[str, Any]:
             "live": False,
             "ended": agent_sessions.is_terminal(snap),
             "resumable": agent_sessions.is_resumable(snap),
+            "updated_at": snap.get("updated_at"),
         })
     return {"runs": runs}
 

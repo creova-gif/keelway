@@ -18,8 +18,10 @@ import {
   approveAgentStep,
   cancelAgentTask,
   defaultStepArgs,
+  getAgentStatus,
   mapEventsToReceipts,
   pendingToProposal,
+  resumeAgentRun,
   runAgentTask,
   STEPABLE_TOOLS,
   stepAgentTool,
@@ -130,6 +132,7 @@ export interface TasksWorkspaceProps {
   taskTitle?: string;
   workspaceBranch?: string;
   activeModelLabel?: string;
+  activeModelId?: string;
   planSteps?: PlanStepItem[];
   stepReceipts?: StepReceiptItem[];
   proposals?: P10ApprovalProposal[];
@@ -171,6 +174,7 @@ const DEFAULT_PLAN_STEPS: PlanStepItem[] = [
   { id: "plan-1", label: "Inspect loopback CSP and token middleware", done: true },
   { id: "plan-2", label: "Prepare minimal diff with P-10 human gate", done: false },
 ];
+const EMPTY_PLAN_STEPS: PlanStepItem[] = [];
 
 export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   const {
@@ -178,7 +182,8 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     taskTitle = "Active workspace task",
     workspaceBranch = "feat/unified-dev-app",
     activeModelLabel = "coder-7b v2.5.1",
-    planSteps = DEFAULT_PLAN_STEPS,
+    activeModelId,
+    planSteps,
     stepReceipts = [],
     proposals = [],
     receipts,
@@ -213,6 +218,11 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     toggleAirGapFn = toggleAirGap,
   } = props;
   const workspaceHeadingId = useId();
+  // Zero-demo policy: fixture plan steps and the canned log line exist only
+  // under the test runner; production shows real run state or nothing.
+  const isTestEnv = import.meta.env.MODE === "test";
+  const effectivePlanSteps =
+    planSteps ?? (isTestEnv ? DEFAULT_PLAN_STEPS : EMPTY_PLAN_STEPS);
 
   const internalComposerRef = useRef<HTMLTextAreaElement | null>(null);
   const activeComposerRef = composerTextareaRef ?? internalComposerRef;
@@ -243,9 +253,11 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     () => diffHunks ?? getFallbackDiffHunks(),
   );
   const [reviewStatus, setReviewStatus] = useState<"pending" | "kept" | "reverted">("pending");
-  const [logLines, setLogLines] = useState<string[]>([
-    "[loopback] Seatbelt workspace isolation active · writes scoped to project root.",
-  ]);
+  const [logLines, setLogLines] = useState<string[]>(() =>
+    isTestEnv
+      ? ["[loopback] Seatbelt workspace isolation active · writes scoped to project root."]
+      : [],
+  );
   const [terminalCommand, setTerminalCommand] = useState("");
   const [terminalRunning, setTerminalRunning] = useState(false);
   const [terminalHistory, setTerminalHistory] = useState<TerminalExecEntry[]>([]);
@@ -264,6 +276,30 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   const [liveRunBusy, setLiveRunBusy] = useState(false);
   const [stepTool, setStepTool] = useState<string>(STEPABLE_TOOLS[0]);
   const [stepArgsText, setStepArgsText] = useState("{}");
+  const liveRunTaskIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    liveRunTaskIdRef.current = liveRun?.taskId ?? null;
+  }, [liveRun]);
+
+  // Reopen/hydrate: when the selected sidebar task changes, load its real
+  // `/v1/agent/status/{id}` state — live loops and persisted sessions alike
+  // (COL-002). A fetch failure clears the panel rather than showing stale run
+  // state for the wrong task.
+  useEffect(() => {
+    if (!taskId || liveRunTaskIdRef.current === taskId) return;
+    let cancelled = false;
+    void getAgentStatus(taskId).then((res) => {
+      if (cancelled) return;
+      if (res.ok && res.data) {
+        setLiveRun({ taskId, goal: res.data.goal || taskTitle, state: res.data });
+      } else {
+        setLiveRun(null);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [taskId, taskTitle]);
 
   const livePlanSteps = useMemo<PlanStepItem[]>(
     () =>
@@ -273,14 +309,17 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
             label: s.observation ? `${s.description} — ${s.observation}` : s.description,
             done: s.status === "completed",
           }))
-        : planSteps,
-    [liveRun, planSteps],
+        : effectivePlanSteps,
+    [liveRun, effectivePlanSteps],
   );
   const liveReceipts = useMemo<StepReceiptItem[]>(
     () => (liveRun ? mapEventsToReceipts(liveRun.state.recent_events) : stepReceipts),
     [liveRun, stepReceipts],
   );
-  const livePending = liveRun?.state.pending_approval ?? null;
+  // `live === false` marks a persisted (post-restart) session: readable but
+  // not steppable until explicitly resumed via `/v1/agent/resume/{id}`.
+  const liveRunIsLive = liveRun ? liveRun.state.live !== false : true;
+  const livePending = liveRunIsLive ? (liveRun?.state.pending_approval ?? null) : null;
   const liveQuorumPending = livePending?.requires_quorum === true ? livePending : null;
   const liveProposals = useMemo<P10ApprovalProposal[]>(
     () =>
@@ -516,7 +555,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     }
 
     setLiveRunBusy(true);
-    void runAgentTask({ goal: trimmed, modelId: activeModelLabel })
+    void runAgentTask({ goal: trimmed, modelId: activeModelId || undefined })
       .then((res) => {
         if (!res.ok || !res.data) {
           setLogLines((prev) => [
@@ -547,7 +586,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   };
 
   const handleStepTool = () => {
-    if (!liveRun || liveRunBusy) return;
+    if (!liveRun || !liveRunIsLive || liveRunBusy) return;
     let parsed: Record<string, unknown>;
     try {
       const raw = JSON.parse(stepArgsText || "{}") as unknown;
@@ -579,7 +618,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   };
 
   const handleCancelRun = () => {
-    if (!liveRun || liveRunBusy) return;
+    if (!liveRun || !liveRunIsLive || liveRunBusy) return;
     setLiveRunBusy(true);
     void cancelAgentTask(liveRun.taskId)
       .then((res) => {
@@ -589,6 +628,27 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
         ]);
         if (res.ok && res.data?.agent_state) {
           setLiveRun((prev) => (prev ? { ...prev, state: res.data!.agent_state! } : prev));
+        }
+      })
+      .finally(() => setLiveRunBusy(false));
+  };
+
+  const handleResumeRun = () => {
+    if (!liveRun || liveRunBusy) return;
+    setLiveRunBusy(true);
+    void resumeAgentRun(liveRun.taskId)
+      .then(async (res) => {
+        if (!res.ok) {
+          setLogLines((prev) => [
+            ...prev,
+            `[agent] resume rejected: ${res.detail ?? `HTTP ${res.status}`}`,
+          ]);
+          return;
+        }
+        const status = await getAgentStatus(liveRun.taskId);
+        if (status.ok && status.data) {
+          setLiveRun((prev) => (prev ? { ...prev, state: status.data! } : prev));
+          setLogLines((prev) => [...prev, `[agent] run ${liveRun.taskId} resumed — live again`]);
         }
       })
       .finally(() => setLiveRunBusy(false));
@@ -725,20 +785,50 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                   <span className="rounded-xs border border-border px-1.5 py-0.5 font-mono text-[10px] uppercase text-fg-muted">
                     {liveRun.state.status}
                   </span>
+                  {liveRun.state.live === false ? (
+                    <span className="rounded-xs border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-warning">
+                      persisted
+                    </span>
+                  ) : null}
                   <span className="text-[11px] text-fg-muted">
                     {`${liveRun.state.events_count} events · policy ${liveRun.state.policy}`}
                   </span>
                 </div>
-                <Button
-                  size="sm"
-                  variant="danger-ghost"
-                  disabled={liveRunBusy || liveRun.state.status === "cancelled" || liveRun.state.status === "completed"}
-                  onClick={handleCancelRun}
-                >
-                  Cancel run
-                </Button>
+                <div className="flex items-center gap-2">
+                  {liveRun.state.live === false ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={liveRunBusy || liveRun.state.resumable === false || liveRun.state.ended === true}
+                      onClick={handleResumeRun}
+                    >
+                      {liveRun.state.resumable === false || liveRun.state.ended === true
+                        ? "Session closed"
+                        : "Resume session"}
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="danger-ghost"
+                    disabled={
+                      !liveRunIsLive ||
+                      liveRunBusy ||
+                      liveRun.state.status === "cancelled" ||
+                      liveRun.state.status === "completed"
+                    }
+                    onClick={handleCancelRun}
+                  >
+                    Cancel run
+                  </Button>
+                </div>
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2">
+                {liveRun.state.live === false ? (
+                  <span className="text-[11px] text-fg-muted">
+                    Persisted session — resume to step or decide pending approvals.
+                  </span>
+                ) : (
+                  <>
                 <label htmlFor="live-step-tool" className="text-[11px] font-medium text-fg-muted">
                   Step tool
                 </label>
@@ -769,11 +859,18 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={liveRunBusy || liveRun.state.status === "cancelled" || liveRun.state.status === "completed"}
+                  disabled={
+                    !liveRunIsLive ||
+                    liveRunBusy ||
+                    liveRun.state.status === "cancelled" ||
+                    liveRun.state.status === "completed"
+                  }
                   onClick={handleStepTool}
                 >
                   Run step
                 </Button>
+                  </>
+                )}
               </div>
               {liveQuorumPending ? (
                 <p className="mt-2 text-[11px] text-warning" role="note">
