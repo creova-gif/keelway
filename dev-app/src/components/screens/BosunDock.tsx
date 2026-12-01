@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Bosun } from "@/components/screens/Bosun";
+import { BosunAscii } from "@/components/screens/BosunAscii";
 import {
   COMPANION_LABEL,
   companionAnnouncement,
@@ -30,6 +31,11 @@ export interface BosunDockProps {
   state: CompanionState;
   /** Raw runtime status for `unknown` states. */
   rawStatus?: string;
+  /**
+   * Optional conversation handoff: text submitted here is passed to the
+   * governed composer — Bosun itself never calls a model or a tool.
+   */
+  onAsk?: (text: string) => void;
   className?: string;
 }
 
@@ -42,9 +48,10 @@ export interface BosunDockProps {
  * The companion holds no tool access and emits no telemetry — it only
  * reads the state it is given.
  */
-export function BosunDock({ state, rawStatus, className }: BosunDockProps) {
+export function BosunDock({ state, rawStatus, onAsk, className }: BosunDockProps) {
   const [visible, setVisible] = useState<boolean>(() => readPref(LS_VISIBLE, true));
   const [animated, setAnimated] = useState<boolean>(() => readPref(LS_MOTION, true));
+  const [askText, setAskText] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const lastAnnounced = useRef<CompanionState | null>(null);
 
@@ -62,6 +69,14 @@ export function BosunDock({ state, rawStatus, className }: BosunDockProps) {
       return !prev;
     });
   }, []);
+
+  const submitAsk = useCallback(() => {
+    const text = askText.trim();
+    if (!text || !onAsk) return;
+    onAsk(text);
+    setAskText("");
+    setAnnouncement("Bosun: draft added to the governed composer. Nothing runs until you send it.");
+  }, [askText, onAsk]);
 
   const toggleAnimated = useCallback(() => {
     setAnimated((prev) => {
@@ -98,36 +113,69 @@ export function BosunDock({ state, rawStatus, className }: BosunDockProps) {
     <div
       data-testid="bosun-dock"
       data-state={state}
-      className={`flex items-center gap-3 rounded-sm border border-border bg-surface px-3 py-1.5${className ? ` ${className}` : ""}`}
+      className={`flex flex-col gap-1.5 rounded-sm border border-border bg-surface px-3 py-1.5${className ? ` ${className}` : ""}`}
     >
-      <Bosun state={state} rawStatus={rawStatus} variant="compact" animated={animated} />
-      <div className="min-w-0 flex-1">
-        <div className="text-[11px] font-semibold text-fg">Bosun</div>
-        <div className="truncate text-[10px] text-fg-muted" data-testid="bosun-label">
-          {label}
+      <div className="flex items-center gap-3">
+        <Bosun state={state} rawStatus={rawStatus} variant="compact" animated={animated} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <div className="text-[11px] font-semibold text-fg">Bosun</div>
+            <BosunAscii state={state} rawStatus={rawStatus} />
+          </div>
+          <div className="truncate text-[10px] text-fg-muted" data-testid="bosun-label">
+            {label}
+          </div>
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={toggleAnimated}
+            aria-pressed={animated}
+            aria-label={animated ? "Pause Bosun animation" : "Resume Bosun animation"}
+            title={animated ? "Animation on" : "Animation off"}
+            className="rounded-xs border border-border px-1.5 py-0.5 text-[10px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
+          >
+            {animated ? "anim" : "still"}
+          </button>
+          <button
+            type="button"
+            onClick={toggleVisible}
+            aria-label="Hide Bosun companion"
+            title="Hide companion"
+            className="rounded-xs border border-border px-1.5 py-0.5 text-[10px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
+          >
+            hide
+          </button>
         </div>
       </div>
-      <div className="flex items-center gap-1">
-        <button
-          type="button"
-          onClick={toggleAnimated}
-          aria-pressed={animated}
-          aria-label={animated ? "Pause Bosun animation" : "Resume Bosun animation"}
-          title={animated ? "Animation on" : "Animation off"}
-          className="rounded-xs border border-border px-1.5 py-0.5 text-[10px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
+      {onAsk ? (
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submitAsk();
+          }}
         >
-          {animated ? "anim" : "still"}
-        </button>
-        <button
-          type="button"
-          onClick={toggleVisible}
-          aria-label="Hide Bosun companion"
-          title="Hide companion"
-          className="rounded-xs border border-border px-1.5 py-0.5 text-[10px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
-        >
-          hide
-        </button>
-      </div>
+          <label htmlFor="bosun-ask" className="sr-only">
+            Ask Bosun
+          </label>
+          <input
+            id="bosun-ask"
+            type="text"
+            value={askText}
+            onChange={(e) => setAskText(e.target.value)}
+            placeholder="Ask Bosun — drafts into the composer; Bosun runs nothing itself"
+            className="min-h-ctrl-sm flex-1 rounded-xs border border-border bg-canvas px-2 py-1 font-mono text-[11px] text-fg placeholder:text-fg-dim focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!askText.trim()}
+            className="rounded-xs border border-border px-2 py-1 text-[10px] font-medium text-fg-muted hover:bg-surface-elevated hover:text-fg disabled:opacity-40"
+          >
+            Draft
+          </button>
+        </form>
+      ) : null}
       <span className="sr-only" aria-live="polite" aria-atomic="true" data-testid="bosun-live">
         {announcement}
       </span>

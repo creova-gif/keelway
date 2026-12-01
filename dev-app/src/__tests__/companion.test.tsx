@@ -3,6 +3,7 @@ import { describe, expect, it, vi, afterEach } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Bosun } from "@/components/screens/Bosun";
+import { BosunAscii, bosunAscii } from "@/components/screens/BosunAscii";
 import { BosunDock } from "@/components/screens/BosunDock";
 import {
   COMPANION_LABEL,
@@ -98,6 +99,28 @@ describe("Bosun glyph", () => {
   });
 });
 
+describe("BosunAscii terminal variant", () => {
+  it("renders a single-line glyph whose aperture carries the state", () => {
+    expect(bosunAscii("executing")).toBe("┌─────┐ ═══●═══ └─────┘");
+    expect(bosunAscii("awaiting_approval")).toBe("┌─────┐ ═══◉═══ └─────┘");
+    expect(bosunAscii("completed")).toBe("┌─────┐ ═══✓═══ └─────┘");
+    expect(bosunAscii("offline")).toBe("┌─────┐ ═══○═══ └─────┘");
+  });
+
+  it("component exposes state via data attributes and accessible label", () => {
+    render(<BosunAscii state="failed" rawStatus={undefined} />);
+    const el = screen.getByTestId("bosun-ascii");
+    expect(el).toHaveAttribute("data-state", "failed");
+    expect(el).toHaveAttribute("data-motion", "fail");
+    expect(el.getAttribute("aria-label")).toContain("failed");
+  });
+
+  it("unknown state surfaces the raw status in the label", () => {
+    render(<BosunAscii state="unknown" rawStatus="awaiting_steps" />);
+    expect(screen.getByTestId("bosun-ascii").getAttribute("aria-label")).toContain("awaiting_steps");
+  });
+});
+
 describe("BosunDock", () => {
   afterEach(() => {
     window.localStorage.clear();
@@ -134,6 +157,23 @@ describe("BosunDock", () => {
     expect(screen.queryByTestId("bosun")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Show Bosun companion/i }));
     expect(screen.getByTestId("bosun")).toBeInTheDocument();
+  });
+
+  it("Ask Bosun drafts into the governed composer — Bosun runs nothing", async () => {
+    const onAsk = vi.fn();
+    const user = userEvent.setup();
+    render(<BosunDock state="idle" onAsk={onAsk} />);
+    const input = screen.getByRole("textbox", { name: /Ask Bosun/i });
+    await user.type(input, "What does awaiting approval mean?");
+    await user.click(screen.getByRole("button", { name: "Draft" }));
+    expect(onAsk).toHaveBeenCalledWith("What does awaiting approval mean?");
+    expect(input).toHaveValue("");
+    expect(screen.getByTestId("bosun-live")).toHaveTextContent(/governed composer/i);
+  });
+
+  it("no onAsk prop renders no composer — companion cannot reach a model", () => {
+    render(<BosunDock state="idle" />);
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
 
   it("animation toggle persists and reflects pressed state", async () => {

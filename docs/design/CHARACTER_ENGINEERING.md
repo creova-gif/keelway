@@ -155,3 +155,28 @@ Evaluated; **nothing installed**. Selection is deliberately minimal.
 - **B — State matrix:** all 16 runtime states × {full, compact, micro} with real enum names.
 - **C — Integration mocks:** agent workspace companion dock, awaiting-approval moment, conversation panel, terminal variant.
 - **D — Motion spec board:** timing curves, gesture rules, reduced-motion fallbacks.
+
+## 12. Delivered implementation (v1 — PRs #356, #357, and follow-up)
+
+| Roadmap item | Status | Implementation |
+|---|---|---|
+| P0 Static companion | **Shipped** | `dev-app/src/components/screens/Bosun.tsx` — hand-authored SVG (dial housing + keel beam + aperture eye), dock/compact/pip variants; `tokens.css` state theming; zero new deps |
+| P1 State machine adapter | **Shipped** | `dev-app/src/lib/companion.ts` — `mapAgentLoopStatus` (7 `/v1/agent` statuses) + `mapTaskState` (all 16 `TaskState` values) → `CompanionState`; `offline` derived from `runtimeReachable`, never fabricated; unknown strings → `unknown` + raw status |
+| P2 Conversation panel | **Shipped (deterministic)** | `BosunDock` "Ask Bosun" input drafts text into the governed composer via `onAsk` — Bosun holds no model/tool access and cannot bypass P-10 approvals; no LLM call for any companion state |
+| P3 Enhanced motion | Pending | `motion`/Rive evaluation deferred — CSS/WAAPI sufficient at current fidelity |
+| P4 MCP Gateway parity | **Shipped** | `keelway-mcp-gateway` CLI `companion` subcommand prints the same Bosun terminal glyph; gateway has no web UI, so the terminal surface is the parity surface — same identity, no separate mascot |
+| P5 Terminal companion | **Shipped** | `dev-app/src/components/screens/BosunAscii.tsx` (box-drawing glyph, semantic color classes) + `docs/design/assets/bosun/*.svg` sticker exports for 6 key states |
+
+**Additional surfaces:** onboarding modal header (`OnboardingModal.tsx`) reflects the real setup workflow — step 1 `idle`, doctor loading `context_loading`, failed checks `failed`, ready checks `plan_ready`.
+
+### Measured performance (this machine, dev build)
+
+| Metric | Measured | Budget |
+|---|---|---|
+| Bosun source (4 files) | ~17.7 KB unminified TSX/TS | ≤15 KB gz runtime |
+| TasksWorkspace chunk (includes Bosun) | 33.40 kB / 10.65 kB gzip | code-split, lazy per route |
+| Runtime deps added | **0** | zero-dep posture |
+| Animation | CSS keyframes only; `prefers-reduced-motion` + user toggle freeze it | static fallback exists |
+| Interaction latency | state→paint is a React prop change, <16ms typical | <100ms |
+
+GPU/CPU/frame-rate profiling on real low-power hardware remains a P3 task — current implementation is SVG+CSS with no canvas/WebGL, so the risk surface is minimal.

@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/Button";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
+import { Bosun } from "@/components/screens/Bosun";
+import { COMPANION_LABEL, type CompanionState } from "@/lib/companion";
 import { fetchSystemDoctor, openWorkspace } from "@/lib/api";
 import type { DoctorCheckItem } from "@/lib/types";
 
@@ -142,6 +144,18 @@ export function OnboardingModal({
     onOpenChange?.(false);
   };
 
+  // Bosun reflects the onboarding workflow itself — never agent execution.
+  const companionState: CompanionState =
+    step === 1
+      ? "idle"
+      : doctorLoading
+        ? "context_loading"
+        : doctorChecks.some((c) => c.status === "failed")
+          ? "failed"
+          : doctorChecks.length > 0
+            ? "plan_ready"
+            : "idle";
+
   const renderDoctorBadge = (status: DoctorCheckItem["status"]): React.JSX.Element => {
     const spec =
       status === "ok"
@@ -167,17 +181,23 @@ export function OnboardingModal({
         >
           {/* Modal Header */}
           <div className="flex items-center justify-between gap-3 border-b border-border bg-chrome px-5 py-3.5">
-            <div>
-              <Dialog.Title className="text-sm font-semibold text-fg">
-                {step === 1
-                  ? "Welcome to Keelway — Honest Sovereign Defaults"
-                  : "Workspace & Local System Readiness"}
-              </Dialog.Title>
-              <Dialog.Description id={descId} className="mt-0.5 text-xs text-fg-muted">
-                {step === 1
-                  ? "Step 1 of 2 · Review how models, human approvals, and network boundaries start on this machine."
-                  : "Step 2 of 2 · Bind a local workspace directory and verify OS sandbox, OpenCore runtime, and audit ledger."}
-              </Dialog.Description>
+            <div className="flex items-center gap-3">
+              <Bosun state={companionState} variant="compact" className="shrink-0" />
+              <div>
+                <Dialog.Title className="text-sm font-semibold text-fg">
+                  {step === 1
+                    ? "Welcome to Keelway — Honest Sovereign Defaults"
+                    : "Workspace & Local System Readiness"}
+                </Dialog.Title>
+                <Dialog.Description id={descId} className="mt-0.5 text-xs text-fg-muted">
+                  {step === 1
+                    ? "Step 1 of 2 · Review how models, human approvals, and network boundaries start on this machine."
+                    : "Step 2 of 2 · Bind a local workspace directory and verify OS sandbox, OpenCore runtime, and audit ledger."}
+                </Dialog.Description>
+                <div className="mt-0.5 text-[10px] text-fg-dim" data-testid="onboarding-bosun-state">
+                  Bosun · {COMPANION_LABEL[companionState]}
+                </div>
+              </div>
             </div>
             <span className="shrink-0 font-mono text-[11px] tabular-nums text-fg-dim">
               {`Step ${step} / 2`}

@@ -606,3 +606,27 @@
 .bosun[data-animated="false"] {
   animation: none !important;
 }
+
+/* --- Bosun terminal (ASCII) variant — semantic classes only, no ANSI escapes --- */
+.bosun-ascii {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0;
+  white-space: pre;
+  color: var(--fg-dim);
+  user-select: none;
+}
+.bosun-ascii--gather,
+.bosun-ascii--deliberate { color: var(--status-running); }
+.bosun-ascii--run { color: var(--accent); }
+.bosun-ascii--verify { color: var(--status-ok); }
+.bosun-ascii--gate { color: var(--accent); }
+.bosun-ascii--retry,
+.bosun-ascii--halt { color: var(--status-warning); }
+.bosun-ascii--timeout,
+.bosun-ascii--fail { color: var(--red-danger); }
+.bosun-ascii--done { color: var(--status-ok); }
+.bosun-ascii--pause,
+.bosun-ascii--off,
+.bosun-ascii--unknown,
+.bosun-ascii--rest { color: var(--fg-dim); }
