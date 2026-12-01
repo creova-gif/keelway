@@ -47,6 +47,9 @@ core = [
     "dev_app_dist/*.html",
     "dev_app_dist/assets/*",
     "dev_app_dist/assets/**/*",
+    "kstack/manifest.json",
+    "kstack/skills/**/*",
+    "agents/builtin/*.agent.json",
 ]
 
 [tool.pytest.ini_options]
