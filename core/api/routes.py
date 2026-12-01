@@ -1628,7 +1628,7 @@ async def codebase_definition(symbol: str) -> Dict[str, Any]:
 # =====================================================================
 
 from core.orchestration.agent_loop import AgentLoopStatus, AutonomousAgentLoop, AutonomyPolicy, PlanStep
-from core.orchestration import agent_sessions
+from core.orchestration import agent_sessions, session_shares
 from core.agents import manifest as agent_manifest
 from core.agents.guard import ManifestNotRunnable, loop_from_manifest, not_enforced, preflight
 from core.agents.sandbox import verified_command_runner
@@ -1962,6 +1962,199 @@ async def resume_agent_task(task_id: str, principal: Principal = Depends(current
         "pending_restored": pending_restored,
         "agent_state": state,
     }
+
+
+class SessionShareRequest(BaseModel):
+    """Optional body for creating a session share; all fields have safe defaults."""
+    scope: str = "observer"
+    ttl_seconds: Optional[int] = None
+    space_id: Optional[str] = None
+    label: Optional[str] = None
+
+
+def _session_exists(task_id: str) -> bool:
+    """A shareable session is either live in memory or has a persisted snapshot."""
+    if task_id in _active_agent_loops:
+        return True
+    try:
+        return agent_sessions.load_session(task_id) is not None
+    except (ValueError, OSError):
+        return False
+
+
+@router.post("/v1/agent/sessions/{task_id}/share", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
+async def create_session_share(task_id: str, payload: Optional[SessionShareRequest] = None, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Create a revocable, expiring, read-only observer share for an agent session.
+
+    The raw token is returned exactly once; only its hash is persisted. Observer
+    scope can watch this task's event stream but can never step, approve, or
+    resume — those still require a full API principal.
+    """
+    if not _session_exists(task_id):
+        raise HTTPException(status_code=404, detail=f"No agent session for task '{task_id}'.")
+    body = payload or SessionShareRequest()
+    if body.space_id:
+        from core.kspaces import kspaces_manager
+        if body.space_id not in kspaces_manager._spaces:
+            raise HTTPException(status_code=400, detail=f"Unknown KSpace '{body.space_id}'.")
+    try:
+        created = session_shares.create_share(
+            task_id,
+            scope=body.scope,
+            ttl_seconds=body.ttl_seconds,
+            created_by=principal.actor,
+            space_id=body.space_id,
+            label=body.label,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    await record_audit(principal, "session_share_create", f"{task_id} share {created['share']['share_id']}", True)
+    return {
+        "share": session_shares.share_public_view(created["share"]),
+        "token": created["token"],
+        "observe_url": f"/v1/agent/observe/{task_id}?share={created['token']}",
+    }
+
+
+@router.get("/v1/agent/sessions/{task_id}/shares", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
+async def list_session_shares(task_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """List share records for a session for audit — token hashes are never exposed."""
+    return {
+        "task_id": task_id,
+        "shares": [session_shares.share_public_view(s) for s in session_shares.list_shares(task_id)],
+    }
+
+
+@router.delete("/v1/agent/sessions/{task_id}/shares/{share_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
+async def revoke_session_share(task_id: str, share_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Revoke a share immediately; open observer streams close on their next tick."""
+    try:
+        share = session_shares.load_share(share_id)
+    except (ValueError, OSError) as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    if share is None or share.get("task_id") != task_id:
+        raise HTTPException(status_code=404, detail=f"No share '{share_id}' for task '{task_id}'.")
+    updated = session_shares.revoke_share(share_id)
+    await record_audit(principal, "session_share_revoke", f"{task_id} share {share_id}", True)
+    return {"share": session_shares.share_public_view(updated) if updated else None}
+
+
+@router.get("/v1/agent/observe/{task_id}", tags=["Autonomous Agent Loop"])
+async def observe_agent_session(task_id: str, request: Request) -> StreamingResponse:
+    """Scoped, read-only SSE observation of one agent session.
+
+    Accepts either a share token (``?share=ks_...``) or a full API token — share
+    holders see only this task's ``agent_loop_updated`` frames plus a labelled
+    baseline, and lose the stream the moment the share is revoked or expires.
+    """
+    if not origin_allowed(request.headers.get("origin"), request.headers.get("host")):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Origin not allowed.")
+
+    share_token = request.query_params.get("share")
+    share = session_shares.find_share_by_token(share_token) if share_token else None
+    observer_principal: Optional[Principal] = None
+    if share is not None:
+        if share.get("task_id") != task_id:
+            await record_audit(Principal(actor=f"share:{share.get('share_id')}", role=Role.AUDITOR), "session_observe_denied", f"{task_id} via share {share.get('share_id')}", False)
+            raise HTTPException(status_code=403, detail="This share token is bound to a different session.")
+        if not session_shares.is_valid(share):
+            await record_audit(Principal(actor=f"share:{share.get('share_id')}", role=Role.AUDITOR), "session_observe_denied", f"{task_id} via share {share.get('share_id')}", False)
+            raise HTTPException(status_code=403, detail="This share token is expired or revoked.")
+        observer_principal = Principal(actor=f"share:{share.get('share_id')}", role=Role.AUDITOR)
+    else:
+        token = request.query_params.get("token") or token_from_headers(request.headers)
+        if settings.auth_required:
+            principal = await principal_for_token(token)
+            if principal is None:
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing or invalid API token.")
+            if principal.role == Role.PHONE:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Paired phones have no event streams.")
+            observer_principal = principal
+        else:
+            observer_principal = LOCAL_OWNER
+
+    share_id = share.get("share_id") if share else None
+    via = f"session_share:{share_id}" if share_id else "api"
+    await record_audit(observer_principal, "session_observe_connect", f"{task_id} via {via}", True)
+
+    async def event_generator() -> AsyncGenerator[str, None]:
+        q = ws_manager.register_sse()
+        try:
+            handshake = {
+                "type": "handshake",
+                "stage": "INSPECT",
+                "server": "Keelway Studio",
+                "scope": "observer",
+                "task_id": task_id,
+                "via": via,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+            yield f"data: {json.dumps(handshake)}\n\n"
+
+            baseline_state: Optional[Dict[str, Any]] = None
+            if task_id in _active_agent_loops:
+                baseline_state = _active_agent_loops[task_id].get_state()
+            else:
+                try:
+                    snap = agent_sessions.load_session(task_id)
+                except (ValueError, OSError):
+                    snap = None
+                if snap is not None:
+                    baseline_state = dict(snap.get("state") or {})
+                    baseline_state["live"] = False
+                    baseline_state["persisted"] = True
+            if baseline_state is not None:
+                frame = {
+                    "type": "agent_loop_updated",
+                    "task_id": task_id,
+                    "state": baseline_state,
+                    "via": via,
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                }
+                yield f"data: {json.dumps(frame)}\n\n"
+
+            while True:
+                if await request.is_disconnected():
+                    break
+                if share_id is not None:
+                    try:
+                        current = session_shares.load_share(share_id)
+                    except (ValueError, OSError):
+                        current = None
+                    if current is None or not session_shares.is_valid(current):
+                        revoked = {
+                            "type": "session_share_revoked",
+                            "task_id": task_id,
+                            "via": via,
+                            "timestamp": datetime.now(timezone.utc).isoformat(),
+                        }
+                        yield f"data: {json.dumps(revoked)}\n\n"
+                        break
+                try:
+                    msg = await asyncio.wait_for(q.get(), timeout=0.5)
+                except asyncio.TimeoutError:
+                    yield ": ping\n\n"
+                    continue
+                if msg.get("type") != "agent_loop_updated" or msg.get("task_id") != task_id:
+                    continue
+                msg = dict(msg)
+                msg["via"] = via
+                yield f"data: {json.dumps(msg)}\n\n"
+        except (asyncio.CancelledError, GeneratorExit):
+            pass
+        finally:
+            ws_manager.unregister_sse(q)
+            await record_audit(observer_principal, "session_observe_disconnect", f"{task_id} via {via}", True)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.post("/v1/agent/step/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
