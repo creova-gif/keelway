@@ -154,7 +154,10 @@ Evaluated; **nothing installed**. Selection is deliberately minimal.
 - **A — Character sheet:** six concepts + selected Bosun direction (turnaround, construction, expression states).
 - **B — State matrix:** all 16 runtime states × {full, compact, micro} with real enum names.
 - **C — Integration mocks:** agent workspace companion dock, awaiting-approval moment, conversation panel, terminal variant.
-- **D — Motion spec board:** timing curves, gesture rules, reduced-motion fallbacks.
+- **D — MCP Gateway Console:** gateway command rail (`gateway up`, `policy test`, `attack simulate`, `trace inspect`, `replay`, `doctor`, `keygen`), live ALLOW/DENY/EVAL receipt stream, Bosun dock — grounded in `keelway-mcp-gateway` CLI surface.
+- **E — CLI & TUI Terminal:** `keelway companion --state …` glyph sessions + `gateway up` / `trace inspect --follow` terminal mock; 1:1 glyph parity with `BosunAscii`.
+- **F — Gateway ↔ Companion State Map:** gateway lifecycle event → companion state → glyph → semantics table + honesty rules (no auto-detection, DENY ≠ failed, offline derived).
+- Motion spec board: timing curves and gesture rules live in §5; a dedicated Paper board remains pending.
 
 ## 12. Delivered implementation (v1 — PRs #356, #357, and follow-up)
 
