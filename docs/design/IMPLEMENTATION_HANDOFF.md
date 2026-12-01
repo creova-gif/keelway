@@ -1,0 +1,75 @@
+# Keelway V2.0 — Implementation Handoff Package
+
+> Design-to-code package index. Everything the frontend team needs is either in this directory or in the Paper file. Version: **DS 2.0 / Brand V2.0** — see changelog §6.
+
+## 1. Package contents
+
+| Deliverable | Location | Format |
+|---|---|---|
+| Brand guidelines | `docs/design/BRAND_STRATEGY_V2.md` + identity artboards Paper `p-N-0` | MD + editable Paper |
+| Design tokens (JSON) | `docs/design/tokens.v2.json` | JSON — primitives + semantic + component layers |
+| CSS custom properties | `dev-app/src/styles/tokens.css` + `web-next/src/styles/tokens.css` (generated) | CSS vars — source of truth, synced via `make tokens-sync` |
+| Typography spec | `docs/design/DS2_FOUNDATIONS.md` §4 | MD — Inter Variable + JetBrains Mono, bundled, OFL |
+| Component specs | `docs/design/COMPONENT_STATES.md` + `DS2_FOUNDATIONS.md` §5 | MD — variants, states, a11y per family |
+| Screen inventory | `docs/design/SCREEN_INVENTORY_V2.md` | MD — LIVE/DESIGNED/SPEC/MISSING |
+| Interaction specs | `docs/design/APP_SHELL_V2.md`, `NO_CODE_TASKS_V2.md`, screen artboards 25.x | MD + Paper |
+| State diagrams | Bosun 16-state map (Paper page 22-F), `CHARACTER_ENGINEERING.md` | Paper + MD |
+| User journeys | `docs/design/CRITICAL_JOURNEYS.md` (J1–J7) | MD |
+| Accessibility annotations | `docs/design/ACCESSIBILITY_V2.md` | MD — WCAG 2.2 AA per surface |
+| Design→code traceability | `docs/design/IMPLEMENTATION_TRACEABILITY.md` | MD |
+| Brand asset manifest | §3 below + `docs/design/assets/bosun/` | SVG/PNG exports |
+| Editable design source | Paper file `01M7T488WTKN3AQNQ2K9DB40TN` | Pages 22–27 |
+| Developer checklist | §4 below | MD |
+
+## 2. How to implement (order)
+
+1. **Tokens first**: port `tokens.v2.json` deltas into `dev-app/src/styles/tokens.css` (add HC theme, `--z-*`, density). Run `make tokens-sync && make tokens-check`.
+2. **Shell**: implement `APP_SHELL_V2.md` — unified status bar, consolidate `PlatformWorkspaceBar`, demote journey bar.
+3. **Task queue**: new Level-1 view per `NO_CODE_TASKS_V2.md` + 25.2/25.3.
+4. **P-10 queue**: aggregate pending gates per 25.9; keep per-decision semantics.
+5. **Screens**: follow `IMPLEMENTATION_TRACEABILITY.md` §3 priority order.
+6. **Website**: re-skin `web-next` per W1–W4; **do not build pricing (W5) until approved**.
+7. **A11y**: run `ACCESSIBILITY_V2.md` §3 checklist on every UI PR.
+
+## 3. Brand asset manifest
+
+| Asset | Source | Exports |
+|---|---|---|
+| K′ mark / wordmark | `web-next/public/favicon.svg` geometry (canonical) | SVG source in Paper 24.1; favicon + desktop icons already shipped |
+| Bosun companion | `dev-app/src/components/Bosun.tsx` + `docs/design/assets/bosun/` | 6 state SVGs (idle/planning/executing/awaiting-approval/completed/failed) |
+| App icons | Paper 24.2 spec (1024→16 ladder) | macOS .icns / Windows .ico / Linux .png — generate from K′ tile |
+| CLI/TUI ASCII | `keelway companion` (gateway repo) + Paper E/F boards | Text glyph — no asset file needed |
+| OG/social template | Paper 24.2 spec | 1200×630 template |
+
+## 4. Developer implementation checklist
+
+- [ ] `tokens.v2.json` ↔ `tokens.css` parity verified (`make tokens-check` green)
+- [ ] High-contrast theme selectable in Settings (25.19)
+- [ ] Status bar shows runtime/provider/vault truth — no per-view duplicate badges
+- [ ] Task queue filters sync to URL; deep links `?task=` still work
+- [ ] Timeline merges plan+receipts+conversation+gates chronologically; P-10 inline
+- [ ] No bulk-approve anywhere; every decision writes a receipt
+- [ ] Egress posture labeled before provider connect; secrets never in plaintext UI
+- [ ] Offline state: read-only + disabled-with-reason, Bosun honestly dimmed
+- [ ] axe clean + keyboard walkthrough J1–J7 + 200% zoom pass per `ACCESSIBILITY_V2.md`
+- [ ] Website: no fake logos/testimonials/claims; pricing hidden until approved
+- [ ] Every UI PR cites its artboard/spec in the description
+
+## 5. Design system versioning
+
+- **v2.0 (this package)**: Maritime Instrument tokens, K′ mark, Bosun, DS2 foundations, screens 25.x, website W.x, CLI/desktop C.x.
+- **v1.x (legacy)**: teal/zinc `DESIGN.md` prose — **obsolete**, do not implement from it. Rewrite tracked as audit finding.
+- Changelog rule: any token/semantic change bumps minor version, updates `tokens.v2.json` + `tokens.css` + this manifest in the same PR.
+
+## 6. Changelog
+
+| Version | Date | Change |
+|---|---|---|
+| 2.0 | 2026-12-01 | Full V2.0 program: identity, DS2 foundations, shell/tasks specs, 25 screen artboards, website + CLI/desktop boards, a11y + traceability + this handoff |
+| 1.x | prior | Maritime v3 tokens + Bosun v1 shipped in code; teal/zinc DESIGN.md sections retired |
+
+## 7. Open founder decisions (blockers for specific items only)
+
+1. **Tagline**: recommended primary "Agents you can prove." vs provisional "Your agents. Your infrastructure." — needed before website copy finalizes.
+2. **Sorvex Labs page**: quarantine vs rebrand — gates W2/W3 content.
+3. **Pricing (W5)**: concept only; no implementation until approved.

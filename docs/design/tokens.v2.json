@@ -1,0 +1,150 @@
+{
+  "$schema": "keelway-design-tokens/v2",
+  "version": "2.0.0",
+  "name": "Keelway Design System 2.0 — Maritime Instrument",
+  "layers": {
+    "primitive": {
+      "color": {
+        "canvas": "#08090A",
+        "surface": "rgb(255 255 255 / 4%)",
+        "surfaceElevated": "rgb(255 255 255 / 8%)",
+        "rule": "rgb(255 255 255 / 6%)",
+        "ruleStrong": "rgb(255 255 255 / 12%)",
+        "dim": "#5D6268",
+        "muted": "#9BA1A6",
+        "ink": "#F4F5F5",
+        "accent": "#C9A45C",
+        "accentDeep": "#A8854A",
+        "accentWash": "rgb(201 164 92 / 12%)",
+        "accentRing": "rgb(201 164 92 / 35%)",
+        "success": "#6FAE8E",
+        "successBright": "#7DD3A8",
+        "warning": "#C9A45C",
+        "error": "#B0564E",
+        "errorBright": "#E8A49E",
+        "info": "#6F87A3",
+        "infoBright": "#4A9EDE"
+      }
+    },
+    "semantic": {
+      "themes": {
+        "dark": {
+          "bg.canvas": "{color.canvas}",
+          "bg.surface": "{color.surface}",
+          "bg.surfaceElevated": "{color.surfaceElevated}",
+          "border.default": "{color.rule}",
+          "border.strong": "{color.ruleStrong}",
+          "text.primary": "{color.ink}",
+          "text.secondary": "{color.muted}",
+          "text.disabled": "{color.dim}",
+          "interactive.accent": "{color.accent}",
+          "interactive.accentHover": "{color.accentDeep}",
+          "status.success": "{color.successBright}",
+          "status.warning": "{color.warning}",
+          "status.error": "{color.errorBright}",
+          "status.info": "{color.infoBright}"
+        },
+        "light": {
+          "bg.canvas": "#F7F6F3",
+          "bg.surface": "rgb(8 9 10 / 3%)",
+          "bg.surfaceElevated": "#FFFFFF",
+          "border.default": "rgb(8 9 10 / 10%)",
+          "border.strong": "rgb(8 9 10 / 18%)",
+          "text.primary": "#14161A",
+          "text.secondary": "#4A4F55",
+          "text.disabled": "#8A8F96",
+          "interactive.accent": "#8A6A33",
+          "interactive.accentHover": "#6E5527",
+          "status.success": "#2E7D5B",
+          "status.warning": "#8A6A33",
+          "status.error": "#B3261E",
+          "status.info": "#2B5E8C"
+        },
+        "highContrast": {
+          "bg.canvas": "#000000",
+          "bg.surface": "#0A0A0A",
+          "bg.surfaceElevated": "#141414",
+          "border.default": "#8A8F96",
+          "border.strong": "#FFFFFF",
+          "text.primary": "#FFFFFF",
+          "text.secondary": "#D0D4D9",
+          "text.disabled": "#A8ADB3",
+          "interactive.accent": "#F0C96A",
+          "interactive.accentHover": "#FFD98A",
+          "status.success": "#7DD3A8",
+          "status.warning": "#F0C96A",
+          "status.error": "#FF8A80",
+          "status.info": "#8AC4FF",
+          "_note": "HC palette per DS2_FOUNDATIONS.md §2.1 — all pairs ≥7:1"
+        },
+        "system": "@media (prefers-color-scheme) → dark | light"
+      },
+      "typography": {
+        "fontFamily.sans": "\"Inter Variable\", Inter, system-ui, sans-serif",
+        "fontFamily.mono": "\"JetBrains Mono\", ui-monospace, monospace",
+        "scale": {
+          "micro": "11px",
+          "code": "13px",
+          "ui": "13px",
+          "body": "17px",
+          "subhead": "20px",
+          "heading": "28px",
+          "display": "44px"
+        },
+        "rules": [
+          "No ultra-light weights (<400) for text",
+          "Metadata min 11px, never --dim for body text",
+          "Text scaling to 200% must not break layout",
+          "Fonts bundled locally (OFL); system fallbacks defined"
+        ]
+      },
+      "spacing": {
+        "xs": "8px", "sm": "14px", "md": "24px", "lg": "40px", "xl": "56px", "2xl": "80px"
+      },
+      "radius": {
+        "control": "6px",
+        "panel": "10px",
+        "tile": "14px"
+      },
+      "elevation": {
+        "0": "none",
+        "1": "0 1px 2px rgb(0 0 0 / 40%)",
+        "2": "0 4px 16px rgb(0 0 0 / 45%)",
+        "3": "0 12px 40px rgb(0 0 0 / 55%)"
+      },
+      "zIndex": {
+        "base": 0, "dropdown": 100, "sticky": 200, "overlay": 300,
+        "modal": 400, "popover": 500, "toast": 600, "tooltip": 700
+      },
+      "motion": {
+        "durationFast": "120ms",
+        "durationBase": "200ms",
+        "durationSlow": "320ms",
+        "easingStandard": "cubic-bezier(0.2, 0, 0, 1)",
+        "easingEmphasis": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "reducedMotion": "all animation off except color/opacity state changes"
+      },
+      "density": {
+        "comfortable": {"rowHeight": "40px", "controlHeight": "36px"},
+        "compact": {"rowHeight": "32px", "controlHeight": "28px"}
+      },
+      "breakpoints": {
+        "sm": "640px", "md": "960px", "lg": "1280px", "xl": "1600px"
+      }
+    }
+  },
+  "componentTokens": {
+    "_note": "Per-component aliases introduced incrementally — see COMPONENT_STATES.md",
+    "examples": {
+      "button.primary.bg": "{semantic.interactive.accent}",
+      "button.primary.text": "{primitive.color.canvas}",
+      "status.gate.ring": "{primitive.color.accentRing}",
+      "receipt.hash": "{primitive.color.accent}"
+    }
+  },
+  "assets": {
+    "mark": "K′ geometric mark — canonical geometry in web-next/public/favicon.svg",
+    "companion": "Bosun — dev-app/src/components/Bosun.tsx + docs/design/assets/bosun/*.svg",
+    "themes": ["dark", "light", "system", "highContrast"]
+  }
+}
