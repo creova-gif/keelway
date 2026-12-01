@@ -186,7 +186,7 @@ function decodeServerWorkflow(raw: unknown): AutomationWorkflowItem | null {
       label: String(n.label ?? "Step"),
       agentId: String(n.agentId ?? n.agent ?? "workflow-automator"),
       dependsOn: Array.isArray(n.dependsOn) ? n.dependsOn.filter((d): d is string => typeof d === "string") : [],
-      status: n.status === "failed" ? "failed" : "passed",
+      status: n.status === "failed" ? "failed" : n.status === "passed" || n.status === "running" ? n.status : "ready",
       requiresP10: typeof n.requiresP10 === "boolean" ? n.requiresP10 : typeof n.requires_p10 === "boolean" ? n.requires_p10 : undefined,
       lastOutput: typeof n.lastOutput === "string" ? n.lastOutput : typeof n.last_output === "string" ? n.last_output : undefined,
     })),
