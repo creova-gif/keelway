@@ -1654,7 +1654,67 @@ async def _publish_agent(agent: AutonomousAgentLoop) -> Dict[str, Any]:
         "state": state,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     })
+    _record_space_run_events(agent, state)
     return state
+
+
+# Last derived lifecycle emitted per agent task id, so space timelines don't spam on every publish.
+_space_run_last: Dict[str, str] = {}
+
+
+def _agent_run_lifecycle(state: Dict[str, Any]) -> str:
+    """Derived run lifecycle for space linkage: the loop has no COMPLETED status —
+    a run is 'completed' when every plan step finished."""
+    status = state.get("status")
+    if status == "cancelled":
+        return "cancelled"
+    if status == "failed":
+        return "failed"
+    plan = state.get("plan") or []
+    if plan and all(step.get("status") == "completed" for step in plan):
+        return "completed"
+    if status == "awaiting_approval":
+        return "awaiting_approval"
+    return "running"
+
+
+def _record_space_run_events(agent: AutonomousAgentLoop, state: Dict[str, Any]) -> None:
+    """Mirror linked agent-run lifecycle into KSpace task status + space timelines (KEEL-COL-005)."""
+    try:
+        from core.kspaces.manager import kspaces_manager
+        links = kspaces_manager.agent_run_links(agent.task_id)
+        if not links:
+            return
+        lifecycle = _agent_run_lifecycle(state)
+        last = _space_run_last.get(agent.task_id)
+        if lifecycle == last:
+            return
+        _space_run_last[agent.task_id] = lifecycle
+        event_type = {
+            "awaiting_approval": "agent_approval_requested",
+            "completed": "agent_run_completed",
+            "failed": "agent_run_failed",
+            "cancelled": "agent_run_cancelled",
+        }.get(lifecycle)
+        if event_type is None:
+            # First sighting starts the run; later 'running' transitions stay silent.
+            event_type = "agent_run_started" if last is None else None
+        for space_id, space_task in links:
+            kspaces_manager.update_agent_run_status(space_id, space_task.task_id, lifecycle)
+            if event_type is not None:
+                kspaces_manager.record_timeline_event(
+                    space_id=space_id,
+                    actor=f"agent:{agent.task_id}",
+                    event_type=event_type,
+                    details={
+                        "space_task_id": space_task.task_id,
+                        "agent_task_id": agent.task_id,
+                        "run_status": lifecycle,
+                        "agent_status": state.get("status"),
+                    },
+                )
+    except Exception as e:
+        _logger.warning("Space run event recording failed for %s: %s", agent.task_id, type(e).__name__)
 
 
 def _signature_state(manifest: "agent_manifest.AgentManifest") -> Tuple[str, str]:
@@ -1693,6 +1753,11 @@ async def _checked_manifest(raw: Any, principal: Principal, task_id: str) -> Tup
 @router.post("/v1/agent/run", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
 async def run_agent_task(payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
     """Initialize and run an autonomous agent engineering task."""
+    return await _execute_agent_run(payload, principal)
+
+
+async def _execute_agent_run(payload: dict, principal: Principal) -> Dict[str, Any]:
+    """Shared agent-loop launch path for /v1/agent/run and space-scoped runs (KEEL-COL-005)."""
     task_id = payload.get("task_id") or f"task_{time.time_ns()}"
     _tape_path(task_id)
     goal = payload.get("goal", "Inspect codebase and prepare solution")
@@ -3899,6 +3964,268 @@ async def get_kspace_timeline(
     from core.kspaces.manager import kspaces_manager
     events = kspaces_manager.get_timeline(space_id, limit=limit)
     return {"space_id": space_id, "events": events}
+
+
+def _space_role_value(space: Any, principal: Principal) -> str:
+    """Space role for an API principal; the local owner acts as space owner when not a member."""
+    role = space.members.get(principal.actor)
+    if role is not None:
+        return role.value if hasattr(role, "value") else str(role)
+    return "owner" if principal.role == Role.OWNER else ""
+
+
+def _require_space(space_id: str, principal: Principal, allowed_roles: tuple) -> Any:
+    from core.kspaces.manager import kspaces_manager
+    space = kspaces_manager._spaces.get(space_id)
+    if space is None:
+        raise HTTPException(status_code=404, detail=f"Unknown KSpace '{space_id}'.")
+    if _space_role_value(space, principal) not in allowed_roles:
+        raise HTTPException(status_code=403, detail=f"Space role cannot perform this action in '{space_id}'.")
+    return space
+
+
+def _effective_member_id(space: Any, principal: Principal) -> str:
+    """Member id to attribute space actions to; local owner falls back to the space owner."""
+    if principal.actor in space.members:
+        return principal.actor
+    return space.owner_id if principal.role == Role.OWNER else principal.actor
+
+
+_MEMBER_ROLES = ("owner", "agent_manager", "contributor")
+_MANAGER_ROLES = ("owner", "agent_manager")
+
+
+@router.post("/v1/kspaces/{space_id}/members", tags=["KSpaces Multi-Tenant"])
+async def add_kspace_member(
+    space_id: str,
+    payload: Dict[str, Any],
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Add a member to a space. Caller must be owner/agent_manager."""
+    from core.kspaces.manager import kspaces_manager
+    from core.kspaces.models import SpaceRole
+    space = _require_space(space_id, principal, _MANAGER_ROLES)
+    user_id = str(payload.get("user_id", "")).strip()
+    role_raw = str(payload.get("role", "contributor")).strip()
+    if not user_id:
+        raise HTTPException(status_code=400, detail="Field 'user_id' is required.")
+    try:
+        role = SpaceRole(role_raw)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"Unknown role '{role_raw}'.") from None
+    try:
+        kspaces_manager.add_member(space_id, user_id, role, caller_id=_effective_member_id(space, principal))
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
+    await record_audit(principal, "kspace_member_add", f"{space_id}:{user_id}:{role.value}", True)
+    return {"space_id": space_id, "user_id": user_id, "role": role.value}
+
+
+@router.post("/v1/kspaces/{space_id}/tasks", tags=["KSpaces Multi-Tenant"])
+async def create_kspace_task(
+    space_id: str,
+    payload: Dict[str, Any],
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Create a space task. Any contributor-or-above member may create."""
+    from core.kspaces.manager import kspaces_manager
+    space = _require_space(space_id, principal, _MEMBER_ROLES)
+    title = str(payload.get("title", "")).strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Field 'title' is required.")
+    try:
+        task = kspaces_manager.create_task(
+            space_id=space_id,
+            title=title,
+            branch_name=str(payload.get("branch_name", "")).strip() or "main",
+            base_commit_sha=str(payload.get("base_commit_sha", "")).strip(),
+            caller_id=_effective_member_id(space, principal),
+            assigned_to=payload.get("assigned_to") or None,
+        )
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
+    await record_audit(principal, "kspace_task_create", f"{space_id}:{task.task_id}", True)
+    return {"space_id": space_id, "task": task.to_dict()}
+
+
+@router.get("/v1/kspaces/{space_id}/tasks", tags=["KSpaces Multi-Tenant"])
+async def list_kspace_tasks(
+    space_id: str,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """List space tasks; viewers may read."""
+    space = _require_space(space_id, principal, ("owner", "agent_manager", "contributor", "viewer"))
+    return {"space_id": space_id, "tasks": [t.to_dict() for t in space.tasks.values()]}
+
+
+@router.post("/v1/kspaces/{space_id}/tasks/{task_id}/comments", tags=["KSpaces Multi-Tenant"])
+async def add_kspace_review_comment(
+    space_id: str,
+    task_id: str,
+    payload: Dict[str, Any],
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Add a review comment to a space task."""
+    from core.kspaces.manager import kspaces_manager
+    space = _require_space(space_id, principal, _MEMBER_ROLES)
+    body = str(payload.get("body", "")).strip()
+    if not body:
+        raise HTTPException(status_code=400, detail="Field 'body' is required.")
+    try:
+        comment = kspaces_manager.add_review_comment(
+            space_id=space_id,
+            task_id=task_id,
+            author_id=_effective_member_id(space, principal),
+            file_path=str(payload.get("file_path", "")),
+            line_number=int(payload.get("line_number", 0)),
+            body=body,
+        )
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
+    await record_audit(principal, "kspace_comment_add", f"{space_id}:{task_id}:{comment.comment_id}", True)
+    return {"space_id": space_id, "comment": comment.to_dict()}
+
+
+@router.post("/v1/kspaces/{space_id}/tasks/{task_id}/comments/{comment_id}/resolve", tags=["KSpaces Multi-Tenant"])
+async def resolve_kspace_review_comment(
+    space_id: str,
+    task_id: str,
+    comment_id: str,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Resolve a review comment; required before merge approval on run-linked tasks."""
+    from core.kspaces.manager import kspaces_manager
+    space = _require_space(space_id, principal, _MEMBER_ROLES)
+    try:
+        comment = kspaces_manager.resolve_review_comment(
+            space_id=space_id,
+            task_id=task_id,
+            comment_id=comment_id,
+            resolver_id=_effective_member_id(space, principal),
+        )
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
+    await record_audit(principal, "kspace_comment_resolve", f"{space_id}:{task_id}:{comment_id}", True)
+    return {"space_id": space_id, "comment": comment.to_dict()}
+
+
+@router.post("/v1/kspaces/{space_id}/tasks/{task_id}/run", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["KSpaces Multi-Tenant"])
+async def run_kspace_task(
+    space_id: str,
+    task_id: str,
+    payload: Dict[str, Any],
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Launch an agent loop bound to a space task (KEEL-COL-005).
+
+    The agent task id defaults to '<space_task_id>-run' unless 'agent_task_id'
+    is supplied. Goal defaults to the space task title. Run lifecycle events
+    are mirrored into the space timeline by the publish hook.
+    """
+    from core.kspaces.manager import kspaces_manager
+    space = _require_space(space_id, principal, _MEMBER_ROLES)
+    space_task = space.tasks.get(task_id)
+    if space_task is None:
+        raise HTTPException(status_code=404, detail=f"Task '{task_id}' not found in space '{space_id}'.")
+    if space_task.agent_task_id:
+        raise HTTPException(status_code=409, detail=f"Task already linked to agent run '{space_task.agent_task_id}'.")
+
+    agent_task_id = str(payload.get("agent_task_id") or f"{task_id}-run").strip()
+    run_payload = dict(payload)
+    run_payload["task_id"] = agent_task_id
+    run_payload.setdefault("goal", space_task.title)
+    result = await _execute_agent_run(run_payload, principal)
+
+    state = result.get("state") or {}
+    lifecycle = _agent_run_lifecycle(state)
+    kspaces_manager.link_agent_run(space_id, task_id, agent_task_id, initial_status=lifecycle)
+    _space_run_last[agent_task_id] = lifecycle
+    kspaces_manager.record_timeline_event(
+        space_id=space_id,
+        actor=principal.actor,
+        event_type="agent_run_started",
+        details={
+            "space_task_id": task_id,
+            "agent_task_id": agent_task_id,
+            "run_status": lifecycle,
+        },
+    )
+    await record_audit(principal, "kspace_task_run", f"{space_id}:{task_id}->{agent_task_id}", True)
+    return {
+        "space_id": space_id,
+        "space_task_id": task_id,
+        "agent_task_id": agent_task_id,
+        "run_status": lifecycle,
+        "agent_state": state,
+    }
+
+
+@router.get("/v1/kspaces/{space_id}/runs", tags=["KSpaces Multi-Tenant"])
+async def list_kspace_runs(
+    space_id: str,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Space-scoped run listing: live loops plus persisted sessions, honestly labeled."""
+    _require_space(space_id, principal, ("owner", "agent_manager", "contributor", "viewer"))
+    from core.kspaces.manager import kspaces_manager
+    space = kspaces_manager._spaces[space_id]
+    runs = []
+    for task in space.tasks.values():
+        agent_task_id = task.agent_task_id
+        if not agent_task_id:
+            continue
+        agent = _active_agent_loops.get(agent_task_id)
+        if agent is not None:
+            state, live = agent.get_state(), True
+        else:
+            snap = agent_sessions.load_session(agent_task_id)
+            state, live = (snap.get("state") if snap else None), False
+        runs.append({
+            "space_task_id": task.task_id,
+            "agent_task_id": agent_task_id,
+            "title": task.title,
+            "task_status": task.status.value if hasattr(task.status, "value") else str(task.status),
+            "agent_run_status": task.agent_run_status,
+            "live": live,
+            "state": state,
+        })
+    return {"space_id": space_id, "runs": runs}
+
+
+@router.post("/v1/kspaces/{space_id}/tasks/{task_id}/approve-merge", tags=["KSpaces Multi-Tenant"])
+async def approve_kspace_task_merge(
+    space_id: str,
+    task_id: str,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Approve a space task for merge. Owner/agent_manager only.
+
+    Run-linked tasks additionally require the agent run to be completed and all
+    review comments resolved (enforced in KSpacesManager.approve_merge).
+    """
+    from core.kspaces.manager import kspaces_manager
+    space = _require_space(space_id, principal, _MANAGER_ROLES)
+    manager_id = principal.actor if principal.actor in space.members else space.owner_id
+    try:
+        kspaces_manager.approve_merge(space_id, task_id, manager_id=manager_id)
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+    await record_audit(principal, "kspace_merge_approve", f"{space_id}:{task_id}", True)
+    kspaces_manager.record_timeline_event(
+        space_id=space_id,
+        actor=principal.actor,
+        event_type="task_merge_approved",
+        details={"space_task_id": task_id, "approved_by": manager_id},
+    )
+    return {"space_id": space_id, "task_id": task_id, "status": "merged", "approved_by": manager_id}
 
 
 @router.get("/v1/kflow/dags", tags=["KFlow"])

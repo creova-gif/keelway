@@ -8,7 +8,7 @@ import time
 import json
 from pathlib import Path
 from threading import Lock
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from core.kspaces.models import (
     AgentIdentityStatus,
@@ -76,6 +76,8 @@ class KSpacesManager:
                             assigned_to=tdata.get("assigned_to"),
                             created_by=tdata.get("created_by", ""),
                             approved_for_merge_by=tdata.get("approved_for_merge_by"),
+                            agent_task_id=tdata.get("agent_task_id"),
+                            agent_run_status=tdata.get("agent_run_status"),
                             comments=comments,
                             created_at_epoch=tdata.get("created_at_epoch", time.time()),
                         )
@@ -233,10 +235,88 @@ class KSpacesManager:
             if not task:
                 raise KeyError(f"Task '{task_id}' not found")
 
+            if task.agent_task_id:
+                if task.agent_run_status != "completed":
+                    raise ValueError(
+                        f"Linked agent run '{task.agent_task_id}' is "
+                        f"'{task.agent_run_status or 'not started'}', not completed."
+                    )
+                unresolved = [c for c in task.comments if not c.is_resolved]
+                if unresolved:
+                    raise ValueError(f"{len(unresolved)} review comment(s) must be resolved before merge.")
+
             task.status = TaskStatus.MERGED
             task.approved_for_merge_by = manager_id
             self._save()
             return True
+
+    def link_agent_run(
+        self,
+        space_id: str,
+        task_id: str,
+        agent_task_id: str,
+        initial_status: str = "running",
+    ) -> SpaceTask:
+        """Bind a space task to a live agent-loop task id (KEEL-COL-005)."""
+        with self._lock:
+            space = self._spaces.get(space_id)
+            if not space:
+                raise KeyError(f"Space '{space_id}' not found")
+            task = space.tasks.get(task_id)
+            if not task:
+                raise KeyError(f"Task '{task_id}' not found")
+            task.agent_task_id = agent_task_id
+            task.agent_run_status = initial_status
+            if task.status == TaskStatus.OPEN:
+                task.status = TaskStatus.IN_PROGRESS
+            self._save()
+            return task
+
+    def update_agent_run_status(self, space_id: str, task_id: str, status: str) -> None:
+        """Record the latest derived lifecycle status of a linked agent run."""
+        with self._lock:
+            space = self._spaces.get(space_id)
+            if not space:
+                return
+            task = space.tasks.get(task_id)
+            if task is None or task.agent_task_id is None:
+                return
+            task.agent_run_status = status
+            self._save()
+
+    def agent_run_links(self, agent_task_id: str) -> List[Tuple[str, SpaceTask]]:
+        """All (space_id, SpaceTask) pairs linked to an agent-loop task id."""
+        with self._lock:
+            links = []
+            for space in self._spaces.values():
+                for task in space.tasks.values():
+                    if task.agent_task_id == agent_task_id:
+                        links.append((space.space_id, task))
+            return links
+
+    def resolve_review_comment(
+        self,
+        space_id: str,
+        task_id: str,
+        comment_id: str,
+        resolver_id: str,
+    ) -> ReviewComment:
+        """Mark a review comment resolved; resolver must be a space member or agent."""
+        with self._lock:
+            space = self._spaces.get(space_id)
+            if not space:
+                raise KeyError(f"Space '{space_id}' not found")
+            if resolver_id not in space.members and resolver_id not in space.agents:
+                raise PermissionError(f"Resolver '{resolver_id}' is not authorized in space '{space_id}'")
+            task = space.tasks.get(task_id)
+            if not task:
+                raise KeyError(f"Task '{task_id}' not found")
+            for comment in task.comments:
+                if comment.comment_id == comment_id:
+                    comment.is_resolved = True
+                    self._save()
+                    return comment
+            raise KeyError(f"Comment '{comment_id}' not found")
 
     def record_timeline_event(
         self,
