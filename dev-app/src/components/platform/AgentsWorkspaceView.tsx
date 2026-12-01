@@ -311,6 +311,15 @@ export function AgentsWorkspaceView({
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {filteredAgents.map((agent) => {
             const reg = agentRegistry?.get(agent.id) ?? agentRegistry?.get(agent.name) ?? null;
+            const registryVeto = agentRegistry !== null && reg !== null && !reg.enabled;
+            const liveDetail = agent.manifestDigest
+              ? `digest ${agent.manifestDigest.replace(/^sha256:/, "").slice(0, 8)}`
+              : reg?.digest
+                ? `digest ${reg.digest.replace(/^sha256:/, "").slice(0, 8)}`
+                : reg?.version ?? "registry";
+            const registryLiveDetail = reg?.digest
+              ? `digest ${reg.digest.replace(/^sha256:/, "").slice(0, 8)}`
+              : reg?.version ?? "registry";
             return (
             <article key={agent.id} className="flex flex-col justify-between gap-2.5 rounded-md border border-border bg-surface p-3">
               <div className="space-y-1.5">
@@ -318,29 +327,31 @@ export function AgentsWorkspaceView({
                   <h3 className="font-mono text-xs font-semibold text-fg">{agent.name}</h3>
                   <div className="flex items-center gap-1.5">
                     <SemanticBadge kind={agent.status === "needs_approval" ? "needs-approval" : "ready"} />
-                    {agent.registration === "registered" ? (
-                      <SemanticBadge kind="live" detail={agent.manifestDigest ? `digest ${agent.manifestDigest.replace(/^sha256:/, "").slice(0, 8)}` : "registry"} />
-                    ) : agent.registration === "draft" ? (
+                    {agent.registration === "draft" ? (
                       <SemanticBadge kind="not-saved" labelOverride="Local draft" />
+                    ) : registryVeto ? (
+                      <SemanticBadge kind="locked" labelOverride="Disabled" />
+                    ) : agent.registration === "registered" ? (
+                      <>
+                        <SemanticBadge kind="live" />
+                        <span className="font-mono text-[11px] text-fg-muted">{liveDetail}</span>
+                      </>
                     ) : agentRegistry === null ? null : !reg ? (
                       <SemanticBadge kind="unmeasured" labelOverride="Unregistered" />
-                    ) : !reg.enabled ? (
-                      <SemanticBadge kind="locked" labelOverride="Disabled" />
                     ) : (
-                      <SemanticBadge kind="live" detail={reg.digest ? `digest ${reg.digest.replace(/^sha256:/, "").slice(0, 8)}` : reg.version} />
+                      <>
+                        <SemanticBadge kind="live" />
+                        <span className="font-mono text-[11px] text-fg-muted">{registryLiveDetail}</span>
+                      </>
                     )}
                   </div>
                 </div>
                 <div className="text-xs font-medium text-accent">{agent.roleTitle}</div>
                 <p className="text-xs text-fg-muted">{agent.plainSummary}</p>
                 {experienceMode === "builder" ? (
-                  <div className="flex flex-wrap gap-1 pt-0.5">
-                    <span className="rounded-xs bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg-dim">{agent.stage}</span>
-                    <span className="rounded-xs bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg-dim">{`prompt:${agent.promptVersion}`}</span>
-                    {agent.tools.map((tool) => (
-                      <code key={tool} className="rounded-xs border border-border px-1 py-0.5 font-mono text-[10px] text-fg-muted">{tool}</code>
-                    ))}
-                  </div>
+                  <p className="truncate pt-0.5 font-mono text-[11px] text-fg-muted">
+                    {`${agent.stage} · prompt:${agent.promptVersion} · ${agent.tools.map((tool) => String(tool)).join(", ")}`}
+                  </p>
                 ) : null}
               </div>
 
@@ -523,18 +534,24 @@ export function AgentsWorkspaceView({
                   />
                 </div>
                 <p className="text-xs text-fg-muted">{team.description}</p>
-                <div className="flex flex-wrap gap-1">
-                  {team.memberAgentIds.map((m) => (
-                    <span key={m} className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-accent">{m}</span>
-                  ))}
-                </div>
+                {experienceMode === "builder" ? (
+                  <p className="truncate font-mono text-[11px] text-fg-muted">
+                    {team.memberAgentIds.join(", ")}
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-1">
+                    {team.memberAgentIds.map((m) => (
+                      <span key={m} className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-accent">{m}</span>
+                    ))}
+                  </div>
+                )}
                 <div className="rounded-xs border border-ochre/35 bg-ochre-subtle/30 px-2 py-1 font-mono text-[10px] text-ochre">
                   {team.p10CheckpointLabel}
                 </div>
                 <ol className="space-y-1 pt-1 text-[11px] text-fg-muted">
                   {team.executionSteps.map((step) => (
                     <li key={step.id} className="flex items-center justify-between gap-2">
-                      <span className="truncate"><code className="font-mono text-fg">{step.agentId}</code>: {step.action}</span>
+                      <span className="truncate"><code className={`font-mono ${experienceMode === "builder" ? "text-fg-muted" : "text-fg"}`}>{step.agentId}</code>: {step.action}</span>
                       <span className="shrink-0 font-mono text-[10px] uppercase text-fg-dim">{step.status.replace("_", " ")}</span>
                     </li>
                   ))}

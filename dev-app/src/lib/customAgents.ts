@@ -22,6 +22,7 @@ function isLifecycleAgentItem(v: unknown): v is LifecycleAgentItem {
     typeof a.stage === "string" &&
     typeof a.defaultModel === "string" &&
     Array.isArray(a.tools) &&
+    a.tools.every((t) => typeof t === "string") &&
     typeof a.requiresP10 === "boolean" &&
     typeof a.promptVersion === "string" &&
     (a.status === "ready" || a.status === "running" || a.status === "needs_approval")

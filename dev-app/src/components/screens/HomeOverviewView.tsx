@@ -198,7 +198,7 @@ export function HomeOverviewView({
         )}
       </section>
 
-      <div className="mt-auto grid gap-3 border-t border-border px-5 py-4 md:grid-cols-2">
+      <div className="grid gap-3 border-t border-border px-5 py-4 md:grid-cols-2">
         <section aria-labelledby="home-sovereignty-heading" className="rounded-sm border border-border bg-canvas p-3">
           <h2 id="home-sovereignty-heading" className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
             Sovereignty
