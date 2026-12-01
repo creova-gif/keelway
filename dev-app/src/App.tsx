@@ -37,6 +37,7 @@ import {
 } from "@/lib/appStateHelpers";
 import { isKnownAgentId } from "@/lib/customAgents";
 import { isKnownWorkspaceId } from "@/lib/workspaceLinks";
+import type { TaskQueueFilters } from "@/components/screens/TaskQueueView";
 import type {
   CodeSymbolItem, DensityMode, EgressTelemetryState, FileDiffHunk, LocaleCode,
   OpenCoreWeightItem, P10ApprovalDecisionPayload, P10ApprovalReceipt, P10ScopedRuleSpec,
@@ -46,6 +47,9 @@ import type {
 
 const TasksWorkspace = lazy(() =>
   import("@/components/screens/TasksWorkspace").then((m) => ({ default: m.TasksWorkspace })),
+);
+const TaskQueueView = lazy(() =>
+  import("@/components/screens/TaskQueueView").then((m) => ({ default: m.TaskQueueView })),
 );
 const HomeOverviewView = lazy(() =>
   import("@/components/screens/HomeOverviewView").then((m) => ({ default: m.HomeOverviewView })),
@@ -184,6 +188,18 @@ export function App({
       : INITIAL_TASKS[0]!.id,
   );
   const [receiptsByProposalId, setReceiptsByProposalId] = useState<Record<string, P10ApprovalReceipt>>({});
+  // Level-1 task queue (NO_CODE_TASKS_V2 §2): the Tasks rail section contains
+  // a queue surface and the Level-2 workspace. The workspace stays the default
+  // landing (legacy IA + deep-link contract); the queue is reached via the
+  // workspace "← Queue" escape hatch. `?task=` deep links open the workspace.
+  const [taskDetailOpen, setTaskDetailOpen] = useState<boolean>(true);
+  const [taskQueueFilters, setTaskQueueFilters] = useState<TaskQueueFilters>(() => ({
+    status: urlInit.taskStatus ?? "",
+    agent: urlInit.taskAgent ?? "",
+    priority: urlInit.taskPriority ?? "",
+    branch: urlInit.taskBranch ?? "",
+    q: urlInit.taskQ ?? "",
+  }));
   const [composerValue, setComposerValue] = useState("");
   const [politeAnnouncement, setPoliteAnnouncement] = useState("");
 
@@ -250,6 +266,7 @@ export function App({
     (prefill: string) => {
       setComposerValue(prefill);
       setActiveSection("tasks");
+      setTaskDetailOpen(true);
       setTimeout(() => composerTextareaRef.current?.focus(), 0);
     },
     [],
@@ -286,6 +303,14 @@ export function App({
       setActiveSection(next.section ?? "tasks");
       setSettingsSubSection(next.settings ?? "permissions");
       if (next.task && tasks.some((t) => t.id === next.task)) setActiveTaskId(next.task);
+      setTaskDetailOpen(Boolean(next.task));
+      setTaskQueueFilters({
+        status: next.taskStatus ?? "",
+        agent: next.taskAgent ?? "",
+        priority: next.taskPriority ?? "",
+        branch: next.taskBranch ?? "",
+        q: next.taskQ ?? "",
+      });
       setRecordSelectedSeq(next.seq);
       setActiveAgentProfileId(
         next.agent && agents.some((a) => a.id === next.agent) ? next.agent : null,
@@ -311,7 +336,17 @@ export function App({
         view: platformView,
         section: activeSection,
         settings: settingsSubSection,
-        task: platformView === "ide" || platformView === "chat" ? activeTaskId : undefined,
+        task:
+          platformView === "chat"
+            ? activeTaskId
+            : platformView === "ide" && (activeSection !== "tasks" || taskDetailOpen)
+              ? activeTaskId
+              : undefined,
+        taskStatus: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.status || undefined : undefined,
+        taskAgent: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.agent || undefined : undefined,
+        taskPriority: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.priority || undefined : undefined,
+        taskBranch: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.branch || undefined : undefined,
+        taskQ: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.q || undefined : undefined,
         seq: typeof recordSelectedSeq === "number" ? recordSelectedSeq : undefined,
         agent:
           platformView === "agents" && agents.some((a) => a.id === activeAgentProfileId)
@@ -331,7 +366,7 @@ export function App({
     } catch {
       /* constrained env — URL sync is best-effort */
     }
-  }, [platformView, activeSection, settingsSubSection, activeTaskId, recordSelectedSeq, activeAgentProfileId, agents, activeWorkspaceId]);
+  }, [platformView, activeSection, settingsSubSection, activeTaskId, taskDetailOpen, taskQueueFilters, recordSelectedSeq, activeAgentProfileId, agents, activeWorkspaceId]);
 
   useEffect(() => {
     if (typeof document !== "undefined") document.title = routeDocumentTitle(platformView);
@@ -379,6 +414,30 @@ export function App({
     },
     [setPlatformView],
   );
+
+  const openTaskDetail = useCallback(
+    (taskId?: string) => {
+      if (taskId) setActiveTaskId(taskId);
+      setPlatformView("ide");
+      setActiveSection("tasks");
+      setTaskDetailOpen(true);
+    },
+    [setPlatformView],
+  );
+
+  const handleNewTask = useCallback(() => {
+    const id = `task-local-${++taskSeqRef.current}`;
+    const created: SidebarTaskItem = {
+      id,
+      title: `Workspace task #${taskSeqRef.current}`,
+      status: "ready",
+      branch: workspaceBranch,
+      modelLabel: activeModelLabel,
+      updatedAt: "just now",
+    };
+    setTasks((prev) => [created, ...prev]);
+    openTaskDetail(id);
+  }, [workspaceBranch, activeModelLabel, openTaskDetail]);
 
   const handleSelectPlatformView = useCallback(
     (nextView: PlatformViewId) => {
@@ -499,10 +558,9 @@ export function App({
 
   const handleJumpToApprovalHeading = useCallback(() => {
     const pendingTask = tasks.find((t) => t.status === "needs_approval");
-    if (pendingTask) setActiveTaskId(pendingTask.id);
-    handleSelectSection("tasks");
+    openTaskDetail(pendingTask?.id);
     setTimeout(() => approvalHeadingRef.current?.focus(), 0);
-  }, [handleSelectSection, tasks]);
+  }, [openTaskDetail, tasks]);
 
   const handleSelectActiveModel = useCallback(
     (nextModelId: string, nextModelLabel: string) => {
@@ -605,11 +663,11 @@ export function App({
       if (commandId.startsWith("kstack-")) {
         const slash = commandId.replace("kstack-", "/");
         setComposerValue(`${slash} `);
-        handleSelectSection("tasks");
+        openTaskDetail();
         setTimeout(() => composerTextareaRef.current?.focus(), 0);
       }
     },
-    [handleSelectActiveModel, handleSelectSection, handleToggleAirGap],
+    [handleSelectActiveModel, handleToggleAirGap, openTaskDetail],
   );
 
   const handleSelectSettingOrModel = useCallback(
@@ -745,6 +803,18 @@ export function App({
       onPoliteAnnouncement={setPoliteAnnouncement}
       onSubmitDecision={handleProposalDecision}
       onCreateScopedRule={handleCreateScopedRule}
+      onBackToQueue={() => setTaskDetailOpen(false)}
+    />
+  );
+
+  const taskQueueEl = (
+    <TaskQueueView
+      tasks={tasks}
+      activeTaskId={activeTask.id}
+      onSelectTask={openTaskDetail}
+      onNewTask={handleNewTask}
+      filters={taskQueueFilters}
+      onFiltersChange={setTaskQueueFilters}
     />
   );
 
@@ -764,23 +834,8 @@ export function App({
         onSelectSection={handleSelectSection}
         tasks={tasks}
         activeTaskId={activeTask.id}
-        onSelectTask={(id) => {
-          setActiveTaskId(id);
-          handleSelectSection("tasks");
-        }}
-        onNewTask={() => {
-          const id = `task-local-${++taskSeqRef.current}`;
-          const created: SidebarTaskItem = {
-            id,
-            title: `Workspace task #${taskSeqRef.current}`,
-            status: "ready",
-            branch: workspaceBranch,
-            modelLabel: activeModelLabel,
-            updatedAt: "just now",
-          };
-          setTasks((prev) => [created, ...prev]);
-          setActiveTaskId(id);
-        }}
+        onSelectTask={openTaskDetail}
+        onNewTask={handleNewTask}
         onJumpToApprovalHeading={handleJumpToApprovalHeading}
         contextSidebarContent={contextSidebarContent}
         contextSidebarLabel={contextSidebarLabel}
@@ -809,10 +864,7 @@ export function App({
             onChangeRbacRole={setActiveRbacRole}
             platformHydration={platformHydration}
             inboxTasks={tasks}
-            onInboxSelectTask={(id) => {
-              setActiveTaskId(id);
-              handleSelectSection("tasks");
-            }}
+            onInboxSelectTask={openTaskDetail}
             onInboxJumpToApproval={handleJumpToApprovalHeading}
             onOpenRecordAudit={() => handleSelectPlatformView("security")}
           />
@@ -846,7 +898,7 @@ export function App({
               onAskForChanges={(hunk) => {
                 const endLine = Math.max(hunk.newStart, hunk.newStart + Math.max(hunk.additions - 1, 0));
                 setComposerValue(`Please revise ${hunk.path}:${hunk.newStart}-${endLine} — `);
-                handleSelectSection("tasks");
+                openTaskDetail();
                 setTimeout(() => composerTextareaRef.current?.focus(), 0);
               }}
             />
@@ -923,7 +975,7 @@ export function App({
             {tasksWorkspaceEl}
           </ChatWorkspaceView>
         ) : activeSection === "tasks" ? (
-          tasksWorkspaceEl
+          taskDetailOpen ? tasksWorkspaceEl : taskQueueEl
         ) : activeSection === "files" ? (
           <div
             className={ideGateActive ? "h-full opacity-60" : "h-full"}
@@ -987,7 +1039,7 @@ export function App({
         modelsAndSettings={paletteModelsAndSettings}
         onRunCommand={handleRunCommand}
         onSelectPlatformView={handleSelectPlatformView}
-        onSelectTask={(taskId) => { setActiveTaskId(taskId); handleSelectSection("tasks"); }}
+        onSelectTask={openTaskDetail}
         onJumpToApprovalHeading={handleJumpToApprovalHeading}
         onSelectFile={(filePath) => {
           setFilesNavTarget({ path: filePath, line: 1, nonce: ++navNonceRef.current });
