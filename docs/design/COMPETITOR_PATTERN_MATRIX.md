@@ -37,7 +37,48 @@
 - **No fake live data** — every screen shows real API state or honest empty/error; zero simulated backend success (hard invariant).
 - **No collapsed approvals** — mandatory P-10/two-person gates never hidden behind "streamlined" UX.
 
-## 4. Design-decision log (reference patterns)
+## 4. §3 coverage addendum — remaining reference set
+
+The §3 research list names ~20 products; §1 covered the seven with deepest
+product-surface overlap. This addendum covers the rest at pattern level.
+Confidence tags: **[V]** verified from shipped product/docs, **[I]** inferred
+from public materials — no hands-on audit claimed.
+
+| Reference | Category | Pattern relevant to Keelway | Confidence |
+|---|---|---|---|
+| OpenAI Codex | Agentic coding (cloud) | Task→diff→review loop; environment-as-config; `codex exec` non-interactive parity with TUI | [V] |
+| Claude Code | Agentic coding (local CLI) | Permission tiers (allow/ask/deny) closest analog to P-10; hooks; `/` commands; status line | [V] |
+| Cursor | AI IDE | Composer/agent panel grammar; `.cursor/rules` context files; background agents list | [V] |
+| Zed | Editor | Minimal-chrome performance posture; agent panel docked, not modal | [V] |
+| Raycast | Launcher/CLI | Command-palette-first UX; extensions as first-class citizens; AI commands in same grammar | [V] |
+| Vercel / Geist | Platform + design system | Geist type system + restrained marketing grammar; deployment-status honesty (BUILDING/ERROR states) | [V] |
+| LangChain / LangSmith | Agent framework + observability | Trace tree grammar (run → span → tool call); eval datasets; "why did the agent do that" replay | [V] |
+| Railway | Deploy platform | Resource-usage honesty (CPU/RAM/network per service); cron-as-first-class; template gallery | [V] |
+| Warp | Terminal | Blocks-as-output model; agent mode in terminal; workflow/command search | [V] |
+| n8n | Workflow automation | Visual node editor conventions; credential vault UX; execution log per node | [V] |
+| Dify | LLM app platform | Visual prompt-orchestration canvas; plugin marketplace governance; versioned app releases | [V] |
+| Temporal | Durable execution | Workflow history as canonical replay source; retry/timeout semantics per activity | [V] |
+| Grafana | Observability | Dashboard density grammar; alert-state color+shape pairing; explore/drill-down model | [V] |
+| GitHub | Dev platform | PR review grammar; Actions run logs; CODEOWNERS-style approval routing | [V] |
+| Docker Desktop | Local infra | Resource dashboard honesty; container state lifecycle; update channel UX | [V] |
+| 1Password | Credential manager | Secret-reveal ceremony (auth → reveal → auto-hide); vault-per-scope mental model | [V] |
+
+### Cross-cutting takeaways
+
+- **Trace/replay is table stakes** — LangSmith, Temporal, and Warp all make
+  execution history the primary debugging surface. Keelway's receipt-anchored
+  timeline (25.3/25.10) is the same instinct with cryptographic proof; keep it
+  canonical, don't bolt on a separate "debug view."
+- **Permission prompts are converging** — Claude Code tiers, Cursor prompts,
+  Devin approvals. Keelway's P-10 differs by being *signed and receipted*;
+  designs must show the nonce/decision hash, not just an Allow/Deny pair.
+- **Honest resource/state surfaces win trust** — Railway, Docker Desktop,
+  Vercel all show raw usage and explicit failure states rather than
+  dashboard-vanity metrics. Matches the state-honesty contract.
+- **Credential UX is a ceremony, not a form** — 1Password's reveal flow is the
+  bar for `vault.py` surfaces; never render secret values inline.
+
+## 5. Design-decision log (reference patterns)
 
 | Decision | Rationale |
 |---|---|
