@@ -73,3 +73,53 @@
 1. **Tagline**: recommended primary "Agents you can prove." vs provisional "Your agents. Your infrastructure." — needed before website copy finalizes.
 2. **Sorvex Labs page**: quarantine vs rebrand — gates W2/W3 content.
 3. **Pricing (W5)**: concept only; no implementation until approved.
+
+## 8. Paper node index (file `01M7T488WTKN3AQNQ2K9DB40TN`)
+
+### Page 25 - Screens V2 (`p-O-0`)
+
+| Artboard | Node |
+|---|---|
+| 25.1 App shell regions | `57F-0` |
+| 25.2 Task queue | `5AK-0` |
+| 25.3 Task workspace + timeline | `5DR-0` |
+| 25.4 First launch & onboarding | `5GF-0` |
+| 25.5 Agent creation wizard | `5HS-0` |
+| 25.6 Model & provider config | `5JD-0` |
+| 25.7 Agent sessions | `5L3-0` |
+| 25.8 Multi-agent orchestration | `5MY-0` |
+| 25.9 Approval queue (P-10 inbox) | `5OE-0` |
+| 25.10 Logs & traces | `5QG-0` |
+| 25.11 Agent registry & command center | `5SC-0` |
+| 25.12 Visual workflow editor | `5UF-0` |
+| 25.13 Tools & MCP integrations | `5UG-0` |
+| 25.14 Skills library | `5UH-0` |
+| 25.15 Schedules & triggers | `5UI-0` |
+| 25.16 Cost & resource monitoring | `5UJ-0` |
+| 25.17 Audit history | `5UK-0` |
+| 25.18 Runtime health | `5UM-0` |
+| 25.19 Settings | `5UN-0` |
+| 25.20 Notifications center | `5UO-0` |
+| 25.21 Help & documentation | `5UL-0` |
+| 25.22 Error recovery & offline | `5Y9-0` |
+| 25.23 Desktop update experience | `6AS-0` |
+| 25.24 Marketplace & account | `6I9-0` |
+| 25.25 Agent command center | `6ZQ-0` |
+
+### Page 26 - Website V2 (`p-P-0`)
+
+| Artboard | Node |
+|---|---|
+| W1 Homepage | `5UP-0` |
+| W2 Platform overview | `5UQ-0` |
+| W3 Security & sovereignty + enterprise | `5UR-0` |
+| W4 Docs, downloads & spec board | `5US-0` |
+| W5 Pricing (CONCEPT — pending approval) | `5UT-0` |
+
+### Page 27 - CLI & Desktop V2 (`p-Q-0`)
+
+| Artboard | Node |
+|---|---|
+| C1 CLI identity & help | `5UU-0` |
+| C2 Desktop chrome per OS | `5UV-0` |
+| C3 Mobile monitoring companion | `5UW-0` |
