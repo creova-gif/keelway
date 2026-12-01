@@ -1,6 +1,6 @@
 import { getStudioToken } from "@/lib/api";
 import type {
-  AutomationWorkflowItem, DocGuideItem, ExperienceMode, MarketplaceCategoryId,
+  AutomationWorkflowItem, DocGuideItem, ExperienceMode, GeneratedProjectBlueprint, MarketplaceCategoryId,
   MarketplacePackageItem, PmIssueItem, PmIssuePriority, PmIssueStatus, ProductPrdItem, UserFeedbackItem,
 } from "@/lib/platformData";
 
@@ -190,6 +190,30 @@ function decodeServerWorkflow(raw: unknown): AutomationWorkflowItem | null {
       requiresP10: typeof n.requiresP10 === "boolean" ? n.requiresP10 : typeof n.requires_p10 === "boolean" ? n.requires_p10 : undefined,
       lastOutput: typeof n.lastOutput === "string" ? n.lastOutput : typeof n.last_output === "string" ? n.last_output : undefined,
     })),
+  };
+}
+
+export function decodeNoCodeBlueprint(
+  data: unknown, fallbackIdea: string, templateLabel: string,
+): GeneratedProjectBlueprint | null {
+  if (!isRecord(data)) return null;
+  const prd = decodeServerPrd(data.prd);
+  const workflow = decodeServerWorkflow(data.workflow);
+  if (!prd || !workflow) return null;
+  const issues = (Array.isArray(data.sprint_issues) ? data.sprint_issues : [])
+    .map(decodeServerIssue)
+    .filter((i): i is PmIssueItem => i !== null);
+  const teamRun = isRecord(data.team_run) ? data.team_run : null;
+  return {
+    idea: typeof data.idea === "string" && data.idea.trim() ? data.idea : fallbackIdea,
+    templateLabel,
+    prd: { ...prd, acceptanceCriteria: prd.acceptanceCriteria.map((c) => ({ ...c, met: false })) },
+    issues,
+    workflow,
+    assignedTeamId: typeof teamRun?.team_id === "string" ? teamRun.team_id : "",
+    assignedTeamName: typeof teamRun?.team_name === "string" ? teamRun.team_name : "Agent team",
+    teamRunStatus: typeof teamRun?.status === "string" ? teamRun.status : undefined,
+    generatedAt: new Date().toISOString(),
   };
 }
 

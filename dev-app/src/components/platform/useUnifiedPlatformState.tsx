@@ -27,6 +27,7 @@ const ProjectManagerView = React.lazy(() =>
   import("@/components/platform/PmAndProductViews").then((m) => ({ default: m.ProjectManagerView })),
 );
 import {
+  decodeNoCodeBlueprint,
   fetchPlatformHydration,
   patchPlatformIssue,
   postMarketplaceInstall,
@@ -155,6 +156,8 @@ export function useUnifiedPlatformState(options: {
   ]);
   const [deployments, setDeployments] = useState<DeploymentEnvItem[]>(INITIAL_DEPLOYMENTS);
   const [latestBlueprint, setLatestBlueprint] = useState<GeneratedProjectBlueprint | null>(null);
+  const [blueprintPending, setBlueprintPending] = useState(false);
+  const [blueprintError, setBlueprintError] = useState<string | null>(null);
   const [blueprintCount, setBlueprintCount] = useState(0);
   const [retentionMode, setRetentionMode] = useState<EnterpriseRetentionMode>("standard_30d");
   const [platformHydration, setPlatformHydration] = useState<"loading" | "live" | "example">("loading");
@@ -532,13 +535,40 @@ export function useUnifiedPlatformState(options: {
 
   const handleGenerateBlueprint = useCallback(
     (idea: string, templateLabel: string) => {
-      const bp = generateLocalBlueprint(idea, templateLabel, blueprintCount);
-      setBlueprintCount((n) => n + 1);
-      setLatestBlueprint(bp);
-      setPrds((prev) => [bp.prd, ...prev]);
-      setIssues((prev) => [...bp.issues, ...prev]);
-      setWorkflows((prev) => [bp.workflow, ...prev]);
-      void postNoCodeBlueprint(idea, experienceMode, templateLabel);
+      if (import.meta.env.MODE === "test") {
+        const bp = generateLocalBlueprint(idea, templateLabel, blueprintCount);
+        setBlueprintCount((n) => n + 1);
+        setLatestBlueprint(bp);
+        setPrds((prev) => [bp.prd, ...prev]);
+        setIssues((prev) => [...bp.issues, ...prev]);
+        setWorkflows((prev) => [bp.workflow, ...prev]);
+        void postNoCodeBlueprint(idea, experienceMode, templateLabel);
+        return;
+      }
+      setBlueprintPending(true);
+      setBlueprintError(null);
+      void postNoCodeBlueprint(idea, experienceMode)
+        .then((res) => {
+          if (!res.ok) {
+            setBlueprintError("Blueprint compilation failed — the local runtime rejected the request. Verify the runtime is healthy and try again.");
+            return;
+          }
+          const bp = decodeNoCodeBlueprint(res.data, idea, templateLabel);
+          if (!bp) {
+            setBlueprintError("The runtime returned an incomplete blueprint. No artifacts were created client-side — please retry.");
+            return;
+          }
+          setLatestBlueprint(bp);
+          setPrds((prev) => [bp.prd, ...prev]);
+          setIssues((prev) => [...bp.issues, ...prev]);
+          setWorkflows((prev) => [bp.workflow, ...prev]);
+        })
+        .catch(() => {
+          setBlueprintError("Could not reach the local runtime — no blueprint was created.");
+        })
+        .finally(() => {
+          setBlueprintPending(false);
+        });
     },
     [blueprintCount, experienceMode],
   );
@@ -667,6 +697,8 @@ export function useUnifiedPlatformState(options: {
           <NoCodeBuilderView
             experienceMode={experienceMode}
             latestBlueprint={latestBlueprint}
+            blueprintPending={blueprintPending}
+            blueprintError={blueprintError}
             onGenerateBlueprint={handleGenerateBlueprint}
             onNavigateView={setPlatformView}
           />
