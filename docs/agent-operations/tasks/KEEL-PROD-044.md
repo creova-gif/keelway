@@ -86,3 +86,12 @@ plugin, updater + signing/notarization → installable DMG → beta checklist.
   completion → kill mid-flow re-presents modal on relaunch; 3/3 modal
   lifecycle tests pass.
 - Beta readiness: Mode-A **~95%** verified.
+
+## Companion character increment (PR #356) — design phase only
+
+- `docs/design/CHARACTER_ENGINEERING.md`: full Character Intelligence & Interaction Engineering Standard applied — layered architecture (assets → renderer → state machine → product event adapter → conversation → model/tool/memory/permissions/eval/observability), security invariants (no tool access outside existing P-10/SoD/gateway policy; untrusted-input handling), performance budgets + static fallbacks, evaluation plan, roadmap, acceptance criteria.
+- Character identity: **Bosun** — abstract brass instrument entity (rounded-square dial housing + horizontal keel beam + single aperture eye). Six concepts explored, one selected. No face/limbs → anthropomorphism excluded by construction.
+- State mapping: all 16 real `TaskState` enum values verified against `core/orchestration/state.py`; `awaiting_approval` is deliberately the calmest state (double ring, static — the P-10 gate is the brand). `offline` is derived from transport, not a fabricated enum.
+- Dependency assessment: hand-authored SVG + CSS/WAAPI for v1 (~15KB, zero new runtime deps, git-diffable); Rive reserved as optional enhanced tier; no paid component libraries used.
+- Paper assets (file `01M7T488WTKN3AQNQ2K9DB40TN`, new page "22 - Companion"): A — Character Sheet, B — State Matrix (16 states w/ transitions), C — Integration Mock (agent workspace + companion dock at the approval gate).
+- **Engineering is NOT started** — per the standard, implementation requires explicit product-owner authorization. MCP Gateway must reuse the same identity when built.
