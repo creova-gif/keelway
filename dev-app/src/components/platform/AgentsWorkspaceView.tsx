@@ -176,7 +176,7 @@ export function AgentsWorkspaceView({
       {
         id: "step-2",
         label: "2. Synthesize Plan [PASSED]",
-        detail: `Generated deterministic plan on ${supervisedAgent.defaultModel} (prompt:${supervisedAgent.promptVersion}).`,
+        detail: `Generated deterministic plan on ${supervisedAgent.defaultModel}.`,
         heldForP10: false,
       },
       supervisedAgent.requiresP10
@@ -738,7 +738,7 @@ export function AgentsWorkspaceView({
         {scaffoldOutcome ? (
           <p role="status" className="mt-2 text-xs text-fg-muted">
             {scaffoldOutcome.registered
-              ? `Registered in workspace registry${scaffoldOutcome.manifestDigest ? ` — digest ${scaffoldOutcome.manifestDigest.replace(/^sha256:/, "").slice(0, 12)}` : ""}${scaffoldOutcome.testsPassed === false ? " — initial test harness FAILED" : ""}${scaffoldOutcome.targetDir ? ` — scaffolded at ${scaffoldOutcome.targetDir}` : ""}`
+              ? `Registered in workspace registry${scaffoldOutcome.testsPassed === false ? " — initial test harness FAILED" : ""}${scaffoldOutcome.targetDir ? ` — scaffolded at ${scaffoldOutcome.targetDir}` : ""}`
               : scaffoldOutcome.offline
                 ? "Local draft only — backend unreachable, agent is not registered in the workspace registry."
                 : `Local draft only — scaffold request rejected${scaffoldOutcome.error ? `: ${scaffoldOutcome.error}` : ""}`}

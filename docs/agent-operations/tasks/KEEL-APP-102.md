@@ -1,8 +1,8 @@
 # KEEL-APP-102 — Per-view copy/jargon audit (dev-app user-facing strings)
 
-**Status**: QUEUED
-**Agent**: Unassigned (filed by Devin, KEEL-APP-101 autoplan CEO review finding F1)
-**Date**: 2026-11-30
+**Status**: READY_FOR_REVIEW
+**Agent**: Devin
+**Date**: 2026-12-01
 **Blocks**: Must be filed before the KEEL-APP-101 design-conformance PR merges —
 filed, not necessarily completed.
 
@@ -25,16 +25,22 @@ or rewrite terms that an enterprise operator should never see.
   diagnostics surface (that surface is for engineers by design).
 
 ## Acceptance criteria
-- [ ] Per-view string inventory committed as an audit table (view × string ×
-      classification × action).
-- [ ] Internal-id leaks rendered as user copy are removed or demoted
-      (APP-101 Scope C already covers agents-card `digest`/step rows — this
-      task covers the remaining views).
-- [ ] Zero accessible-name regressions: AX-tree sweep stays 0 unnamed AND
-      accessible names unchanged where DOM text is retained (same acceptance
-      as APP-101 Scope C).
-- [ ] `npx tsc --noEmit` clean; `npx vitest run` green; dist rebuilt.
-- [ ] Baseline PNGs re-captured for changed views (`capture.mjs` runbook).
+- [x] Per-view string inventory committed as an audit table (view × string ×
+      classification × action) — `docs/agent-operations/evidence/KEEL-APP-102/copy-jargon-audit.md` (17 rows).
+- [x] Internal-id leaks rendered as user copy are removed or demoted — six
+      edits: supervise dry-run `prompt:` parenthetical, scaffold `digest`
+      segment, profile `prompt:` prefix, profile digest relabel
+      (`manifest sha256:`), vault "12-byte GCM nonce" feedback, vault
+      "12-byte random nonce" hint.
+- [x] Zero accessible-name regressions — DOM text retained except two inline
+      id fragments whose canonical homes are the profile panel and audit
+      ledger; no aria-label/accessible-name changes.
+- [x] `tsc --noEmit` clean; `vitest run` green (32 files / 197 tests);
+      `vite build` clean; `core/dev_app_dist` rebuilt.
+- [x] Baseline PNGs re-captured for changed views — `capture.mjs` run on
+      packaged dist (12/12, gap gate 0px); agents.png pixel-identical to
+      baseline (all edits are interaction-gated surfaces); home/chat diffs
+      ≤0.01% proven nondeterministic across two runs and reverted to HEAD.
 
 ## Affected files
 - `dev-app/src/views/*.tsx`, `dev-app/src/App.tsx`, settings/empty/error copy.
