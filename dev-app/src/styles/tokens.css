@@ -385,3 +385,224 @@
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/* ============================== Bosun companion ============================== */
+/* Deterministic projection of runtime state — see docs/design/CHARACTER_ENGINEERING.md.
+   Animations are CSS-only; data-animated="false" and prefers-reduced-motion freeze all. */
+
+.bosun {
+  display: inline-block;
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.bosun-gate-ring,
+.bosun-check,
+.bosun-cross {
+  opacity: 0;
+}
+
+/* --- gather: context_loading — slow sweep arc --- */
+.bosun[data-motion="gather"] .bosun-gate-ring {
+  opacity: 1;
+  stroke: var(--status-running);
+  animation: bosun-sweep 2.4s linear infinite;
+  transform-origin: 140px 100px;
+}
+
+/* --- deliberate: planning — drafting ticks along the keel --- */
+.bosun[data-motion="deliberate"] .bosun-keel {
+  stroke-dasharray: 14 10;
+  animation: bosun-draft 1.6s linear infinite;
+}
+.bosun[data-motion="deliberate"] .bosun-aperture-ring {
+  stroke: var(--status-running);
+}
+
+/* --- gate: plan_ready / awaiting_approval — calm double ring, never busy --- */
+.bosun[data-motion="gate"] .bosun-gate-ring {
+  opacity: 1;
+}
+.bosun[data-state="awaiting_approval"] .bosun-aperture {
+  fill: var(--accent);
+}
+.bosun[data-state="plan_ready"] .bosun-aperture {
+  fill: var(--accent);
+  opacity: 0.55;
+}
+
+/* --- run: running / executing — filled aperture, bounded pulse --- */
+.bosun[data-motion="run"] .bosun-aperture {
+  fill: var(--accent);
+}
+.bosun[data-motion="run"] .bosun-aperture-ring {
+  animation: bosun-pulse 1.8s ease-in-out infinite;
+  transform-origin: 140px 100px;
+}
+.bosun[data-motion="run"] .bosun-pupil {
+  fill: var(--bg-canvas);
+}
+
+/* --- verify: verifying — seal/check motion --- */
+.bosun[data-motion="verify"] .bosun-aperture-ring {
+  stroke: var(--status-ok);
+  animation: bosun-verify 1.4s ease-in-out infinite;
+  transform-origin: 140px 100px;
+}
+.bosun[data-motion="verify"] .bosun-aperture {
+  fill: var(--status-ok);
+  opacity: 0.7;
+}
+
+/* --- pause / halt / off / unknown: static, dimmed --- */
+.bosun[data-motion="pause"],
+.bosun[data-motion="halt"],
+.bosun[data-motion="off"],
+.bosun[data-motion="unknown"] {
+  opacity: 0.55;
+}
+.bosun[data-state="cancelled"],
+.bosun[data-state="created"],
+.bosun[data-state="planned"] {
+  opacity: 0.7;
+}
+.bosun[data-state="paused"] {
+  opacity: 0.55;
+}
+.bosun[data-state="offline"] {
+  opacity: 0.4;
+}
+.bosun[data-motion="halt"] .bosun-aperture-ring,
+.bosun[data-state="blocked"] .bosun-aperture-ring {
+  stroke: var(--status-warning);
+}
+
+/* --- retry: awaiting_retry — single bounded tick --- */
+.bosun[data-motion="retry"] .bosun-gate-ring {
+  opacity: 1;
+  stroke: var(--status-warning);
+  animation: bosun-tick 1.2s ease-in-out 3;
+}
+
+/* --- timeout: timed_out — honest timeout mark --- */
+.bosun[data-motion="timeout"] .bosun-cross {
+  opacity: 1;
+}
+.bosun[data-motion="timeout"] .bosun-aperture {
+  fill: var(--red-danger);
+  opacity: 0.5;
+}
+
+/* --- done: completed — check draw-in, then rest --- */
+.bosun[data-motion="done"] .bosun-check {
+  opacity: 1;
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: bosun-draw-check 0.6s var(--ease-settle, ease-out) 0.15s forwards;
+}
+.bosun[data-motion="done"] .bosun-aperture {
+  fill: var(--status-ok);
+  opacity: 0.4;
+}
+
+/* --- fail: failed — error mark --- */
+.bosun[data-motion="fail"] .bosun-cross {
+  opacity: 1;
+}
+.bosun[data-motion="fail"] .bosun-aperture {
+  fill: var(--red-danger);
+  opacity: 0.6;
+}
+.bosun[data-motion="fail"] .bosun-aperture-ring {
+  stroke: var(--red-danger);
+}
+
+/* --- rest: idle — dormant, unlit --- */
+.bosun[data-motion="rest"] .bosun-aperture {
+  fill: var(--fg-dim);
+  opacity: 0.6;
+}
+.bosun[data-motion="rest"] .bosun-aperture-ring {
+  stroke: var(--fg-dim);
+  opacity: 0.5;
+}
+.bosun[data-state="idle"] .bosun-keel {
+  opacity: 0.5;
+}
+
+/* --- pip variant: status dot --- */
+.bosun-pip {
+  border-radius: 9999px;
+  background: var(--fg-dim);
+}
+.bosun-pip[data-motion="gather"],
+.bosun-pip[data-motion="deliberate"] {
+  background: var(--status-running);
+  animation: bosun-pip-pulse 1.6s ease-in-out infinite;
+}
+.bosun-pip[data-motion="run"] {
+  background: var(--accent);
+  animation: bosun-pip-pulse 1.2s ease-in-out infinite;
+}
+.bosun-pip[data-motion="verify"] {
+  background: var(--status-ok);
+  animation: bosun-pip-pulse 1.4s ease-in-out infinite;
+}
+.bosun-pip[data-motion="gate"] {
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-subtle);
+}
+.bosun-pip[data-motion="retry"],
+.bosun-pip[data-motion="halt"],
+.bosun-pip[data-state="blocked"] {
+  background: var(--status-warning);
+}
+.bosun-pip[data-motion="timeout"],
+.bosun-pip[data-motion="fail"],
+.bosun-pip[data-state="failed"],
+.bosun-pip[data-state="timed_out"] {
+  background: var(--red-danger);
+}
+.bosun-pip[data-motion="done"] {
+  background: var(--status-ok);
+}
+.bosun-pip[data-motion="pause"],
+.bosun-pip[data-motion="off"],
+.bosun-pip[data-motion="unknown"],
+.bosun-pip[data-state="paused"],
+.bosun-pip[data-state="offline"],
+.bosun-pip[data-state="cancelled"] {
+  opacity: 0.5;
+}
+
+@keyframes bosun-sweep {
+  to { transform: rotate(360deg); }
+}
+@keyframes bosun-draft {
+  to { stroke-dashoffset: -24; }
+}
+@keyframes bosun-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.12); opacity: 0.75; }
+}
+@keyframes bosun-verify {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+@keyframes bosun-tick {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@keyframes bosun-draw-check {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes bosun-pip-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* User-controlled animation off — freezes every Bosun keyframe. */
+.bosun[data-animated="false"] *,
+.bosun[data-animated="false"] {
+  animation: none !important;
+}

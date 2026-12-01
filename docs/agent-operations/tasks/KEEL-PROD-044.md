@@ -95,3 +95,14 @@ plugin, updater + signing/notarization → installable DMG → beta checklist.
 - Dependency assessment: hand-authored SVG + CSS/WAAPI for v1 (~15KB, zero new runtime deps, git-diffable); Rive reserved as optional enhanced tier; no paid component libraries used.
 - Paper assets (file `01M7T488WTKN3AQNQ2K9DB40TN`, new page "22 - Companion"): A — Character Sheet, B — State Matrix (16 states w/ transitions), C — Integration Mock (agent workspace + companion dock at the approval gate).
 - **Engineering is NOT started** — per the standard, implementation requires explicit product-owner authorization. MCP Gateway must reuse the same identity when built.
+
+## Bosun v1 engineering increment (KEEL-APP-101)
+
+Engineering phase authorized by product owner ("proceed"). First slice shipped on `feature/app-101-bosun-companion`:
+
+- `dev-app/src/lib/companion.ts` — pure state machine: `mapAgentLoopStatus` (7 live `/v1/agent` statuses), `mapTaskState` (all 16 `TaskState` enum values), `COMPANION_LABEL`, `companionAnnouncement`, `motionClass`. Offline derived from `runtimeReachable`, never fabricated; unknown statuses → `unknown` (dormant + raw status text).
+- `dev-app/src/components/screens/Bosun.tsx` — hand-authored SVG glyph (dial housing + keel beam + aperture), variants dock/compact/pip, `data-state`/`data-motion`/`data-animated` hooks. Zero deps.
+- `dev-app/src/components/screens/BosunDock.tsx` — dock surface: glyph + label + sr-only polite live region (announces on state change only), user toggles for visibility + animation persisted to `localStorage` (`keelway.companion.*`).
+- `TasksWorkspace.tsx` — dock rendered above the live-run card, fed by `liveRun.state.status` + `runtimeReachable`. Idle with no run = dormant; unreachable = offline.
+- `tokens.css` — per-state visuals: gate states (plan_ready/awaiting_approval) static double brass ring; run = bounded pulse; verify/done = green seal/check draw-in; fail/timeout = red cross; paused/blocked/offline/unknown dimmed static. `data-animated="false"` + existing `prefers-reduced-motion` freeze all keyframes.
+- Tests: `companion.test.tsx` 16/16 (state maps, labels/announcements, toggles+localStorage, axe, workspace integration incl. offline + unknown honesty). tsc clean, build clean, dist rebuilt.
