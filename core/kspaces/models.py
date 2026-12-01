@@ -79,6 +79,8 @@ class SpaceTask:
     assigned_to: Optional[str] = None
     created_by: str = ""
     approved_for_merge_by: Optional[str] = None
+    agent_task_id: Optional[str] = None
+    agent_run_status: Optional[str] = None
     comments: List[ReviewComment] = field(default_factory=list)
     created_at_epoch: float = field(default_factory=time.time)
 
