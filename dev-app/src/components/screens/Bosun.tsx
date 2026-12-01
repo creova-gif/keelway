@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import type { CompanionState } from "@/lib/companion";
 import { motionClass } from "@/lib/companion";
 
@@ -21,14 +21,39 @@ const SIZE: Record<BosunVariant, number> = { dock: 40, compact: 28, pip: 12 };
  *
  * Abstract brass instrument entity: rounded-square dial housing, horizontal
  * keel beam, single aperture eye. No face, no limbs — anthropomorphism is
- * excluded by construction. Pure SVG + CSS state classes; zero JS animation,
- * zero dependencies. All state visuals are driven by `data-state` selectors
+ * excluded by construction. SVG + CSS state classes carry all ongoing
+ * motion; a single WAAPI acknowledgment pulse fires on state *change*
+ * (gated by `animated` and `prefers-reduced-motion`). All state visuals are
+ * driven by `data-state` selectors
  * in tokens.css; `prefers-reduced-motion` and the `animated` prop freeze
  * every keyframe.
  */
 export function Bosun({ state, rawStatus, variant = "dock", animated = true, className }: BosunProps) {
   const px = SIZE[variant];
   const motion = motionClass(state);
+  const svgRef = useRef<SVGSVGElement>(null);
+  const prevState = useRef<CompanionState>(state);
+
+  // P3 gesture: a single 260ms "acknowledgment" settle on state *change*
+  // (never a loop — ongoing motion stays in CSS). Skipped for pip, frozen
+  // animation, and prefers-reduced-motion. WAAPI keeps it off the React
+  // render path; transform-only so it stays on the compositor.
+  useEffect(() => {
+    const changed = prevState.current !== state;
+    prevState.current = state;
+    if (!changed || !animated || variant === "pip") return;
+    const el = svgRef.current;
+    if (!el || typeof el.animate !== "function") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return;
+    el.animate(
+      [
+        { transform: "scale(1)" },
+        { transform: "scale(1.045)", offset: 0.35 },
+        { transform: "scale(1)" },
+      ],
+      { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+  }, [state, animated, variant]);
   const ariaLabel =
     state === "unknown" && rawStatus
       ? `Bosun status indicator — unrecognized runtime status ${rawStatus}`
@@ -51,6 +76,7 @@ export function Bosun({ state, rawStatus, variant = "dock", animated = true, cla
 
   return (
     <svg
+      ref={svgRef}
       role="img"
       aria-label={ariaLabel}
       data-testid="bosun"

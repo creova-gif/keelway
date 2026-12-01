@@ -97,6 +97,47 @@ describe("Bosun glyph", () => {
     render(<Bosun state="executing" animated={false} />);
     expect(screen.getByTestId("bosun")).toHaveAttribute("data-animated", "false");
   });
+
+  it("fires one WAAPI acknowledgment pulse on state change — not on mount", () => {
+    const animate = vi.fn();
+    const proto = window.SVGElement?.prototype as unknown as { animate?: unknown } | undefined;
+    const had = proto && "animate" in proto;
+    const original = proto?.animate;
+    if (proto) proto.animate = animate;
+    try {
+      const { rerender } = render(<Bosun state="idle" />);
+      expect(animate).not.toHaveBeenCalled(); // mount is not a transition
+      rerender(<Bosun state="executing" />);
+      expect(animate).toHaveBeenCalledTimes(1);
+      rerender(<Bosun state="executing" />);
+      expect(animate).toHaveBeenCalledTimes(1); // same state: no re-fire
+    } finally {
+      if (proto) {
+        if (had) proto.animate = original;
+        else delete proto.animate;
+      }
+    }
+  });
+
+  it("does not fire the gesture when animated=false or variant=pip", () => {
+    const animate = vi.fn();
+    const proto = window.SVGElement?.prototype as unknown as { animate?: unknown } | undefined;
+    const had = proto && "animate" in proto;
+    const original = proto?.animate;
+    if (proto) proto.animate = animate;
+    try {
+      const { rerender } = render(<Bosun state="idle" animated={false} />);
+      rerender(<Bosun state="executing" animated={false} />);
+      expect(animate).not.toHaveBeenCalled();
+      rerender(<Bosun state="planning" variant="pip" />);
+      expect(animate).not.toHaveBeenCalled();
+    } finally {
+      if (proto) {
+        if (had) proto.animate = original;
+        else delete proto.animate;
+      }
+    }
+  });
 });
 
 describe("BosunAscii terminal variant", () => {

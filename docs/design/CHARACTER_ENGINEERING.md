@@ -163,7 +163,7 @@ Evaluated; **nothing installed**. Selection is deliberately minimal.
 | P0 Static companion | **Shipped** | `dev-app/src/components/screens/Bosun.tsx` — hand-authored SVG (dial housing + keel beam + aperture eye), dock/compact/pip variants; `tokens.css` state theming; zero new deps |
 | P1 State machine adapter | **Shipped** | `dev-app/src/lib/companion.ts` — `mapAgentLoopStatus` (7 `/v1/agent` statuses) + `mapTaskState` (all 16 `TaskState` values) → `CompanionState`; `offline` derived from `runtimeReachable`, never fabricated; unknown strings → `unknown` + raw status |
 | P2 Conversation panel | **Shipped (deterministic)** | `BosunDock` "Ask Bosun" input drafts text into the governed composer via `onAsk` — Bosun holds no model/tool access and cannot bypass P-10 approvals; no LLM call for any companion state |
-| P3 Enhanced motion | Pending | `motion`/Rive evaluation deferred — CSS/WAAPI sufficient at current fidelity |
+| P3 Enhanced motion | **Shipped (WAAPI tier)** | `Bosun.tsx` fires a single 260ms acknowledgment pulse via WAAPI on state *change* only (never a loop) — gated by `animated`, `variant !== "pip"`, and `prefers-reduced-motion`; transform-only so it stays on the compositor. `motion`/Rive evaluation still deferred — no authored spring physics or cinematic tier needed at current fidelity |
 | P4 MCP Gateway parity | **Shipped** | `keelway-mcp-gateway` CLI `companion` subcommand prints the same Bosun terminal glyph; gateway has no web UI, so the terminal surface is the parity surface — same identity, no separate mascot |
 | P5 Terminal companion | **Shipped** | `dev-app/src/components/screens/BosunAscii.tsx` (box-drawing glyph, semantic color classes) + `docs/design/assets/bosun/*.svg` sticker exports for 6 key states |
 
