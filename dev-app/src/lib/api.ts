@@ -1,3 +1,4 @@
+import { recordDiagnostic } from "@/lib/diagnostics";
 import type {
   AgentManifestItem, AgentRegistryRecord, ApprovalRuleItem, ApprovalRulesListResponse, AuditMerkleProof, ChainVerificationState, CodeSymbolItem,
   DoctorCheckItem, EgressBarMode, EgressTelemetryState, FileDiffHunk,
@@ -115,6 +116,7 @@ export function clearLastApiError(): void {
 function noteApiError(err: ApiRequestError): void {
   lastApiError = err;
   apiErrorListeners.forEach((listener) => listener(err));
+  recordDiagnostic("api-failure", err.path, err);
 }
 
 let fallbackResponseCount = 0;

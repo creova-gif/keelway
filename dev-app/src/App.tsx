@@ -25,12 +25,18 @@ import {
   fetchFilesTree, fetchOpenCoreWeights, fetchStudioDiff, toggleAirGap,
 } from "@/lib/api";
 import { getFallbackDiffHunks } from "@/lib/apiFallbacks";
+import { applyRouteToUrl, routeDocumentTitle } from "@/lib/routing";
+import { installGlobalDiagnostics, recordDiagnostic } from "@/lib/diagnostics";
+import { publishAirGapState, subscribeCrossTabState } from "@/lib/crossTabSync";
+import { ShellErrorFallback, ViewErrorBoundary } from "@/components/shell/ViewErrorBoundary";
 import { pushToast } from "@/lib/toasts";
 import {
   buildApprovalReceipt, buildPaletteModelsAndSettings,
   INITIAL_PROPOSALS, INITIAL_TASKS,
-  mergeFocusedDiffHunks, readInitialUrlState, resolveMainAriaLabel, syncWorkspaceUrlParams,
+  mergeFocusedDiffHunks, readInitialUrlState, resolveMainAriaLabel,
 } from "@/lib/appStateHelpers";
+import { isKnownAgentId } from "@/lib/customAgents";
+import { isKnownWorkspaceId } from "@/lib/workspaceLinks";
 import type {
   CodeSymbolItem, DensityMode, EgressTelemetryState, FileDiffHunk, LocaleCode,
   OpenCoreWeightItem, P10ApprovalDecisionPayload, P10ApprovalReceipt, P10ScopedRuleSpec,
@@ -56,6 +62,12 @@ const RecordAuditLedger = lazy(() =>
 const SettingsWorkspace = lazy(() =>
   import("@/components/screens/SettingsWorkspace").then((m) => ({ default: m.SettingsWorkspace })),
 );
+
+/** Render-time fault injector — armed only via the `__KEELWAY_FAULT_VIEW__`
+ *  test/CDP global; never triggered by shipping code paths. */
+function FaultThrower({ view }: { view: string }): never {
+  throw new Error(`Injected render fault for view "${view}"`);
+}
 
 const lazyScreenFallback = (
   <div className="flex h-full items-center justify-center font-mono text-[11px] uppercase tracking-[0.14em] text-fg-dim">
@@ -129,17 +141,6 @@ export function App({
     return undefined;
   }, [themeMode]);
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const onPopState = () => {
-      const next = readInitialUrlState();
-      if (next.section) setActiveSection(next.section);
-      if (next.settings) setSettingsSubSection(next.settings);
-    };
-    window.addEventListener("popstate", onPopState);
-    return () => window.removeEventListener("popstate", onPopState);
-  }, []);
-
   const [workspacePath, setWorkspacePath] = useState("/workspace/keelway");
   const [workspaceBranch, setWorkspaceBranch] = useState("feat/unified-dev-app");
   const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() => {
@@ -158,9 +159,30 @@ export function App({
     } catch { /* private mode */ }
   }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  // The palette opens programmatically (no Dialog.Trigger), so Radix cannot
+  // restore focus on close — capture the invoker and return focus ourselves
+  // (WCAG 2.4.3 focus order continuity).
+  const paletteReturnFocusRef = useRef<HTMLElement | null>(null);
+  const handlePaletteOpenChange = useCallback((next: boolean) => {
+    if (next) {
+      paletteReturnFocusRef.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    } else {
+      const target = paletteReturnFocusRef.current;
+      paletteReturnFocusRef.current = null;
+      if (target && target.isConnected) {
+        window.setTimeout(() => target.focus(), 0);
+      }
+    }
+    setPaletteOpen(next);
+  }, []);
 
   const [tasks, setTasks] = useState<SidebarTaskItem[]>(INITIAL_TASKS);
-  const [activeTaskId, setActiveTaskId] = useState<string>(INITIAL_TASKS[0]!.id);
+  const [activeTaskId, setActiveTaskId] = useState<string>(
+    urlInit.task && INITIAL_TASKS.some((t) => t.id === urlInit.task)
+      ? urlInit.task
+      : INITIAL_TASKS[0]!.id,
+  );
   const [receiptsByProposalId, setReceiptsByProposalId] = useState<Record<string, P10ApprovalReceipt>>({});
   const [composerValue, setComposerValue] = useState("");
   const [politeAnnouncement, setPoliteAnnouncement] = useState("");
@@ -192,7 +214,12 @@ export function App({
   const [filesNavTarget, setFilesNavTarget] = useState<FilesNavigationTarget | undefined>(undefined);
   const [filesSidebarProps, setFilesSidebarProps] = useState<FilesExplorerSidebarProps | null>(null);
 
-  const [recordSelectedSeq, setRecordSelectedSeq] = useState<number | null | undefined>(undefined);
+  const [recordSelectedSeq, setRecordSelectedSeq] = useState<number | null | undefined>(urlInit.seq);
+  const [activeAgentProfileId, setActiveAgentProfileId] = useState<string | null>(
+    urlInit.agent && isKnownAgentId(urlInit.agent)
+      ? urlInit.agent
+      : null,
+  );
   const [recordVerifyNonce, setRecordVerifyNonce] = useState(0);
   const [recordSeqLatest, setRecordSeqLatest] = useState(1283);
 
@@ -208,7 +235,7 @@ export function App({
   airGapLockedRef.current = egress.airGapLocked;
   const airGapReqSeqRef = useRef(0);
 
-  const syncUrlParams = useCallback(syncWorkspaceUrlParams, []);
+
 
   const handleBumpRecordSeq = useCallback(() => {
     let nextVal = 1284;
@@ -223,10 +250,9 @@ export function App({
     (prefill: string) => {
       setComposerValue(prefill);
       setActiveSection("tasks");
-      syncUrlParams("tasks", settingsSubSection);
       setTimeout(() => composerTextareaRef.current?.focus(), 0);
     },
-    [settingsSubSection, syncUrlParams],
+    [],
   );
 
   const {
@@ -248,15 +274,110 @@ export function App({
   } = useUnifiedPlatformState({
     onJumpToIdeComposer: handleJumpToIdeComposer,
     onBumpRecordSeq: handleBumpRecordSeq,
+    initialView: urlInit.view,
+    initialWorkspaceId: urlInit.workspace,
   });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onPopState = () => {
+      const next = readInitialUrlState();
+      setPlatformView(next.view ?? "ide");
+      setActiveSection(next.section ?? "tasks");
+      setSettingsSubSection(next.settings ?? "permissions");
+      if (next.task && tasks.some((t) => t.id === next.task)) setActiveTaskId(next.task);
+      setRecordSelectedSeq(next.seq);
+      setActiveAgentProfileId(
+        next.agent && agents.some((a) => a.id === next.agent) ? next.agent : null,
+      );
+      setActiveWorkspaceId(
+        next.workspace && workspaces.some((w) => w.id === next.workspace)
+          ? next.workspace
+          : "default",
+      );
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [setPlatformView, tasks, agents, workspaces, setActiveWorkspaceId]);
+
+  useEffect(() => installGlobalDiagnostics(), []);
+
+  const urlSyncMountedRef = useRef(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.history?.replaceState) return;
+    try {
+      const url = new URL(window.location.href);
+      applyRouteToUrl(url, {
+        view: platformView,
+        section: activeSection,
+        settings: settingsSubSection,
+        task: platformView === "ide" || platformView === "chat" ? activeTaskId : undefined,
+        seq: typeof recordSelectedSeq === "number" ? recordSelectedSeq : undefined,
+        agent:
+          platformView === "agents" && agents.some((a) => a.id === activeAgentProfileId)
+            ? (activeAgentProfileId ?? undefined)
+            : undefined,
+        workspace: activeWorkspaceId !== "default" ? activeWorkspaceId : undefined,
+      });
+      const next = `${url.pathname}${url.search}${url.hash}`;
+      const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (next === current) return;
+      if (!urlSyncMountedRef.current) {
+        urlSyncMountedRef.current = true;
+        window.history.replaceState(window.history.state, "", next);
+      } else {
+        window.history.pushState(window.history.state, "", next);
+      }
+    } catch {
+      /* constrained env — URL sync is best-effort */
+    }
+  }, [platformView, activeSection, settingsSubSection, activeTaskId, recordSelectedSeq, activeAgentProfileId, agents, activeWorkspaceId]);
+
+  useEffect(() => {
+    if (typeof document !== "undefined") document.title = routeDocumentTitle(platformView);
+  }, [platformView]);
+
+  useEffect(() => {
+    if (urlInit.invalidView) {
+      recordDiagnostic("route-failure", "routing", `unknown view param — fell back to ide`);
+      setPoliteAnnouncement("Unknown view in the URL — opened the IDE workspace instead.");
+    } else if (urlInit.invalidSeq) {
+      recordDiagnostic("route-failure", "routing", "invalid seq param — ignored");
+      setPoliteAnnouncement("Invalid record sequence in the URL — ignored.");
+    } else if (urlInit.task && !INITIAL_TASKS.some((t) => t.id === urlInit.task)) {
+      recordDiagnostic("route-failure", "routing", "unknown task id — opened default task");
+      setPoliteAnnouncement("Unknown task in the URL — opened the default task.");
+    }
+    if (urlInit.agent && !isKnownAgentId(urlInit.agent)) {
+      recordDiagnostic("route-failure", "routing", "unknown agent id — opened agent registry");
+      setPoliteAnnouncement("Unknown agent in the URL — opened the agent registry.");
+    }
+    if (urlInit.workspace && !isKnownWorkspaceId(urlInit.workspace)) {
+      pendingWorkspaceIdRef.current = urlInit.workspace;
+      recordDiagnostic("route-failure", "routing", "unknown workspace id — opened default workspace (pending directory)");
+      setPoliteAnnouncement("Unknown workspace in the URL — opened the default workspace.");
+    }
+  }, [urlInit]);
+
+  // Boot-time workspace ids that failed validation may resolve once the
+  // backend directory merges (fetchWorkspacesList) — adopt on arrival.
+  const pendingWorkspaceIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const pending = pendingWorkspaceIdRef.current;
+    if (pending && workspaces.some((w) => w.id === pending)) {
+      pendingWorkspaceIdRef.current = null;
+      setActiveWorkspaceId(pending);
+      recordDiagnostic("route-recovery", "routing", `workspace ${pending} resolved after directory load`);
+      setPoliteAnnouncement("Workspace in the URL resolved — switched to it.");
+    }
+  }, [workspaces, setActiveWorkspaceId]);
 
   const handleSelectSection = useCallback(
     (next: RailSection) => {
       setPlatformView("ide");
       setActiveSection(next);
-      syncUrlParams(next, settingsSubSection);
     },
-    [setPlatformView, settingsSubSection, syncUrlParams],
+    [setPlatformView],
   );
 
   const handleSelectPlatformView = useCallback(
@@ -264,13 +385,11 @@ export function App({
       setPlatformView(nextView);
       if (nextView === "ide" && activeSection !== "tasks" && activeSection !== "files") {
         setActiveSection("tasks");
-        syncUrlParams("tasks", settingsSubSection);
       } else if (nextView === "security") {
         setActiveSection("record");
-        syncUrlParams("record", settingsSubSection);
       }
     },
-    [activeSection, setPlatformView, settingsSubSection, syncUrlParams],
+    [activeSection, setPlatformView],
   );
 
   const handleOpenTaskFromHome = useCallback(
@@ -285,9 +404,8 @@ export function App({
     (nextSub: SettingsSubSection) => {
       setPlatformView("ide");
       setSettingsSubSection(nextSub);
-      syncUrlParams("settings", nextSub);
     },
-    [setPlatformView, syncUrlParams],
+    [setPlatformView],
   );
 
   useEffect(() => {
@@ -324,6 +442,17 @@ export function App({
     return () => sub.close();
   }, []);
 
+  // Adopt air-gap posture broadcast by sibling tabs — the toggle is
+  // server-side state, so we mirror it without re-calling the API.
+  useEffect(() => {
+    return subscribeCrossTabState((msg) => {
+      if (!mountedRef.current) return;
+      airGapLockedRef.current = msg.airGapLocked;
+      setEgress((curr) => ({ ...curr, airGapLocked: msg.airGapLocked, mode: msg.mode }));
+      recordDiagnostic("cross-tab", "air-gap", `posture adopted from sibling tab: ${msg.airGapLocked ? "locked" : "unlocked"}`);
+    });
+  }, []);
+
   const handleToggleAirGap = useCallback(async (explicitNext?: boolean) => {
     const previous = airGapLockedRef.current;
     const desired = explicitNext ?? !previous;
@@ -339,6 +468,7 @@ export function App({
       if (!mountedRef.current || reqSeq !== airGapReqSeqRef.current) return;
       airGapLockedRef.current = res.airGapEnabled;
       setEgress((curr) => ({ ...curr, airGapLocked: res.airGapEnabled, mode: res.mode, lastCheckedAt: res.verifiedAt }));
+      publishAirGapState(res.airGapEnabled, res.mode);
     } catch {
       if (!mountedRef.current || reqSeq !== airGapReqSeqRef.current) return;
       airGapLockedRef.current = previous;
@@ -492,10 +622,9 @@ export function App({
         setPlatformView("ide");
         setSettingsSubSection(item.settingsSection);
         setActiveSection("settings");
-        syncUrlParams("settings", item.settingsSection);
       }
     },
-    [handleSelectActiveModel, setPlatformView, syncUrlParams],
+    [handleSelectActiveModel, setPlatformView],
   );
 
   const handleOpenDiffInReview = useCallback(
@@ -619,7 +748,16 @@ export function App({
     />
   );
 
+  const faultView =
+    typeof globalThis !== "undefined"
+      ? (globalThis as Record<string, unknown>).__KEELWAY_FAULT_VIEW__
+      : undefined;
+
   return (
+    <ViewErrorBoundary
+      boundaryName="Application shell"
+      fallback={<ShellErrorFallback boundaryName="Application shell" />}
+    >
     <>
       <DevAppShell
         activeSection={activeSection}
@@ -733,7 +871,7 @@ export function App({
         offlineSetting={true}
         onSwitchToLocalModel={() => handleSelectActiveModel("keelway-core:7b", "coder-7b v2.5.1")}
         onGoOffline={() => void handleToggleAirGap(true)}
-        onOpenCommandPalette={() => setPaletteOpen(true)}
+        onOpenCommandPalette={() => handlePaletteOpenChange(true)}
         workspaceBranch={workspaceBranch}
         activeModelLabel={activeModelLabel}
         recordSeqLatest={recordSeqLatest}
@@ -744,8 +882,15 @@ export function App({
         activeCompanionTab={companionTab}
         onSelectCompanionTab={setCompanionTab}
       >
+        <ViewErrorBoundary
+          boundaryName={`${platformView} view`}
+          resetKey={platformView}
+          onRecoverNavigation={() => handleSelectPlatformView("ide")}
+        >
         <Suspense fallback={lazyScreenFallback}>
-        {platformView === "home" ? (
+        {faultView === platformView ? (
+          <FaultThrower view={platformView} />
+        ) : platformView === "home" ? (
           <HomeOverviewView
             tasks={tasks}
             agents={agents}
@@ -764,6 +909,8 @@ export function App({
           renderPlatformCanvas({
             selectedSeq: recordSelectedSeq,
             onSelectSeq: setRecordSelectedSeq,
+            profiledAgentId: activeAgentProfileId,
+            onProfiledAgentChange: setActiveAgentProfileId,
             verifyRequestNonce: recordVerifyNonce,
             onOpenDiffInReview: handleOpenDiffInReview,
           })
@@ -827,11 +974,12 @@ export function App({
           />
         )}
         </Suspense>
+        </ViewErrorBoundary>
       </DevAppShell>
 
       <CommandPalette
         open={paletteOpen}
-        onOpenChange={setPaletteOpen}
+        onOpenChange={handlePaletteOpenChange}
         disableGlobalShortcut={true}
         tasks={tasks}
         files={workspaceFiles}
@@ -872,6 +1020,7 @@ export function App({
 
       <ToastViewport />
     </>
+    </ViewErrorBoundary>
   );
 }
 export default App;

@@ -1,0 +1,185 @@
+{
+  "checks": [
+    {
+      "name": "12 platform views discovered",
+      "pass": true,
+      "detail": "Home, IDE, Agents, Chat, Project Manager, Product, Automation, Marketplace, Security, Documentation, Operations, No-Code Builder"
+    },
+    {
+      "name": "Home: AX tree clean (45 interactive roles, 0 unnamed)",
+      "pass": true,
+      "detail": "total=289 interactive=45 unnamed=0 icon-name-only=0"
+    },
+    {
+      "name": "IDE: AX tree clean (55 interactive roles, 0 unnamed)",
+      "pass": true,
+      "detail": "total=294 interactive=55 unnamed=0 icon-name-only=0"
+    },
+    {
+      "name": "Agents: AX tree clean (245 interactive roles, 0 unnamed)",
+      "pass": true,
+      "detail": "total=1576 interactive=245 unnamed=0 icon-name-only=0"
+    },
+    {
+      "name": "Chat: AX tree clean (57 interactive roles, 0 unnamed)",
+      "pass": true,
+      "detail": "total=317 interactive=57 unnamed=0 icon-name-only=0"
+    },
+    {
+      "name": "Project Manager: AX tree clean (101 interactive roles, 0 unnamed)",
+      "pass": true,
+      "detail": "total=386 interactive=101 unnamed=0 icon-name-only=0"
+    },
+    {
+      "name": "Product: AX tree clean (76 interactive roles, 0 unnamed)",
+      "pass": true,
+      "detail": "total=429 interactive=76 unnamed=0 icon-name-only=0"
+    },
+    {
+      "name": "Automation: AX tree clean (119 interactive roles, 0 unnamed)",
+      "pass": true,
+      "detail": "total=1094 interactive=119 unnamed=0 icon-name-only=0"
+    },
+    {
+      "name": "Marketplace: AX tree clean (97 interactive roles, 0 unnamed)",
+      "pass": true,
+      "detail": "total=1057 interactive=97 unnamed=0 icon-name-only=0"
+    },
+    {
+      "name": "Security: AX tree clean (134 interactive roles, 0 unnamed)",
+      "pass": true,
+      "detail": "total=820 interactive=134 unnamed=0 icon-name-only=0"
+    },
+    {
+      "name": "Documentation: AX tree clean (79 interactive roles, 0 unnamed)",
+      "pass": true,
+      "detail": "total=553 interactive=79 unnamed=0 icon-name-only=0"
+    },
+    {
+      "name": "Operations: AX tree clean (86 interactive roles, 0 unnamed)",
+      "pass": true,
+      "detail": "total=657 interactive=86 unnamed=0 icon-name-only=0"
+    },
+    {
+      "name": "No-Code Builder: AX tree clean (43 interactive roles, 0 unnamed)",
+      "pass": true,
+      "detail": "total=195 interactive=43 unnamed=0 icon-name-only=0"
+    },
+    {
+      "name": "All 12 views: zero unnamed interactive elements in real AX tree",
+      "pass": true,
+      "detail": "0/1137 unnamed"
+    },
+    {
+      "name": "All 12 views: zero icon-glyph-only accessible names",
+      "pass": true,
+      "detail": "0 glyph-names"
+    }
+  ],
+  "perView": {
+    "Home": {
+      "total": 289,
+      "interactive": 45,
+      "unnamedInteractive": [],
+      "iconNameOnly": [],
+      "ignoredOk": 66,
+      "focusableUnnamed": []
+    },
+    "IDE": {
+      "total": 294,
+      "interactive": 55,
+      "unnamedInteractive": [],
+      "iconNameOnly": [],
+      "ignoredOk": 86,
+      "focusableUnnamed": []
+    },
+    "Agents": {
+      "total": 1576,
+      "interactive": 245,
+      "unnamedInteractive": [],
+      "iconNameOnly": [],
+      "ignoredOk": 550,
+      "focusableUnnamed": []
+    },
+    "Chat": {
+      "total": 317,
+      "interactive": 57,
+      "unnamedInteractive": [],
+      "iconNameOnly": [],
+      "ignoredOk": 96,
+      "focusableUnnamed": []
+    },
+    "Project Manager": {
+      "total": 386,
+      "interactive": 101,
+      "unnamedInteractive": [],
+      "iconNameOnly": [],
+      "ignoredOk": 119,
+      "focusableUnnamed": []
+    },
+    "Product": {
+      "total": 429,
+      "interactive": 76,
+      "unnamedInteractive": [],
+      "iconNameOnly": [],
+      "ignoredOk": 134,
+      "focusableUnnamed": []
+    },
+    "Automation": {
+      "total": 1094,
+      "interactive": 119,
+      "unnamedInteractive": [],
+      "iconNameOnly": [],
+      "ignoredOk": 350,
+      "focusableUnnamed": []
+    },
+    "Marketplace": {
+      "total": 1057,
+      "interactive": 97,
+      "unnamedInteractive": [],
+      "iconNameOnly": [],
+      "ignoredOk": 346,
+      "focusableUnnamed": []
+    },
+    "Security": {
+      "total": 820,
+      "interactive": 134,
+      "unnamedInteractive": [],
+      "iconNameOnly": [],
+      "ignoredOk": 265,
+      "focusableUnnamed": []
+    },
+    "Documentation": {
+      "total": 553,
+      "interactive": 79,
+      "unnamedInteractive": [],
+      "iconNameOnly": [],
+      "ignoredOk": 166,
+      "focusableUnnamed": []
+    },
+    "Operations": {
+      "total": 657,
+      "interactive": 86,
+      "unnamedInteractive": [],
+      "iconNameOnly": [],
+      "ignoredOk": 169,
+      "focusableUnnamed": []
+    },
+    "No-Code Builder": {
+      "total": 195,
+      "interactive": 43,
+      "unnamedInteractive": [],
+      "iconNameOnly": [],
+      "ignoredOk": 43,
+      "focusableUnnamed": []
+    }
+  },
+  "totals": {
+    "total": 7667,
+    "interactive": 1137,
+    "unnamed": 0,
+    "icon": 0
+  },
+  "passed": 15,
+  "total": 15
+}

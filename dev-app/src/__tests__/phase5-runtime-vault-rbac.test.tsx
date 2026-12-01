@@ -110,7 +110,8 @@ describe("Phase 5 — Live SSE Execution, Encrypted Secret Vault, Multi-Workspac
 
     // 2. Automation View -> Stream Live DAG -> Deny & Abort Run
     await user.click(within(platformNav).getByRole("button", { name: /^Automation$/i }));
-    await user.click((await screen.findAllByRole("button", { name: /Stream Live DAG/i }))[0]!);
+    await screen.findByRole("heading", { name: /Automation · KFlow DAG/i }, { timeout: 15000 });
+    await user.click((await screen.findAllByRole("button", { name: /Stream Live DAG/i }, { timeout: 15000 }))[0]!);
 
     const dagConsole = await screen.findByRole("region", { name: /Live streaming execution console/i });
     expect(await within(dagConsole).findByText("[p10.held]")).toBeInTheDocument();

@@ -8,6 +8,7 @@ import "@/styles/tokens.css";
 
 afterEach(() => {
   vi.restoreAllMocks();
+  window.localStorage.clear(); // custom-agent persistence leaks across renders otherwise
   document.documentElement.setAttribute("data-theme", "dark");
   document.documentElement.setAttribute("data-density", "default");
   document.documentElement.setAttribute("dir", "ltr");
@@ -477,6 +478,9 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     onlineApp.unmount();
 
     // Offline resilience: every fetch rejects, yet optimistic PM + Marketplace + Security remain 100% functional & 0 axe violations
+    // Fresh boot: reset the URL so the app deep-links into the default IDE view
+    // (view state is now refresh-safe — it rehydrates from ?view= on remount).
+    window.history.replaceState({}, "", "/app/");
     fetchSpy.mockRejectedValue(new Error("Offline network unreachable"));
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });

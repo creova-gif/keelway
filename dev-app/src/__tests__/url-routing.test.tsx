@@ -1,0 +1,210 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { App } from "@/App";
+import {
+  applyRouteToUrl,
+  isPlatformViewId,
+  parseKeelwayRoute,
+  routeDocumentTitle,
+} from "@/lib/routing";
+import "@/styles/tokens.css";
+
+function setUrl(url: string) {
+  window.history.replaceState({}, "", url);
+}
+
+function viewNav() {
+  return within(screen.getByRole("navigation", { name: "Unified platform views" }));
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  setUrl("/app/");
+  document.documentElement.setAttribute("data-theme", "dark");
+  document.documentElement.setAttribute("data-density", "default");
+});
+
+describe("routing — parse/serialize primitives", () => {
+  it("recognizes all 12 primary view ids", () => {
+    for (const id of ["home", "ide", "agents", "chat", "pm", "product", "automation", "marketplace", "security", "docs", "operations", "nocode"]) {
+      expect(isPlatformViewId(id)).toBe(true);
+    }
+    expect(isPlatformViewId("admin")).toBe(false);
+    expect(isPlatformViewId(null)).toBe(false);
+  });
+
+  it("parses view, task and seq params; flags invalid values", () => {
+    const ok = parseKeelwayRoute("?view=agents&task=task-csp-gate&seq=1284");
+    expect(ok).toMatchObject({ view: "agents", task: "task-csp-gate", seq: 1284, invalidView: false, invalidSeq: false });
+
+    const bad = parseKeelwayRoute("?view=bogus&seq=abc");
+    expect(bad.view).toBeUndefined();
+    expect(bad.seq).toBeUndefined();
+    expect(bad.invalidView).toBe(true);
+    expect(bad.invalidSeq).toBe(true);
+  });
+
+  it("applyRouteToUrl sets owned params and preserves foreign params (token, chrome)", () => {
+    const url = new URL("http://localhost/app/?token=abc&chrome=macos&view=agents&junk=1");
+    applyRouteToUrl(url, { view: "ide", section: "tasks", task: "task-merkle-audit" });
+    expect(url.searchParams.get("view")).toBe("ide");
+    expect(url.searchParams.get("task")).toBe("task-merkle-audit");
+    expect(url.searchParams.get("token")).toBe("abc");
+    expect(url.searchParams.get("chrome")).toBe("macos");
+    expect(url.searchParams.get("junk")).toBe("1");
+  });
+
+  it("drops the settings param when the section is not settings", () => {
+    const url = new URL("http://localhost/app/?section=settings&settings=models");
+    applyRouteToUrl(url, { view: "ide", section: "files", settings: "models" });
+    expect(url.searchParams.get("section")).toBe("files");
+    expect(url.searchParams.get("settings")).toBeNull();
+  });
+});
+
+describe("routing — deep links, history and refresh-safe state", () => {
+  it("deep link: ?view=agents opens the Agents view with a matching document title", async () => {
+    setUrl("/app/?view=agents");
+    render(<App />);
+    await screen.findByRole("button", { name: "Agents" });
+    expect(viewNav().getByRole("button", { name: "Agents" })).toHaveAttribute("aria-current", "page");
+    expect(document.title).toBe(routeDocumentTitle("agents"));
+  });
+
+  it("deep link: ?view=ide&section=settings&settings=models lands in model settings", async () => {
+    setUrl("/app/?view=ide&section=settings&settings=models");
+    render(<App />);
+    await screen.findByRole("main");
+    expect(document.title).toBe("Keelway — IDE");
+    expect(window.location.search).toContain("settings=models");
+  });
+
+  it("deep link: ?view=ide&task=<id> selects that task and keeps it in the URL", async () => {
+    setUrl("/app/?view=ide&task=task-merkle-audit");
+    render(<App />);
+    await screen.findByRole("main");
+    expect(window.location.search).toContain("task=task-merkle-audit");
+    expect(screen.getAllByText(/Audit SHA-256 Merkle inclusion proofs/i).length).toBeGreaterThan(0);
+  });
+
+  it("invalid view falls back to the IDE workspace and announces the recovery", async () => {
+    setUrl("/app/?view=bogus-view");
+    render(<App />);
+    await screen.findByRole("main");
+    expect(viewNav().getByRole("button", { name: "IDE" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByText(/Unknown view in the URL/i)).toBeInTheDocument();
+    expect(window.location.search).toContain("view=ide");
+  });
+
+  it("switching views writes ?view= into history and document.title follows", async () => {
+    setUrl("/app/");
+    const user = userEvent.setup();
+    render(<App />);
+    await viewNav().findByRole("button", { name: "IDE" });
+
+    await user.click(viewNav().getByRole("button", { name: "Marketplace" }));
+    expect(window.location.search).toContain("view=marketplace");
+    expect(document.title).toBe("Keelway — Marketplace");
+    expect(viewNav().getByRole("button", { name: "Marketplace" })).toHaveAttribute("aria-current", "page");
+
+    await user.click(viewNav().getByRole("button", { name: "Security" }));
+    expect(window.location.search).toContain("view=security");
+    expect(document.title).toBe("Keelway — Security");
+  });
+
+  it("browser back/forward replays view state from the URL", async () => {
+    setUrl("/app/");
+    const user = userEvent.setup();
+    render(<App />);
+    await viewNav().findByRole("button", { name: "IDE" });
+
+    await user.click(viewNav().getByRole("button", { name: "Documentation" }));
+    expect(window.location.search).toContain("view=docs");
+
+    // jsdom dispatches popstate asynchronously for history.back()/forward()
+    await act(async () => {
+      window.history.back();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(viewNav().getByRole("button", { name: "IDE" })).toHaveAttribute("aria-current", "page");
+
+    await act(async () => {
+      window.history.forward();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(viewNav().getByRole("button", { name: "Documentation" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("refresh-safe state: URL params written by navigation rehydrate on remount", async () => {
+    setUrl("/app/");
+    const user = userEvent.setup();
+    const first = render(<App />);
+    await viewNav().findByRole("button", { name: "IDE" });
+    await user.click(viewNav().getByRole("button", { name: "Operations" }));
+    const urlAfterNav = window.location.href;
+    first.unmount();
+
+    render(<App />);
+    await viewNav().findByRole("button", { name: "IDE" });
+    expect(window.location.href).toBe(urlAfterNav);
+    expect(viewNav().getByRole("button", { name: "Operations" })).toHaveAttribute("aria-current", "page");
+  });
+});
+
+describe("routing — per-agent deep links (?agent=)", () => {
+  it("parses the agent param and round-trips it through applyRouteToUrl", () => {
+    expect(parseKeelwayRoute("?view=agents&agent=code-architect")).toMatchObject({
+      view: "agents",
+      agent: "code-architect",
+    });
+    const url = new URL("http://localhost/app/?token=abc");
+    applyRouteToUrl(url, { view: "agents", agent: "code-architect" });
+    expect(url.search).toContain("agent=code-architect");
+    expect(url.search).toContain("token=abc");
+  });
+
+  it("deep link: ?view=agents&agent=<id> opens that agent's profile panel", async () => {
+    setUrl("/app/?view=agents&agent=code-architect");
+    render(<App />);
+    await screen.findByLabelText(/Agent profile · code-architect/i);
+    expect(window.location.search).toContain("agent=code-architect");
+  });
+
+  it("opening a profile writes ?agent= into the URL; closing drops it", async () => {
+    setUrl("/app/?view=agents");
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("main");
+    await user.click(await screen.findByRole("button", { name: /Open profile for code-architect/i }));
+    await screen.findByLabelText(/Agent profile · code-architect/i);
+    expect(window.location.search).toContain("agent=code-architect");
+
+    await user.click(screen.getByRole("button", { name: /Close profile/i }));
+    expect(window.location.search).not.toContain("agent=");
+  });
+
+  it("browser back closes the profile: URL state replays", async () => {
+    setUrl("/app/?view=agents");
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole("main");
+    await user.click(await screen.findByRole("button", { name: /Open profile for pr-reviewer/i }));
+    await screen.findByLabelText(/Agent profile · pr-reviewer/i);
+
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(screen.queryByLabelText(/Agent profile ·/i)).not.toBeInTheDocument();
+    expect(window.location.search).not.toContain("agent=");
+  });
+
+  it("unknown agent id falls back honestly with a route-failure notice", async () => {
+    setUrl("/app/?view=agents&agent=bogus-agent");
+    render(<App />);
+    await screen.findByRole("main");
+    expect(screen.getByText(/Unknown agent in the URL/i)).toBeInTheDocument();
+    expect(window.location.search).not.toContain("agent=");
+  });
+});

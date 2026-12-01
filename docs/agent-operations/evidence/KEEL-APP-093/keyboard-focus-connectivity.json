@@ -1,0 +1,87 @@
+{
+  "startedAt": "2026-11-29T11:18:01.408Z",
+  "checks": [
+    {
+      "name": "Tab moves focus through interactive elements",
+      "pass": true,
+      "detail": "BUTTON |  | Verify Air-Gapped Skill Mirror ;; INPUT | Search marketplace packages |  ;; BUTTON |  | All Publishers ;; BUTTON |  | 1st-Party ;; BUTTON |  | Verified 3rd-Party (85/15) ;; BUTTON |  | Enterprise Partner (80/20) ;; BUTTON |  | All Categories"
+    },
+    {
+      "name": "F6 cycles landmark regions",
+      "pass": true,
+      "detail": "FOOTER | Workspace status bar | ⎇feat/unified-dev-appLocal · coder-7b v2.5.1Reco ;; ASIDE | Tasks | ViewsHomeIDEAgentsChatProject ManagerProductAuto ;; MAIN | Agent workspace | Keelway Marketplace & Security ValidatorDiscover ;; FOOTER | Workspace status bar | ⎇feat/unified-dev-appLocal · coder-7b v2.5.1Reco"
+    },
+    {
+      "name": "Cmd+K opens palette and focuses combobox",
+      "pass": true,
+      "detail": "open=true focus=INPUT | Search commands, tasks, files, symbols, and settings | "
+    },
+    {
+      "name": "Escape closes palette and restores invoker focus",
+      "pass": true,
+      "detail": "before=FOOTER | Workspace status bar | ⎇feat/unified-dev-appLocal · coder-7b v2.5.1Reco after=FOOTER | Workspace status bar | ⎇feat/unified-dev-appLocal · coder-7b v2.5.1Reco"
+    },
+    {
+      "name": "Palette Enter navigates + URL/title update",
+      "pass": true,
+      "detail": "{\"url\":\"?token=kw_verify_1af285e8f7313afe5ea17f7f730bad55&view=marketplace&section=tasks\",\"title\":\"Keelway — Marketplace\",\"h1\":\"Keelway Marketplace & Security Validator\"}"
+    },
+    {
+      "name": "offline/online emulation records diagnostics",
+      "pass": true,
+      "detail": "[{\"type\":\"api-failure\",\"scope\":\"connectivity\"},{\"type\":\"reconnect\",\"scope\":\"connectivity\"},{\"type\":\"api-failure\",\"scope\":\"connectivity\"},{\"type\":\"reconnect\",\"scope\":\"connectivity\"},{\"type\":\"api-failure\",\"scope\":\"connectivity\"},{\"type\":\"reconnect\",\"scope\":\"connectivity\"}]"
+    },
+    {
+      "name": "API reachable after reconnect (rehydrated live state)",
+      "pass": true,
+      "detail": "GET /v1/platform/overview -> 200"
+    }
+  ],
+  "tabTrail": [
+    "BUTTON |  | Verify Air-Gapped Skill Mirror",
+    "INPUT | Search marketplace packages | ",
+    "BUTTON |  | All Publishers",
+    "BUTTON |  | 1st-Party",
+    "BUTTON |  | Verified 3rd-Party (85/15)",
+    "BUTTON |  | Enterprise Partner (80/20)",
+    "BUTTON |  | All Categories"
+  ],
+  "f6Trail": [
+    "FOOTER | Workspace status bar | ⎇feat/unified-dev-appLocal · coder-7b v2.5.1Reco",
+    "ASIDE | Tasks | ViewsHomeIDEAgentsChatProject ManagerProductAuto",
+    "MAIN | Agent workspace | Keelway Marketplace & Security ValidatorDiscover",
+    "FOOTER | Workspace status bar | ⎇feat/unified-dev-appLocal · coder-7b v2.5.1Reco"
+  ],
+  "paletteNav": {
+    "url": "?token=kw_verify_1af285e8f7313afe5ea17f7f730bad55&view=marketplace&section=tasks",
+    "title": "Keelway — Marketplace",
+    "h1": "Keelway Marketplace & Security Validator"
+  },
+  "diagnosticsAfterReconnect": [
+    {
+      "type": "api-failure",
+      "scope": "connectivity"
+    },
+    {
+      "type": "reconnect",
+      "scope": "connectivity"
+    },
+    {
+      "type": "api-failure",
+      "scope": "connectivity"
+    },
+    {
+      "type": "reconnect",
+      "scope": "connectivity"
+    },
+    {
+      "type": "api-failure",
+      "scope": "connectivity"
+    },
+    {
+      "type": "reconnect",
+      "scope": "connectivity"
+    }
+  ],
+  "finishedAt": "2026-11-29T11:18:10.728Z"
+}

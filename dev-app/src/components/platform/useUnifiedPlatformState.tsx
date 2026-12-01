@@ -44,6 +44,9 @@ import {
   type MarketplacePublishPayload,
 } from "@/lib/platformApi";
 import { fetchAgentRegistry, postAgentRegistryToggle } from "@/lib/api";
+import { initialAgentPool, persistCustomAgent } from "@/lib/customAgents";
+import { initialWorkspacePool, isKnownWorkspaceId, persistWorkspace } from "@/lib/workspaceLinks";
+import { recordDiagnostic } from "@/lib/diagnostics";
 import type { AgentRegistryRecord } from "@/lib/types";
 import {
   generateLocalBlueprint,
@@ -74,6 +77,7 @@ import {
 } from "@/lib/platformData";
 import {
   DEFAULT_WORKSPACES,
+  fetchWorkspacesList,
   postCreateWorkspace,
   type RbacRoleId,
   type WorkspaceDirectoryItem,
@@ -88,17 +92,23 @@ function mergeById<T extends { id: string }>(incoming: T[], existing: T[]): T[] 
 export function useUnifiedPlatformState(options: {
   onJumpToIdeComposer: (prefill: string) => void;
   onBumpRecordSeq: () => number;
+  initialView?: PlatformViewId;
+  initialWorkspaceId?: string;
 }) {
   const { onJumpToIdeComposer, onBumpRecordSeq } = options;
 
-  const [platformView, setPlatformView] = useState<PlatformViewId>("ide");
+  const [platformView, setPlatformView] = useState<PlatformViewId>(options.initialView ?? "ide");
   const [experienceMode, setExperienceMode] = useState<ExperienceMode>("builder");
   const [subscriptionTier, setSubscriptionTier] = useState<SubscriptionTierId>("pro");
-  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>("default");
-  const [workspaces, setWorkspaces] = useState<WorkspaceDirectoryItem[]>(DEFAULT_WORKSPACES);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(
+    options.initialWorkspaceId && isKnownWorkspaceId(options.initialWorkspaceId)
+      ? options.initialWorkspaceId
+      : "default",
+  );
+  const [workspaces, setWorkspaces] = useState<WorkspaceDirectoryItem[]>(initialWorkspacePool);
   const [activeRbacRole, setActiveRbacRole] = useState<RbacRoleId>("owner");
 
-  const [agents, setAgents] = useState<LifecycleAgentItem[]>(INITIAL_LIFECYCLE_AGENTS);
+  const [agents, setAgents] = useState<LifecycleAgentItem[]>(initialAgentPool);
   const [agentRegistry, setAgentRegistry] = useState<Map<string, AgentRegistryRecord> | null>(null);
 
   const refreshAgentRegistry = useCallback(async () => {
@@ -109,6 +119,20 @@ export function useUnifiedPlatformState(options: {
   useEffect(() => {
     void refreshAgentRegistry();
   }, [refreshAgentRegistry]);
+
+  // Workspace directory rehydrates from the backend like every other pool —
+  // backend-created workspaces join the switcher + deep-link pool.
+  useEffect(() => {
+    let cancelled = false;
+    void fetchWorkspacesList().then((list) => {
+      if (!cancelled && list) {
+        setWorkspaces((prev) => [...prev, ...list.filter((w) => !prev.some((p) => p.id === w.id))]);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleToggleRegistryEntry = useCallback(
     async (name: string, version: string, enabled: boolean): Promise<boolean> => {
@@ -134,6 +158,7 @@ export function useUnifiedPlatformState(options: {
   const [blueprintCount, setBlueprintCount] = useState(0);
   const [retentionMode, setRetentionMode] = useState<EnterpriseRetentionMode>("standard_30d");
   const [platformHydration, setPlatformHydration] = useState<"loading" | "live" | "example">("loading");
+  const [connectivityNonce, setConnectivityNonce] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -156,7 +181,28 @@ export function useUnifiedPlatformState(options: {
     return () => {
       cancelled = true;
     };
-  }, [activeWorkspaceId]);
+  }, [activeWorkspaceId, connectivityNonce]);
+
+  // Reconnect recovery: when the browser reports connectivity restored,
+  // re-run platform hydration (authoritative state re-fetch) and record the
+  // transition into local diagnostics. Offline transitions are recorded too —
+  // hydration badges already degrade honestly to "example"/local data.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onOnline = () => {
+      recordDiagnostic("reconnect", "connectivity", "browser online event");
+      setConnectivityNonce((n) => n + 1);
+    };
+    const onOffline = () => {
+      recordDiagnostic("api-failure", "connectivity", "browser offline event");
+    };
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
 
   const handleCreateWorkspace = useCallback(
     (ws: { id: string; name: string; branch: string }) => {
@@ -168,6 +214,7 @@ export function useUnifiedPlatformState(options: {
         isolationMode: "sqlite_wal_local",
       };
       setWorkspaces((prev) => [entry, ...prev.filter((w) => w.id !== ws.id)]);
+      persistWorkspace(entry);
       setActiveWorkspaceId(ws.id);
       void postCreateWorkspace(ws);
     },
@@ -176,6 +223,7 @@ export function useUnifiedPlatformState(options: {
 
   const handleCreateCustomAgent = useCallback((agent: LifecycleAgentItem) => {
     setAgents((prev) => [agent, ...prev]);
+    persistCustomAgent(agent);
   }, []);
 
   const handleDispatchTeam = useCallback(
@@ -500,6 +548,8 @@ export function useUnifiedPlatformState(options: {
     onSelectSeq: (seq: number | null) => void;
     verifyRequestNonce: number;
     onOpenDiffInReview: (diffPath: string, seq?: number) => void;
+    profiledAgentId?: string | null;
+    onProfiledAgentChange?: (agentId: string | null) => void;
   }): React.ReactNode => {
     switch (platformView) {
       case "agents":
@@ -519,6 +569,8 @@ export function useUnifiedPlatformState(options: {
               setPlatformView("ide");
               onJumpToIdeComposer(prefill);
             }}
+            profiledAgentId={recordProps.profiledAgentId}
+            onProfiledAgentChange={recordProps.onProfiledAgentChange}
           />
         );
       case "pm":

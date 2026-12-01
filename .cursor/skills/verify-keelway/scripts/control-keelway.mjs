@@ -159,6 +159,10 @@ function buildIsolatedEnv(inst) {
     KEELWAY_RUNTIME_DB_PATH: inst.runtimeDbPath,
     DATABASE_URL: `sqlite+aiosqlite:///${inst.coreDbPath}`,
     PYTHONUNBUFFERED: "1",
+    // Pin fail-closed auth on: core/config.py load_dotenv() reads the repo's
+    // local .env, which can carry AUTH_REQUIRED=false and silently bypass the
+    // authGateOwnedByUs invariant. Real env vars beat .env values.
+    AUTH_REQUIRED: "true",
   };
 }
 
