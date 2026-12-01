@@ -165,6 +165,8 @@ export interface TasksWorkspaceProps {
   onRetryPreview?: (proposalId: string) => void;
   onCreateScopedRule?: (rule: P10ScopedRuleSpec) => void;
   onEgressModeChange?: (mode: EgressBarMode, airGapEnabled: boolean) => void;
+  /** Level-1 queue drill-down escape hatch (NO_CODE_TASKS_V2 §2). */
+  onBackToQueue?: () => void;
   execTerminalFn?: typeof execSandboxTerminal;
   toggleAirGapFn?: typeof toggleAirGap;
 }
@@ -211,6 +213,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     onRetryPreview,
     onCreateScopedRule,
     onEgressModeChange,
+    onBackToQueue,
     execTerminalFn = execSandboxTerminal,
     toggleAirGapFn = toggleAirGap,
   } = props;
@@ -673,6 +676,11 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
         >
           <header className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
+              {onBackToQueue ? (
+                <Button size="sm" variant="ghost" onClick={onBackToQueue}>
+                  ← Queue
+                </Button>
+              ) : null}
               <h1 id={workspaceHeadingId} className="truncate text-sm font-semibold text-fg">
                 {taskTitle}
               </h1>
