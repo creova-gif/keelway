@@ -35,7 +35,7 @@
 
 | Asset | Source | Exports |
 |---|---|---|
-| K′ mark / wordmark | `web-next/public/favicon.svg` geometry (canonical) | SVG source in Paper 24.1; favicon + desktop icons already shipped |
+| K′ mark / wordmark | `web-next/public/favicon.svg` geometry (canonical); editable sources in `docs/design/assets/brand/` | `keelway-mark.svg`, `keelway-wordmark.svg`, `keelway-app-icon.svg`, `keelway-avatar.svg` + mono/inverted variants; PNG ladder `brand/png/` (16–1024 icon, 200–800 avatar, mark/wordmark); favicon + desktop icons already shipped |
 | Bosun companion | `dev-app/src/components/Bosun.tsx` + `docs/design/assets/bosun/` | 6 state SVGs (idle/planning/executing/awaiting-approval/completed/failed) |
 | App icons | Paper 24.2 spec (1024→16 ladder) | macOS .icns / Windows .ico / Linux .png — generate from K′ tile |
 | CLI/TUI ASCII | `keelway companion` (gateway repo) + Paper E/F boards | Text glyph — no asset file needed |
@@ -58,7 +58,7 @@
 ## 5. Design system versioning
 
 - **v2.0 (this package)**: Maritime Instrument tokens, K′ mark, Bosun, DS2 foundations, screens 25.x, website W.x, CLI/desktop C.x.
-- **v1.x (legacy)**: teal/zinc `DESIGN.md` prose — **obsolete**, do not implement from it. Rewrite tracked as audit finding.
+- **v1.x (legacy)**: teal/zinc `DESIGN.md` prose — **obsolete**; content moved verbatim to `docs/design/DESIGN_ARCHIVE.md` (2026-12-01). `DESIGN.md` is now single-era Maritime Instrument.
 - Changelog rule: any token/semantic change bumps minor version, updates `tokens.v2.json` + `tokens.css` + this manifest in the same PR.
 
 ## 6. Changelog
