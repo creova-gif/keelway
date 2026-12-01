@@ -68,3 +68,21 @@
 5. **Workflow canvas states** — KFlow debug/replay/branch.
 6. **TUI spec** — doc-first (`docs/cli/TUI_SPEC.md`), optional per prompt.
 7. **Distribution surfaces** — design now, implement post-certificates.
+
+## 4. Paper index — page 23 "Frontier Screens" (`p-M-0`)
+
+Hi-fi 1440×900 artboards, Maritime Instrument tokens, grounded in verified runtime semantics (TaskState, Cedar tiers, P-10 nonce gates, sha-256 receipt tape, air-gap posture). Bosun appears per-screen in the state the screen actually depicts.
+
+| Artboard | Covers audit row | Node |
+|---|---|---|
+| 23.1 Control Room | C — desktop core | `4HC-0` |
+| 23.2 Agent Governance | D — governance console | `4HD-0` |
+| 23.3 Monitoring Room | F — observability | `4HE-0` |
+| 23.4 Offline & Trust States | G — trust-state family | `4HF-0` |
+| 23.5 Workflow Canvas | E — KFlow canvas | `4HG-0` |
+| 23.6 Parallel Runs | C — run grid | `4RF-0` |
+| 23.7 Workspace & Worktrees | C/E — isolation view | `4RG-0` |
+| 23.8 Incident Replay | F/D — provenance + replay | `4RH-0` |
+| 23.9 Agent Builder | D — grant ceiling / dry-run | `4RI-0` |
+
+Caveat: no visual QA pass — `get_screenshot` output is not renderable in-session; artboards are spec-faithful.
