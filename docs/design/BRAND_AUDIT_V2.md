@@ -36,7 +36,7 @@
 - Paper `get_screenshot` renders are not machine-verifiable in-session — all hi-fi artboards are spec-faithful but lack visual QA sign-off.
 
 ### Incomplete
-- **Identity system** — wordmark/lockups documented in prose + favicon, but no dedicated identity artboard: no clear-space diagram, no monochrome/inverted variants, no co-branding or misuse board, no app-icon size ladder, no social/CLI lockups.
+- **Identity system** — RESOLVED in Paper: page **24 - Identity V2** (`p-N-0`): 24.1 mark/lockups/clear-space/misuse, 24.2 platform exports (icon ladder 1024→16, CLI ASCII, social/OG, co-branding). Repo-side export manifest still owed (SVG masters in `docs/design/assets/`).
 - **Component state coverage** — `COMPONENT_INVENTORY.md` lists components; no per-component state matrix (hover/focus/active/disabled/destructive/read-only) exists as a deliverable.
 - **Screen inventory** — 30 required screens in V2.0 §8 vs. ~15 designed surfaces across pages 10–19 + 23.
 - **Website ecosystem** — homepage + product pages exist; security/sovereignty, enterprise, integrations, downloads, docs, changelog, status, community, legal pages undesigned.
