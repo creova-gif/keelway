@@ -10,6 +10,7 @@ import {
   type ReviewChangesContentProps,
   type TerminalExecEntry,
 } from "@/components/screens/TasksDrawers";
+import { BosunDock } from "@/components/screens/BosunDock";
 import { Button } from "@/components/ui/Button";
 import { CalloutBanner } from "@/components/ui/CalloutBanner";
 import { SemanticBadge, type SemanticBadgeKind } from "@/components/ui/SemanticBadge";
@@ -26,6 +27,7 @@ import {
   type AgentRunState,
 } from "@/lib/agentLoopApi";
 import { getFallbackDiffHunks } from "@/lib/apiFallbacks";
+import { mapAgentLoopStatus } from "@/lib/companion";
 import type {
   EgressBarMode,
   FileDiffHunk,
@@ -281,6 +283,9 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     [liveRun, stepReceipts],
   );
   const livePending = liveRun?.state.pending_approval ?? null;
+  // Bosun companion: deterministic projection of the live run status (or
+  // idle/offline when no run exists). Never fabricates execution state.
+  const companionState = mapAgentLoopStatus(liveRun?.state.status, runtimeReachable);
   const liveQuorumPending = livePending?.requires_quorum === true ? livePending : null;
   const liveProposals = useMemo<P10ApprovalProposal[]>(
     () =>
@@ -710,6 +715,12 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
               className="mb-3"
             />
           ) : null}
+
+          <BosunDock
+            state={companionState}
+            rawStatus={liveRun?.state.status}
+            className="mb-3"
+          />
 
           {liveRun ? (
             <div
