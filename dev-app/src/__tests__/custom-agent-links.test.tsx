@@ -119,13 +119,22 @@ describe("workspace deep links (?workspace=)", () => {
 
 describe("pending workspace resolution", () => {
   it("adopts a backend-only workspace id once the directory merges", async () => {
-    vi.spyOn(runtimeApi, "fetchWorkspacesList").mockResolvedValue([
-      { id: "backend-only-ws", name: "Backend Only", branch: "main", path: "/workspace/backend-only-ws" },
-    ]);
+    // Hold the directory response until after the boot assertion so the
+    // pre-merge "default" value is deterministically observable.
+    let resolveWorkspaces!: (v: Awaited<ReturnType<typeof runtimeApi.fetchWorkspacesList>>) => void;
+    vi.spyOn(runtimeApi, "fetchWorkspacesList").mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveWorkspaces = resolve;
+        }),
+    );
     window.history.replaceState({}, "", "/app/?workspace=backend-only-ws");
     render(<App />);
     const switcher = (await screen.findByLabelText(/Active workspace switcher/i)) as HTMLSelectElement;
     expect(switcher.value).toBe("default"); // unknown at boot -> default
+    resolveWorkspaces([
+      { id: "backend-only-ws", name: "Backend Only", branch: "main", path: "/workspace/backend-only-ws" },
+    ]);
     await vi.waitFor(() => expect(switcher.value).toBe("backend-only-ws"));
     const diags = JSON.parse(localStorage.getItem("keelway.diagnostics") || "[]") as Array<{ type: string }>;
     expect(diags.some((d) => d.type === "route-failure")).toBe(true);
