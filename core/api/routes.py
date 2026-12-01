@@ -2157,6 +2157,77 @@ async def observe_agent_session(task_id: str, request: Request) -> StreamingResp
     )
 
 
+class SessionHandoffRequest(BaseModel):
+    """Transfer pending-approval stewardship for a live session to a space member."""
+    space_id: str
+    to_member: str
+
+
+def _kspace_member_role(space: Any, user_id: str) -> str:
+    role = space.members.get(user_id)
+    return role.value if hasattr(role, "value") else str(role or "")
+
+
+@router.post("/v1/agent/sessions/{task_id}/handoff", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
+async def handoff_agent_session(task_id: str, payload: SessionHandoffRequest, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Hand pending-approval stewardship to another KSpace member.
+
+    The caller must be a space owner/agent_manager (or the local API owner); the
+    target must be a contributor-or-above member. Outstanding relay nonces for
+    the task are invalidated and a fresh nonce is issued bound to the new
+    steward — sent over configured channels when not air-gapped, otherwise
+    persisted for later delivery. Quorum pendings use the quorum endpoints.
+    """
+    agent = _active_agent_loops.get(task_id)
+    if agent is None:
+        raise HTTPException(status_code=404, detail=f"No live agent session for task '{task_id}'.")
+    pending = agent.pending_approval
+    if not pending:
+        raise HTTPException(status_code=409, detail=f"Agent task '{task_id}' has no pending approval to hand off.")
+    if pending.get("requires_quorum"):
+        raise HTTPException(status_code=409, detail="Quorum approvals use the quorum endpoints, not handoff.")
+
+    from core.kspaces import kspaces_manager
+    space = kspaces_manager._spaces.get(payload.space_id)
+    if space is None:
+        raise HTTPException(status_code=400, detail=f"Unknown KSpace '{payload.space_id}'.")
+
+    caller_role = _kspace_member_role(space, principal.actor)
+    caller_ok = principal.role == Role.OWNER or caller_role in ("owner", "agent_manager")
+    if not caller_ok:
+        await record_audit(principal, "session_handoff", f"{task_id} -> {payload.space_id}:{payload.to_member}", False)
+        raise HTTPException(status_code=403, detail="Only a space owner or agent manager can hand off approvals.")
+
+    target_role = _kspace_member_role(space, payload.to_member)
+    if not target_role:
+        raise HTTPException(status_code=400, detail=f"'{payload.to_member}' is not a member of space '{payload.space_id}'.")
+    if target_role == "viewer":
+        raise HTTPException(status_code=403, detail="Viewers cannot hold approval stewardship.")
+
+    from core.api.approval_relay import RelayBlocked
+    from core.api.messaging_routes import relay
+    relay.forget_task(task_id)
+    notified = False
+    try:
+        await relay.notify_pending(pending, space_id=payload.space_id, approver_identity=payload.to_member)
+        notified = True
+    except RelayBlocked:
+        # Air-gapped or no channels: keep a durable bound nonce for later delivery.
+        relay._new_nonce(task_id, pending, space_id=payload.space_id, approver_identity=payload.to_member)
+    except Exception as e:
+        _logger.warning("Handoff notification failed for %s: %s", task_id, type(e).__name__)
+        relay._new_nonce(task_id, pending, space_id=payload.space_id, approver_identity=payload.to_member)
+
+    await record_audit(principal, "session_handoff", f"{task_id} -> {payload.space_id}:{payload.to_member}", True)
+    return {
+        "task_id": task_id,
+        "handed_off_to": payload.to_member,
+        "space_id": payload.space_id,
+        "notified": notified,
+        "pending_approval": pending.get("tool_name"),
+    }
+
+
 @router.post("/v1/agent/step/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
 async def step_agent_tool(task_id: str, payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
     """Execute a single tool call within the agent loop."""
