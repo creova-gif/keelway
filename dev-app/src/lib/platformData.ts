@@ -181,7 +181,8 @@ export interface GeneratedProjectBlueprint {
   workflow: AutomationWorkflowItem;
   assignedTeamId: string;
   assignedTeamName: string;
-  previewUrl: string;
+  previewUrl?: string;
+  teamRunStatus?: string;
   generatedAt: string;
 }
 
