@@ -4,6 +4,7 @@ FastAPI Routes for Keelway Core.
 
 import asyncio
 import json
+import logging
 import re
 import subprocess
 import time
@@ -1626,21 +1627,27 @@ async def codebase_definition(symbol: str) -> Dict[str, Any]:
 # Autonomous ReAct Agent Loop Endpoints
 # =====================================================================
 
-from core.orchestration.agent_loop import AutonomousAgentLoop, AutonomyPolicy
+from core.orchestration.agent_loop import AgentLoopStatus, AutonomousAgentLoop, AutonomyPolicy, PlanStep
+from core.orchestration import agent_sessions
 from core.agents import manifest as agent_manifest
 from core.agents.guard import ManifestNotRunnable, loop_from_manifest, not_enforced, preflight
 from core.agents.sandbox import verified_command_runner
 from core.security.approval_rules import ApprovalRuleError, ApprovalRuleStore, is_expired, validate_scope
 
 _active_agent_loops: Dict[str, AutonomousAgentLoop] = {}
+_logger = logging.getLogger("keelway.api.routes")
 
 
 async def _publish_agent(agent: AutonomousAgentLoop) -> Dict[str, Any]:
-    """Persist the agent's flight tape and push its new state to every Studio client."""
+    """Persist the agent's flight tape and session snapshot, then push its new state to every Studio client."""
     state = agent.get_state()
     if agent.flight_recorder and agent.flight_recorder.events:
         agent.flight_recorder.recordings_dir = FLIGHT_RECORDINGS_DIR
         agent.flight_recorder.save_tape()
+    try:
+        agent_sessions.save_session(agent)
+    except Exception as e:
+        _logger.warning("Agent session snapshot failed for %s: %s", agent.task_id, type(e).__name__)
     await ws_manager.broadcast({
         "type": "agent_loop_updated",
         "task_id": agent.task_id,
@@ -1778,10 +1785,12 @@ async def run_agent_task(payload: dict, principal: Principal = Depends(current_p
 
 @router.get("/v1/agent/runs", dependencies=[Depends(current_principal)], tags=["Autonomous Agent Loop"])
 async def list_agent_runs() -> Dict[str, Any]:
-    """Agent runs in this server process, newest first, summarised for the Studio task list."""
+    """Agent runs in this server process plus persisted sessions, newest first, summarised for the Studio task list."""
     runs = []
+    live_ids = set()
     for agent in reversed(list(_active_agent_loops.values())):
         state = agent.get_state()
+        live_ids.add(state["task_id"])
         runs.append({
             "task_id": state["task_id"],
             "goal": state["goal"],
@@ -1790,6 +1799,26 @@ async def list_agent_runs() -> Dict[str, Any]:
             "steps_total": len(state["plan"]),
             "steps_done": sum(step["status"] == "completed" for step in state["plan"]),
             "pending_approval": state["pending_approval"],
+            "live": True,
+            "ended": agent_sessions.is_terminal({"state": state}),
+            "resumable": False,
+        })
+    for snap in agent_sessions.list_sessions():
+        if snap["task_id"] in live_ids:
+            continue
+        state = snap.get("state") or {}
+        plan = state.get("plan") or []
+        runs.append({
+            "task_id": snap["task_id"],
+            "goal": state.get("goal", ""),
+            "status": state.get("status", "unknown"),
+            "policy": state.get("policy"),
+            "steps_total": len(plan),
+            "steps_done": sum(step.get("status") == "completed" for step in plan),
+            "pending_approval": state.get("pending_approval"),
+            "live": False,
+            "ended": agent_sessions.is_terminal(snap),
+            "resumable": agent_sessions.is_resumable(snap),
         })
     return {"runs": runs}
 
@@ -1797,9 +1826,142 @@ async def list_agent_runs() -> Dict[str, Any]:
 @router.get("/v1/agent/status/{task_id}", dependencies=[Depends(current_principal)], tags=["Autonomous Agent Loop"])
 async def get_agent_status(task_id: str) -> Dict[str, Any]:
     """Retrieve current state, plan steps, and pending approvals for an agent."""
-    if task_id not in _active_agent_loops:
+    if task_id in _active_agent_loops:
+        return _active_agent_loops[task_id].get_state()
+    try:
+        snap = agent_sessions.load_session(task_id)
+    except (ValueError, OSError) as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    if snap is None:
         raise HTTPException(status_code=404, detail=f"Agent loop for task '{task_id}' not found.")
-    return _active_agent_loops[task_id].get_state()
+    state = dict(snap.get("state") or {})
+    state["persisted"] = True
+    state["live"] = False
+    state["ended"] = agent_sessions.is_terminal(snap)
+    state["resumable"] = agent_sessions.is_resumable(snap)
+    return state
+
+
+@router.post("/v1/agent/resume/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
+async def resume_agent_task(task_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Rebuild a persisted agent session after a restart and re-register it as live.
+
+    Resume is explicit and audited — loops never auto-resume. A pending approval is
+    restored only when its fingerprint still matches the flight tape's last approval
+    request; anything else fails closed rather than approving an unproven call.
+    """
+    try:
+        snap = agent_sessions.load_session(task_id)
+    except (ValueError, OSError) as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    if snap is None:
+        raise HTTPException(status_code=404, detail=f"No persisted agent session for task '{task_id}'.")
+    if task_id in _active_agent_loops:
+        raise HTTPException(status_code=409, detail=f"Agent task {task_id} is already live.")
+    if agent_sessions.is_terminal(snap):
+        raise HTTPException(status_code=409, detail=f"Agent task {task_id} already ended; start a new run.")
+    if not agent_sessions.is_resumable(snap):
+        raise HTTPException(status_code=409, detail=f"Agent session for task '{task_id}' cannot be resumed.")
+
+    snap_state = snap.get("state") or {}
+    resume_opts = snap.get("resume") or {}
+    manifest_block = snap.get("manifest") or {}
+
+    agent: Optional[AutonomousAgentLoop] = None
+    if manifest_block.get("manifest_json") is not None:
+        manifest, manifest_signed = await _checked_manifest(manifest_block["manifest_json"], principal, task_id)
+        try:
+            agent = await asyncio.to_thread(loop_from_manifest, manifest, task_id, _workspace_fs, True, ApprovalRuleStore(_workspace_fs.root))
+        except ManifestNotRunnable as exc:
+            await record_audit(principal, "agent_task_resume", f"{task_id} not runnable: {exc}", False)
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        assert agent.guard is not None
+        agent.guard.signed = manifest_signed or bool(manifest_block.get("signed"))
+        agent_sessions.adopt_taped_recorder(agent, task_id)
+    else:
+        pol_engine = None
+        if resume_opts.get("governed") or resume_opts.get("policy_version"):
+            from keelway.policy.engine import PolicyEngine
+            pol_engine = PolicyEngine(policy_id=resume_opts.get("policy_version") or "default_governed_v1")
+
+        q_service = None
+        env_mode = resume_opts.get("environment") or "internal"
+        if env_mode == "production" or resume_opts.get("quorum"):
+            from keelway.approvals.quorum import QUORUM_SECRET_KEY, TwoHumanQuorumService
+            from keelway.security.source_defaults import configured_signing_key
+            q_service = TwoHumanQuorumService(
+                signing_key=configured_signing_key("KEELWAY_QUORUM_SIGNING_KEY", QUORUM_SECRET_KEY)
+            )
+
+        policy_str = resume_opts.get("policy")
+        policy = AutonomyPolicy(policy_str) if policy_str in [p.value for p in AutonomyPolicy] else AutonomyPolicy.CONFIRM_ALL
+
+        agent = AutonomousAgentLoop(
+            task_id=task_id,
+            workspace_fs=_workspace_fs,
+            policy=policy,
+            flight_recorder=agent_sessions.recorder_from_tape(task_id),
+            approval_rules=ApprovalRuleStore(_workspace_fs.root),
+            policy_engine=pol_engine,
+            quorum_service=q_service,
+            environment=env_mode,
+            actor_id=resume_opts.get("actor_id") or principal.actor,
+            model_id=resume_opts.get("model_id") if isinstance(resume_opts.get("model_id"), str) else None,
+            prompt_version=resume_opts.get("prompt_version") if isinstance(resume_opts.get("prompt_version"), str) else None,
+        )
+        agent.command_runner, _ = await asyncio.to_thread(verified_command_runner, _workspace_fs.root)
+
+    agent.goal = str(snap_state.get("goal") or "")
+    agent.plan = [
+        PlanStep(
+            id=str(s.get("id") or f"step_{idx + 1}"),
+            description=str(s.get("description") or ""),
+            status=str(s.get("status") or "pending"),
+            observation=s.get("observation"),
+        )
+        for idx, s in enumerate(snap_state.get("plan") or [])
+    ]
+
+    orig_status = str(snap_state.get("status") or "")
+    pending = snap_state.get("pending_approval")
+    pending_restored = False
+    if orig_status == AgentLoopStatus.AWAITING_APPROVAL.value:
+        if pending and not pending.get("requires_quorum") and agent_sessions.pending_matches_tape(snap):
+            agent.pending_approval = pending
+            agent.status = AgentLoopStatus.AWAITING_APPROVAL
+            pending_restored = True
+        else:
+            agent.status = AgentLoopStatus.FAILED
+            reason = "quorum approvals cannot survive a restart" if pending and pending.get("requires_quorum") else "pending approval could not be proven against the flight tape"
+            if pending and pending.get("step_id"):
+                agent._update_step_status(str(pending["step_id"]), "failed", f"Approval lost across restart: {reason}.")
+    elif orig_status == AgentLoopStatus.EXECUTING_TOOL.value:
+        agent.status = AgentLoopStatus.IDLE
+        for s in agent.plan:
+            if s.status == "running":
+                s.status = "failed"
+                s.observation = "Tool execution interrupted by server restart."
+    else:
+        agent.status = AgentLoopStatus.IDLE
+
+    agent._record_event("session_resumed", {
+        "task_id": task_id,
+        "resumed_from_status": orig_status,
+        "pending_restored": pending_restored,
+        "resumed_by": principal.actor,
+    })
+
+    if task_id in _active_agent_loops:
+        raise HTTPException(status_code=409, detail=f"Agent task {task_id} was resumed concurrently.")
+    _active_agent_loops[task_id] = agent
+    await record_audit(principal, "agent_task_resume", task_id, True)
+    state = await _publish_agent(agent)
+    return {
+        "task_id": task_id,
+        "resumed_from": orig_status,
+        "pending_restored": pending_restored,
+        "agent_state": state,
+    }
 
 
 @router.post("/v1/agent/step/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])

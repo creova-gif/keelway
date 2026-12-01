@@ -2,8 +2,9 @@
 
 - **TASK ID**: KEEL-COL-002
 - **CATEGORY**: COLLABORATION / RELIABILITY / API
-- **STATUS**: QUEUED
+- **STATUS**: READY_FOR_REVIEW
 - **OWNER**: Devin
+- **IMPLEMENTED**: 2026-12-01 (branch `feat/col-002-session-persistence`)
 - **PARENT**: KEEL-COL-001 (multiplayer scoping, slice 1 — foundation)
 - **CLOSES**: KEEL-REL-073 verified gap — agent loop state is in-memory only; restart loses paused/running tasks
 
@@ -147,3 +148,25 @@ resumed loops because resume re-registers in `_active_agent_loops`.
 - Session file corruption → fail closed (treat as ended, surface error).
 - Do NOT auto-resume on server start — resume is explicit (user intent +
   audit). Documented deviation from "transparent recovery" for governance.
+
+
+## 7. Implementation evidence (2026-12-01)
+
+- `core/orchestration/agent_sessions.py` (new): atomic session snapshots at
+  `.keelway/sessions/<task>.json`, merged listing, tape-fingerprint pending
+  verification, tape-seeded `FlightRecorder` restore.
+- `core/api/routes.py`: `_publish_agent` persists snapshot every publish;
+  `/v1/agent/runs` merges live + persisted (`live`/`ended`/`resumable` flags);
+  `/v1/agent/status` serves persisted state; `POST /v1/agent/resume/{task_id}`.
+- Tests: `tests/test_agent_session_persistence.py` — 10/10 pass; adjacent agent
+  suites 36/36 green.
+- Live drill (real `keelway dev`, wheel-install env): run → `write_file` →
+  `paused_for_approval` → SIGTERM restart → `/v1/agent/runs` shows persisted
+  `live:false` → resume (`pending_restored:true`) → approve → file written.
+  Tape chain intact: `plan_initialized → approval_requested → session_resumed
+  → approval_granted → tool:write_file`.
+- Fail-closed verified: tampered pending args → `pending_restored:false`,
+  status `failed`, approve returns `no_pending_approval`; terminal run → 409;
+  corrupt session → 400; live task resume → 409.
+- Quorum-pending (`requires_quorum`) resumes fail closed — quorum request state
+  is in-memory; documented limitation.
