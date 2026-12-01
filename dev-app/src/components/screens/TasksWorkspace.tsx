@@ -719,6 +719,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
           <BosunDock
             state={companionState}
             rawStatus={liveRun?.state.status}
+            onAsk={updateComposerValue}
             className="mb-3"
           />
 

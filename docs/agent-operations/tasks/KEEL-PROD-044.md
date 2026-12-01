@@ -106,3 +106,15 @@ Engineering phase authorized by product owner ("proceed"). First slice shipped o
 - `TasksWorkspace.tsx` — dock rendered above the live-run card, fed by `liveRun.state.status` + `runtimeReachable`. Idle with no run = dormant; unreachable = offline.
 - `tokens.css` — per-state visuals: gate states (plan_ready/awaiting_approval) static double brass ring; run = bounded pulse; verify/done = green seal/check draw-in; fail/timeout = red cross; paused/blocked/offline/unknown dimmed static. `data-animated="false"` + existing `prefers-reduced-motion` freeze all keyframes.
 - Tests: `companion.test.tsx` 16/16 (state maps, labels/announcements, toggles+localStorage, axe, workspace integration incl. offline + unknown honesty). tsc clean, build clean, dist rebuilt.
+
+## Bosun surfaces increment (KEEL-APP-101, second slice)
+
+Remaining spec deliverables on `feature/app-101-bosun-surfaces`:
+
+- `dev-app/src/components/screens/BosunAscii.tsx` — terminal variant: single-line box-drawing glyph (`┌─────┐ ═══◉═══ └─────┘`), aperture carries state via `bosun-ascii--<motion>` token classes; no ANSI escapes, degrades to monochrome. Rendered inside BosunDock next to the label.
+- Conversation surface — BosunDock "Ask Bosun" input: `onAsk` prop hands draft text to the governed composer (`updateComposerValue` in TasksWorkspace). Bosun never calls a model/tool; user must still send through the existing approval path. No `onAsk` → no composer rendered.
+- Onboarding — `OnboardingModal.tsx` header shows compact Bosun reflecting real setup workflow: step1 `idle`, doctor loading `context_loading`, failed checks `failed`, checks present `plan_ready`; `data-testid="onboarding-bosun-state"` exposes the label.
+- Stickers — `docs/design/assets/bosun/bosun-{idle,planning,executing,awaiting-approval,completed,failed}.svg`: 512×512 rounded-square exports reusing the same geometry + Maritime Instrument tokens.
+- MCP Gateway parity — `keelway-mcp-gateway` `keelway companion [--state …]` subcommand prints the same Bosun terminal glyph (8 gateway-relevant states); gateway is CLI-only so terminal is the parity surface. No separate mascot.
+- Perf measured — Bosun sources ~17.7KB unminified; TasksWorkspace chunk 33.40kB/10.65kB gzip incl. companion; zero new deps; recorded in `CHARACTER_ENGINEERING.md` §12.
+- Tests: companion.test.tsx 21/21 (added ASCII glyph/labels, Ask-Bosun handoff, no-composer-without-onAsk); onboarding-modal 3/3; tsc clean; tokens-sync run (web-next copy refreshed).
