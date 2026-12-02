@@ -40,7 +40,7 @@ All Keelway interfaces (Web Studio, Website, Mobile App) must align strictly wit
   - Background: Obsidian Void (`#0a0b0d`)
   - Elevated Surface: Graphite (`#14171c`)
   - Border: Subtle Steel (`#222731`)
-  - Primary Accent: Keelway Teal (`#14b8a6`)
+  - Primary Accent: Binnacle Brass (`#C9A45C`, hover `#A8854A`) — ratified by ADR-0050; teal `#2DD4BF` retired except the legacy icon-tile dot
   - Status Indicators: Emerald (`#10b981`), Amber (`#f59e0b`), Rose (`#f43f5e`)
 - **Typography Stack**:
   - Display & Headings: **Archivo**
@@ -48,3 +48,26 @@ All Keelway interfaces (Web Studio, Website, Mobile App) must align strictly wit
   - Code & Monospace: **Martian Mono**
 - **Truth in Marketing**:
   - Never advertise unsupported capabilities. All marketing claims on `web-next/` must map directly to passing test evidence in `docs/product-facts.yaml`.
+
+---
+
+## 4. Distribution Model — v1.0 (ADR-0049)
+
+Keelway v1.0 ships as a **full product**, not a beta, on two surfaces:
+
+1. **Downloadable desktop app** — Tauri shell over the unified dev-app UI
+   with the Python runtime as a sidecar (`docs/engineering/DESKTOP_DISTRIBUTION.md`).
+   Installs and runs fully local: agent runs, approvals, receipts, audit,
+   and file work need no network.
+2. **Cloud webapp** — sign-in/sign-out access to hosted services (Mode B/C
+   capabilities: hosted inference, sync, org admin, billing) per
+   `docs/product/PRODUCT_OPERATING_MODES.md`.
+
+**Local-design-first invariant**: every surface must remain fully usable
+with no connection or poor connectivity (airplane, field work, restricted
+networks). Cloud features enhance; they never gate. Signing out of the
+webapp returns the install to Mode A with all local state intact.
+
+**Release gate**: competitive benchmarking against comparable tools
+(agentic IDEs, local model runners, sovereign AI platforms) with published
+evidence — see `docs/audits/frontend-v2/COMPETITIVE_ENGINEERING_RESEARCH.md`.
