@@ -1,40 +1,55 @@
 # Accessibility Report — Frontend V2
 
-> Program V2.0 deliverable · 2026-12-14 · Scope: `dev-app/` WCAG 2.1 AA conformance for
-> the surfaces remediated in this program. Method: automated test assertions + code review;
-> **no screen-reader or axe-core audit has been run** — that is a documented gap.
+> Program V2.0 deliverable · 2026-12-14 · Updated after KEEL-APP-108 (PR #400).
+> Scope: `dev-app/` WCAG conformance. Method: **axe-core 4.14 runs inside vitest/jsdom**
+> (`src/test/setup.ts` → `runAxe` + `toHaveNoViolations` matcher) across dark/light/RTL,
+> plus code review. jsdom cannot compute color-contrast — that rule is disabled in the
+> harness and remains a real-browser gap.
 
-## Verified (test-asserted)
+## axe-core coverage (verified in suite)
+
+| Surface | Coverage | Evidence |
+|---|---|---|
+| Files + Record + Settings | axe WCAG 2.2 AA, dark/light/RTL, commit dialog open | `files-record-settings.test.tsx` |
+| Tasks workspace (pre-107 layout) | axe on live-run panel, plan, receipts | `live-agent-run.test.tsx` (6 assertions) |
+| P-10 approval card + drawers | axe dark/light/RTL + open popover | `p10-approval-safety.test.tsx` Gate 5 |
+| Onboarding modal | axe steps 1–2, dark/light/RTL | `onboarding-modal.test.tsx` |
+| Platform phase views (5–20) | axe per view | `phase5–phase20` suites |
+| **Task queue (25.2)** | axe dark/light/RTL + filtered-empty + selection | `task-a11y.test.tsx` (APP-108) |
+| **Workspace tabs + inspector (25.3)** | axe all 4 panes + P-10 card + inspector open/closed | `task-a11y.test.tsx` (APP-108) |
+
+**Violation found & fixed by APP-108**: `TaskQueueView` root lacked a landmark (`region` rule) — now `<section aria-label="Task queue">`.
+
+## Keyboard & semantics (test-asserted)
 
 | Requirement | Evidence |
 |---|---|
-| Keyboard region cycling | `F6`/`F6+⇧` cycles rail→main→review→logs→status bar (`DevAppShell`); asserted in shell tests |
-| Global shortcuts | ⌘1/2/3 region focus, ⌘J logs, ⌘K palette, ⌘⇧A approvals, ⌘\ inspector — all `preventDefault` + focus-managed |
-| Approval reachability | ⌘⇧A switches to Timeline tab then focuses the approval heading — `p10-approval-safety.test.tsx` |
-| P-10 gate safety | pending/approved/denied states, focus order, no background dismissal — `p10-approval-safety.test.tsx` |
-| Live-region announcements | `politeAnnouncement` for route fallbacks, task selection, errors — `url-routing.test.tsx`, `connectivity-and-focus.test.tsx` |
-| Semantic landmarks | `<section>`/`<aside>`/`<nav>`/`role="status"` empty states; complementary inspector region — `task-workspace-tabs.test.tsx`, `settings-and-app.test.tsx` |
-| Dialog guard | Global shortcuts suppressed while `[role="dialog"]` open |
-| Error isolation | `ViewErrorBoundary` per view — `error-boundaries.test.tsx` |
-| Reduced motion | `--dur-*`/`--ease-*` tokens respect `prefers-reduced-motion` (tokens.css) |
+| Region cycling | `F6`/`F6+⇧` rail→main→review→logs→status bar (`DevAppShell`) |
+| Global shortcuts | ⌘1/2/3, ⌘J logs, ⌘K palette, ⌘⇧A approvals, ⌘\ inspector, ⌘F queue search |
+| Approval reachability | ⌘⇧A → Timeline tab → focuses heading (`p10-approval-safety.test.tsx`) |
+| Live regions | `aria-live` polite announcements for route fallbacks, task select, bulk actions, toasts |
+| Landmarks | `<section>`/`<aside>`/`<nav>`/`<main>`/`role="status"` empty states; inspector `complementary` |
+| Dialog guard | Shortcuts suppressed while `[role="dialog"]` open |
+| Error isolation | `ViewErrorBoundary` per view (`error-boundaries.test.tsx`) |
+| Reduced motion | `--dur-*`/`--ease-*` honor `prefers-reduced-motion` |
 
 ## Code-review verified
 
-- **Focus management**: tab switches don't steal focus; inspector toggle preserves context; approval jump explicitly focuses heading.
-- **Color**: status conveyed by badge text + icon, not color alone (`SemanticBadge` kinds).
-- **Contrast**: `DESIGN.md` documents ratio targets (`--fg-primary` 19.2:1, `--fg-muted` 7.9:1 AAA) — dark theme only verified; light theme unaudited.
+- Status conveyed by badge **text + icon**, not color alone (`SemanticBadge`).
+- DESIGN.md documents contrast targets (`--fg-primary` 19.2:1, `--fg-muted` 7.9:1 AAA) — dark theme; light-theme ratios unverified.
+- Focus management: tab switches don't steal focus; inspector toggle preserves context.
 
-## Gaps (honest)
+## Remaining gaps (honest)
 
 | Gap | Severity | Plan |
 |---|---|---|
-| No axe-core / Lighthouse a11y audit run | High | Run axe on all 12 views + IDE sections; file findings |
-| No screen-reader (VoiceOver) pass | High | Manual VO pass on queue → detail → approval flow |
-| Light theme contrast unverified | Medium | Measure `--fg-*` ratios under `light`/`system` |
-| No automated a11y CI gate | Medium | Add axe-core vitest job or Playwright a11y scan |
-| Drag-and-drop / pointer-only paths | Low | Audit Files tree + queue bulk-select for keyboard parity |
-| `aria-live` verbosity on streaming timeline | Low | Verify event stream doesn't flood announcements |
+| **Color-contrast unverified** — disabled in jsdom harness | High | Real-browser axe (Playwright) or manual measurement per theme |
+| **No screen-reader (VoiceOver) pass** | High | Manual VO pass on queue → detail → P-10 approval |
+| **No real-browser axe** — jsdom ≠ layout/paint | Medium | Playwright + `@axe-core/playwright` against verify-keelway stack |
+| Light theme axe runs exist but contrast rule still off | Medium | Same as above |
+| No automated a11y CI gate beyond vitest | Low | vitest axe already gates PRs; add browser pass for contrast |
+| `aria-live` verbosity on streaming timeline | Low | Verify event stream doesn't flood announcements in VO |
 
 ## §22 gate status
 
-"Critical and high-severity accessibility findings are addressed" — **partially evidenced**: keyboard/screen-reader-critical paths (approvals, navigation, announcements) are test-covered; full axe + VO audit outstanding. Not yet gate-passed.
+"Critical and high-severity accessibility findings are addressed" — **strengthened**: axe-core WCAG 2.2 AA now covers every remediated surface incl. the new queue/workspace (207 tests green). Still outstanding for full gate: color-contrast verification (needs real browser) + VoiceOver pass.
