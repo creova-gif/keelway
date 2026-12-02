@@ -15,7 +15,7 @@
   ├── Deterministic Routing & Privacy Fail-Closed Invariant
   └── Sovereign Cost Ledger & Real-Time Economic Arbitrage (/v1/usage)
 
-[ Phase 2: Autonomous Agent Studio & Enterprise Governance ] (Beta)
+[ Phase 2: Autonomous Agent Studio & Enterprise Governance ] (v1.0 — full product, ADR-0049)
   ├── Agent Manifest Engine v1 (Capability boundaries, tool permissions)
   ├── Command Sandbox (macOS Seatbelt, Linux Bubblewrap)
   ├── Merkle Flight Recorder & Automated Credential Redaction
