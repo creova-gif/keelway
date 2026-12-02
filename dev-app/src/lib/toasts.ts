@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { recordToastNotification } from "@/lib/notifications";
 
 export type ToastTone = "ok" | "danger" | "accent" | "info";
 
@@ -28,6 +29,7 @@ export function pushToast(tone: ToastTone, label: string, detail?: string): void
     id,
     setTimeout(() => dismissToast(id), AUTO_DISMISS_MS),
   );
+  recordToastNotification(tone, label, detail);
   emit();
 }
 

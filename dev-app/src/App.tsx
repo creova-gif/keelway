@@ -30,6 +30,7 @@ import { installGlobalDiagnostics, recordDiagnostic } from "@/lib/diagnostics";
 import { publishAirGapState, subscribeCrossTabState } from "@/lib/crossTabSync";
 import { ShellErrorFallback, ViewErrorBoundary } from "@/components/shell/ViewErrorBoundary";
 import { pushToast } from "@/lib/toasts";
+import type { NotificationTarget } from "@/lib/notifications";
 import {
   buildApprovalReceipt, buildPaletteModelsAndSettings,
   INITIAL_PROPOSALS, INITIAL_TASKS,
@@ -467,6 +468,30 @@ export function App({
       }
     },
     [activeSection, setPlatformView],
+  );
+
+  const handleOpenNotificationTarget = useCallback(
+    (target: NotificationTarget) => {
+      switch (target.type) {
+        case "approvals":
+          setPlatformView("ide");
+          setActiveSection("tasks");
+          setTaskDetailOpen(false);
+          setTasksPane("approvals");
+          break;
+        case "view":
+          handleSelectPlatformView(target.view);
+          break;
+        case "task":
+          openTaskDetail(target.taskId);
+          break;
+        default: {
+          const _exhaustive: never = target;
+          return _exhaustive;
+        }
+      }
+    },
+    [handleSelectPlatformView, openTaskDetail, setPlatformView],
   );
 
   const handleOpenTaskFromHome = useCallback(
@@ -965,6 +990,7 @@ export function App({
         onSwitchToLocalModel={() => handleSelectActiveModel("keelway-core:7b", "coder-7b v2.5.1")}
         onGoOffline={() => void handleToggleAirGap(true)}
         onOpenCommandPalette={() => handlePaletteOpenChange(true)}
+        onOpenNotificationTarget={handleOpenNotificationTarget}
         workspaceBranch={workspaceBranch}
         activeModelLabel={activeModelLabel}
         recordSeqLatest={recordSeqLatest}
