@@ -294,7 +294,7 @@ export function EnterpriseIdentityAndQuorumPanel({
             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
               <span className="text-fg-muted">Distinct Signers:</span>
               {!activeQuorum || activeQuorum.approvers.length === 0 ? (
-                <span className="text-fg-dim">0 signers recorded</span>
+                <span className="text-fg-muted">0 signers recorded</span>
               ) : (
                 activeQuorum.approvers.map((signer) => (
                   <span

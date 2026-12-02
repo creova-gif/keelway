@@ -146,7 +146,7 @@ export function SettingsSubNav({
 }: SettingsSubNavProps): React.JSX.Element {
   return (
     <nav aria-label="Settings sections" className="flex h-full flex-col overflow-y-auto py-5">
-      <div className="px-5 pb-3.5 font-mono text-[11px] uppercase tracking-[0.14em] text-fg-dim">
+      <div className="px-5 pb-3.5 font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
         Settings
       </div>
       <div>

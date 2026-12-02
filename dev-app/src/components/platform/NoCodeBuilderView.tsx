@@ -137,7 +137,7 @@ export function NoCodeBuilderView({
       </div>
 
       <section aria-label="Starter app templates" className="space-y-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-fg-dim">Starter Blueprints</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">Starter Blueprints</h2>
         <div className="grid gap-2.5 md:grid-cols-3">
           {STARTER_TEMPLATES.map((tpl) => {
             const active = selectedTemplate === tpl.label;
@@ -175,7 +175,7 @@ export function NoCodeBuilderView({
           />
         </label>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[11px] text-fg-dim">
+          <span className="font-mono text-[11px] text-fg-muted">
             {`Template: ${selectedTemplate} · Production publish gated by P-10 human sign-off`}
           </span>
           <Button type="submit" variant="primary" disabled={blueprintPending}>
@@ -235,12 +235,12 @@ export function NoCodeBuilderView({
               </div>
               <div className="text-xs text-fg">{activeBlueprint.assignedTeamName}</div>
               {activeBlueprint.teamRunStatus ? (
-                <div className="font-mono text-[10px] text-fg-dim">{`Team run: ${activeBlueprint.teamRunStatus}`}</div>
+                <div className="font-mono text-[10px] text-fg-muted">{`Team run: ${activeBlueprint.teamRunStatus}`}</div>
               ) : null}
               {activeBlueprint.previewUrl ? (
                 <div className="font-mono text-[11px] text-accent">{`Preview: ${activeBlueprint.previewUrl}`}</div>
               ) : (
-                <div className="font-mono text-[10px] text-fg-dim">
+                <div className="font-mono text-[10px] text-fg-muted">
                   No live preview yet — artifacts are committed to the workspace; managed deploy is gated by P-10 approval.
                 </div>
               )}
@@ -276,7 +276,7 @@ export function NoCodeBuilderView({
           </div>
 
           <div className="flex flex-wrap items-center gap-4 rounded-xs border border-border bg-chrome px-3 py-2 text-xs text-fg">
-            <span className="font-mono text-[11px] text-fg-dim">Customizable App Fields:</span>
+            <span className="font-mono text-[11px] text-fg-muted">Customizable App Fields:</span>
             <label className="inline-flex items-center gap-1.5">
               <input type="checkbox" checked={enableBudgetField} onChange={(e) => setEnableBudgetField(e.target.checked)} />
               <span>Budget Cap Field</span>
@@ -353,7 +353,7 @@ export function NoCodeBuilderView({
                           Approve Entry
                         </Button>
                       ) : (
-                        <span className="font-mono text-[10px] text-fg-dim">Signed</span>
+                        <span className="font-mono text-[10px] text-fg-muted">Signed</span>
                       )}
                     </td>
                   </tr>

@@ -212,7 +212,7 @@ export function KSpacesCrdtAndKflowPanel({
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-mono text-[11px] text-fg-muted">Vector Clock:</span>
               {vectorEntries.length === 0 ? (
-                <span className="font-mono text-[11px] text-fg-dim">0 peers synced</span>
+                <span className="font-mono text-[11px] text-fg-muted">0 peers synced</span>
               ) : (
                 vectorEntries.map(([peer, lamport]) => (
                   <span key={peer} className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 font-mono text-[10px] text-accent">{`${peer}: ${lamport}`}</span>

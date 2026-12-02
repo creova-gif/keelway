@@ -201,7 +201,7 @@ export function LiveExecutionDrawer({
             return (
               <li key={`${ev.runId}-${ev.seq}-${idx}`} className="py-1.5">
                 <div className="flex items-baseline gap-2.5">
-                  <span className="shrink-0 tabular-nums text-fg-dim">{ev.timestamp}</span>
+                  <span className="shrink-0 tabular-nums text-fg-muted">{ev.timestamp}</span>
                   <span className="min-w-0">
                     <span className={tagTone}>{formatEventTag(ev)}</span>{" "}
                     <span className={isP10Held ? "font-semibold text-accent" : "text-fg"}>
@@ -214,7 +214,7 @@ export function LiveExecutionDrawer({
             );
           })}
         </ol>
-        <p className="border-t border-border py-2 font-sans text-[11px] text-fg-dim">
+        <p className="border-t border-border py-2 font-sans text-[11px] text-fg-muted">
           same tape as Record — this drawer is a lens on the ledger, not a second log
         </p>
       </div>

@@ -38,7 +38,7 @@ export function ChatWorkspaceView({
         aria-label="Chat sessions"
         className="flex w-56 shrink-0 flex-col overflow-hidden border-e border-border bg-chrome max-md:w-40"
       >
-        <p className="border-b border-border px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+        <p className="border-b border-border px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
           Sessions
         </p>
         <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1.5" role="listbox" aria-label="Agent sessions">
@@ -65,7 +65,7 @@ export function ChatWorkspaceView({
                   >
                     {SESSION_STATUS_LABEL[task.status]}
                   </span>
-                  <span className="font-mono text-[9px] text-fg-dim">{task.updatedAt}</span>
+                  <span className="font-mono text-[9px] text-fg-muted">{task.updatedAt}</span>
                 </span>
               </button>
             );

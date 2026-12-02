@@ -265,7 +265,7 @@ export function FlightTapeScrubberAndRadar({
               <span className="font-semibold">Original Trunk</span>
               <span className="text-fg-muted">{`$${(activeTape?.total_cost_usd ?? 0).toFixed(4)}`}</span>
             </div>
-            <div className="mt-0.5 truncate text-[10px] text-fg-dim">
+            <div className="mt-0.5 truncate text-[10px] text-fg-muted">
               {`Linear replay across ${steps.length} recorded OTel spans`}
             </div>
           </div>
@@ -333,13 +333,13 @@ export function FlightTapeScrubberAndRadar({
           <>
           <div className="grid gap-1.5 font-mono text-[11px] sm:grid-cols-2">
             <div className="rounded-xs border border-border bg-canvas p-2">
-              <div className="text-[10px] text-fg-dim">FS Reads &amp; Writes</div>
+              <div className="text-[10px] text-fg-muted">FS Reads &amp; Writes</div>
               <div className="mt-0.5 truncate text-fg">{activeAudit.fs_reads.join(", ")}</div>
               <div className="truncate text-[10px] text-accent">{`write: ${activeAudit.fs_writes.join(", ")}`}</div>
             </div>
 
             <div className="rounded-xs border border-border bg-canvas p-2">
-              <div className="text-[10px] text-fg-dim">Blocked Escape Paths</div>
+              <div className="text-[10px] text-fg-muted">Blocked Escape Paths</div>
               <div className="mt-0.5 flex flex-wrap gap-1">
                 {activeAudit.blocked_paths.map((bp) => (
                   <span

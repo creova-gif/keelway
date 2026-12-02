@@ -415,7 +415,7 @@ export function AgentsWorkspaceView({
                   ) : agent.defaultModel.startsWith("keelway-") ? (
                     <SemanticBadge kind="live" labelOverride="Local alias" />
                   ) : null}
-                  <span className="font-mono text-[10px] text-fg-dim">
+                  <span className="font-mono text-[10px] text-fg-muted">
                     {agent.requiresP10 ? "P-10 Human Gate" : "Read/Plan Scope"}
                   </span>
                 </div>
@@ -594,7 +594,7 @@ export function AgentsWorkspaceView({
                   {team.executionSteps.map((step) => (
                     <li key={step.id} className="flex items-center justify-between gap-2">
                       <span className="truncate"><code className={`font-mono ${experienceMode === "builder" ? "text-fg-muted" : "text-fg"}`}>{step.agentId}</code>: {step.action}</span>
-                      <span className="shrink-0 font-mono text-[10px] uppercase text-fg-dim">{step.status.replace("_", " ")}</span>
+                      <span className="shrink-0 font-mono text-[10px] uppercase text-fg-muted">{step.status.replace("_", " ")}</span>
                     </li>
                   ))}
                 </ol>
