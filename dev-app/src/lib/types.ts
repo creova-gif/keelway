@@ -95,6 +95,12 @@ export interface SidebarTaskItem {
   updatedAt: string;
   pendingApprovalId?: string;
   filesChangedCount?: number;
+  /** Assigned agent display name — present only when the runtime reports one. */
+  agentLabel?: string;
+  /** Operator priority — present only when set; never inferred. */
+  priority?: "P1" | "P2" | "P3";
+  /** True when the task's receipt chain is sealed/verified. */
+  receiptSealed?: boolean;
 }
 
 export interface SidebarAgentItem {

@@ -48,7 +48,10 @@ export function isPlatformViewId(value: string | null | undefined): value is Pla
 
 /** Route params owned by the router — anything else in the query string
  *  (token, chrome, companion, onboarding, dev flags) is preserved untouched. */
-const OWNED_PARAMS = ["view", "section", "settings", "task", "seq", "agent", "workspace"] as const;
+const OWNED_PARAMS = [
+  "view", "section", "settings", "task", "seq", "agent", "workspace",
+  "task_status", "task_agent", "task_priority", "task_branch", "task_q",
+] as const;
 
 export interface KeelwayRoute {
   view?: PlatformViewId;
@@ -58,6 +61,13 @@ export interface KeelwayRoute {
   seq?: number;
   agent?: string;
   workspace?: string;
+  /** Level-1 task queue filters (NO_CODE_TASKS_V2 §2) — namespaced to avoid
+   *  colliding with `agent` (agent profile) and future foreign params. */
+  taskStatus?: string;
+  taskAgent?: string;
+  taskPriority?: string;
+  taskBranch?: string;
+  taskQ?: string;
 }
 
 export interface ParsedRoute extends KeelwayRoute {
@@ -94,6 +104,15 @@ export function parseKeelwayRoute(search: string): ParsedRoute {
     if (rawWorkspace !== null && rawWorkspace.length > 0 && rawWorkspace.length <= 128 && !/[?&#]/.test(rawWorkspace)) {
       parsed.workspace = rawWorkspace;
     }
+    const bounded = (key: string): string | undefined => {
+      const v = params.get(key);
+      return v !== null && v.length > 0 && v.length <= 128 && !/[?&#]/.test(v) ? v : undefined;
+    };
+    parsed.taskStatus = bounded("task_status");
+    parsed.taskAgent = bounded("task_agent");
+    parsed.taskPriority = bounded("task_priority");
+    parsed.taskBranch = bounded("task_branch");
+    parsed.taskQ = bounded("task_q");
   } catch {
     /* constrained env — return defaults */
   }
@@ -112,6 +131,11 @@ export function applyRouteToUrl(url: URL, route: KeelwayRoute): void {
   if (typeof route.seq === "number") url.searchParams.set("seq", String(route.seq));
   if (route.agent) url.searchParams.set("agent", route.agent);
   if (route.workspace) url.searchParams.set("workspace", route.workspace);
+  if (route.taskStatus) url.searchParams.set("task_status", route.taskStatus);
+  if (route.taskAgent) url.searchParams.set("task_agent", route.taskAgent);
+  if (route.taskPriority) url.searchParams.set("task_priority", route.taskPriority);
+  if (route.taskBranch) url.searchParams.set("task_branch", route.taskBranch);
+  if (route.taskQ) url.searchParams.set("task_q", route.taskQ);
 }
 
 const VIEW_TITLES: Record<PlatformViewId, string> = {
