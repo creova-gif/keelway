@@ -44,7 +44,7 @@ export default function Home() {
         Keelway — sovereign agent platform
       </p>
       <h1 className="mt-6 max-w-3xl text-5xl font-semibold tracking-tight text-fg sm:text-6xl">
-        Agents that answer to you.
+        Your agents. Your infrastructure.
       </h1>
       <p className="mt-6 max-w-lg text-base leading-7 text-fg-muted">
         A sovereign platform for AI agents. Local inference, governed cloud

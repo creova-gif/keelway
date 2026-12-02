@@ -4,8 +4,12 @@ import { SITE_URL } from "@/lib/utils";
 const ROUTES = [
   "",
   "/product",
+  "/security",
   "/pricing",
   "/docs",
+  "/downloads",
+  "/status",
+  "/community",
   "/changelog",
   "/about",
   "/labs",
