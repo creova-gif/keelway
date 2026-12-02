@@ -65,7 +65,7 @@
 | 25.11 Agent registry | ✅ Agents view exists | Add grants/egress/cost columns from policy engine |
 | 25.12 Workflow editor | ❌ Missing | Node canvas + accessible list equivalent (§12 risk) |
 | 25.13 Tools & MCP | 🟡 Partial | MCP server table + per-tool grants new |
-| 25.14 Skills library | ❌ Missing | New surface |
+| 25.14 Skills library | 🟢 Partial (KEEL-APP-113) | `SkillsLibraryView` in Agents workspace skills pane: 22-skill bundled catalog + live `/v1/kstack/skills` decode w/ honest source label, search + role filters, expandable typed contracts; custom-skill authoring still open |
 | 25.15 Schedules/triggers | 🟡 Partial (automation view) | Cron/webhook schedule list refinement |
 | 25.16 Cost monitoring | ✅ Cost ledger exists | Per-provider/model breakdown + savings counter refinement |
 | 25.17 Audit history | ✅ Audit/receipt chain exists | Actor/action filters + signed export new |
@@ -105,7 +105,7 @@
 6. ~~**Orchestration graph + accessible list**~~ — ✅ KEEL-APP-111 (`OrchestrationMap`, Graph/List toggle, axe-verified); live-run edge overlay remains future work.
 7. ~~**Settings reorganization**~~ — ✅ KEEL-APP-112 (`SETTINGS_NAV_GROUPS` + `SettingsDangerPanel`, `?settings=danger` deep link, axe-verified).
 8. ~~**Website re-skin**~~ — ✅ KEEL-WEB-059 (`/labs*` Sorvex section) + KEEL-WEB-060 (W3 `/security`, W4 `/downloads` `/status` `/community`, tagline, footer spec, copy audit). W5 pricing remains concept-only pending founder approval.
-9. **New surfaces**: skills library, marketplace, help/docs, notifications center, mobile companion.
+9. **New surfaces**: ~~skills library~~ (KEEL-APP-113 — catalog + contracts shipped, authoring open), marketplace honest-state alignment, help/docs browser refinement, notifications center, mobile companion.
 
 ## 4. Traceability rules for implementation PRs
 

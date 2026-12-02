@@ -4,6 +4,7 @@ import { FlightTapeDebuggerPanel } from "@/components/platform/FlightTapeDebugge
 import { LiveExecutionDrawer } from "@/components/platform/LiveExecutionDrawer";
 import { McpInspectorPanel } from "@/components/platform/McpInspectorPanel";
 import { OrchestrationMap } from "@/components/platform/OrchestrationMap";
+import { SkillsLibraryView } from "@/components/platform/SkillsLibraryView";
 import { ShadowCacheAndDistillationPanel } from "@/components/platform/ShadowCacheAndDistillationPanel";
 import { StepDebuggerAndBridgePanel } from "@/components/platform/StepDebuggerAndBridgePanel";
 import { StructuredOutputAndSelfHealingPanel } from "@/components/platform/StructuredOutputAndSelfHealingPanel";
@@ -84,7 +85,7 @@ export function AgentsWorkspaceView({
   const [scaffoldOutcome, setScaffoldOutcome] = useState<AgentScaffoldOutcome | null>(null);
   const [scaffoldBusy, setScaffoldBusy] = useState(false);
   const [searchFilter, setSearchFilter] = useState("");
-  const [agentsPane, setAgentsPane] = useState<"catalog" | "map">("catalog");
+  const [agentsPane, setAgentsPane] = useState<"catalog" | "map" | "skills">("catalog");
 
   const [supervisedAgentId, setSupervisedAgentId] = useState<string | null>(null);
   const [internalProfiledAgentId, setInternalProfiledAgentId] = useState<string | null>(null);
@@ -298,7 +299,7 @@ export function AgentsWorkspaceView({
       </div>
 
       <div role="group" aria-label="Agents workspace pane" className="flex gap-1">
-        {(["catalog", "map"] as const).map((pane) => (
+        {(["catalog", "map", "skills"] as const).map((pane) => (
           <button
             key={pane}
             type="button"
@@ -310,12 +311,14 @@ export function AgentsWorkspaceView({
                 : "border-border-control bg-canvas text-fg-muted hover:bg-surface-elevated"
             }`}
           >
-            {pane === "catalog" ? "Agent catalog" : "Orchestration map"}
+            {pane === "catalog" ? "Agent catalog" : pane === "map" ? "Orchestration map" : "Skills library"}
           </button>
         ))}
       </div>
 
-      {agentsPane === "map" ? (
+      {agentsPane === "skills" ? (
+        <SkillsLibraryView />
+      ) : agentsPane === "map" ? (
         <>
           <OrchestrationMap
             agents={localAgents}
