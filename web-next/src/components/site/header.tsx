@@ -10,8 +10,10 @@ const REPO_URL = "https://github.com/creova-gif/keelway";
 
 const NAV = [
   { href: "/product", label: "Product" },
+  { href: "/security", label: "Security" },
   { href: "/pricing", label: "Pricing" },
   { href: "/docs", label: "Docs" },
+  { href: "/downloads", label: "Downloads" },
   { href: "/changelog", label: "Changelog" },
   { href: "/about", label: "About" },
   { href: "/labs", label: "Labs" },

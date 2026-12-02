@@ -63,7 +63,7 @@ const SEAT_TIERS: SeatTier[] = [
     rpm: 2_000,
     concurrentAgents: 128,
     workflows: 10_000,
-    note: "Sovereign VPC · air-gap · dual-human quorum · SAML/SSO (roadmap)",
+    note: "Sovereign VPC · air-gap · dual-human quorum · OIDC/SCIM · SAML roadmap",
   },
 ];
 
