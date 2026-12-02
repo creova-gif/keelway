@@ -45,6 +45,7 @@ export type SettingsSubSection =
   | "keyboard";
 
 export type ThemeMode = "dark" | "light" | "system";
+export type ContrastMode = "standard" | "high";
 export type DensityMode = "compact" | "default" | "comfortable";
 export type LocaleCode = "en-US" | "es" | "fr" | "de" | "ja" | "zh-CN" | "pt-BR" | "ar";
 

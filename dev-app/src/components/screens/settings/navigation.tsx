@@ -1,5 +1,6 @@
 import React from "react";
 import type {
+  ContrastMode,
   DensityMode,
   LocaleCode,
   SettingsSubSection,
@@ -53,6 +54,15 @@ export function applyThemeToDocument(mode: ThemeMode): void {
     resolved = "light";
   }
   document.documentElement.dataset.theme = resolved;
+}
+
+export function applyContrastToDocument(mode: ContrastMode): void {
+  if (typeof document === "undefined") return;
+  if (mode === "high") {
+    document.documentElement.dataset.contrast = "high";
+  } else {
+    delete document.documentElement.dataset.contrast;
+  }
 }
 
 export function applyDensityToDocument(density: DensityMode): void {

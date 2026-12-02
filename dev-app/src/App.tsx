@@ -12,7 +12,7 @@ import {
 import type { FilesNavigationTarget } from "@/components/screens/FilesWorkspace";
 import { P10ApprovalCard } from "@/components/screens/P10ApprovalCard";
 import {
-  applyDensityToDocument, applyLocaleToDocument, applyReduceMotionToDocument, applyThemeToDocument,
+  applyContrastToDocument, applyDensityToDocument, applyLocaleToDocument, applyReduceMotionToDocument, applyThemeToDocument,
   isEditableKeyboardTarget, SettingsSubNav,
 } from "@/components/screens/settings/navigation";
 import { CURRENT_PROMPT_VERSION, isRuleDrifted } from "@/components/screens/settings/rules";
@@ -39,7 +39,7 @@ import { isKnownAgentId } from "@/lib/customAgents";
 import { isKnownWorkspaceId } from "@/lib/workspaceLinks";
 import type { TaskQueueFilters } from "@/components/screens/TaskQueueView";
 import type {
-  CodeSymbolItem, DensityMode, EgressTelemetryState, FileDiffHunk, LocaleCode,
+  CodeSymbolItem, ContrastMode, DensityMode, EgressTelemetryState, FileDiffHunk, LocaleCode,
   OpenCoreWeightItem, P10ApprovalDecisionPayload, P10ApprovalReceipt, P10ScopedRuleSpec,
   PlatformViewId, RailSection, ApprovalRuleItem, SettingsSubSection, SidebarTaskItem, ThemeMode,
   WorkspaceFileNode,
@@ -126,6 +126,11 @@ export function App({
   }, []);
 
   const [themeMode, setThemeMode] = useState<ThemeMode>("dark");
+  const [contrastMode, setContrastMode] = useState<ContrastMode>(() =>
+    typeof document !== "undefined" && document.documentElement.dataset.contrast === "high"
+      ? "high"
+      : "standard",
+  );
   const [densityMode, setDensityMode] = useState<DensityMode>("default");
   const [locale, setLocale] = useState<LocaleCode>("en-US");
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -1040,6 +1045,8 @@ export function App({
             renderSidebarInShell={!effectiveMobileCompanion}
             themeMode={themeMode}
             onThemeModeChange={(next) => { setThemeMode(next); applyThemeToDocument(next); }}
+            contrastMode={contrastMode}
+            onContrastModeChange={(next) => { setContrastMode(next); applyContrastToDocument(next); }}
             densityMode={densityMode}
             onDensityModeChange={(next) => { setDensityMode(next); applyDensityToDocument(next); }}
             locale={locale}

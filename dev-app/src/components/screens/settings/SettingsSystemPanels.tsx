@@ -6,6 +6,7 @@ import { fetchAirGapAudit, fetchSbom, getStudioToken, runLabsBenchmark, verifyAu
 import appPackage from "../../../../package.json";
 import type {
   ChainVerificationState,
+  ContrastMode,
   DensityMode,
   EgressTelemetryState,
   LabsExperimentItem,
@@ -319,6 +320,8 @@ export function SettingsNetworkPanel({
 export interface SettingsAppearancePanelProps {
   themeMode: ThemeMode;
   onThemeModeChange: (mode: ThemeMode) => void;
+  contrastMode?: ContrastMode;
+  onContrastModeChange?: (mode: ContrastMode) => void;
   densityMode: DensityMode;
   onDensityModeChange: (density: DensityMode) => void;
   locale: LocaleCode;
@@ -330,6 +333,8 @@ export interface SettingsAppearancePanelProps {
 export function SettingsAppearancePanel({
   themeMode,
   onThemeModeChange,
+  contrastMode = "standard",
+  onContrastModeChange,
   densityMode,
   onDensityModeChange,
   locale,
@@ -376,6 +381,40 @@ export function SettingsAppearancePanel({
             );
           })}
         </div>
+
+        {onContrastModeChange ? (
+          <div className="pt-1">
+            <div className="mb-2 text-xs font-medium text-fg-muted">Contrast</div>
+            <div role="group" aria-label="Contrast mode" className="flex flex-wrap gap-2">
+              {(
+                [
+                  { mode: "standard", label: "Standard" },
+                  { mode: "high", label: "High contrast" },
+                ] as const
+              ).map((opt) => {
+                const active = contrastMode === opt.mode;
+                return (
+                  <button
+                    key={opt.mode}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onContrastModeChange(opt.mode)}
+                    className={`min-h-ctrl-md rounded-sm border px-3 py-1.5 text-xs font-medium transition-colors duration-fast ease-state ${
+                      active
+                        ? "border-accent bg-accent-subtle text-accent"
+                        : "border-border-control bg-canvas text-fg hover:bg-surface-elevated"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-2 text-xs text-fg-muted">
+              High contrast remaps all surfaces to solid colors with stronger borders (WCAG 2.2 AAA-adjacent).
+            </p>
+          </div>
+        ) : null}
       </section>
 
       {/* 3-Up Live Density Preview */}

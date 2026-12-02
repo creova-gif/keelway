@@ -162,6 +162,105 @@
 }
 
 /* ==========================================================================
+   High-contrast themes — DS2_FOUNDATIONS.md §2.1 / tokens.v2.json "highContrast"
+   Orthogonal to data-theme: `data-contrast="high"` remaps every color token to
+   solid, WCAG-AAA-adjacent values for both dark and light base themes.
+   Alpha washes are removed — separation is carried by solid borders, never by
+   translucent fills. Status hues keep Bosun glyph-shape differentiation;
+   color is redundant reinforcement, never the sole carrier.
+   ========================================================================== */
+
+/* Dark high contrast — canvas #000, brass lightened to #F0C96A */
+[data-theme="dark"][data-contrast="high"],
+:root[data-contrast="high"]:not([data-theme="light"]) {
+  color-scheme: dark;
+
+  --bg-canvas: #000000;
+  --bg-chrome: #0a0a0a;
+  --bg-code: #000000;
+  --bg-surface: #0a0a0a;
+  --bg-surface-elevated: #141414;
+
+  --border-subtle: #8a8f96;
+  --border-strong: #ffffff;
+  --border-control: #d1d5db;
+  --border-focus: #f5c86b;
+
+  --fg-primary: #ffffff;
+  --fg-muted: #d0d4d9;
+  --fg-dim: #a8adb3;
+  --fg-disabled: #8a8f96;
+
+  --accent: #f0c96a;
+  --accent-ink: #000000;
+  --accent-subtle: #241f12;
+
+  --status-ok: #7dd3a8;
+  --status-ok-subtle: #12211a;
+  --status-ok-ink: #000000;
+
+  --status-warning: #f0c96a;
+  --status-warning-subtle: #241f12;
+  --status-warning-ink: #000000;
+
+  --status-running: #8ac4ff;
+  --status-running-subtle: #101a26;
+
+  --red-danger: #ff8a80;
+  --red-surface: #2a1212;
+  --red-ink: #ffffff;
+
+  --diff-add-bg: #12211a;
+  --diff-del-bg: #2a1212;
+}
+
+/* Light high contrast — canvas #FFF, brass deepened to #8A6420 */
+[data-theme="light"][data-contrast="high"] {
+  color-scheme: light;
+
+  --bg-canvas: #ffffff;
+  --bg-chrome: #ffffff;
+  --bg-code: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #f3f4f6;
+
+  --border-subtle: #6b7280;
+  --border-strong: #1f2937;
+  --border-control: #1f2937;
+  --border-focus: #8a6420;
+
+  --fg-primary: #000000;
+  --fg-muted: #1f2937;
+  --fg-dim: #4b5563;
+  --fg-disabled: #6b7280;
+
+  --accent: #8a6420;
+  --accent-ink: #ffffff;
+  --accent-subtle: #f3ead6;
+
+  --status-ok: #1e6b45;
+  --status-ok-subtle: #e2efe8;
+  --status-ok-ink: #ffffff;
+
+  --status-warning: #8a6420;
+  --status-warning-subtle: #f3ead6;
+  --status-warning-ink: #ffffff;
+
+  --status-running: #1e40af;
+  --status-running-subtle: #e6ecf7;
+
+  --red-danger: #b3261e;
+  --red-surface: #f8e6e4;
+  --red-ink: #ffffff;
+
+  --diff-add-bg: #e2efe8;
+  --diff-del-bg: #f8e6e4;
+
+  --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-modal: 0 20px 48px rgba(0, 0, 0, 0.45);
+}
+
+/* ==========================================================================
    3-Mode Density System (Default, Compact, Comfortable) + Coarse Pointer
    ========================================================================== */
 
@@ -246,6 +345,12 @@
 [data-programmatic-focus="true"]:focus {
   outline: 2px dashed var(--border-focus);
   outline-offset: 2px;
+}
+
+/* HC focus ring — DS2 §2.1: 3px solid accent + 1px canvas gap */
+[data-contrast="high"] :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
 }
 
 /* Diagonal hatch pattern for [Simulated] epistemic honesty badges */
