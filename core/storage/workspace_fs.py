@@ -124,7 +124,13 @@ class WorkspaceFilesystem:
                         continue
                     if entry.name.startswith(".") and entry.name not in (".env.example", ".gitignore"):
                         continue
-                    
+                    # Skip non-regular entries (sockets, fifos, devices, broken
+                    # symlinks): is_dir()/is_file() both follow symlinks, and
+                    # treating them as directories crashes iterdir() with
+                    # NotADirectoryError (observed: /tmp *.sock → HTTP 500).
+                    if not (entry.is_dir() or entry.is_file()):
+                        continue
+
                     file_count += 1
                     children.append(_scan(entry, depth + 1))
             except PermissionError:
@@ -213,12 +219,37 @@ class WorkspaceFilesystem:
             branch_line = lines[0] if lines else "## unknown"
             branch = branch_line.replace("## ", "").split("...")[0].strip()
 
+            # `git status --porcelain` emits repo-root-relative paths. When the
+            # workspace root is a subdirectory of the repo, relativize them to
+            # the workspace root so /v1/files/content lookups resolve; files
+            # outside the workspace root are out of scope and skipped.
+            top_res = subprocess.run(
+                ["git", "rev-parse", "--show-toplevel"],
+                cwd=str(self.root),
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            repo_root = Path(top_res.stdout.strip()).resolve() if top_res.returncode == 0 else self.root
+            try:
+                root_rel = os.path.relpath(str(self.root), str(repo_root))
+            except ValueError:
+                root_rel = "."
+            root_prefix = "" if root_rel == "." else root_rel.replace(os.sep, "/").rstrip("/") + "/"
+
             files = []
             for line in lines[1:]:
                 if not line.strip():
                     continue
                 status_code = line[:2].strip()
                 file_path = line[3:].strip()
+                if root_prefix:
+                    if file_path.startswith(root_prefix):
+                        file_path = file_path[len(root_prefix):]
+                    else:
+                        continue
+                if not file_path or file_path.endswith("/"):
+                    continue
                 files.append({"status": status_code, "path": file_path})
 
             return {

@@ -67,6 +67,37 @@ class TestWorkspaceFilesystem(unittest.TestCase):
         self.assertIn("file1.txt", child_names)
         self.assertIn("sub", child_names)
 
+    def test_file_tree_skips_non_regular_entries(self):
+        """Sockets/fifos/broken symlinks must not crash the tree scan (HTTP 500 regression)."""
+        import socket
+        import stat
+
+        sock_path = self.temp_dir / "agent.sock"
+        srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            srv.bind(str(sock_path))
+        finally:
+            srv.close()
+        # Broken symlink: is_dir()/is_file() both False.
+        (self.temp_dir / "dangling").symlink_to(self.temp_dir / "missing-target")
+        self.workspace.write_file("real.txt", "ok")
+
+        tree_res = self.workspace.get_file_tree()
+        names = [c["name"] for c in tree_res["tree"].get("children", [])]
+        self.assertIn("real.txt", names)
+        self.assertNotIn("agent.sock", names)
+        self.assertNotIn("dangling", names)
+        for child in tree_res["tree"]["children"]:
+            self.assertIn(child["type"], ("file", "directory"))
+
+    def test_file_tree_fifo_skipped(self):
+        """FIFOs are neither file nor dir; must be skipped, not recursed into."""
+        fifo_path = self.temp_dir / "pipe"
+        os.mkfifo(fifo_path)
+        tree_res = self.workspace.get_file_tree()
+        names = [c["name"] for c in tree_res["tree"].get("children", [])]
+        self.assertNotIn("pipe", names)
+
 
 if __name__ == "__main__":
     unittest.main()
