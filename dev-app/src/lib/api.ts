@@ -45,9 +45,21 @@ const INITIAL_FETCH_FN = typeof globalThis.fetch === "function" ? globalThis.fet
 const INITIAL_WEBSOCKET_CTOR =
   typeof globalThis.WebSocket === "function" ? globalThis.WebSocket : undefined;
 
+const STUDIO_SESSION_KEY = "keelway.studioSession";
+let sessionExchangeState: "idle" | "pending" | "active" | "failed" = "idle";
+let sessionReadyPromise: Promise<void> = Promise.resolve();
+
 export function getStudioToken(): string | null {
   if (typeof window === "undefined") {
     return null;
+  }
+  try {
+    const stored = window.sessionStorage.getItem(STUDIO_SESSION_KEY);
+    if (stored && stored.trim().length > 0) {
+      return stored.trim();
+    }
+  } catch {
+    // sessionStorage unavailable (privacy mode); fall through to URL param.
   }
   try {
     const params = new URLSearchParams(window.location.search);
@@ -55,6 +67,85 @@ export function getStudioToken(): string | null {
     return token && token.trim().length > 0 ? token.trim() : null;
   } catch {
     return null;
+  }
+}
+
+/** True once POST /v1/auth/session has minted a cookie-backed session. */
+export function studioSessionActive(): boolean {
+  return sessionExchangeState === "active";
+}
+
+/** Resolves when the boot-time session exchange has settled (immediately if none was needed). */
+export function studioSessionReady(): Promise<void> {
+  return sessionReadyPromise;
+}
+
+/**
+ * Trade a launch/API token for a short-lived (12h) session token. The backend
+ * also sets an HttpOnly SameSite=Strict cookie so header-less clients
+ * (WebSocket, SSE) authenticate without URL credentials.
+ */
+export async function exchangeStudioSession(token: string): Promise<boolean> {
+  try {
+    const res = await fetch("/v1/auth/session", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+    if (!res.ok) {
+      sessionExchangeState = "failed";
+      return false;
+    }
+    const data: unknown = await res.json().catch(() => null);
+    if (isRecord(data) && typeof data.token === "string" && data.token.trim().length > 0) {
+      try {
+        window.sessionStorage.setItem(STUDIO_SESSION_KEY, data.token.trim());
+      } catch {
+        // Cookie still authenticates header-less clients.
+      }
+    }
+    sessionExchangeState = "active";
+    return true;
+  } catch {
+    sessionExchangeState = "failed";
+    return false;
+  }
+}
+
+/**
+ * Capture a `?token=` launch credential once: persist it to sessionStorage,
+ * strip it from the visible URL (history, screenshots, copied links), then
+ * exchange it for a scoped session token. No-op in test env so fixture tests
+ * keep exercising the legacy URL-param path.
+ */
+export function bootstrapStudioAuth(): void {
+  if (typeof window === "undefined" || import.meta.env.MODE === "test") {
+    return;
+  }
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("token");
+    if (!token || token.trim().length === 0) {
+      return;
+    }
+    const trimmed = token.trim();
+    try {
+      window.sessionStorage.setItem(STUDIO_SESSION_KEY, trimmed);
+    } catch {
+      // Continue; URL strip below still removes the credential from the address bar.
+    }
+    params.delete("token");
+    const qs = params.toString();
+    window.history.replaceState(
+      {},
+      "",
+      `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`,
+    );
+    sessionExchangeState = "pending";
+    sessionReadyPromise = exchangeStudioSession(trimmed).then(() => undefined);
+  } catch {
+    // Leave the URL untouched rather than lose the credential entirely.
   }
 }
 
@@ -812,12 +903,19 @@ export function connectStudioWebSocket(
   let closedByCaller = false;
   let socket: WebSocket | null = null;
 
-  try {
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const token = getStudioToken();
-    const qs = token ? `?token=${encodeURIComponent(token)}` : "";
-    const url = `${protocol}//${window.location.host}/v1/ws/studio${qs}`;
-    socket = new WebSocket(url);
+  const connect = () => {
+    if (closedByCaller) {
+      return;
+    }
+    try {
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      // Once the session exchange succeeds the HttpOnly cookie authenticates the
+      // handshake — no credential in the WS URL. Pre-exchange (or on failure)
+      // fall back to the legacy ?token= param.
+      const token = studioSessionActive() ? null : getStudioToken();
+      const qs = token ? `?token=${encodeURIComponent(token)}` : "";
+      const url = `${protocol}//${window.location.host}/v1/ws/studio${qs}`;
+      socket = new WebSocket(url);
 
     socket.onmessage = (msg: MessageEvent) => {
       if (closedByCaller) return;
@@ -846,9 +944,12 @@ export function connectStudioWebSocket(
         // Ignore malformed WebSocket frames
       }
     };
-  } catch {
-    socket = null;
-  }
+    } catch {
+      socket = null;
+    }
+  };
+
+  void studioSessionReady().then(connect);
 
   return {
     close: () => {

@@ -237,7 +237,7 @@ describe("Phase 15C — Bounded Cyclic KFlow Sub-Graphs, Saga Compensation & Cos
           r.method === "POST" &&
           r.auth === "Bearer phase15-cyc-tok" &&
           r.role === "owner" &&
-          r.search.includes("token=phase15-cyc-tok"),
+          !r.search.includes("token="),
       ),
     ).toBe(true);
 
