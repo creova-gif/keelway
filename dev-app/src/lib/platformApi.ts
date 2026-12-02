@@ -72,8 +72,6 @@ function buildPlatformUrl(path: string, query?: Record<string, string | undefine
       if (v) search.set(k, v);
     }
   }
-  const token = getStudioToken();
-  if (token) search.set("token", token);
   const qs = search.toString();
   return qs ? `${path}?${qs}` : path;
 }

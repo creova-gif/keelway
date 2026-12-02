@@ -5,15 +5,15 @@ Token management and audit log API.
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, cast
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from core.config import settings
 from core.security.auth import (
-    Principal, create_api_token, create_pairing_code, current_principal, record_audit, redeem_pairing_code, require,
-    verify_audit_chain,
+    SESSION_COOKIE, SESSION_TTL, Principal, create_api_token, create_pairing_code, current_principal,
+    principal_for_token, record_audit, redeem_pairing_code, require, verify_audit_chain,
 )
 from core.security.rbac import Permission, Role
 from core.storage.database import get_db
@@ -51,6 +51,17 @@ class PairRequest(BaseModel):
 
 class PairedTokenResponse(BaseModel):
     token: str
+    role: Role
+    expires_at: datetime
+
+
+class SessionExchangeRequest(BaseModel):
+    token: str = Field(..., min_length=1, max_length=512)
+
+
+class SessionExchangeResponse(BaseModel):
+    token: str = Field(..., description="Short-lived session token; shown once")
+    actor: str
     role: Role
     expires_at: datetime
 
@@ -121,6 +132,62 @@ async def pair_phone(request: PairRequest, db: AsyncSession = Depends(get_db)) -
     await db.commit()
     await record_audit(Principal(actor=record.name, role=Role.PHONE, token_id=record.id), "phone_paired", f"token {record.id}", True)
     return PairedTokenResponse(token=token, role=Role.PHONE, expires_at=cast(datetime, record.expires_at))
+
+
+@router.post("/v1/auth/session", response_model=SessionExchangeResponse)
+async def exchange_session(
+    request: SessionExchangeRequest,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+) -> SessionExchangeResponse:
+    """Trade a launch or API token (request body, never a URL) for a short-lived
+    session token delivered as an HttpOnly SameSite=Strict cookie.
+
+    The cookie lets header-less clients (WebSocket handshake, SSE/EventSource)
+    authenticate without placing credentials in URLs, query strings, history,
+    or referrer headers. The returned token may be kept in sessionStorage for
+    Authorization-header use and expires with SESSION_TTL.
+    """
+    principal = await principal_for_token(request.token.strip())
+    if principal is None:
+        raise HTTPException(status_code=401, detail="Missing or invalid API token.")
+    record, token = await create_api_token(
+        db, f"session:{principal.actor}", principal.role,
+        expires_at=datetime.now(timezone.utc) + SESSION_TTL,
+    )
+    await db.commit()
+    await record_audit(principal, "session_created", f"token {record.id}", True)
+    response.set_cookie(
+        SESSION_COOKIE, token,
+        max_age=int(SESSION_TTL.total_seconds()),
+        httponly=True, samesite="strict", path="/",
+    )
+    return SessionExchangeResponse(
+        token=token, actor=principal.actor, role=principal.role,
+        expires_at=cast(datetime, record.expires_at),
+    )
+
+
+@router.delete("/v1/auth/session", status_code=status.HTTP_204_NO_CONTENT)
+async def revoke_session(
+    request: Request,
+    response: Response,
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """Revoke the session token carried by the keelway_session cookie (logout).
+
+    Possession of the cookie is the capability: only the caller's own session
+    record is revoked. Unauthenticated callers simply get a cleared cookie.
+    """
+    cookie_token = request.cookies.get(SESSION_COOKIE)
+    if cookie_token:
+        principal = await principal_for_token(cookie_token)
+        if principal is not None and principal.token_id is not None:
+            record = await db.get(ApiTokenRecord, principal.token_id)
+            if record is not None and record.revoked_at is None:
+                record.revoked_at = datetime.now(timezone.utc)
+                await record_audit(principal, "session_revoked", f"token {record.id}", True)
+    response.delete_cookie(SESSION_COOKIE, path="/")
 
 
 @router.delete("/v1/auth/tokens/{token_id}", status_code=status.HTTP_204_NO_CONTENT)

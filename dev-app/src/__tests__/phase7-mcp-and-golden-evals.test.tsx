@@ -142,13 +142,13 @@ describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () 
   it("wires live /v1/platform/mcp/* and /v1/platform/evals/* endpoints with studio token & DLP redaction badge when runtime is connected", async () => {
     const user = userEvent.setup();
     window.history.replaceState({}, "", "/app/?token=mcp-eval-tok-7d");
-    const calls: Array<{ pathname: string; method: string; url: string }> = [];
+    const calls: Array<{ pathname: string; method: string; url: string; auth: string | null }> = [];
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       const pathname = new URL(url, "http://localhost").pathname;
       const method = (init?.method ?? "GET").toUpperCase();
-      calls.push({ pathname, method, url });
+      calls.push({ pathname, method, url, auth: new Headers(init?.headers).get("Authorization") });
 
       if (pathname === "/v1/platform/mcp/call" && method === "POST") {
         return new Response(
@@ -217,7 +217,7 @@ describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () 
     expect(await within(evalSection).findByText("100% (16/16)")).toBeInTheDocument();
     expect(within(evalSection).getByText("sha256:fedcba9876543210")).toBeInTheDocument();
 
-    expect(calls.some((c) => c.pathname === "/v1/platform/mcp/call" && c.url.includes("token=mcp-eval-tok-7d"))).toBe(true);
-    expect(calls.some((c) => c.pathname === "/v1/platform/evals/golden" && c.url.includes("token=mcp-eval-tok-7d"))).toBe(true);
+    expect(calls.some((c) => c.pathname === "/v1/platform/mcp/call" && c.auth === "Bearer mcp-eval-tok-7d" && !c.url.includes("token="))).toBe(true);
+    expect(calls.some((c) => c.pathname === "/v1/platform/evals/golden" && c.auth === "Bearer mcp-eval-tok-7d" && !c.url.includes("token="))).toBe(true);
   });
 });

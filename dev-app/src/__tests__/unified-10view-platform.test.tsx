@@ -364,7 +364,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(await screen.findByRole("heading", { name: "SQLite WAL Drift Guard" })).toBeInTheDocument();
     expect(
       recordedCalls.some(
-        (c) => c.url.includes("/v1/platform/overview") && c.auth === "Bearer plat-tok-99" && c.url.includes("token=plat-tok-99"),
+        (c) => c.url.includes("/v1/platform/overview") && c.auth === "Bearer plat-tok-99" && !c.url.includes("token="),
       ),
     ).toBe(true);
     expect(recordedCalls.some((c) => c.url.includes("/v1/platform/marketplace/packages"))).toBe(true);
@@ -524,11 +524,12 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
   it("renders GPU Cluster fleet drain/restore, Canary lifecycle weights, and Marketplace Settlement ledger in Operations with 0 axe violations", async () => {
     const user = userEvent.setup();
     window.history.replaceState({}, "", "/app/?token=ops-tok-77");
-    const calls: Array<{ url: string; method: string }> = [];
+    const calls: Array<{ url: string; method: string; auth: string | null }> = [];
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
       const method = (init?.method ?? "GET").toUpperCase();
-      calls.push({ url, method });
+      const headers = new Headers(init?.headers);
+      calls.push({ url, method, auth: headers.get("Authorization") });
       const pathname = new URL(url, "http://localhost").pathname;
       if (pathname === "/v1/platform/marketplace/settlements" && method === "GET") {
         return new Response(
@@ -577,8 +578,8 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(within(settlementSec).getByText("$170.00 USD")).toBeInTheDocument();
     expect(within(settlementSec).getByText("$30.00 USD")).toBeInTheDocument();
 
-    expect(calls.some((c) => c.url.includes("/v1/cluster/nodes?token=ops-tok-77") && c.method === "GET")).toBe(true);
-    expect(calls.some((c) => c.url.includes("/v1/cluster/lifecycle?token=ops-tok-77") && c.method === "GET")).toBe(true);
+    expect(calls.some((c) => c.url.includes("/v1/cluster/nodes") && c.auth === "Bearer ops-tok-77" && c.method === "GET")).toBe(true);
+    expect(calls.some((c) => c.url.includes("/v1/cluster/lifecycle") && c.auth === "Bearer ops-tok-77" && c.method === "GET")).toBe(true);
     expect(calls.some((c) => c.url.includes("/v1/cluster/nodes/node-vllm-us-01/drain") && c.method === "POST")).toBe(true);
     expect(calls.some((c) => c.url.includes("/v1/cluster/nodes/node-vllm-us-01/restore") && c.method === "POST")).toBe(true);
 

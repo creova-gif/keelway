@@ -110,8 +110,6 @@ function buildStudioUrl(path: string, query?: Record<string, string | undefined>
   if (query) {
     for (const [k, v] of Object.entries(query)) if (v !== undefined) search.set(k, v);
   }
-  const token = getStudioToken();
-  if (token) search.set("token", token);
   const qs = search.toString();
   return qs ? `${path}?${qs}` : path;
 }

@@ -120,7 +120,7 @@ describe("Phase 6D — Operations Quota, Calibrated Pricing & MiroFish 5-Persona
     expect(await within(simSection).findByText("+$3000/mo")).toBeInTheDocument();
     expect(within(simSection).getByText(/verified live backend pricing simulation/i)).toBeInTheDocument();
     expect(simRequests).toHaveLength(1);
-    expect(simRequests[0]!.url).toContain("/v1/platform/pricing/simulate?token=sim-tok-6d");
+    expect(simRequests[0]!.url).toBe("/v1/platform/pricing/simulate");
     expect(simRequests[0]!.body).toMatchObject({ seats: 8, monthly_api_spend_usd: 15000, run_swarm: true });
   });
 });
