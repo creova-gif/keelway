@@ -14,7 +14,7 @@
 | Shipped controls have functional backend connections | ⚠️ | Traceability matrix: most ✅; session share/handoff UI, dependency graph, metering absent (documented gaps, controls hidden/labeled) |
 | Tasks workspace usable and accessible | ⚠️ | Usable ✅ (queue→detail→tabs→inspector→P-10 all live-verified); a11y ✅ automated (vitest axe + real-browser axe 0 violations post-APP-109); VoiceOver manual pass outstanding |
 | Typography readable and scalable | ⚠️ | Inter + JetBrains Mono per Paper; contrast ✅ verified live (APP-109); no user font-scaling test |
-| Major routes follow approved design system | ⚠️ | 25.2/25.3 ✅; ~22 other artboards pending (UX_AUDIT); teal-vs-brass accent conflict needs ADR |
+| Major routes follow approved design system | ⚠️ | 25.2/25.3 ✅; ~22 other artboards pending (UX_AUDIT); accent conflict resolved — ADR-0050 ratifies brass `#C9A45C` (teal retired except legacy icon dot) |
 | Authentication and local runtime boundaries secure | ✅ | SEC-068 session exchange; cookie auth; path allowlists; air-gap fail-closed; residual mediums documented in SECURITY_REVIEW |
 | Critical/high a11y findings addressed | ⚠️ | Automated ✅ — vitest axe (207 tests) + real-browser axe 0 violations on all 15 views (APP-109); VoiceOver manual pass still outstanding |
 | No unresolved critical security vulnerabilities | ✅ | Token-in-URL remediated; no known criticals; mediums queued |
@@ -26,7 +26,7 @@
 
 1. **VoiceOver pass** — manual screen-reader walkthrough of queue → detail → P-10 approval (automated axe now fully green incl. real-browser contrast — APP-109)
 2. ~~**E2E suite**~~ — ✅ done (APP-110, PR #403); follow-ups: CI wiring, more specs (queue filters, tabs, resume)
-3. **Accent reconciliation ADR** — teal KDS vs brass Paper
+3. ~~**Accent reconciliation ADR**~~ — ✅ done (ADR-0050: brass `#C9A45C` canonical; teal retired except legacy BrandMark icon dot)
 4. **WS auth hardening** — eliminate `?token=` WS fallback (SECURITY_REVIEW medium)
 5. **Desktop packaging execution** — ADR-0049 makes desktop a committed v1.0 deliverable: Tauri bundling, signing, sidecar lifecycle (DESKTOP_PACKAGING gaps)
 6. **Cloud webapp surface (Mode B/C)** — sign-in/out webapp consuming cloud services; sequencing per PRODUCT_OPERATING_MODES

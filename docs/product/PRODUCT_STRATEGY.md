@@ -40,7 +40,7 @@ All Keelway interfaces (Web Studio, Website, Mobile App) must align strictly wit
   - Background: Obsidian Void (`#0a0b0d`)
   - Elevated Surface: Graphite (`#14171c`)
   - Border: Subtle Steel (`#222731`)
-  - Primary Accent: Keelway Teal (`#14b8a6`)
+  - Primary Accent: Binnacle Brass (`#C9A45C`, hover `#A8854A`) — ratified by ADR-0050; teal `#2DD4BF` retired except the legacy icon-tile dot
   - Status Indicators: Emerald (`#10b981`), Amber (`#f59e0b`), Rose (`#f43f5e`)
 - **Typography Stack**:
   - Display & Headings: **Archivo**
