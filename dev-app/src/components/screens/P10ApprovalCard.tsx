@@ -18,6 +18,20 @@ export const P10_GOVERNANCE_FOOTER_COPY =
 export const NETWORK_ESCALATION_PATTERN =
   /\b(curl|wget|ssh|scp|rsync|nc|ncat|git\s+push|npm\s+publish|vercel\s+deploy)\b/i;
 
+/** Imperative decision surface for host views (e.g. the 25.9 approval
+ *  queue) that need queue-level shortcuts. Every method re-checks the same
+ *  guards as the pointer/keyboard paths — preview lock, click-only gates,
+ *  in-flight submits, and recorded receipts — so callers cannot bypass
+ *  P-10 safety semantics. */
+export interface P10ApprovalCardActions {
+  /** allow_once, or opens the external-send confirm region for click-only gates. */
+  allowOnce: () => void;
+  /** Opens the scoped-rule popover when scoped grants are permitted. */
+  openScopedRule: () => void;
+  /** deny; no-op for click-only gates (mirrors the ⌘⇧N guard). */
+  deny: () => void;
+}
+
 export interface P10ApprovalCardProps {
   proposal: P10ApprovalProposal;
   isDomainRegulated?: boolean;
@@ -31,6 +45,7 @@ export interface P10ApprovalCardProps {
   ) => Promise<P10ApprovalReceipt | void> | P10ApprovalReceipt | void;
   onRetryPreview?: (proposalId: string) => void;
   onCreateScopedRule?: (rule: P10ScopedRuleSpec) => void;
+  actionsRef?: { current: P10ApprovalCardActions | null };
 }
 
 function isPromiseLike<T>(value: unknown): value is PromiseLike<T> {
@@ -265,6 +280,7 @@ export function P10ApprovalCard({
   onSubmitDecision,
   onRetryPreview,
   onCreateScopedRule,
+  actionsRef,
 }: P10ApprovalCardProps): React.JSX.Element {
   const headingId = useId();
   const lockReasonId = useId();
@@ -435,6 +451,33 @@ export function P10ApprovalCard({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeReceipt, dispatchDecision, enableKeyboardShortcuts, isClickOnlyGate, isPreviewLocked]);
+
+  useEffect(() => {
+    if (!actionsRef) return;
+    actionsRef.current = {
+      allowOnce: () => {
+        if (activeReceipt || isPreviewLocked || submitting) return;
+        if (isClickOnlyGate) {
+          setConfirmExternalOpen(true);
+          return;
+        }
+        dispatchDecision("allow_once");
+      },
+      openScopedRule: () => {
+        if (activeReceipt || isPreviewLocked || isClickOnlyGate || submitting) return;
+        setScopeOpen(true);
+      },
+      deny: () => {
+        if (activeReceipt || isClickOnlyGate || submitting) return;
+        dispatchDecision("deny");
+      },
+    };
+    return () => {
+      actionsRef.current = null;
+    };
+  }, [
+    actionsRef, activeReceipt, dispatchDecision, isClickOnlyGate, isPreviewLocked, submitting,
+  ]);
 
   if (activeReceipt) {
     const isDenied = activeReceipt.decision === "deny";

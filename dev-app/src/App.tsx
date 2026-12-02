@@ -51,6 +51,9 @@ const TasksWorkspace = lazy(() =>
 const TaskQueueView = lazy(() =>
   import("@/components/screens/TaskQueueView").then((m) => ({ default: m.TaskQueueView })),
 );
+const ApprovalQueueView = lazy(() =>
+  import("@/components/screens/ApprovalQueueView").then((m) => ({ default: m.ApprovalQueueView })),
+);
 const HomeOverviewView = lazy(() =>
   import("@/components/screens/HomeOverviewView").then((m) => ({ default: m.HomeOverviewView })),
 );
@@ -193,6 +196,11 @@ export function App({
   // landing (legacy IA + deep-link contract); the queue is reached via the
   // workspace "← Queue" escape hatch. `?task=` deep links open the workspace.
   const [taskDetailOpen, setTaskDetailOpen] = useState<boolean>(true);
+  // Level-1 pane within the Tasks section: the task queue (default) or the
+  // consolidated P-10 approval queue (artboard 25.9). Serialized as ?pane=.
+  const [tasksPane, setTasksPane] = useState<"queue" | "approvals">(
+    urlInit.pane === "approvals" ? "approvals" : "queue",
+  );
   const [taskQueueFilters, setTaskQueueFilters] = useState<TaskQueueFilters>(() => ({
     status: urlInit.taskStatus ?? "",
     agent: urlInit.taskAgent ?? "",
@@ -304,6 +312,7 @@ export function App({
       setSettingsSubSection(next.settings ?? "permissions");
       if (next.task && tasks.some((t) => t.id === next.task)) setActiveTaskId(next.task);
       setTaskDetailOpen(Boolean(next.task));
+      setTasksPane(next.pane === "approvals" ? "approvals" : "queue");
       setTaskQueueFilters({
         status: next.taskStatus ?? "",
         agent: next.taskAgent ?? "",
@@ -347,6 +356,10 @@ export function App({
         taskPriority: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.priority || undefined : undefined,
         taskBranch: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.branch || undefined : undefined,
         taskQ: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.q || undefined : undefined,
+        pane:
+          platformView === "ide" && activeSection === "tasks" && !taskDetailOpen && tasksPane === "approvals"
+            ? "approvals"
+            : undefined,
         seq: typeof recordSelectedSeq === "number" ? recordSelectedSeq : undefined,
         agent:
           platformView === "agents" && agents.some((a) => a.id === activeAgentProfileId)
@@ -366,7 +379,7 @@ export function App({
     } catch {
       /* constrained env — URL sync is best-effort */
     }
-  }, [platformView, activeSection, settingsSubSection, activeTaskId, taskDetailOpen, taskQueueFilters, recordSelectedSeq, activeAgentProfileId, agents, activeWorkspaceId]);
+  }, [platformView, activeSection, settingsSubSection, activeTaskId, taskDetailOpen, tasksPane, taskQueueFilters, recordSelectedSeq, activeAgentProfileId, agents, activeWorkspaceId]);
 
   useEffect(() => {
     if (typeof document !== "undefined") document.title = routeDocumentTitle(platformView);
@@ -720,6 +733,12 @@ export function App({
     () => INITIAL_PROPOSALS.filter((p) => p.taskId === activeTask.id),
     [activeTask.id],
   );
+  // Consolidated P-10 queue (25.9): every proposal not yet decided, across
+  // all tasks — the workspace card decides per-task, the queue decides the set.
+  const pendingProposals = useMemo(
+    () => INITIAL_PROPOSALS.filter((p) => receiptsByProposalId[p.id] === undefined),
+    [receiptsByProposalId],
+  );
   const pendingGateProposal = useMemo(
     () => activeTaskProposals.find((p) => receiptsByProposalId[p.id] === undefined),
     [activeTaskProposals, receiptsByProposalId],
@@ -815,6 +834,23 @@ export function App({
       onNewTask={handleNewTask}
       filters={taskQueueFilters}
       onFiltersChange={setTaskQueueFilters}
+      approvalsCount={pendingProposals.length}
+      onOpenApprovals={() => {
+        setTaskDetailOpen(false);
+        setTasksPane("approvals");
+      }}
+    />
+  );
+
+  const approvalQueueEl = (
+    <ApprovalQueueView
+      proposals={pendingProposals}
+      receipts={receiptsByProposalId}
+      tasks={tasks}
+      onSubmitDecision={handleProposalDecision}
+      onCreateScopedRule={handleCreateScopedRule}
+      onOpenTask={openTaskDetail}
+      onBackToQueue={() => setTasksPane("queue")}
     />
   );
 
@@ -975,7 +1011,7 @@ export function App({
             {tasksWorkspaceEl}
           </ChatWorkspaceView>
         ) : activeSection === "tasks" ? (
-          taskDetailOpen ? tasksWorkspaceEl : taskQueueEl
+          taskDetailOpen ? tasksWorkspaceEl : tasksPane === "approvals" ? approvalQueueEl : taskQueueEl
         ) : activeSection === "files" ? (
           <div
             className={ideGateActive ? "h-full opacity-60" : "h-full"}
