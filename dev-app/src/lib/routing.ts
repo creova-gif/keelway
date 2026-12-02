@@ -1,4 +1,13 @@
-import type { PlatformViewId, RailSection, SettingsSubSection } from "@/lib/types";
+import type { PlatformViewId, RailSection, SettingsSubSection, TaskStatus } from "@/lib/types";
+
+const TASK_STATUS_VALUES: ReadonlySet<string> = new Set<TaskStatus>([
+  "needs_approval",
+  "running",
+  "queued",
+  "ready",
+  "done",
+  "failed",
+]);
 
 /* ==========================================================================
    URL Routing — deep links, history, refresh-safe state
@@ -12,6 +21,9 @@ import type { PlatformViewId, RailSection, SettingsSubSection } from "@/lib/type
      &settings=<SubSection>      settings sub-section (only when section=settings)
      &task=<SidebarTaskItem.id>  active task — serialized only for view=ide
      &seq=<number>               selected record-ledger sequence number
+     &status=<TaskStatus>        task-queue status facet (view=ide&section=tasks)
+     &agent=<id|label>           agent profile (view=agents) or queue agent facet
+     &q=<string>                 task-queue search text (view=ide&section=tasks)
    ========================================================================== */
 
 export const ROUTABLE_VIEW_IDS: readonly PlatformViewId[] = [
@@ -48,7 +60,7 @@ export function isPlatformViewId(value: string | null | undefined): value is Pla
 
 /** Route params owned by the router — anything else in the query string
  *  (token, chrome, companion, onboarding, dev flags) is preserved untouched. */
-const OWNED_PARAMS = ["view", "section", "settings", "task", "seq", "agent", "workspace"] as const;
+const OWNED_PARAMS = ["view", "section", "settings", "task", "seq", "agent", "workspace", "status", "q"] as const;
 
 export interface KeelwayRoute {
   view?: PlatformViewId;
@@ -58,6 +70,10 @@ export interface KeelwayRoute {
   seq?: number;
   agent?: string;
   workspace?: string;
+  /** Task-queue status facet — validated against TaskStatus values. */
+  status?: string;
+  /** Task-queue free-text search. */
+  q?: string;
 }
 
 export interface ParsedRoute extends KeelwayRoute {
@@ -94,6 +110,19 @@ export function parseKeelwayRoute(search: string): ParsedRoute {
     if (rawWorkspace !== null && rawWorkspace.length > 0 && rawWorkspace.length <= 128 && !/[?&#]/.test(rawWorkspace)) {
       parsed.workspace = rawWorkspace;
     }
+    const rawStatus = params.get("status");
+    if (
+      rawStatus !== null &&
+      rawStatus.length <= 32 &&
+      !/[?&#\s]/.test(rawStatus) &&
+      TASK_STATUS_VALUES.has(rawStatus)
+    ) {
+      parsed.status = rawStatus;
+    }
+    const rawQ = params.get("q");
+    if (rawQ !== null && rawQ.length > 0 && rawQ.length <= 200 && !/[?&#]/.test(rawQ)) {
+      parsed.q = rawQ;
+    }
   } catch {
     /* constrained env — return defaults */
   }
@@ -112,6 +141,8 @@ export function applyRouteToUrl(url: URL, route: KeelwayRoute): void {
   if (typeof route.seq === "number") url.searchParams.set("seq", String(route.seq));
   if (route.agent) url.searchParams.set("agent", route.agent);
   if (route.workspace) url.searchParams.set("workspace", route.workspace);
+  if (route.status) url.searchParams.set("status", route.status);
+  if (route.q) url.searchParams.set("q", route.q);
 }
 
 const VIEW_TITLES: Record<PlatformViewId, string> = {

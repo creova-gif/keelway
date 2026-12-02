@@ -12,7 +12,7 @@ import {
 } from "@/components/screens/TasksDrawers";
 import { Button } from "@/components/ui/Button";
 import { CalloutBanner } from "@/components/ui/CalloutBanner";
-import { SemanticBadge, type SemanticBadgeKind } from "@/components/ui/SemanticBadge";
+import { SemanticBadge, badgeKindForTaskStatus, type SemanticBadgeKind } from "@/components/ui/SemanticBadge";
 import { execSandboxTerminal, explainRouting, toggleAirGap } from "@/lib/api";
 import {
   approveAgentStep,
@@ -36,6 +36,7 @@ import type {
   P10ApprovalReceipt,
   P10ScopedRuleSpec,
   StepReceiptItem,
+  TaskStatus,
 } from "@/lib/types";
 
 export {
@@ -131,6 +132,12 @@ export interface TasksWorkspaceProps {
   taskId?: string;
   taskTitle?: string;
   workspaceBranch?: string;
+  /** Sidebar status for the Paper 25.3 header pill. */
+  taskStatus?: TaskStatus;
+  /** Agent/harness label shown in the `task_x · agent · branch` subline. */
+  agentLabel?: string;
+  /** When provided (IDE tasks pane), renders the "← Task queue" back link. */
+  onBackToQueue?: () => void;
   activeModelLabel?: string;
   activeModelId?: string;
   planSteps?: PlanStepItem[];
@@ -181,6 +188,9 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     taskId = "task-default",
     taskTitle = "Active workspace task",
     workspaceBranch = "feat/unified-dev-app",
+    taskStatus,
+    agentLabel,
+    onBackToQueue,
     activeModelLabel = "coder-7b v2.5.1",
     activeModelId,
     planSteps,
@@ -654,6 +664,37 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
       .finally(() => setLiveRunBusy(false));
   };
 
+  // Paper 25.3 "Retry": honest re-run — resubmits the run's goal as a NEW
+  // governed `/v1/agent/run` (there is no server-side retry verb). Offered
+  // only when the tracked run has ended, failed, or been cancelled.
+  const canRetryRun =
+    liveRun !== null &&
+    (liveRun.state.ended === true ||
+      liveRun.state.status === "failed" ||
+      liveRun.state.status === "cancelled");
+
+  const handleRetryRun = () => {
+    const goal = (liveRun?.goal ?? taskTitle).trim();
+    if (!runtimeReachable || goal.length === 0 || liveRunBusy) return;
+    setLiveRunBusy(true);
+    void runAgentTask({ goal, modelId: activeModelId || undefined })
+      .then((res) => {
+        if (!res.ok || !res.data?.state) {
+          setLogLines((prev) => [
+            ...prev,
+            `[agent] retry rejected: ${res.detail ?? `HTTP ${res.status}`}`,
+          ]);
+          return;
+        }
+        setLiveRun({ taskId: res.data.task_id, goal, state: res.data.state });
+        setLogLines((prev) => [
+          ...prev,
+          `[agent] retry launched new run ${res.data!.task_id} for "${goal.slice(0, 60)}"`,
+        ]);
+      })
+      .finally(() => setLiveRunBusy(false));
+  };
+
   const handleRunTerminal = (event: React.FormEvent) => {
     event.preventDefault();
     const cmd = terminalCommand.trim();
@@ -726,17 +767,39 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
           aria-labelledby={workspaceHeadingId}
           className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4"
         >
+          {onBackToQueue ? (
+            <button
+              type="button"
+              onClick={onBackToQueue}
+              className="mb-2 inline-flex w-fit items-center gap-1 font-mono text-[11px] text-fg-muted transition-colors duration-fast ease-state hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              ← Task queue
+            </button>
+          ) : null}
           <header className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <h1 id={workspaceHeadingId} className="truncate text-sm font-semibold text-fg">
-                {taskTitle}
-              </h1>
-              <code dir="ltr" className="unicode-bidi-isolate font-mono text-xs text-fg-muted">
-                {workspaceBranch}
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <h1 id={workspaceHeadingId} className="truncate text-sm font-semibold text-fg">
+                  {taskTitle}
+                </h1>
+                {taskStatus ? (
+                  <SemanticBadge kind={badgeKindForTaskStatus(taskStatus)} />
+                ) : null}
+                <SemanticBadge kind="opencore" detail={activeModelLabel} />
+              </div>
+              <code
+                dir="ltr"
+                className="unicode-bidi-isolate truncate font-mono text-[10px] text-fg-dim"
+              >
+                {`${taskId} · ${agentLabel ?? "local agent"} · ${workspaceBranch}`}
               </code>
-              <SemanticBadge kind="opencore" detail={activeModelLabel} />
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {canRetryRun ? (
+                <Button size="sm" variant="secondary" disabled={liveRunBusy} onClick={handleRetryRun}>
+                  Retry
+                </Button>
+              ) : null}
               {effectiveRunning ? (
                 <Button size="sm" variant="danger-ghost" shortcutHint="⌘." onClick={handleStopRun}>
                   Stop

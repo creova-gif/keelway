@@ -86,6 +86,18 @@ export interface EgressTelemetryState {
    Tasks & Step Receipts (Screens 02 & 04)
    ========================================================================== */
 
+/** Paper 25.2 task-queue filter state — synced to `status=`/`agent=`/`q=` URL params. */
+export interface TaskQueueFilters {
+  /** Free-text search over title/id/branch/agent. */
+  q: string;
+  /** Single-status facet; "" means all statuses. */
+  status: TaskStatus | "";
+  /** Single-agent facet; "" means all agents. */
+  agent: string;
+}
+
+export const EMPTY_TASK_QUEUE_FILTERS: TaskQueueFilters = { q: "", status: "", agent: "" };
+
 export interface SidebarTaskItem {
   id: string;
   title: string;
@@ -95,6 +107,19 @@ export interface SidebarTaskItem {
   updatedAt: string;
   pendingApprovalId?: string;
   filesChangedCount?: number;
+  /** Agent/harness label for the queue's Agent column + facet (25.2). */
+  agentLabel?: string;
+  /** Plan progress from `/v1/agent/runs` — undefined for non-run rows. */
+  stepsDone?: number;
+  stepsTotal?: number;
+  /** Raw backend run status (e.g. "planning", "awaiting_approval"). */
+  runStatus?: string;
+  /** Epoch seconds of last update — used for queue age sorting. */
+  updatedAtTs?: number;
+  /** Live in-memory loop vs persisted session vs ended run. */
+  live?: boolean;
+  ended?: boolean;
+  resumable?: boolean;
 }
 
 export interface SidebarAgentItem {

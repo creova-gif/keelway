@@ -20,6 +20,9 @@ import {
   buildLogsDrawerTabPanels, ReviewChangesContent, type TerminalExecEntry,
 } from "@/components/screens/TasksDrawers";
 import {
+  EMPTY_TASK_QUEUE_FILTERS, type TaskQueueFilters,
+} from "@/lib/types";
+import {
   connectStudioWebSocket, createApprovalRule, execSandboxTerminal, fetchAirGapAudit,
   fetchApprovalRules, fetchAuditEntries, fetchCodebaseSymbols,
   fetchFilesTree, fetchOpenCoreWeights, fetchStudioDiff, toggleAirGap,
@@ -41,12 +44,15 @@ import { isKnownWorkspaceId } from "@/lib/workspaceLinks";
 import type {
   CodeSymbolItem, DensityMode, EgressTelemetryState, FileDiffHunk, LocaleCode,
   OpenCoreWeightItem, P10ApprovalDecisionPayload, P10ApprovalReceipt, P10ScopedRuleSpec,
-  PlatformViewId, RailSection, ApprovalRuleItem, SettingsSubSection, SidebarTaskItem, ThemeMode,
+  PlatformViewId, RailSection, ApprovalRuleItem, SettingsSubSection, SidebarTaskItem, TaskStatus, ThemeMode,
   WorkspaceFileNode,
 } from "@/lib/types";
 
 const TasksWorkspace = lazy(() =>
   import("@/components/screens/TasksWorkspace").then((m) => ({ default: m.TasksWorkspace })),
+);
+const TaskQueueView = lazy(() =>
+  import("@/components/screens/TaskQueueView").then((m) => ({ default: m.TaskQueueView })),
 );
 const HomeOverviewView = lazy(() =>
   import("@/components/screens/HomeOverviewView").then((m) => ({ default: m.HomeOverviewView })),
@@ -186,6 +192,26 @@ export function App({
     if (urlInit.task) return urlInit.task;
     return isTestEnv ? INITIAL_TASKS[0]!.id : "";
   });
+  // Paper 25.2/25.3: the tasks section is a queue↔detail pair. Production
+  // lands on the queue; `?task=` or an explicit row click opens the detail.
+  // Test env keeps the legacy workspace-first boot so the fixture suite's
+  // composer/P-10 flows stay intact — the queue is still reachable via the
+  // Tasks rail (handleSelectSection) and covered by dedicated tests.
+  const bootIsTaskQueue =
+    (urlInit.view ?? "ide") === "ide" && (urlInit.section ?? "tasks") === "tasks";
+  // Explicit queue filter params (`status=`/`q=`) signal queue intent even in
+  // test env; a bare `?task=` or fixture boot lands on the workspace detail.
+  const urlSignalsQueue = Boolean(
+    urlInit.status || urlInit.q || (bootIsTaskQueue && urlInit.agent),
+  );
+  const [tasksPane, setTasksPane] = useState<"queue" | "detail">(() =>
+    urlInit.task ? "detail" : urlSignalsQueue || !isTestEnv ? "queue" : "detail",
+  );
+  const [taskQueueFilters, setTaskQueueFilters] = useState<TaskQueueFilters>(() => ({
+    q: bootIsTaskQueue ? urlInit.q ?? "" : "",
+    status: bootIsTaskQueue ? ((urlInit.status as TaskStatus | "") ?? "") : "",
+    agent: bootIsTaskQueue ? urlInit.agent ?? "" : "",
+  }));
   const [receiptsByProposalId, setReceiptsByProposalId] = useState<Record<string, P10ApprovalReceipt>>({});
   const [composerValue, setComposerValue] = useState("");
   const [politeAnnouncement, setPoliteAnnouncement] = useState("");
@@ -297,6 +323,7 @@ export function App({
     (prefill: string) => {
       setComposerValue(prefill);
       setActiveSection("tasks");
+      setTasksPane("detail");
       setTimeout(() => composerTextareaRef.current?.focus(), 0);
     },
     [],
@@ -333,6 +360,17 @@ export function App({
       setActiveSection(next.section ?? "tasks");
       setSettingsSubSection(next.settings ?? "permissions");
       if (next.task && tasks.some((t) => t.id === next.task)) setActiveTaskId(next.task);
+      const nextIsTaskQueue =
+        (next.view ?? "ide") === "ide" && (next.section ?? "tasks") === "tasks";
+      if (nextIsTaskQueue) {
+        const nextSignalsQueue = Boolean(next.status || next.q || next.agent);
+        setTasksPane(next.task ? "detail" : nextSignalsQueue || !isTestEnv ? "queue" : "detail");
+        setTaskQueueFilters({
+          q: next.q ?? "",
+          status: (next.status as TaskStatus | "") ?? "",
+          agent: next.agent ?? "",
+        });
+      }
       setRecordSelectedSeq(next.seq);
       setActiveAgentProfileId(
         next.agent && agents.some((a) => a.id === next.agent) ? next.agent : null,
@@ -354,17 +392,28 @@ export function App({
     if (typeof window === "undefined" || !window.history?.replaceState) return;
     try {
       const url = new URL(window.location.href);
+      const tasksQueuePane =
+        platformView === "ide" && activeSection === "tasks" && tasksPane === "queue";
       applyRouteToUrl(url, {
         view: platformView,
         section: activeSection,
         settings: settingsSubSection,
-        task: platformView === "ide" || platformView === "chat" ? activeTaskId : undefined,
+        task:
+          (platformView === "ide" || platformView === "chat") && !tasksQueuePane
+            ? activeTaskId
+            : undefined,
         seq: typeof recordSelectedSeq === "number" ? recordSelectedSeq : undefined,
         agent:
-          platformView === "agents" && agents.some((a) => a.id === activeAgentProfileId)
-            ? (activeAgentProfileId ?? undefined)
-            : undefined,
+          platformView === "agents"
+            ? agents.some((a) => a.id === activeAgentProfileId)
+              ? (activeAgentProfileId ?? undefined)
+              : undefined
+            : tasksQueuePane
+              ? taskQueueFilters.agent || undefined
+              : undefined,
         workspace: activeWorkspaceId !== "default" ? activeWorkspaceId : undefined,
+        status: tasksQueuePane ? taskQueueFilters.status || undefined : undefined,
+        q: tasksQueuePane ? taskQueueFilters.q.trim() || undefined : undefined,
       });
       const next = `${url.pathname}${url.search}${url.hash}`;
       const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -378,7 +427,7 @@ export function App({
     } catch {
       /* constrained env — URL sync is best-effort */
     }
-  }, [platformView, activeSection, settingsSubSection, activeTaskId, recordSelectedSeq, activeAgentProfileId, agents, activeWorkspaceId]);
+  }, [platformView, activeSection, settingsSubSection, activeTaskId, recordSelectedSeq, activeAgentProfileId, agents, activeWorkspaceId, tasksPane, taskQueueFilters]);
 
   useEffect(() => {
     if (typeof document !== "undefined") document.title = routeDocumentTitle(platformView);
@@ -391,11 +440,14 @@ export function App({
     } else if (urlInit.invalidSeq) {
       recordDiagnostic("route-failure", "routing", "invalid seq param — ignored");
       setPoliteAnnouncement("Invalid record sequence in the URL — ignored.");
-    } else if (urlInit.task && !INITIAL_TASKS.some((t) => t.id === urlInit.task)) {
+    } else if (isTestEnv && urlInit.task && !INITIAL_TASKS.some((t) => t.id === urlInit.task)) {
       recordDiagnostic("route-failure", "routing", "unknown task id — opened default task");
       setPoliteAnnouncement("Unknown task in the URL — opened the default task.");
     }
-    if (urlInit.agent && !isKnownAgentId(urlInit.agent)) {
+    // `agent=` doubles as the queue's agent facet under view=ide&section=tasks —
+    // only validate it as an agent-profile id elsewhere.
+    const agentParamIsQueueFacet = bootIsTaskQueue;
+    if (urlInit.agent && !agentParamIsQueueFacet && !isKnownAgentId(urlInit.agent)) {
       recordDiagnostic("route-failure", "routing", "unknown agent id — opened agent registry");
       setPoliteAnnouncement("Unknown agent in the URL — opened the agent registry.");
     }
@@ -423,9 +475,36 @@ export function App({
     (next: RailSection) => {
       setPlatformView("ide");
       setActiveSection(next);
+      // The tasks section lands on the Paper 25.2 queue; detail is entered
+      // explicitly via openTaskDetail (row click, deep link, inbox, gate).
+      if (next === "tasks") setTasksPane("queue");
     },
     [setPlatformView],
   );
+
+  const openTaskDetail = useCallback(
+    (taskId?: string) => {
+      if (taskId) setActiveTaskId(taskId);
+      setPlatformView("ide");
+      setActiveSection("tasks");
+      setTasksPane("detail");
+    },
+    [setPlatformView],
+  );
+
+  const handleBackToTaskQueue = useCallback(() => {
+    setTasksPane("queue");
+  }, []);
+
+  const handleNewTask = useCallback(() => {
+    // A task only exists once a real `/v1/agent/run` is submitted —
+    // "New task" opens the workspace composer instead of fabricating
+    // a local-only row.
+    setPlatformView("ide");
+    setActiveSection("tasks");
+    setTasksPane("detail");
+    setTimeout(() => composerTextareaRef.current?.focus(), 60);
+  }, [setPlatformView]);
 
   const handleSelectPlatformView = useCallback(
     (nextView: PlatformViewId) => {
@@ -546,10 +625,9 @@ export function App({
 
   const handleJumpToApprovalHeading = useCallback(() => {
     const pendingTask = tasks.find((t) => t.status === "needs_approval");
-    if (pendingTask) setActiveTaskId(pendingTask.id);
-    handleSelectSection("tasks");
+    openTaskDetail(pendingTask?.id);
     setTimeout(() => approvalHeadingRef.current?.focus(), 0);
-  }, [handleSelectSection, tasks]);
+  }, [openTaskDetail, tasks]);
 
   const handleSelectActiveModel = useCallback(
     (nextModelId: string, nextModelLabel: string) => {
@@ -652,11 +730,11 @@ export function App({
       if (commandId.startsWith("kstack-")) {
         const slash = commandId.replace("kstack-", "/");
         setComposerValue(`${slash} `);
-        handleSelectSection("tasks");
+        openTaskDetail();
         setTimeout(() => composerTextareaRef.current?.focus(), 0);
       }
     },
-    [handleSelectActiveModel, handleSelectSection, handleToggleAirGap],
+    [handleSelectActiveModel, handleSelectSection, handleToggleAirGap, openTaskDetail],
   );
 
   const handleSelectSettingOrModel = useCallback(
@@ -681,7 +759,7 @@ export function App({
       setReviewOpen(true);
       if (effectiveMobileCompanion) {
         setCompanionTab("tasks");
-        handleSelectSection("tasks");
+        openTaskDetail();
       }
       fetchStudioDiff(diffPath)
         .then((fetched) => {
@@ -693,7 +771,7 @@ export function App({
           if (mountedRef.current) setLogLines((prev) => [...prev, `[load] diff refresh failed: ${err instanceof Error ? err.message : "unknown error"}`]);
         });
     },
-    [effectiveMobileCompanion, handleSelectSection],
+    [effectiveMobileCompanion, openTaskDetail],
   );
 
   const paletteModelsAndSettings = useMemo(
@@ -775,6 +853,9 @@ export function App({
       taskId={activeTask?.id ?? ""}
       taskTitle={activeTask?.title ?? "New agent run"}
       workspaceBranch={workspaceBranch}
+      taskStatus={activeTask?.status}
+      agentLabel={activeTask?.agentLabel ?? activeTask?.modelLabel}
+      onBackToQueue={platformView === "ide" ? handleBackToTaskQueue : undefined}
       activeModelLabel={activeModelLabel}
       activeModelId={activeModelId}
 
@@ -815,17 +896,8 @@ export function App({
         onSelectSection={handleSelectSection}
         tasks={tasks}
         activeTaskId={activeTask?.id ?? ""}
-        onSelectTask={(id) => {
-          setActiveTaskId(id);
-          handleSelectSection("tasks");
-        }}
-        onNewTask={() => {
-          // A task only exists once a real `/v1/agent/run` is submitted —
-          // "New task" takes the user to the composer instead of fabricating
-          // a local-only row.
-          handleSelectSection("tasks");
-          setTimeout(() => composerTextareaRef.current?.focus(), 60);
-        }}
+        onSelectTask={(id) => openTaskDetail(id)}
+        onNewTask={handleNewTask}
         onJumpToApprovalHeading={handleJumpToApprovalHeading}
         contextSidebarContent={contextSidebarContent}
         contextSidebarLabel={contextSidebarLabel}
@@ -854,10 +926,7 @@ export function App({
             onChangeRbacRole={setActiveRbacRole}
             platformHydration={platformHydration}
             inboxTasks={tasks}
-            onInboxSelectTask={(id) => {
-              setActiveTaskId(id);
-              handleSelectSection("tasks");
-            }}
+            onInboxSelectTask={(id) => openTaskDetail(id)}
             onInboxJumpToApproval={handleJumpToApprovalHeading}
             onOpenRecordAudit={() => handleSelectPlatformView("security")}
           />
@@ -891,7 +960,7 @@ export function App({
               onAskForChanges={(hunk) => {
                 const endLine = Math.max(hunk.newStart, hunk.newStart + Math.max(hunk.additions - 1, 0));
                 setComposerValue(`Please revise ${hunk.path}:${hunk.newStart}-${endLine} — `);
-                handleSelectSection("tasks");
+                openTaskDetail();
                 setTimeout(() => composerTextareaRef.current?.focus(), 0);
               }}
             />
@@ -926,6 +995,7 @@ export function App({
         isMobileCompanion={effectiveMobileCompanion}
         activeCompanionTab={companionTab}
         onSelectCompanionTab={setCompanionTab}
+        hideTasksList={activeSection === "tasks" && tasksPane === "queue"}
       >
         <ViewErrorBoundary
           boundaryName={`${platformView} view`}
@@ -968,7 +1038,20 @@ export function App({
             {tasksWorkspaceEl}
           </ChatWorkspaceView>
         ) : activeSection === "tasks" ? (
-          tasksWorkspaceEl
+          tasksPane === "queue" ? (
+            <Suspense fallback={lazyScreenFallback}>
+              <TaskQueueView
+                tasks={tasks}
+                activeTaskId={activeTask?.id ?? ""}
+                filters={taskQueueFilters}
+                onFiltersChange={setTaskQueueFilters}
+                onSelectTask={(id) => openTaskDetail(id)}
+                onNewTask={handleNewTask}
+              />
+            </Suspense>
+          ) : (
+            tasksWorkspaceEl
+          )
         ) : activeSection === "files" ? (
           <div
             className={ideGateActive ? "h-full opacity-60" : "h-full"}
@@ -1032,7 +1115,7 @@ export function App({
         modelsAndSettings={paletteModelsAndSettings}
         onRunCommand={handleRunCommand}
         onSelectPlatformView={handleSelectPlatformView}
-        onSelectTask={(taskId) => { setActiveTaskId(taskId); handleSelectSection("tasks"); }}
+        onSelectTask={(taskId) => openTaskDetail(taskId)}
         onJumpToApprovalHeading={handleJumpToApprovalHeading}
         onSelectFile={(filePath) => {
           setFilesNavTarget({ path: filePath, line: 1, nonce: ++navNonceRef.current });
