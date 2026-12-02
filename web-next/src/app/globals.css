@@ -8,3 +8,49 @@ body {
   background: var(--bg-canvas);
   color: var(--fg-primary);
 }
+
+/* Sorvex Labs section (KEEL-WEB-059, Paper 28.x / connection spec 28.5):
+   the company site keeps the same surface/type family but swaps the brass
+   accent for steel blue so the two sites read as related, never identical. */
+[data-labs] {
+  --accent: #6f87a3;
+  --accent-ink: #08090a;
+  --accent-subtle: rgba(111, 135, 163, 0.12);
+  --border-focus: #6f87a3;
+  --teal-accent: var(--accent);
+  --teal-ink: var(--accent-ink);
+  --teal-surface: var(--accent-subtle);
+  --attn-ochre: var(--accent);
+  --attn-ochre-subtle: var(--accent-subtle);
+  --attn-ochre-ink: var(--accent-ink);
+}
+
+[data-theme="light"] [data-labs] {
+  --accent: #4a5f78;
+  --accent-ink: #ffffff;
+  --accent-subtle: rgba(74, 95, 120, 0.10);
+  --border-focus: #4a5f78;
+}
+
+/* High-contrast themes keep the labs steel accent (it already meets HC
+   contrast on both canvases) rather than falling back to brass. */
+[data-contrast="high"] [data-labs] {
+  --accent: #6f87a3;
+  --accent-ink: #000000;
+  --accent-subtle: rgba(111, 135, 163, 0.18);
+  --border-focus: #6f87a3;
+}
+
+[data-theme="light"][data-contrast="high"] [data-labs] {
+  --accent: #2e4258;
+  --accent-subtle: rgba(46, 66, 88, 0.14);
+  --border-focus: #2e4258;
+}
+
+/* Labs pages carry their own chrome (28.5 R1 — separate navs, deliberate
+   cross-links). Hide the product header/footer while the labs subtree is
+   present; works pre-hydration via :has() so there's no chrome flash. */
+body:has([data-labs]) .site-header,
+body:has([data-labs]) .site-footer {
+  display: none;
+}
