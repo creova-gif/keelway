@@ -854,6 +854,7 @@ export function App({
       taskTitle={activeTask?.title ?? "New agent run"}
       workspaceBranch={workspaceBranch}
       taskStatus={activeTask?.status}
+      taskUpdatedAtLabel={activeTask?.updatedAt}
       agentLabel={activeTask?.agentLabel ?? activeTask?.modelLabel}
       onBackToQueue={platformView === "ide" ? handleBackToTaskQueue : undefined}
       activeModelLabel={activeModelLabel}
