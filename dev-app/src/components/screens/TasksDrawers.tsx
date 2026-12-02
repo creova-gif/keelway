@@ -44,7 +44,7 @@ export function ReviewChangesContent({
         </span>
         <span className="font-mono tabular-nums text-fg-muted">
           <span className="text-ok">{`+${totalAdded}`}</span>
-          <span aria-hidden="true" className="mx-1 text-fg-dim">/</span>
+          <span aria-hidden="true" className="mx-1 text-fg-muted">/</span>
           <span className="text-danger">{`-${totalDeleted}`}</span>
         </span>
       </div>
@@ -110,7 +110,7 @@ export function ReviewChangesContent({
       )}
 
       <div className="mt-auto space-y-2 border-t border-border pt-2.5">
-        <p className="text-[11px] text-fg-dim">
+        <p className="text-[11px] text-fg-muted">
           keep/revert writes a receipt — reviewed changes are audited, not silent
         </p>
         <div className="flex items-center justify-between gap-2">
@@ -228,7 +228,7 @@ export function buildLogsDrawerTabPanels(
                 ? "Air-gapped · verified"
                 : "Network · unmeasured"}
             </span>
-            <span aria-hidden="true" className="text-fg-dim">·</span>
+            <span aria-hidden="true" className="text-fg-muted">·</span>
             <span className="font-mono text-fg-muted">sent: unmeasured</span>
             <SemanticBadge kind={egressMode === "air_gapped_verified" ? "locked" : "unmeasured"} />
           </div>

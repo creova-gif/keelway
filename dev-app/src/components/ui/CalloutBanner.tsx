@@ -96,7 +96,7 @@ export function CalloutBanner({
           <div className="font-semibold text-fg">{title}</div>
           {description ? <div className="text-xs text-fg-muted">{description}</div> : null}
           {safeStateNote ? (
-            <div className="font-mono text-[11px] text-fg-dim">{safeStateNote}</div>
+            <div className="font-mono text-[11px] text-fg-muted">{safeStateNote}</div>
           ) : null}
         </div>
       </div>

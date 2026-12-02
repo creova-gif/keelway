@@ -37,7 +37,7 @@ export function StatCard({ label, value, delta, emphasis, framed = true, classNa
           {value}
         </code>
         {delta ? (
-          <span className="mt-0.5 block font-sans text-[11px] font-normal leading-4 text-fg-dim">
+          <span className="mt-0.5 block font-sans text-[11px] font-normal leading-4 text-fg-muted">
             {delta}
           </span>
         ) : null}

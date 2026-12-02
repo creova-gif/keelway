@@ -249,7 +249,7 @@ export function MarketplaceWorkspaceView({
                   <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 text-fg-muted">
                     {pkg.revenueSplitLabel}
                   </span>
-                  <code className="text-fg-dim">{pkg.manifestSha256}</code>
+                  <code className="text-fg-muted">{pkg.manifestSha256}</code>
                 </div>
                 {isInstalled ? (
                   <div className="mt-1.5 rounded-xs border border-accent/35 bg-accent-subtle px-2 py-1 font-mono text-[10px] text-accent">
@@ -292,7 +292,7 @@ export function MarketplaceWorkspaceView({
               ) : null}
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
-                <span className="text-[11px] text-fg-dim">{`By ${pkg.publisher}`}</span>
+                <span className="text-[11px] text-fg-muted">{`By ${pkg.publisher}`}</span>
                 <div className="flex items-center gap-1.5">
                   {isInstalled ? (
                     <Button

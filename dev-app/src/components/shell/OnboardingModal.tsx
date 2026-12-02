@@ -179,7 +179,7 @@ export function OnboardingModal({
                   : "Step 2 of 2 · Bind a local workspace directory and verify OS sandbox, OpenCore runtime, and audit ledger."}
               </Dialog.Description>
             </div>
-            <span className="shrink-0 font-mono text-[11px] tabular-nums text-fg-dim">
+            <span className="shrink-0 font-mono text-[11px] tabular-nums text-fg-muted">
               {`Step ${step} / 2`}
             </span>
           </div>

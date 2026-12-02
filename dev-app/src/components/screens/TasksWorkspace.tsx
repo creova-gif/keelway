@@ -110,7 +110,7 @@ function StepReceiptRow({ item }: { item: StepReceiptItem }): React.JSX.Element 
         className="flex min-h-row w-full flex-wrap items-center justify-between gap-2 px-2.5 py-1 text-start hover:bg-surface-elevated"
       >
         <div className="flex min-w-0 items-center gap-2">
-          <span aria-hidden="true" className="font-mono text-[10px] text-fg-dim">
+          <span aria-hidden="true" className="font-mono text-[10px] text-fg-muted">
             {expanded ? "▾" : "▸"}
           </span>
           <span className="font-medium text-fg">{item.title}</span>
@@ -120,10 +120,10 @@ function StepReceiptRow({ item }: { item: StepReceiptItem }): React.JSX.Element 
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {typeof item.exitCode === "number" ? (
-            <span className="font-mono tabular-nums text-fg-dim">{`exit ${item.exitCode}`}</span>
+            <span className="font-mono tabular-nums text-fg-muted">{`exit ${item.exitCode}`}</span>
           ) : null}
           {typeof item.recordSeq === "number" ? (
-            <span className="font-mono tabular-nums text-fg-dim">{`#${item.recordSeq}`}</span>
+            <span className="font-mono tabular-nums text-fg-muted">{`#${item.recordSeq}`}</span>
           ) : null}
           <SemanticBadge kind={badgeKind} />
         </div>
@@ -832,7 +832,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
               </div>
               <code
                 dir="ltr"
-                className="unicode-bidi-isolate truncate font-mono text-[10px] text-fg-dim"
+                className="unicode-bidi-isolate truncate font-mono text-[10px] text-fg-muted"
               >
                 {`${taskId} · ${agentLabel ?? "local agent"} · ${workspaceBranch}`}
               </code>
@@ -894,7 +894,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                   </Tabs.Trigger>
                 ))}
               </Tabs.List>
-              <span className="ml-auto hidden font-mono text-[10px] text-fg-dim lg:inline">
+              <span className="ml-auto hidden font-mono text-[10px] text-fg-muted lg:inline">
                 ⌘\ inspector · ⌘J terminal
               </span>
             </div>
@@ -904,7 +904,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                   <h2 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
                     Execution timeline — receipt-anchored
                   </h2>
-                  <span className="font-mono text-[10px] text-fg-dim">{timelineMetaLabel}</span>
+                  <span className="font-mono text-[10px] text-fg-muted">{timelineMetaLabel}</span>
                 </div>
 
           {liveRun ? (
@@ -1041,7 +1041,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                     <li key={step.id} className="flex items-center gap-2">
                       <span
                         aria-hidden="true"
-                        className={`font-mono ${step.done ? "text-ok" : "text-fg-dim"}`}
+                        className={`font-mono ${step.done ? "text-ok" : "text-fg-muted"}`}
                       >
                         {step.done ? "✓" : "○"}
                       </span>
@@ -1101,7 +1101,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                         : "border-border bg-surface text-fg"
                     }`}
                   >
-                    <div className="mb-0.5 font-mono text-[10px] uppercase text-fg-dim">
+                    <div className="mb-0.5 font-mono text-[10px] uppercase text-fg-muted">
                       {msg.role === "user" ? "You" : "Agent"}
                       {msg.timestamp ? ` · ${msg.timestamp}` : ""}
                     </div>
@@ -1152,7 +1152,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
           </Tabs.Root>
 
           {isCompanion ? (
-            <p className="border-t border-border px-2 py-2 text-[11px] text-fg-dim">
+            <p className="border-t border-border px-2 py-2 text-[11px] text-fg-muted">
               Authoring stays on the desktop — the watch is for gates and reads.
             </p>
           ) : (
@@ -1259,7 +1259,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                     {taskStatus ? (
                       <SemanticBadge kind={badgeKindForTaskStatus(taskStatus)} />
                     ) : (
-                      <span className="text-fg-dim">—</span>
+                      <span className="text-fg-muted">—</span>
                     )}
                   </dd>
                 </div>
@@ -1287,7 +1287,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                 Dependencies
               </h3>
               <p className="text-fg-muted">No dependency data.</p>
-              <p className="text-[10px] text-fg-dim">
+              <p className="text-[10px] text-fg-muted">
                 Local agent runs do not track task-to-task dependency links.
               </p>
             </section>
@@ -1311,7 +1311,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                       >
                         {hunk.path}
                       </code>
-                      <span className="shrink-0 font-mono tabular-nums text-[10px] text-fg-dim">
+                      <span className="shrink-0 font-mono tabular-nums text-[10px] text-fg-muted">
                         <span className="text-ok">{`+${hunk.additions}`}</span>
                         <span aria-hidden="true" className="mx-1">/</span>
                         <span className="text-danger">{`-${hunk.deletions}`}</span>
@@ -1335,7 +1335,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                 <p className="text-fg-muted">No run history loaded for this task.</p>
               )}
               {taskUpdatedAtLabel ? (
-                <p className="text-[10px] text-fg-dim">{`Updated ${taskUpdatedAtLabel}`}</p>
+                <p className="text-[10px] text-fg-muted">{`Updated ${taskUpdatedAtLabel}`}</p>
               ) : null}
             </section>
           </div>

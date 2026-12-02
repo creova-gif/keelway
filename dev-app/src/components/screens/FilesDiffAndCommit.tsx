@@ -127,13 +127,13 @@ export function FilesDiffView({
                       data-diff-line={line.type}
                       style={lineStyle}
                       className={`flex items-start gap-2 px-2 py-0.5 ${
-                        isHunk ? "bg-surface/60 text-fg-dim" : "text-fg"
+                        isHunk ? "bg-surface/60 text-fg-muted" : "text-fg"
                       }`}
                     >
-                      <span className="w-8 shrink-0 select-none text-end tabular-nums text-fg-dim">
+                      <span className="w-8 shrink-0 select-none text-end tabular-nums text-fg-muted">
                         {line.oldLine ?? ""}
                       </span>
-                      <span className="w-8 shrink-0 select-none text-end tabular-nums text-fg-dim">
+                      <span className="w-8 shrink-0 select-none text-end tabular-nums text-fg-muted">
                         {line.newLine ?? ""}
                       </span>
                       <span className="w-16 shrink-0 select-none truncate text-[10px] text-accent">
@@ -144,7 +144,7 @@ export function FilesDiffView({
                       <span
                         data-diff-sign={sign.trim() || undefined}
                         className={`w-4 shrink-0 select-none text-center font-[640] ${
-                          isAdd ? "text-ok" : isDel ? "text-danger" : "text-fg-dim"
+                          isAdd ? "text-ok" : isDel ? "text-danger" : "text-fg-muted"
                         }`}
                       >
                         {sign}
@@ -172,7 +172,7 @@ export function FilesDiffView({
                         <div
                           key={`hunk-${rowIdx}`}
                           data-diff-line="hunk"
-                          className="bg-surface/60 px-2.5 py-0.5 text-fg-dim"
+                          className="bg-surface/60 px-2.5 py-0.5 text-fg-muted"
                         >
                           <code dir="ltr" className="unicode-bidi-isolate">
                             {row.hunkText}
@@ -194,12 +194,12 @@ export function FilesDiffView({
                           }
                           className="flex min-w-0 items-start gap-1.5 border-e border-border px-2 py-0.5"
                         >
-                          <span className="w-7 shrink-0 select-none text-end tabular-nums text-fg-dim">
+                          <span className="w-7 shrink-0 select-none text-end tabular-nums text-fg-muted">
                             {row.before?.oldLine ?? ""}
                           </span>
                           <span
                             className={`w-3.5 shrink-0 select-none text-center font-[640] ${
-                              beforeIsDel ? "text-danger" : "text-fg-dim"
+                              beforeIsDel ? "text-danger" : "text-fg-muted"
                             }`}
                           >
                             {beforeIsDel ? "-" : row.before ? " " : ""}
@@ -220,7 +220,7 @@ export function FilesDiffView({
                           }
                           className="flex min-w-0 items-start gap-1.5 px-2 py-0.5"
                         >
-                          <span className="w-7 shrink-0 select-none text-end tabular-nums text-fg-dim">
+                          <span className="w-7 shrink-0 select-none text-end tabular-nums text-fg-muted">
                             {row.after?.newLine ?? ""}
                           </span>
                           <span className="w-14 shrink-0 select-none truncate text-[10px] text-accent">
@@ -230,7 +230,7 @@ export function FilesDiffView({
                           </span>
                           <span
                             className={`w-3.5 shrink-0 select-none text-center font-[640] ${
-                              afterIsAdd ? "text-ok" : "text-fg-dim"
+                              afterIsAdd ? "text-ok" : "text-fg-muted"
                             }`}
                           >
                             {afterIsAdd ? "+" : row.after ? " " : ""}

@@ -110,17 +110,17 @@ export function StatusBarEgress({
       <span className={display.primaryToneClass}>{display.primaryLabel}</span>
       {display.showCloudDetails ? (
         <>
-          <span aria-hidden="true" className="text-fg-dim">·</span>
+          <span aria-hidden="true" className="text-fg-muted">·</span>
           <span className="font-medium text-warning">{`Cloud used (${egress.cloudCallsCount})`}</span>
         </>
       ) : null}
-      <span aria-hidden="true" className="text-fg-dim">·</span>
+      <span aria-hidden="true" className="text-fg-muted">·</span>
       <span className={`font-mono tabular-nums ${display.showCloudDetails ? "text-fg" : "text-fg-muted"}`}>
         {display.bytesLabel}
       </span>
       {apiError ? (
         <>
-          <span aria-hidden="true" className="text-fg-dim">·</span>
+          <span aria-hidden="true" className="text-fg-muted">·</span>
           <span
             role="status"
             aria-live="polite"
@@ -142,7 +142,7 @@ export function StatusBarEgress({
       ) : null}
       {fallbackResponseCount > 0 ? (
         <>
-          <span aria-hidden="true" className="text-fg-dim">·</span>
+          <span aria-hidden="true" className="text-fg-muted">·</span>
           <span
             className="font-mono text-[11px] text-warning"
             title="One or more panels are showing bundled fallback data because the local API did not respond."
