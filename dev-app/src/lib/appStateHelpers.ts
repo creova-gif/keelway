@@ -50,6 +50,7 @@ export function readInitialUrlState(): {
   taskPriority?: string;
   taskBranch?: string;
   taskQ?: string;
+  pane?: string;
   invalidView: boolean;
   invalidSeq: boolean;
 } {
@@ -76,6 +77,7 @@ export function readInitialUrlState(): {
       taskPriority: route.taskPriority,
       taskBranch: route.taskBranch,
       taskQ: route.taskQ,
+      pane: route.pane,
       invalidView: route.invalidView,
       invalidSeq: route.invalidSeq,
     };

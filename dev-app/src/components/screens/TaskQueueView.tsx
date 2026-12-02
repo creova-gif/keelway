@@ -38,6 +38,9 @@ export interface TaskQueueViewProps {
   offline?: boolean;
   filters: TaskQueueFilters;
   onFiltersChange: (next: TaskQueueFilters) => void;
+  /** Pending P-10 gate count — shows the Approvals queue entry point. */
+  approvalsCount?: number;
+  onOpenApprovals?: () => void;
 }
 
 const ALL_STATUSES: TaskStatus[] = [
@@ -82,6 +85,8 @@ export function TaskQueueView({
   offline = false,
   filters,
   onFiltersChange,
+  approvalsCount = 0,
+  onOpenApprovals,
 }: TaskQueueViewProps): React.JSX.Element {
   const listRef = useRef<HTMLUListElement | null>(null);
   const [focusedIndex, setFocusedIndex] = useState(-1);
@@ -182,6 +187,11 @@ export function TaskQueueView({
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {onOpenApprovals ? (
+            <Button size="sm" variant="secondary" onClick={onOpenApprovals} disabled={offline}>
+              Approvals{approvalsCount > 0 ? ` (${approvalsCount})` : ""}
+            </Button>
+          ) : null}
           <Button size="sm" variant="ghost" shortcutHint="⌘F" onClick={() => document.getElementById("task-queue-search")?.focus()}>
             Search
           </Button>
