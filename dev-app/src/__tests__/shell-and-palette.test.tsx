@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DevAppShell } from "@/components/shell/DevAppShell";
 import { CommandPalette } from "@/components/shell/CommandPalette";
@@ -750,5 +750,54 @@ describe("InboxPopover — what needs you (Paper 19.3)", () => {
     await user.click(screen.getByRole("button", { name: /Inbox — nothing pending/i }));
     const dialog = screen.getByRole("dialog");
     expect(await within(dialog).findByText(/Security events unavailable/i)).toBeInTheDocument();
+  });
+
+  it("unified status bar shows runtime health, chain state, run count, Bosun glyph and ⌘K hint", async () => {
+    const user = userEvent.setup();
+    const onOpenCommandPalette = vi.fn();
+    render(
+      <DevAppShell
+        activeSection="tasks"
+        onSelectSection={() => {}}
+        tasks={SAMPLE_TASKS}
+        onOpenCommandPalette={onOpenCommandPalette}
+      >
+        <div>Workspace</div>
+      </DevAppShell>,
+    );
+
+    const bar = screen.getByRole("contentinfo", { name: /Workspace status bar/i });
+    // Offline-fallback test mode: health probe resolves ok, chain resolves verified.
+    expect(await within(bar).findByText("runtime ok")).toBeInTheDocument();
+    expect(await within(bar).findByText("chain verified")).toBeInTheDocument();
+    expect(within(bar).getByText("1 running")).toBeInTheDocument();
+
+    // Bosun mini glyph derives from real signals: needs_approval task present → awaiting_approval.
+    const glyph = within(bar).getByTestId("statusbar-bosun-glyph");
+    expect(glyph).toHaveAttribute("data-state", "awaiting_approval");
+
+    await user.click(within(bar).getByRole("button", { name: "Command palette" }));
+    expect(onOpenCommandPalette).toHaveBeenCalledTimes(1);
+  });
+
+  it("unified status bar reports runtime unreachable honestly and drops the Bosun glyph to offline", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error("connection refused"));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      render(
+        <DevAppShell activeSection="tasks" onSelectSection={() => {}} tasks={[]}>
+          <div>Workspace</div>
+        </DevAppShell>,
+      );
+
+      const bar = screen.getByRole("contentinfo", { name: /Workspace status bar/i });
+      expect(await within(bar).findByText("runtime unreachable")).toBeInTheDocument();
+      const glyph = await within(bar).findByTestId("statusbar-bosun-glyph");
+      expect(glyph).toHaveAttribute("data-state", "offline");
+      // No tasks → no running chip, no approval claim.
+      expect(within(bar).queryByText(/running$/)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

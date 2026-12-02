@@ -41,6 +41,11 @@ export function bosunAscii(state: CompanionState): string {
   return `┌─────┐ ═══${f.glyph}═══ └─────┘`;
 }
 
+/** Single-cell aperture glyph for compact surfaces (e.g. the status bar). */
+export function bosunGlyph(state: CompanionState): string {
+  return FRAME[motionClass(state)].glyph;
+}
+
 export interface BosunAsciiProps {
   state: CompanionState;
   rawStatus?: string;
