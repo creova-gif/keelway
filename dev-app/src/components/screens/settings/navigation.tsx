@@ -15,11 +15,59 @@ export const SETTINGS_SUB_SECTIONS: ReadonlyArray<{
   { id: "models", label: "Models & 4D Routing" },
   { id: "governance", label: "Governance & Keys" },
   { id: "network", label: "Network & Egress" },
-  { id: "appearance", label: "Appearance & Density" },
-  { id: "labs", label: "Labs" },
-  { id: "billing", label: "Plan & Billing" },
   { id: "general", label: "General & Workspace" },
+  { id: "appearance", label: "Appearance & Density" },
   { id: "keyboard", label: "Keyboard Shortcuts" },
+  { id: "billing", label: "Plan & Billing" },
+  { id: "labs", label: "Labs" },
+  { id: "danger", label: "Danger zone" },
+];
+
+/** Grouped navigation per artboard 25.19 — sections clustered by concern with
+ *  the destructive Danger zone visually and semantically separated last. */
+export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
+  label: string;
+  tone: "default" | "danger";
+  items: ReadonlyArray<{ id: SettingsSubSection; label: string }>;
+}> = [
+  {
+    label: "Agents & Models",
+    tone: "default",
+    items: [
+      { id: "permissions", label: "Permissions & Manifests" },
+      { id: "models", label: "Models & 4D Routing" },
+    ],
+  },
+  {
+    label: "Governance & Security",
+    tone: "default",
+    items: [
+      { id: "governance", label: "Governance & Keys" },
+      { id: "network", label: "Network & Egress" },
+    ],
+  },
+  {
+    label: "Workspace",
+    tone: "default",
+    items: [
+      { id: "general", label: "General & Workspace" },
+      { id: "appearance", label: "Appearance & Density" },
+      { id: "keyboard", label: "Keyboard Shortcuts" },
+    ],
+  },
+  {
+    label: "Plan & Labs",
+    tone: "default",
+    items: [
+      { id: "billing", label: "Plan & Billing" },
+      { id: "labs", label: "Labs" },
+    ],
+  },
+  {
+    label: "Danger zone",
+    tone: "danger",
+    items: [{ id: "danger", label: "Danger zone" }],
+  },
 ];
 
 export function isEditableKeyboardTarget(target: EventTarget | null): boolean {
@@ -102,27 +150,43 @@ export function SettingsSubNav({
         Settings
       </div>
       <div>
-        {SETTINGS_SUB_SECTIONS.map((item) => {
-          const isActive = item.id === activeSubSection;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              aria-current={isActive ? "page" : undefined}
-              onClick={() => onSelectSubSection(item.id)}
-              className={`flex w-full items-center justify-between gap-2 border-s-2 pe-5 ps-[18px] py-[7px] text-start text-[13px] transition-colors duration-fast ease-state ${
-                isActive
-                  ? "border-s-accent text-fg"
-                  : "border-s-transparent text-fg-muted hover:bg-surface-elevated hover:text-fg"
+        {SETTINGS_NAV_GROUPS.map((group) => (
+          <div key={group.label} role="group" aria-label={group.label} className="pb-2">
+            <div
+              className={`px-5 pb-1 pt-3 font-mono text-[10px] uppercase tracking-[0.14em] ${
+                group.tone === "danger" ? "text-danger" : "text-fg-dim"
               }`}
             >
-              <span className="truncate">{item.label}</span>
-              {item.id === "permissions" && driftedRulesCount > 0 ? (
-                <span className="font-mono text-[11px] text-ochre">{driftedRulesCount}</span>
-              ) : null}
-            </button>
-          );
-        })}
+              {group.label}
+            </div>
+            {group.items.map((item) => {
+              const isActive = item.id === activeSubSection;
+              const isDanger = group.tone === "danger";
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={() => onSelectSubSection(item.id)}
+                  className={`flex w-full items-center justify-between gap-2 border-s-2 pe-5 ps-[18px] py-[7px] text-start text-[13px] transition-colors duration-fast ease-state ${
+                    isActive
+                      ? isDanger
+                        ? "border-s-danger text-danger"
+                        : "border-s-accent text-fg"
+                      : isDanger
+                        ? "border-s-transparent text-danger/80 hover:bg-danger-subtle hover:text-danger"
+                        : "border-s-transparent text-fg-muted hover:bg-surface-elevated hover:text-fg"
+                  }`}
+                >
+                  <span className="truncate">{item.label}</span>
+                  {item.id === "permissions" && driftedRulesCount > 0 ? (
+                    <span className="font-mono text-[11px] text-ochre">{driftedRulesCount}</span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </div>
     </nav>
   );

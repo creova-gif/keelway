@@ -15,6 +15,7 @@ import {
   SettingsNetworkPanel,
 } from "@/components/screens/settings/SettingsSystemPanels";
 import { SettingsBillingPanel } from "@/components/screens/settings/SettingsBillingPanel";
+import { SettingsDangerPanel } from "@/components/screens/settings/SettingsDangerPanel";
 import {
   explainRouting,
   fetchAgentManifests,
@@ -297,6 +298,14 @@ export function SettingsWorkspace({
     [controlledReduceMotion, onReduceMotionChange],
   );
 
+  const handleResetPreferences = useCallback(() => {
+    handleThemeChange("dark");
+    handleContrastChange("standard");
+    handleDensityChange("default");
+    handleLocaleChange("en-US");
+    handleReduceMotionChange(false);
+  }, [handleThemeChange, handleContrastChange, handleDensityChange, handleLocaleChange, handleReduceMotionChange]);
+
   const triggerToggleAirGap = useCallback(async () => {
     const previous = currentAirGapRef.current;
     const desired = !previous;
@@ -446,9 +455,15 @@ export function SettingsWorkspace({
               workspaceBranch={workspaceBranch}
               onOpenOnboarding={onOpenOnboarding}
             />
-          ) : (
+          ) : currentSubSection === "keyboard" ? (
             <SettingsKeyboardPanel />
-          )}
+          ) : currentSubSection === "danger" ? (
+            <SettingsDangerPanel
+              scopedRules={controlledScopedRules}
+              onUpdateScopedRules={handleUpdateRules}
+              onResetPreferences={handleResetPreferences}
+            />
+          ) : null}
         </div>
       </div>
     </div>
