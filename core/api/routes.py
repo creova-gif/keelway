@@ -17,6 +17,8 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
+from core.api.auth_routes import consume_ws_ticket
+from core.api.auth_routes import consume_ws_ticket
 from core.api.schemas import (
     HealthResponse,
     CompletionRequestSchema,
@@ -741,7 +743,12 @@ async def websocket_studio_endpoint(websocket: WebSocket) -> None:
     """Real-time bidirectional channel for Keelway Studio events, diffs, and thought streaming."""
     if not origin_allowed(websocket.headers.get("origin"), websocket.headers.get("host")):
         raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION, reason="Origin not allowed.")
-    ws_token = websocket.query_params.get("token") or token_from_headers(websocket.headers)
+    ticket = websocket.query_params.get("ticket")
+    ws_token = (
+        (consume_ws_ticket(ticket) if ticket else None)
+        or websocket.query_params.get("token")
+        or token_from_headers(websocket.headers)
+    )
     if settings.auth_required:
         principal = await principal_for_token(ws_token)
         if principal is None:
