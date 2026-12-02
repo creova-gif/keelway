@@ -444,6 +444,24 @@ describe("Screen 11 — SettingsSystemPanels (Network, Appearance, Labs, General
     expect(tokensCss).toContain('[data-reduce-motion="true"]');
     expect(tokensCss).toContain("2px dashed var(--border-focus)");
 
+    // High-contrast theme (DS2 §2.1): orthogonal data-contrast attribute + solid-token CSS
+    const highContrastBtn = screen.getByRole("button", { name: /High contrast/i });
+    await user.click(highContrastBtn);
+    expect(highContrastBtn).toHaveAttribute("aria-pressed", "true");
+    expect(document.documentElement.getAttribute("data-contrast")).toBe("high");
+    // Composes with the active base theme (light was selected above → light HC)
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+
+    await user.click(screen.getByRole("button", { name: /^Standard$/i }));
+    expect(document.documentElement.getAttribute("data-contrast")).toBeNull();
+
+    expect(tokensCss).toContain('[data-theme="dark"][data-contrast="high"]');
+    expect(tokensCss).toContain('[data-theme="light"][data-contrast="high"]');
+    expect(tokensCss).toContain(":root[data-contrast=\"high\"]:not([data-theme=\"light\"])");
+    expect(tokensCss).toContain("--accent: #f0c96a");
+    expect(tokensCss).toContain("--accent: #8a6420");
+    expect(tokensCss).toContain("3px solid var(--accent)");
+
     // Labs 6-card workbench upgrades Model benchmark & Agent swarm from Simulated (hatched + dashed) to Live (solid)
     await user.click(within(nav).getByRole("button", { name: /^Labs$/i }));
     const benchCard = screen.getByTestId("labs-card-benchmark");

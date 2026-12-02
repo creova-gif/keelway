@@ -21,6 +21,7 @@ afterEach(() => {
     document.documentElement.setAttribute("data-theme", "dark");
     document.documentElement.setAttribute("data-density", "default");
     document.documentElement.removeAttribute("data-reduce-motion");
+    document.documentElement.removeAttribute("data-contrast");
     document.documentElement.setAttribute("dir", "ltr");
     document.documentElement.setAttribute("lang", "en");
   }
