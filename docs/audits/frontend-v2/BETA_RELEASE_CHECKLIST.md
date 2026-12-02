@@ -11,11 +11,11 @@
 | Core agent workflows pass real E2E tests | ⚠️ | Run/resume/approve path verified (unit + live drill); full E2E browser suite absent |
 | No fake production data or simulated execution | ✅ | All `INITIAL_*` fixtures `MODE==="test"`-gated; NO_DEMO_VERIFICATION traceability matrix clean for remediated surfaces |
 | Shipped controls have functional backend connections | ⚠️ | Traceability matrix: most ✅; session share/handoff UI, dependency graph, metering absent (documented gaps, controls hidden/labeled) |
-| Tasks workspace usable and accessible | ⚠️ | Usable ✅ (queue→detail→tabs→inspector→P-10 all live-verified); a11y ⚠️ (axe-core WCAG 2.2 AA now covers all remediated surfaces — APP-108; color-contrast + VoiceOver outstanding) |
-| Typography readable and scalable | ⚠️ | Inter + JetBrains Mono per Paper; no user font-scaling test; light-theme contrast unverified |
+| Tasks workspace usable and accessible | ⚠️ | Usable ✅ (queue→detail→tabs→inspector→P-10 all live-verified); a11y ✅ automated (vitest axe + real-browser axe 0 violations post-APP-109); VoiceOver manual pass outstanding |
+| Typography readable and scalable | ⚠️ | Inter + JetBrains Mono per Paper; contrast ✅ verified live (APP-109); no user font-scaling test |
 | Major routes follow approved design system | ⚠️ | 25.2/25.3 ✅; ~22 other artboards pending (UX_AUDIT); teal-vs-brass accent conflict needs ADR |
 | Authentication and local runtime boundaries secure | ✅ | SEC-068 session exchange; cookie auth; path allowlists; air-gap fail-closed; residual mediums documented in SECURITY_REVIEW |
-| Critical/high a11y findings addressed | ⚠️ | axe-core WCAG 2.2 AA green on all remediated surfaces (vitest, dark/light/RTL); color-contrast rule disabled in jsdom + no VoiceOver pass — real-browser audit outstanding |
+| Critical/high a11y findings addressed | ⚠️ | Automated ✅ — vitest axe (207 tests) + real-browser axe 0 violations on all 15 views (APP-109); VoiceOver manual pass still outstanding |
 | No unresolved critical security vulnerabilities | ✅ | Token-in-URL remediated; no known criticals; mediums queued |
 | Installation works on every advertised platform | ❌ | Web/CLI ✅; **desktop is feasibility-only** (DESKTOP_PACKAGING); don't advertise desktop until bundled |
 | Documentation matches actual implementation | ⚠️ | This doc set + task docs current; DESIGN.md vs Paper accent conflict unresolved; some platform views still ahead of docs |
@@ -23,7 +23,7 @@
 
 ## Pre-beta work queue (priority order)
 
-1. **Real-browser a11y pass** — Playwright + axe for color-contrast (jsdom can't compute it) + VoiceOver on queue → detail → approval flow (axe-core jsdom coverage landed in APP-108)
+1. **VoiceOver pass** — manual screen-reader walkthrough of queue → detail → P-10 approval (automated axe now fully green incl. real-browser contrast — APP-109)
 2. **E2E suite** — Playwright happy-path: launch → run task → approve P-10 → verify receipt
 3. **Accent reconciliation ADR** — teal KDS vs brass Paper
 4. **WS auth hardening** — eliminate `?token=` WS fallback (SECURITY_REVIEW medium)
