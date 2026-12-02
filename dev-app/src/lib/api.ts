@@ -433,6 +433,39 @@ export async function verifyAuditChain(): Promise<ChainVerificationState> {
   );
 }
 
+export interface RuntimeHealthInfo {
+  status: string;
+  version: string;
+  environment: string;
+  databaseConnected: boolean;
+}
+
+/**
+ * Root liveness probe (`GET /health`) — intentionally outside the `/v1/*`
+ * guarded client: the endpoint is unauthenticated by design. Returns null
+ * when the runtime cannot be reached or returns an unexpected shape;
+ * callers must treat null as unreachable, never as healthy.
+ */
+export async function fetchRuntimeHealth(): Promise<RuntimeHealthInfo | null> {
+  if (shouldUseOfflineFallbackInTest()) {
+    return { status: "ok", version: "test", environment: "test", databaseConnected: true };
+  }
+  try {
+    const response = await fetch("/health", { credentials: "same-origin" });
+    if (!response.ok) return null;
+    const raw: unknown = await response.json();
+    if (!isRecord(raw)) return null;
+    return {
+      status: typeof raw.status === "string" ? raw.status : "unknown",
+      version: typeof raw.version === "string" ? raw.version : "",
+      environment: typeof raw.environment === "string" ? raw.environment : "",
+      databaseConnected: raw.database_connected === true,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchAuditMerkleProof(seq: number): Promise<AuditMerkleProof> {
   return requestSameOriginDecoded(
     `/v1/audit/merkle/proof/${encodeURIComponent(String(seq))}`,

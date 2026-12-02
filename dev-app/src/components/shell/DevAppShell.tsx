@@ -9,8 +9,10 @@ import { DesktopTitleBar } from "@/components/shell/DesktopTitleBar";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/Button";
 import { SemanticBadge, type SemanticBadgeKind } from "@/components/ui/SemanticBadge";
-import type { EgressTelemetryState, RailSection, SidebarAgentItem, SidebarTaskItem, TaskStatus } from "@/lib/types";
-import { subscribeApiErrors, subscribeDataFallbacks, type ApiRequestError } from "@/lib/api";
+import { bosunGlyph } from "@/components/screens/BosunAscii";
+import { COMPANION_LABEL, motionClass, type CompanionState } from "@/lib/companion";
+import type { ChainVerificationState, EgressTelemetryState, RailSection, SidebarAgentItem, SidebarTaskItem, TaskStatus } from "@/lib/types";
+import { fetchRuntimeHealth, subscribeApiErrors, subscribeDataFallbacks, verifyAuditChain, type ApiRequestError } from "@/lib/api";
 
 export { formatEgressBytes, resolveEgressDisplay };
 
@@ -64,6 +66,9 @@ export interface DevAppShellProps {
 const DEFAULT_EGRESS: EgressTelemetryState = {
   mode: "unmeasured", cloudCallsCount: 0, bytesSent: null, airGapLocked: false, endpoints: [],
 };
+
+type RuntimeHealthState = "checking" | "ok" | "degraded" | "unreachable";
+type ChainBarState = ChainVerificationState["status"] | "idle";
 
 const TASK_STATUS_PRIORITY: Record<TaskStatus, number> = {
   needs_approval: 0, running: 1, queued: 2, ready: 3, failed: 4, done: 5,
@@ -238,9 +243,40 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
   const effectiveMobileCompanion = isMobileCompanion ?? isNarrowViewport;
   const [fallbackResponseCount, setFallbackResponseCount] = useState(0);
   const [lastApiError, setLastApiError] = useState<ApiRequestError | null>(null);
+  const [runtimeHealth, setRuntimeHealth] = useState<RuntimeHealthState>("checking");
+  const [chainState, setChainState] = useState<ChainBarState>("idle");
 
   useEffect(() => subscribeDataFallbacks(setFallbackResponseCount), []);
   useEffect(() => subscribeApiErrors(setLastApiError), []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const probe = async () => {
+      const info = await fetchRuntimeHealth();
+      if (cancelled) return;
+      setRuntimeHealth(info === null ? "unreachable" : info.databaseConnected ? "ok" : "degraded");
+    };
+    void probe();
+    const intervalId = window.setInterval(() => void probe(), 30_000);
+    const onOnline = () => void probe();
+    window.addEventListener("online", onOnline);
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      window.removeEventListener("online", onOnline);
+    };
+  }, []);
+
+  const refreshChain = useCallback(() => {
+    setChainState("checking");
+    verifyAuditChain()
+      .then((state) => setChainState(state.status))
+      .catch(() => setChainState("unverified"));
+  }, []);
+
+  useEffect(() => {
+    refreshChain();
+  }, [refreshChain]);
 
   useEffect(() => {
     if (
@@ -287,6 +323,22 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
         : tasks.filter((t) => t.status === "needs_approval").length,
     [pendingApprovalCount, tasks],
   );
+
+  const runningCount = useMemo(
+    () => tasks.filter((t) => t.status === "running").length,
+    [tasks],
+  );
+
+  // Bosun mini glyph — honest projection of shell-level signals only:
+  // transport reachability and sidebar task states. No run polling happens
+  // here, so states requiring live run detail (planning, verifying, …) are
+  // never claimed; absence renders nothing rather than a false "idle".
+  const statusBarCompanion: CompanionState | null = useMemo(() => {
+    if (runtimeHealth === "unreachable") return "offline";
+    if (tasks.some((t) => t.status === "needs_approval")) return "awaiting_approval";
+    if (runningCount > 0) return "running";
+    return null;
+  }, [runtimeHealth, tasks, runningCount]);
 
   const setLogsOpen = useCallback(
     (next: boolean) => {
@@ -661,6 +713,48 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
         className="flex h-statusbar min-h-statusbar shrink-0 items-center justify-between gap-3 border-t border-border bg-chrome px-3 text-[11px] leading-none"
       >
         <div className="flex min-w-0 items-center gap-3">
+          <span
+            className="flex shrink-0 items-center gap-1.5"
+            title={
+              runtimeHealth === "unreachable"
+                ? "Local runtime unreachable — actions that need it are read-only"
+                : runtimeHealth === "degraded"
+                  ? "Runtime reachable but database check failed"
+                  : runtimeHealth === "checking"
+                    ? "Checking runtime…"
+                    : "Local runtime healthy"
+            }
+          >
+            <span
+              aria-hidden="true"
+              className={`inline-block h-1.5 w-1.5 rounded-full ${
+                runtimeHealth === "ok"
+                  ? "bg-ok"
+                  : runtimeHealth === "degraded"
+                    ? "bg-warning"
+                    : runtimeHealth === "unreachable"
+                      ? "bg-danger"
+                      : "bg-fg-dim"
+              }`}
+            />
+            <span
+              className={`font-mono text-[11px] ${
+                runtimeHealth === "unreachable"
+                  ? "text-danger"
+                  : runtimeHealth === "degraded"
+                    ? "text-warning"
+                    : "text-fg-muted"
+              }`}
+            >
+              {runtimeHealth === "checking"
+                ? "runtime …"
+                : runtimeHealth === "unreachable"
+                  ? "runtime unreachable"
+                  : runtimeHealth === "degraded"
+                    ? "runtime degraded"
+                    : "runtime ok"}
+            </span>
+          </span>
           {workspaceBranch ? (
             <span className="truncate font-mono text-fg-muted">
               <span aria-hidden="true" className="me-1">⎇</span>
@@ -682,6 +776,41 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
           ) : null}
           <button
             type="button"
+            onClick={refreshChain}
+            title="Re-verify the SHA-256 receipt chain"
+            className={`rounded-xs px-1.5 py-0.5 font-mono text-[11px] hover:bg-surface-elevated ${
+              chainState === "broken"
+                ? "text-danger"
+                : chainState === "verified"
+                  ? "text-ok"
+                  : "text-fg-muted"
+            }`}
+          >
+            {`chain ${chainState === "idle" ? "unverified" : chainState}`}
+          </button>
+          {runningCount > 0 ? (
+            <span className="font-mono text-[11px] text-fg-muted" title="Tasks currently running">
+              {`${runningCount} running`}
+            </span>
+          ) : null}
+          {statusBarCompanion ? (
+            <span
+              className="flex items-center gap-1"
+              title={`Bosun — ${COMPANION_LABEL[statusBarCompanion]}`}
+            >
+              <span
+                aria-hidden="true"
+                data-testid="statusbar-bosun-glyph"
+                data-state={statusBarCompanion}
+                className={`bosun-ascii--${motionClass(statusBarCompanion)} font-mono text-[11px] leading-none`}
+              >
+                {bosunGlyph(statusBarCompanion)}
+              </span>
+              <span className="sr-only">{`Bosun: ${COMPANION_LABEL[statusBarCompanion]}`}</span>
+            </span>
+          ) : null}
+          <button
+            type="button"
             aria-expanded={isLogsOpen}
             onClick={() => setLogsOpen(!isLogsOpen)}
             className="rounded-xs px-1.5 py-0.5 font-mono text-[11px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
@@ -689,7 +818,18 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
             Logs (⌘J)
           </button>
         </div>
-        <div className="shrink-0">
+        <div className="flex shrink-0 items-center gap-2">
+          {onOpenCommandPalette ? (
+            <button
+              type="button"
+              onClick={onOpenCommandPalette}
+              title="Command palette (⌘K)"
+              aria-label="Command palette"
+              className="rounded-xs px-1.5 py-0.5 font-mono text-[11px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
+            >
+              ⌘K
+            </button>
+          ) : null}
           <StatusBarEgress
             egress={egress}
             offlineSetting={offlineSetting}
