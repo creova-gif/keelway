@@ -8,7 +8,7 @@ import {
 import { DesktopTitleBar } from "@/components/shell/DesktopTitleBar";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/Button";
-import { SemanticBadge, type SemanticBadgeKind } from "@/components/ui/SemanticBadge";
+import { SemanticBadge, badgeKindForTaskStatus } from "@/components/ui/SemanticBadge";
 import type { EgressTelemetryState, RailSection, SidebarAgentItem, SidebarTaskItem, TaskStatus } from "@/lib/types";
 import { subscribeApiErrors, subscribeDataFallbacks, type ApiRequestError } from "@/lib/api";
 
@@ -58,6 +58,9 @@ export interface DevAppShellProps {
   onSelectCompanionTab?: (tab: CompanionTab) => void;
   topWorkspaceBar?: React.ReactNode;
   hideSidebar?: boolean;
+  /** When true on the tasks section, the flat queue list is suppressed —
+   *  used by the Paper 25.2 queue page which carries its own filter rail. */
+  hideTasksList?: boolean;
   children: React.ReactNode;
 }
 
@@ -67,11 +70,6 @@ const DEFAULT_EGRESS: EgressTelemetryState = {
 
 const TASK_STATUS_PRIORITY: Record<TaskStatus, number> = {
   needs_approval: 0, running: 1, queued: 2, ready: 3, failed: 4, done: 5,
-};
-
-const TASK_STATUS_TO_BADGE: Record<TaskStatus, SemanticBadgeKind> = {
-  needs_approval: "needs-approval", running: "running", queued: "queued",
-  done: "done", ready: "ready", failed: "failed",
 };
 
 const RAIL_ITEMS: Array<{ section: RailSection; label: string; glyph: string }> = [
@@ -131,7 +129,7 @@ function TasksQueueList({
               >
                 <span className="line-clamp-2 text-xs font-medium text-fg">{task.title}</span>
                 <div className="flex w-full flex-wrap items-center justify-between gap-1.5">
-                  <SemanticBadge kind={TASK_STATUS_TO_BADGE[task.status]} />
+                  <SemanticBadge kind={badgeKindForTaskStatus(task.status)} />
                   <span className="font-mono text-[10px] text-fg-dim">{task.updatedAt}</span>
                 </div>
                 {task.branch ? (
@@ -223,7 +221,8 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     offlineSetting = true, deployPending = false, onSwitchToLocalModel, onGoOffline,
     onOpenCommandPalette, workspaceBranch, activeModelLabel, recordSeqLatest,
     mainAriaLabel = "Agent workspace", politeAnnouncement, isDesktopApp = false, isMobileCompanion,
-    activeCompanionTab = "tasks", onSelectCompanionTab, topWorkspaceBar, hideSidebar = false, children,
+    activeCompanionTab = "tasks", onSelectCompanionTab, topWorkspaceBar, hideSidebar = false,
+    hideTasksList = false, children,
   } = props;
 
   const [uncontrolledLogsOpen, setUncontrolledLogsOpen] = useState(defaultLogsDrawerOpen);
@@ -523,6 +522,10 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
             {shouldRenderSidebar ? (
               contextSidebarContent !== undefined ? (
                 contextSidebarContent
+              ) : hideTasksList ? (
+                agents.length > 0 ? (
+                  <AgentsRailList agents={agents} onSelectAgent={onSelectAgent} />
+                ) : null
               ) : (
                 <div className="flex h-full flex-col overflow-hidden">
                   <div className="min-h-0 flex-1">

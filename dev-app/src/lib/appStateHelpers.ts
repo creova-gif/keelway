@@ -45,6 +45,8 @@ export function readInitialUrlState(): {
   seq?: number;
   agent?: string;
   workspace?: string;
+  status?: string;
+  q?: string;
   invalidView: boolean;
   invalidSeq: boolean;
 } {
@@ -66,6 +68,8 @@ export function readInitialUrlState(): {
       seq: route.seq,
       agent: route.agent,
       workspace: route.workspace,
+      status: route.status,
+      q: route.q,
       invalidView: route.invalidView,
       invalidSeq: route.invalidSeq,
     };

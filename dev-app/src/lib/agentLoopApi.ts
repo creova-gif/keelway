@@ -362,5 +362,13 @@ export function runSummaryToTaskItem(run: AgentRunSummary): SidebarTaskItem {
     status: mapRunStatus(run),
     updatedAt: run.live ? "now" : formatRunAge(run.updated_at),
     pendingApprovalId: run.pending_approval ? run.task_id : undefined,
+    agentLabel: "local agent",
+    stepsDone: run.steps_done,
+    stepsTotal: run.steps_total,
+    runStatus: run.status,
+    updatedAtTs: typeof run.updated_at === "number" ? run.updated_at : undefined,
+    live: run.live,
+    ended: run.ended,
+    resumable: run.resumable,
   };
 }
