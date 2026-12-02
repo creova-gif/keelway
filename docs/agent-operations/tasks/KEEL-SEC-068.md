@@ -48,8 +48,20 @@ Session exchange, mirroring the legacy pattern:
 - [x] Backend: 32/32 auth tests pass (`test_auth.py` + `test_auth_session.py`).
 - [x] Frontend: `tsc --noEmit` clean, vitest 197/197, `core/dev_app_dist` rebuilt.
 
+## Live verification (verify-keelway drill, 2026-12-02)
+
+Isolated stack (`/tmp/keelway-verify-sec068`, port 61089, evidence `/tmp/keelway-evidence-sec068/`):
+
+- **URL strip**: launched at `/app?token=kw_verify_…`; post-hydration `location.href` = `/app?view=ide&section=tasks` — `hasTokenParam: false`.
+- **Exchange**: `POST /v1/auth/session` observed in resource timing; `sessionStorage["keelway.studioSession"]` holds the `keelway_` session credential; `document.cookie` does **not** expose it (HttpOnly confirmed from JS).
+- **No URL leakage**: 68 `/v1/*` resource calls, **0** containing `token=`; uvicorn access log shows clean request lines (`GET /v1/agent/runs`, `POST /v1/agent/run`, …).
+- **Cookie auth (curl)**: exchange → `Set-Cookie: keelway_session=…; HttpOnly; Max-Age=43200; Path=/; SameSite=strict`; `whoami` via cookie-only → 200 owner; via Bearer session token → 200; `DELETE` → 204; post-revoke → 401.
+- **Resume UI**: real run `task_1796172759240602000` created via composer → `planning` → `list_dir` tool step executed against the isolated workspace; server restart → `/v1/agent/runs` reports `live:false, resumable:true`; UI shows `PERSISTED` badge + **Resume session** → `live:true` again.
+- **Zero-demo live check**: fresh workspace Tasks view renders honest "No tasks in this workspace yet." — no fabricated rows; onboarding wizard shows real checks (skills 14/14, templates 6/6, seatbelt available / bubblewrap honestly warned).
+
+Minor observation (not a blocker): persisted idle runs label as "Queued …" in the sidebar rather than "Idle".
+
 ## Known limitations / follow-ups
 
 - If the session exchange **fails**, the WS falls back to `?token=` in the WS URL (necessary for functionality; WS URLs are not written to browser history but do appear in server access logs — documented for SECURITY_REVIEW).
 - `sessionStorage` keeps the credential for the tab session; clearing site data or tab close ends it. The 12h session token itself is the durable credential.
-- Live verify-keelway drill of the exchange against a running daemon still pending (queued with the resume-UI drill).
