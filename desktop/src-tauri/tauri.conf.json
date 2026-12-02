@@ -6,7 +6,7 @@
     "build": {
         "beforeDevCommand": "",
         "beforeBuildCommand": "",
-        "frontendDist": "../core/dev_app_dist",
+        "frontendDist": "../../core/dev_app_dist",
         "devUrl": "http://127.0.0.1:7420"
     },
     "app": {
@@ -30,6 +30,9 @@
     },
     "bundle": {
         "active": true,
+        "resources": {
+            "../runtime-dist/keelway-runtime/": "runtime/"
+        },
         "targets": [
             "dmg",
             "app",

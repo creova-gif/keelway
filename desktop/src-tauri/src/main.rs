@@ -37,10 +37,36 @@ struct RuntimeInfo {
 }
 
 fn keelway_root() -> PathBuf {
-    // Feasibility: repo root is two levels up from desktop/src-tauri.
-    // A packaged build resolves the runtime from the bundled resources dir.
+    // Dev/feasibility: repo root is two levels up from desktop/src-tauri.
+    // Packaged builds carry no repo checkout — the runtime is a bundled
+    // binary resolved from the resource dir (see bundled_runtime_bin).
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize()
         .expect("keelway repo root must exist next to desktop/")
+}
+
+/// Path to the packaged runtime sidecar inside the app bundle's resource
+/// dir, e.g. Contents/Resources/runtime/keelway-runtime. Returns None in
+/// dev builds or when the resource was not staged.
+fn bundled_runtime_bin(resource_dir: &PathBuf) -> Option<PathBuf> {
+    // Escape hatch for exercising the packaged binary outside a bundle.
+    if let Ok(p) = std::env::var("KEELWAY_RUNTIME_BIN") {
+        let pb = PathBuf::from(p);
+        return pb.exists().then_some(pb);
+    }
+    let name = if cfg!(target_os = "windows") {
+        "keelway-runtime.exe"
+    } else {
+        "keelway-runtime"
+    };
+    // Onedir layout: Resources/runtime/keelway-runtime/keelway-runtime
+    // (binary + bundled libs). A flat onefile binary is also accepted.
+    let dir = resource_dir.join("runtime").join("keelway-runtime");
+    for candidate in [dir.join(name), dir.with_file_name(name)] {
+        if candidate.exists() {
+            return Some(candidate);
+        }
+    }
+    None
 }
 
 fn find_python() -> String {
@@ -75,9 +101,21 @@ fn random_token() -> String {
     format!("keelway_{}", s)
 }
 
-fn spawn_sidecar(port: u16, token: &str) -> std::io::Result<Child> {
-    Command::new(find_python())
-        .args([
+fn spawn_sidecar(
+    port: u16,
+    token: &str,
+    bundled_bin: Option<&std::path::Path>,
+) -> std::io::Result<Child> {
+    let mut cmd = if let Some(bin) = bundled_bin {
+        // Packaged mode: self-contained PyInstaller binary — no Python
+        // interpreter or repo checkout required on the user's machine.
+        let mut c = Command::new(bin);
+        c.arg(port.to_string());
+        c
+    } else {
+        // Dev mode: interpreter + repo checkout.
+        let mut c = Command::new(find_python());
+        c.args([
             "-m",
             "uvicorn",
             "core.main:app",
@@ -87,9 +125,11 @@ fn spawn_sidecar(port: u16, token: &str) -> std::io::Result<Child> {
             &port.to_string(),
             "--log-level",
             "warning",
-        ])
-        .current_dir(keelway_root())
-        .env("KEELWAY_API_TOKEN", token)
+        ]);
+        c.current_dir(keelway_root());
+        c
+    };
+    cmd.env("KEELWAY_API_TOKEN", token)
         .env("KEELWAY_DESKTOP_SIDECAR", "1")
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -158,7 +198,15 @@ fn main() {
             *state.port.lock().unwrap() = port;
             *state.token.lock().unwrap() = token.clone();
 
-            match spawn_sidecar(port, &token) {
+            // Packaged builds resolve the PyInstaller sidecar from the
+            // bundle's resource dir; dev builds fall back to python+repo.
+            let resource_dir = app.path().resource_dir().ok();
+            let bundled_bin = resource_dir
+                .as_ref()
+                .and_then(|d| bundled_runtime_bin(d));
+            let mode = if bundled_bin.is_some() { "bundled" } else { "dev" };
+
+            match spawn_sidecar(port, &token, bundled_bin.as_deref()) {
                 Ok(child) => {
                     let pid = child.id();
                     *state.child.lock().unwrap() = Some(child);
@@ -174,7 +222,9 @@ fn main() {
                     if let Some(window) = app.get_webview_window("main") {
                         let url: tauri::Url = app_url.parse().expect("loopback url");
                         let _ = window.navigate(url);
-                        let _ = window.set_title(&format!("Keelway — runtime :{port} (pid {pid})"));
+                        let _ = window.set_title(&format!(
+                            "Keelway ({mode}) — runtime :{port} (pid {pid})"
+                        ));
                     }
                 }
                 Err(e) => {
