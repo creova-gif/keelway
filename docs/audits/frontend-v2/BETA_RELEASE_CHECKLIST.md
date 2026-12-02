@@ -8,7 +8,7 @@
 
 | Gate | Status | Evidence / gap |
 |---|---|---|
-| All P0 issues resolved | ✅ | APP-103/104/105 (zero-demo), SEC-068 (token-in-URL) shipped + live-verified; see CURRENT_STATE_AUDIT D1–D9 dispositions |
+| All P0 issues resolved | ✅ | APP-103/104/105 (zero-demo), SEC-068 (token-in-URL), SEC-069 (WS ticket auth) shipped + live-verified; see CURRENT_STATE_AUDIT D1–D9 dispositions |
 | Core agent workflows pass real E2E tests | ⚠️ | Playwright suite landed (APP-110/PR #403): launch → queue → run → P-10 approve → receipt, all real UI+API; CI wiring + broader specs pending |
 | No fake production data or simulated execution | ✅ | All `INITIAL_*` fixtures `MODE==="test"`-gated; NO_DEMO_VERIFICATION traceability matrix clean for remediated surfaces |
 | Shipped controls have functional backend connections | ⚠️ | Traceability matrix: most ✅; session share/handoff UI, dependency graph, metering absent (documented gaps, controls hidden/labeled) |
@@ -19,7 +19,7 @@
 | Critical/high a11y findings addressed | ⚠️ | Automated ✅ — vitest axe (207 tests) + real-browser axe 0 violations on all 15 views (APP-109); VoiceOver manual pass still outstanding |
 | No unresolved critical security vulnerabilities | ✅ | Token-in-URL remediated; no known criticals; mediums queued |
 | Installation works on every advertised platform | ❌ | Web/CLI ✅; **desktop committed as v1.0 deliverable** (ADR-0049) but bundling/signing/sidecar lifecycle still undone (DESKTOP_PACKAGING); don't advertise until shipped |
-| Documentation matches actual implementation | ⚠️ | This doc set + task docs current; DESIGN.md vs Paper accent conflict unresolved; some platform views still ahead of docs |
+| Documentation matches actual implementation | ⚠️ | This doc set + task docs current; accent conflict resolved via ADR-0050 (DESIGN.md §1/§7 teal text still drifted — flagged in TOKENS.md naming debt); some platform views still ahead of docs |
 | Known limitations publicly and accurately disclosed | ✅ | Every gap above is labeled in-product ("not tracked", "no endpoint") or in these docs |
 
 ## Pre-release work queue (priority order, v1.0 per ADR-0049)
@@ -27,13 +27,12 @@
 1. **VoiceOver pass** — manual screen-reader walkthrough of queue → detail → P-10 approval (automated axe now fully green incl. real-browser contrast — APP-109)
 2. ~~**E2E suite**~~ — ✅ done (APP-110, PR #403); follow-ups: CI wiring, more specs (queue filters, tabs, resume)
 3. ~~**Accent reconciliation ADR**~~ — ✅ done (ADR-0050: brass `#C9A45C` canonical; teal retired except legacy BrandMark icon dot)
-4. **WS auth hardening** — eliminate `?token=` WS fallback (SECURITY_REVIEW medium)
+4. ~~**WS auth hardening**~~ — ✅ done (SEC-069, PR #406): single-use 60s `wst_` tickets via `POST /v1/auth/ws-ticket`; WS connect sends `?ticket=` or no query; `?token=` fallback eliminated client-side
 5. **Desktop packaging execution** — ADR-0049 makes desktop a committed v1.0 deliverable: Tauri bundling, signing, sidecar lifecycle (DESKTOP_PACKAGING gaps)
 6. **Cloud webapp surface (Mode B/C)** — sign-in/out webapp consuming cloud services; sequencing per PRODUCT_OPERATING_MODES
 7. **Competitive benchmark harness** — published comparison vs agentic IDEs / local model runners / sovereign AI platforms (ADR-0049 gate)
 8. **Remaining Paper artboards** — ~22 views, §13 onboarding next per UX_AUDIT
-6. **Remaining Paper artboards** — §13 onboarding + P1/P2 surfaces per UX_AUDIT
-7. **Performance lab run** — Lighthouse on the verify stack; queue poll → SSE
+9. **Performance lab run** — Lighthouse on the verify stack; queue poll → SSE
 
 ## Beta claim guidance
 

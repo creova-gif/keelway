@@ -32,7 +32,7 @@
 
 | Risk | Severity | Note |
 |---|---|---|
-| WS fallback to `?token=` if session exchange fails | Medium | Functional necessity; WS URLs hit server logs. Fix: queue WS until exchange succeeds or fail closed. |
+| ~~WS fallback to `?token=` if session exchange fails~~ **RESOLVED (KEEL-SEC-069)** | — | `POST /v1/auth/ws-ticket` mints a single-use 60s `wst_` ticket; the dev-app WS connect sends `?ticket=` or no query (HttpOnly cookie rides the handshake). `?token=` remains server-side for non-browser clients only; mint failure fails closed, never leaks a credential. |
 | Session token in `sessionStorage` | Low | Readable by JS (needed for WS auth before cookie). HttpOnly cookie is primary; sessionStorage is fallback for header-less paths. Consider `sessionStorage` → memory-only after WS connect. |
 | No CSP/security-headers audit of `/app` | Medium | FastAPI static serving — verify `Content-Security-Policy`, `X-Frame-Options`, `Referrer-Policy` on the app route. |
 | No dependency-vulnerability scan in CI for `dev-app` | Medium | `npm audit` not wired into `ci.yml` for the frontend workspace. |
