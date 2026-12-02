@@ -252,11 +252,13 @@ export function buildLogsDrawerTabPanels(
 export interface LogsDrawerSectionProps extends LogsDrawerPanelsProps {
   tab: LogsDrawerTab;
   onTabChange: (next: LogsDrawerTab) => void;
-  onClose: () => void;
+  onClose?: () => void;
+  /** Embedded inside a workspace tab pane: flexible height, no drawer chrome. */
+  embedded?: boolean;
 }
 
 export function LogsDrawerSection(props: LogsDrawerSectionProps): React.JSX.Element {
-  const { tab, onTabChange, onClose } = props;
+  const { tab, onTabChange, onClose, embedded = false } = props;
   const panels = buildLogsDrawerTabPanels(props);
 
   return (
@@ -264,7 +266,11 @@ export function LogsDrawerSection(props: LogsDrawerSectionProps): React.JSX.Elem
       aria-label="Logs and terminal"
       tabIndex={-1}
       data-programmatic-focus="true"
-      className="flex h-[300px] shrink-0 flex-col border-t border-border-strong bg-chrome"
+      className={
+        embedded
+          ? "flex h-full min-h-[280px] flex-col rounded-sm border border-border-strong bg-chrome"
+          : "flex h-[300px] shrink-0 flex-col border-t border-border-strong bg-chrome"
+      }
     >
       <Tabs.Root
         value={tab}
@@ -283,9 +289,11 @@ export function LogsDrawerSection(props: LogsDrawerSectionProps): React.JSX.Elem
               </Tabs.Trigger>
             ))}
           </Tabs.List>
-          <Button size="sm" variant="ghost" aria-label="Close logs drawer" onClick={onClose}>
-            Close
-          </Button>
+          {onClose ? (
+            <Button size="sm" variant="ghost" aria-label="Close logs drawer" onClick={onClose}>
+              Close
+            </Button>
+          ) : null}
         </div>
 
         <Tabs.Content value="logs" className="min-h-0 flex-1 overflow-y-auto bg-code p-3">

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import * as Tabs from "@radix-ui/react-tabs";
 import type { LogsDrawerTab } from "@/components/shell/DevAppShell";
 import { AgentComposer, type ComposerPreflight } from "@/components/screens/AgentComposer";
 import { P10ApprovalCard } from "@/components/screens/P10ApprovalCard";
@@ -69,6 +70,16 @@ export interface ConversationMessage {
   timestamp?: string;
 }
 
+/** Paper 25.3 tab strip: Timeline / Conversation / Review / Logs. */
+export type WorkspaceTab = "timeline" | "conversation" | "review" | "logs";
+
+const WORKSPACE_TABS: { id: WorkspaceTab; label: string }[] = [
+  { id: "timeline", label: "Timeline" },
+  { id: "conversation", label: "Conversation" },
+  { id: "review", label: "Review" },
+  { id: "logs", label: "Logs" },
+];
+
 function resolveStepBadgeKind(item: StepReceiptItem): SemanticBadgeKind {
   if (item.status === "running") return "running";
   if (item.kind === "read" || item.kind === "searched" || item.kind === "edited") {
@@ -134,6 +145,8 @@ export interface TasksWorkspaceProps {
   workspaceBranch?: string;
   /** Sidebar status for the Paper 25.3 header pill. */
   taskStatus?: TaskStatus;
+  /** Sidebar-relative age label ("5m ago") for the inspector History card. */
+  taskUpdatedAtLabel?: string;
   /** Agent/harness label shown in the `task_x · agent · branch` subline. */
   agentLabel?: string;
   /** When provided (IDE tasks pane), renders the "← Task queue" back link. */
@@ -189,6 +202,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     taskTitle = "Active workspace task",
     workspaceBranch = "feat/unified-dev-app",
     taskStatus,
+    taskUpdatedAtLabel,
     agentLabel,
     onBackToQueue,
     activeModelLabel = "coder-7b v2.5.1",
@@ -258,6 +272,10 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   const [uncontrolledLogsOpen, setUncontrolledLogsOpen] = useState(defaultLogsOpen);
   const isLogsOpen = controlledLogsOpen ?? uncontrolledLogsOpen;
   const [logsTab, setLogsTab] = useState<LogsDrawerTab>("logs");
+
+  // Paper 25.3 workspace body: tabbed panes + ⌘\ inspector.
+  const [workspaceTab, setWorkspaceTab] = useState<WorkspaceTab>("timeline");
+  const [inspectorOpen, setInspectorOpen] = useState(true);
 
   const [activeHunks, setActiveHunks] = useState<FileDiffHunk[]>(
     () => diffHunks ?? getFallbackDiffHunks(),
@@ -350,6 +368,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     setActiveHunks(diffHunks ?? getFallbackDiffHunks());
     setReviewStatus("pending");
     setFocusedPendingId(null);
+    setWorkspaceTab("timeline");
   } else if (trackedDiffHunks !== diffHunks) {
     setTrackedDiffHunks(diffHunks);
     setActiveHunks(diffHunks ?? getFallbackDiffHunks());
@@ -392,6 +411,9 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     if (newlyArrived.length === 0) return;
     for (const item of newlyArrived) announcedIdsRef.current.add(item.id);
     const latest = newlyArrived[newlyArrived.length - 1]!;
+    // The P-10 gate renders on the Timeline tab — surface it when a new
+    // approval arrives so ⌘⇧A / the card shortcuts stay reachable.
+    setWorkspaceTab("timeline");
     announce(`Pending approval: ${latest.title}. Press Command+Shift+A to inspect.`);
   }, [announce, undecidedProposals]);
 
@@ -442,6 +464,14 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
       }
       if (
         !event.shiftKey &&
+        (event.key === "\\" || event.code === "Backslash")
+      ) {
+        event.preventDefault();
+        setInspectorOpen((prev) => !prev);
+        return;
+      }
+      if (
+        !event.shiftKey &&
         event.key.toLowerCase() === "j" &&
         !renderLogsInShell &&
         !document.getElementById("kw-main-workspace")
@@ -452,7 +482,14 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
       }
       if (event.shiftKey && event.key.toLowerCase() === "a" && undecidedProposals.length > 0) {
         event.preventDefault();
-        internalApprovalHeadingRef.current?.focus();
+        if (workspaceTab !== "timeline") {
+          // P-10 cards render on the Timeline tab — switch first, then focus.
+          setWorkspaceTab("timeline");
+          window.setTimeout(() => internalApprovalHeadingRef.current?.focus(), 0);
+        } else {
+          internalApprovalHeadingRef.current?.focus();
+        }
+        return;
       }
     };
     window.addEventListener("keydown", handleWindowKeyDown);
@@ -464,6 +501,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     renderLogsInShell,
     toggleLogsPane,
     undecidedProposals.length,
+    workspaceTab,
   ]);
 
   const handleProposalDecision = useCallback(
@@ -749,6 +787,11 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   };
 
   const completedPlanCount = livePlanSteps.filter((s) => s.done).length;
+  const timelineMetaLabel = liveRun
+    ? `${liveRun.state.events_count} events`
+    : liveReceipts.length > 0
+      ? `${liveReceipts.length} receipts`
+      : "no events yet";
   const firstPendingId = undecidedProposals[0]?.id;
   const activeShortcutProposalId = undecidedProposals.some((p) => p.id === focusedPendingId)
     ? focusedPendingId
@@ -765,7 +808,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <section
           aria-labelledby={workspaceHeadingId}
-          className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4"
+          className="flex min-h-0 flex-1 flex-col overflow-hidden p-4"
         >
           {onBackToQueue ? (
             <button
@@ -833,6 +876,36 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
               className="mb-3"
             />
           ) : null}
+
+          <Tabs.Root
+            value={workspaceTab}
+            onValueChange={(value) => setWorkspaceTab(value as WorkspaceTab)}
+            className="mt-3 flex min-h-0 flex-1 flex-col"
+          >
+            <div className="flex items-center gap-1 border-b border-border">
+              <Tabs.List aria-label="Task workspace views" className="flex items-center gap-1">
+                {WORKSPACE_TABS.map((tab) => (
+                  <Tabs.Trigger
+                    key={tab.id}
+                    value={tab.id}
+                    className="rounded-t-xs px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors duration-fast ease-state hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent data-[state=active]:border-b-2 data-[state=active]:border-accent data-[state=active]:text-fg"
+                  >
+                    {tab.label}
+                  </Tabs.Trigger>
+                ))}
+              </Tabs.List>
+              <span className="ml-auto hidden font-mono text-[10px] text-fg-dim lg:inline">
+                ⌘\ inspector · ⌘J terminal
+              </span>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto pt-3">
+              <Tabs.Content value="timeline" className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
+                    Execution timeline — receipt-anchored
+                  </h2>
+                  <span className="font-mono text-[10px] text-fg-dim">{timelineMetaLabel}</span>
+                </div>
 
           {liveRun ? (
             <div
@@ -991,44 +1064,92 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
             </div>
           ) : null}
 
-          <div className="flex-1 space-y-3">
-            <h2 className="sr-only">Conversation and human approvals</h2>
-            {messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`rounded-sm border px-3 py-2 text-xs ${
-                  msg.role === "user"
-                    ? "border-border-strong bg-surface-elevated text-fg"
-                    : "border-border bg-surface text-fg"
-                }`}
-              >
-                <div className="mb-0.5 font-mono text-[10px] uppercase text-fg-dim">
-                  {msg.role === "user" ? "You" : "Agent"}
-                </div>
-                <p className="whitespace-pre-wrap">{msg.content}</p>
-              </div>
-            ))}
+                {effectiveProposals.map((proposal) => {
+                  const effectiveReceipt =
+                    receipts?.[proposal.id] ?? decidedReceipts[proposal.id] ?? null;
+                  return (
+                    <P10ApprovalCard
+                      key={proposal.id}
+                      proposal={proposal}
+                      receipt={effectiveReceipt}
+                      headingRef={proposal.id === firstPendingId ? setFirstHeadingRef : undefined}
+                      enableKeyboardShortcuts={proposal.id === activeShortcutProposalId}
+                      onFocusCapture={
+                        !effectiveReceipt ? () => setFocusedPendingId(proposal.id) : undefined
+                      }
+                      onSubmitDecision={(payload) => handleProposalDecision(proposal, payload)}
+                      onRetryPreview={onRetryPreview}
+                      onCreateScopedRule={onCreateScopedRule}
+                    />
+                  );
+                })}
+              </Tabs.Content>
 
-            {effectiveProposals.map((proposal) => {
-              const effectiveReceipt =
-                receipts?.[proposal.id] ?? decidedReceipts[proposal.id] ?? null;
-              return (
-                <P10ApprovalCard
-                  key={proposal.id}
-                  proposal={proposal}
-                  receipt={effectiveReceipt}
-                  headingRef={proposal.id === firstPendingId ? setFirstHeadingRef : undefined}
-                  enableKeyboardShortcuts={proposal.id === activeShortcutProposalId}
-                  onFocusCapture={
-                    !effectiveReceipt ? () => setFocusedPendingId(proposal.id) : undefined
-                  }
-                  onSubmitDecision={(payload) => handleProposalDecision(proposal, payload)}
-                  onRetryPreview={onRetryPreview}
-                  onCreateScopedRule={onCreateScopedRule}
+              <Tabs.Content value="conversation" className="space-y-3">
+                <h2 className="sr-only">Conversation</h2>
+                {messages.length === 0 ? (
+                  <p className="text-xs text-fg-muted">
+                    No messages yet — describe the task in the composer below.
+                  </p>
+                ) : null}
+                {messages.map((msg) => (
+                  <div
+                    key={msg.id}
+                    className={`rounded-sm border px-3 py-2 text-xs ${
+                      msg.role === "user"
+                        ? "border-border-strong bg-surface-elevated text-fg"
+                        : "border-border bg-surface text-fg"
+                    }`}
+                  >
+                    <div className="mb-0.5 font-mono text-[10px] uppercase text-fg-dim">
+                      {msg.role === "user" ? "You" : "Agent"}
+                      {msg.timestamp ? ` · ${msg.timestamp}` : ""}
+                    </div>
+                    <p className="whitespace-pre-wrap">{msg.content}</p>
+                  </div>
+                ))}
+              </Tabs.Content>
+
+              <Tabs.Content value="review">
+                <div className="rounded-sm border border-border bg-surface p-3">
+                  <ReviewChangesContent
+                    hunks={activeHunks}
+                    reviewStatus={reviewStatus}
+                    onKeepChanges={() => setReviewStatus("kept")}
+                    onRevertAll={() => {
+                      setActiveHunks([]);
+                      setReviewStatus("reverted");
+                    }}
+                    onAskForChanges={(hunk) => {
+                      const endLine = Math.max(
+                        hunk.newStart,
+                        hunk.newStart + Math.max(hunk.additions - 1, 0),
+                      );
+                      updateComposerValue(`Please revise ${hunk.path}:${hunk.newStart}-${endLine} — `);
+                      activeComposerRef.current?.focus();
+                    }}
+                  />
+                </div>
+              </Tabs.Content>
+
+              <Tabs.Content value="logs">
+                <LogsDrawerSection
+                  embedded
+                  tab={logsTab}
+                  onTabChange={setLogsTab}
+                  logLines={logLines}
+                  terminalCommand={terminalCommand}
+                  onTerminalCommandChange={setTerminalCommand}
+                  terminalRunning={terminalRunning}
+                  terminalHistory={terminalHistory}
+                  onRunTerminal={handleRunTerminal}
+                  egressMode={egressMode}
+                  airGapEnabled={airGapEnabled}
+                  onToggleAirGap={handleToggleAirGap}
                 />
-              );
-            })}
-          </div>
+              </Tabs.Content>
+            </div>
+          </Tabs.Root>
 
           {isCompanion ? (
             <p className="border-t border-border px-2 py-2 text-[11px] text-fg-dim">
@@ -1102,6 +1223,121 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                 activeComposerRef.current?.focus();
               }}
             />
+          </div>
+        </aside>
+      ) : null}
+
+      {inspectorOpen ? (
+        <aside
+          aria-label="Task inspector"
+          className="flex w-[300px] max-md:w-full shrink-0 flex-col overflow-hidden border-t border-border bg-surface md:border-s md:border-t-0"
+        >
+          <div className="flex items-center justify-between border-b border-border px-3 py-2">
+            <h2 className="text-xs font-semibold text-fg">Inspector</h2>
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-label="Close inspector"
+              onClick={() => setInspectorOpen(false)}
+            >
+              Close
+            </Button>
+          </div>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3 text-xs">
+            <section aria-label="Task details" className="space-y-1">
+              <h3 className="text-[10px] font-semibold uppercase tracking-wide text-fg-muted">
+                Task
+              </h3>
+              <dl className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-fg-muted">Agent</dt>
+                  <dd className="truncate text-fg">{agentLabel ?? "local agent"}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-fg-muted">Status</dt>
+                  <dd>
+                    {taskStatus ? (
+                      <SemanticBadge kind={badgeKindForTaskStatus(taskStatus)} />
+                    ) : (
+                      <span className="text-fg-dim">—</span>
+                    )}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-fg-muted">Branch</dt>
+                  <dd>
+                    <code dir="ltr" className="unicode-bidi-isolate font-mono text-[11px] text-fg">
+                      {workspaceBranch}
+                    </code>
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-fg-muted">Task</dt>
+                  <dd>
+                    <code dir="ltr" className="unicode-bidi-isolate font-mono text-[11px] text-fg">
+                      {taskId}
+                    </code>
+                  </dd>
+                </div>
+              </dl>
+            </section>
+
+            <section aria-label="Dependencies" className="space-y-1">
+              <h3 className="text-[10px] font-semibold uppercase tracking-wide text-fg-muted">
+                Dependencies
+              </h3>
+              <p className="text-fg-muted">No dependency data.</p>
+              <p className="text-[10px] text-fg-dim">
+                Local agent runs do not track task-to-task dependency links.
+              </p>
+            </section>
+
+            <section aria-label="Artifacts" className="space-y-1">
+              <h3 className="text-[10px] font-semibold uppercase tracking-wide text-fg-muted">
+                Artifacts
+              </h3>
+              {activeHunks.length === 0 ? (
+                <p className="text-fg-muted">No file artifacts recorded yet.</p>
+              ) : (
+                <ul className="space-y-0.5">
+                  {activeHunks.slice(0, 8).map((hunk) => (
+                    <li
+                      key={hunk.path}
+                      className="flex items-center justify-between gap-2"
+                    >
+                      <code
+                        dir="ltr"
+                        className="unicode-bidi-isolate truncate font-mono text-[11px] text-fg"
+                      >
+                        {hunk.path}
+                      </code>
+                      <span className="shrink-0 font-mono tabular-nums text-[10px] text-fg-dim">
+                        <span className="text-ok">{`+${hunk.additions}`}</span>
+                        <span aria-hidden="true" className="mx-1">/</span>
+                        <span className="text-danger">{`-${hunk.deletions}`}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section aria-label="History" className="space-y-1">
+              <h3 className="text-[10px] font-semibold uppercase tracking-wide text-fg-muted">
+                History
+              </h3>
+              {liveRun ? (
+                <p className="text-fg-muted">
+                  {`Run ${liveRun.state.status} — policy ${liveRun.state.policy} · ${liveRun.state.events_count} events`}
+                  {liveRun.state.live === false ? " · persisted" : ""}
+                </p>
+              ) : (
+                <p className="text-fg-muted">No run history loaded for this task.</p>
+              )}
+              {taskUpdatedAtLabel ? (
+                <p className="text-[10px] text-fg-dim">{`Updated ${taskUpdatedAtLabel}`}</p>
+              ) : null}
+            </section>
           </div>
         </aside>
       ) : null}
