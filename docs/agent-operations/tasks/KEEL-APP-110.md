@@ -1,6 +1,6 @@
 # KEEL-APP-110 — High-contrast theme tokens (DS2 §2.1, traceability backlog #4)
 
-- **Status**: READY_FOR_REVIEW
+- **Status**: MERGED (PR #395, `c39b420`)
 - **Agent**: Devin
 - **Date**: 2026-12-01
 - **Branch**: `feature/keel-app-110-high-contrast`

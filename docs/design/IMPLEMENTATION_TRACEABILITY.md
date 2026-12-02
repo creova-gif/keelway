@@ -59,7 +59,7 @@
 | 25.5 Agent creation wizard | 🟡 Partial (custom-agent-links) | Formalize 4-step wizard; grant review step before save |
 | 25.6 Model/provider config | ✅ Providers exist in settings | Re-skin cards with egress-posture badges; routing policy panel new |
 | 25.7 Agent sessions | ✅ Chat view exists | Add session↔task linkage column + receipt-coverage label |
-| 25.8/25.25 Orchestration + command center | 🟡 Partial views exist | Delegation graph + grant-cap edges new; attention roll-up new |
+| 25.8/25.25 Orchestration + command center | 🟢 Map shipped (KEEL-APP-111) | `OrchestrationMap` in Agents workspace map pane: stage-column nodes, team-handoff edges w/ tool envelope + P-10 flags, attention roll-up, accessible edge list; live-run overlay + command-center roll-up still open |
 | 25.9 Approval queue | ✅ P-10 proposals exist | Needs dedicated queue view aggregating all pending gates; risk tiers new |
 | 25.10 Logs & traces | 🟡 Partial (receipt views) | Unified receipt-joined log table new |
 | 25.11 Agent registry | ✅ Agents view exists | Add grants/egress/cost columns from policy engine |
@@ -101,7 +101,7 @@
 3. **P-10 approval queue view** — aggregates gates across runs.
 4. **Receipt-joined timeline model** — merges existing data sources chronologically.
 5. **High-contrast theme tokens** — palette specified; needs `tokens.css` implementation + `tokens-sync`.
-6. **Orchestration graph + accessible list** — new view, highest a11y cost.
+6. ~~**Orchestration graph + accessible list**~~ — ✅ KEEL-APP-111 (`OrchestrationMap`, Graph/List toggle, axe-verified); live-run edge overlay remains future work.
 7. **Settings reorganization** — sections + danger zone + theme/density prefs.
 8. **Website re-skin** — token swap + copy audit; Sorvex decision gates one page.
 9. **New surfaces**: skills library, marketplace, help/docs, notifications center, mobile companion.
