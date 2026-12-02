@@ -107,3 +107,51 @@ def test_session_created_and_revoked_are_audited(client, owner):
     actions = [e["action"] for e in events]
     assert "session_created" in actions
     assert "session_revoked" in actions
+
+
+def test_ws_ticket_mint_requires_auth(client):
+    assert client.post("/v1/auth/ws-ticket").status_code == 401
+
+
+def test_ws_ticket_single_use_authenticates_ws(client, owner):
+    from starlette.websockets import WebSocketDisconnect
+
+    minted = client.post("/v1/auth/ws-ticket", headers=owner)
+    assert minted.status_code == 200, minted.text
+    ticket = minted.json()["ticket"]
+    assert ticket.startswith("wst_")
+
+    # First presentation authenticates the handshake
+    with client.websocket_connect(f"/v1/ws/studio?ticket={ticket}") as ws:
+        assert ws.receive_json()["type"] == "handshake"
+
+    # Single-use: replaying the same ticket fails closed
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect(f"/v1/ws/studio?ticket={ticket}"):
+            pass
+
+
+def test_ws_ticket_via_session_cookie(client):
+    from starlette.websockets import WebSocketDisconnect
+
+    resp = client.post("/v1/auth/session", json={"token": launch_token()})
+    session_token = resp.json()["token"]
+
+    # Cookie alone authorizes ticket mint (header-less browser path)
+    jar = TestClient(app)
+    jar.cookies.set(SESSION_COOKIE, session_token)
+    minted = jar.post("/v1/auth/ws-ticket")
+    assert minted.status_code == 200, minted.text
+    ticket = minted.json()["ticket"]
+
+    # The ticket resolves to the session principal on the WS handshake
+    with jar.websocket_connect(f"/v1/ws/studio?ticket={ticket}") as ws:
+        assert ws.receive_json()["type"] == "handshake"
+
+    # A bogus ticket with no other credential fails closed. (With a live
+    # session cookie the handshake still succeeds — cookie auth is the
+    # designed fallback, exercised above.)
+    anon = TestClient(app)
+    with pytest.raises(WebSocketDisconnect):
+        with anon.websocket_connect("/v1/ws/studio?ticket=wst_bogus"):
+            pass

@@ -70,11 +70,6 @@ export function getStudioToken(): string | null {
   }
 }
 
-/** True once POST /v1/auth/session has minted a cookie-backed session. */
-export function studioSessionActive(): boolean {
-  return sessionExchangeState === "active";
-}
-
 /** Resolves when the boot-time session exchange has settled (immediately if none was needed). */
 export function studioSessionReady(): Promise<void> {
   return sessionReadyPromise;
@@ -853,6 +848,31 @@ export async function runLabsBenchmark(kind: "benchmark" | "swarm" | "speculativ
   );
 }
 
+/**
+ * Mint a single-use 60s ticket for the /v1/ws/studio handshake. Returns null
+ * on any failure — the caller then connects with no query credential and the
+ * HttpOnly session cookie alone authenticates (or the handshake fails closed).
+ */
+async function mintWsTicket(): Promise<string | null> {
+  try {
+    const res = await fetch("/v1/auth/ws-ticket", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: buildAuthHeaders(),
+    });
+    if (!res.ok) {
+      return null;
+    }
+    const data: unknown = await res.json().catch(() => null);
+    if (isRecord(data) && typeof data.ticket === "string" && data.ticket.trim().length > 0) {
+      return data.ticket.trim();
+    }
+  } catch {
+    // Network/backend failure — connect without a ticket.
+  }
+  return null;
+}
+
 export function connectStudioWebSocket(
   onEvent: (event: StudioWsEvent) => void,
 ): { close: () => void } {
@@ -874,46 +894,51 @@ export function connectStudioWebSocket(
     if (closedByCaller) {
       return;
     }
-    try {
-      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-      // Once the session exchange succeeds the HttpOnly cookie authenticates the
-      // handshake — no credential in the WS URL. Pre-exchange (or on failure)
-      // fall back to the legacy ?token= param.
-      const token = studioSessionActive() ? null : getStudioToken();
-      const qs = token ? `?token=${encodeURIComponent(token)}` : "";
-      const url = `${protocol}//${window.location.host}/v1/ws/studio${qs}`;
-      socket = new WebSocket(url);
-
-    socket.onmessage = (msg: MessageEvent) => {
-      if (closedByCaller) return;
-      try {
-        const parsed: unknown = JSON.parse(String(msg.data));
-        if (!isRecord(parsed)) return;
-
-        const type = typeof parsed.type === "string" ? parsed.type : "studio.event";
-        const timestamp =
-          typeof parsed.timestamp === "string" ? parsed.timestamp : new Date().toISOString();
-
-        let payload: Record<string, unknown>;
-        if (isRecord(parsed.payload)) {
-          payload = parsed.payload;
-        } else {
-          payload = {};
-          for (const [key, val] of Object.entries(parsed)) {
-            if (key !== "type" && key !== "timestamp") {
-              payload[key] = val;
-            }
-          }
-        }
-
-        onEvent({ type, payload, timestamp });
-      } catch {
-        // Ignore malformed WebSocket frames
+    // Browsers cannot set headers on a WS handshake, so mint a single-use
+    // 60s ticket via POST /v1/auth/ws-ticket (cookie/header-authenticated)
+    // instead of placing the session credential in the URL. The HttpOnly
+    // session cookie also rides the handshake automatically as a fallback.
+    void mintWsTicket().then((ticket) => {
+      if (closedByCaller) {
+        return;
       }
-    };
-    } catch {
-      socket = null;
-    }
+      try {
+        const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+        const qs = ticket ? `?ticket=${encodeURIComponent(ticket)}` : "";
+        const url = `${protocol}//${window.location.host}/v1/ws/studio${qs}`;
+        socket = new WebSocket(url);
+
+        socket.onmessage = (msg: MessageEvent) => {
+          if (closedByCaller) return;
+          try {
+            const parsed: unknown = JSON.parse(String(msg.data));
+            if (!isRecord(parsed)) return;
+
+            const type = typeof parsed.type === "string" ? parsed.type : "studio.event";
+            const timestamp =
+              typeof parsed.timestamp === "string" ? parsed.timestamp : new Date().toISOString();
+
+            let payload: Record<string, unknown>;
+            if (isRecord(parsed.payload)) {
+              payload = parsed.payload;
+            } else {
+              payload = {};
+              for (const [key, val] of Object.entries(parsed)) {
+                if (key !== "type" && key !== "timestamp") {
+                  payload[key] = val;
+                }
+              }
+            }
+
+            onEvent({ type, payload, timestamp });
+          } catch {
+            // Ignore malformed WebSocket frames
+          }
+        };
+      } catch {
+        socket = null;
+      }
+    });
   };
 
   void studioSessionReady().then(connect);

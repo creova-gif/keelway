@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 
@@ -18,6 +18,8 @@ export default defineConfig({
     environment: "jsdom",
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
+    // Playwright specs live in e2e/ and run via `npm run test:e2e`, not vitest.
+    exclude: [...configDefaults.exclude, "e2e/**"],
     // Multi-view integration tests (Agents→Operations→axe) exceed the 5s
     // default on slower CI runners; 20s keeps them honest without flakes.
     testTimeout: 20000,
