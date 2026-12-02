@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border">
+    <footer className="site-footer border-t border-border">
       <div className="mx-auto max-w-6xl px-5 py-10 sm:px-8">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -11,7 +11,9 @@ export function SiteFooter() {
               Apache-2.0 open core &middot; BYOM from $15/seat/mo &middot; Pro from
               $29/seat/mo &middot; 0% token markup
             </p>
-            <p className="mt-4 font-mono text-[10px] text-fg-muted">A Sorvex Labs product.</p>
+            <Link href="/labs" className="mt-4 inline-block font-mono text-[10px] text-accent transition-colors hover:text-fg">
+              A Sorvex Labs product →
+            </Link>
           </div>
           <nav className="flex gap-6 text-[13px]" aria-label="Footer">
             <Link href="/product" className="text-fg-muted transition-colors hover:text-fg">
@@ -28,6 +30,9 @@ export function SiteFooter() {
             </Link>
             <Link href="/about" className="text-fg-muted transition-colors hover:text-fg">
               About
+            </Link>
+            <Link href="/labs" className="text-fg-muted transition-colors hover:text-fg">
+              Labs
             </Link>
             <Link href="/contact" className="text-fg-muted transition-colors hover:text-fg">
               Contact

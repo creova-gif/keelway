@@ -14,6 +14,7 @@ const NAV = [
   { href: "/docs", label: "Docs" },
   { href: "/changelog", label: "Changelog" },
   { href: "/about", label: "About" },
+  { href: "/labs", label: "Labs" },
 ] as const;
 
 export function SiteHeader() {
@@ -26,7 +27,7 @@ export function SiteHeader() {
     }`;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-canvas/85 backdrop-blur-sm">
+    <header className="site-header sticky top-0 z-40 border-b border-border bg-canvas/85 backdrop-blur-sm">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5 sm:px-8">
         <Link href="/" className="flex items-center gap-2.5 text-fg" aria-label="K′ Keelway home">
           <Mark />

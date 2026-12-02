@@ -82,7 +82,8 @@
 | Page | Status |
 |---|---|
 | Homepage | 🟡 Exists — re-skin to Maritime v3 + new copy from BRAND_STRATEGY_V2 |
-| Product/infrastructure/security/enterprise | 🟡 Pages exist (incl. Sorvex quarantine decision pending) | Re-skin + honest-claims audit per §10 rules |
+| Product/infrastructure/security/enterprise | 🟡 Pages exist | Re-skin + honest-claims audit per §10 rules |
+| Sorvex Labs section (`/labs`, `/labs/research`, `/labs/posture`, `/labs/careers`) | ✅ KEEL-WEB-059 — Paper 28.1–28.4, steel-accent `[data-labs]` scope, separate chrome per 28.5 spec |
 | Downloads/docs/changelog/status/community/legal | 🟡 Partial | Complete page set per W4 spec |
 | Pricing | ❌ Not approved | W5 is concept-only — do NOT implement until founder approves |
 
@@ -103,7 +104,7 @@
 5. ~~**High-contrast theme tokens**~~ — ✅ KEEL-APP-110 (`data-contrast="high"` dark+light HC palettes, Appearance toggle).
 6. ~~**Orchestration graph + accessible list**~~ — ✅ KEEL-APP-111 (`OrchestrationMap`, Graph/List toggle, axe-verified); live-run edge overlay remains future work.
 7. ~~**Settings reorganization**~~ — ✅ KEEL-APP-112 (`SETTINGS_NAV_GROUPS` + `SettingsDangerPanel`, `?settings=danger` deep link, axe-verified).
-8. **Website re-skin** — token swap + copy audit; Sorvex decision gates one page.
+8. **Website re-skin** — token swap + copy audit. Sorvex Labs section ✅ KEEL-WEB-059 (`/labs*` per Paper 28.x + 28.5 connection spec); remaining W1–W4 re-skin/copy audit still open.
 9. **New surfaces**: skills library, marketplace, help/docs, notifications center, mobile companion.
 
 ## 4. Traceability rules for implementation PRs
