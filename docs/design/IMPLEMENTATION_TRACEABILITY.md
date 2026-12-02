@@ -71,7 +71,7 @@
 | 25.17 Audit history | ✅ Audit/receipt chain exists | Actor/action filters + signed export new |
 | 25.18 Runtime health | 🟡 Partial | Component health grid + diagnostics runner new |
 | 25.19 Settings | ✅ Settings view exists | ✅ KEEL-APP-112 — grouped nav + danger zone shipped; HC theme (APP-110) + density prefs live |
-| 25.20 Notifications | 🟡 Partial | Dedicated center view new |
+| 25.20 Notifications | 🟢 Partial (KEEL-APP-114) | Notification center drawer shipped — persistent local feed (toasts + runtime health + API errors + approval growth), filters/read-state/deep-links, honest local-only label; OS-level desktop notifications still open |
 | 25.21 Help/docs | ❌ Missing | In-app docs browser new |
 | 25.22 Error recovery | 🟡 Partial honest states | Consolidate offline/degraded/recovery cards |
 | 25.23 Desktop update | 🟡 Tauri updater exists | Branded dialog + signature badge refinement |
@@ -105,7 +105,7 @@
 6. ~~**Orchestration graph + accessible list**~~ — ✅ KEEL-APP-111 (`OrchestrationMap`, Graph/List toggle, axe-verified); live-run edge overlay remains future work.
 7. ~~**Settings reorganization**~~ — ✅ KEEL-APP-112 (`SETTINGS_NAV_GROUPS` + `SettingsDangerPanel`, `?settings=danger` deep link, axe-verified).
 8. ~~**Website re-skin**~~ — ✅ KEEL-WEB-059 (`/labs*` Sorvex section) + KEEL-WEB-060 (W3 `/security`, W4 `/downloads` `/status` `/community`, tagline, footer spec, copy audit). W5 pricing remains concept-only pending founder approval.
-9. **New surfaces**: ~~skills library~~ (KEEL-APP-113 — catalog + contracts shipped, authoring open), marketplace honest-state alignment, help/docs browser refinement, notifications center, mobile companion.
+9. **New surfaces**: ~~skills library~~ (KEEL-APP-113 — catalog + contracts shipped, authoring open), ~~notifications center~~ (KEEL-APP-114 — local persistent feed + drawer shipped, OS notifications open), marketplace honest-state alignment, help/docs browser refinement, mobile companion.
 
 ## 4. Traceability rules for implementation PRs
 

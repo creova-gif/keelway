@@ -13,6 +13,8 @@ import { bosunGlyph } from "@/components/screens/BosunAscii";
 import { COMPANION_LABEL, motionClass, type CompanionState } from "@/lib/companion";
 import type { ChainVerificationState, EgressTelemetryState, RailSection, SidebarAgentItem, SidebarTaskItem, TaskStatus } from "@/lib/types";
 import { fetchRuntimeHealth, subscribeApiErrors, subscribeDataFallbacks, verifyAuditChain, type ApiRequestError } from "@/lib/api";
+import { pushNotification, useNotifications, type NotificationTarget } from "@/lib/notifications";
+import { NotificationCenterDrawer } from "@/components/shell/NotificationCenterDrawer";
 
 export { formatEgressBytes, resolveEgressDisplay };
 
@@ -43,6 +45,10 @@ export interface DevAppShellProps {
   logsTab?: LogsDrawerTab;
   onSelectLogsTab?: (tab: LogsDrawerTab) => void;
   logsDrawerContent?: React.ReactNode | Partial<Record<LogsDrawerTab, React.ReactNode>>;
+  notificationsOpen?: boolean;
+  defaultNotificationsOpen?: boolean;
+  onToggleNotifications?: (open: boolean) => void;
+  onOpenNotificationTarget?: (target: NotificationTarget) => void;
   egress?: EgressTelemetryState;
   offlineSetting?: boolean;
   deployPending?: boolean;
@@ -224,7 +230,10 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     pendingApprovalCount, onJumpToApprovalHeading, contextSidebarContent, contextSidebarLabel, viewNavContent,
     reviewDrawerOpen = false, onToggleReviewDrawer, reviewDrawerContent, reviewDrawerTitle = "Review",
     logsDrawerOpen: controlledLogsOpen, defaultLogsDrawerOpen = false, onToggleLogsDrawer,
-    logsTab: controlledLogsTab, onSelectLogsTab, logsDrawerContent, egress = DEFAULT_EGRESS,
+    logsTab: controlledLogsTab, onSelectLogsTab, logsDrawerContent,
+    notificationsOpen: controlledNotificationsOpen, defaultNotificationsOpen = false, onToggleNotifications,
+    onOpenNotificationTarget,
+    egress = DEFAULT_EGRESS,
     offlineSetting = true, deployPending = false, onSwitchToLocalModel, onGoOffline,
     onOpenCommandPalette, workspaceBranch, activeModelLabel, recordSeqLatest,
     mainAriaLabel = "Agent workspace", politeAnnouncement, isDesktopApp = false, isMobileCompanion,
@@ -233,6 +242,8 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
 
   const [uncontrolledLogsOpen, setUncontrolledLogsOpen] = useState(defaultLogsDrawerOpen);
   const [uncontrolledLogsTab, setUncontrolledLogsTab] = useState<LogsDrawerTab>("logs");
+  const [uncontrolledNotificationsOpen, setUncontrolledNotificationsOpen] = useState(defaultNotificationsOpen);
+  const notifications = useNotifications();
   const [isNarrowViewport, setIsNarrowViewport] = useState<boolean>(() =>
     typeof window !== "undefined" && typeof window.matchMedia === "function"
       ? window.matchMedia("(max-width: 767px)").matches
@@ -339,6 +350,89 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     if (runningCount > 0) return "running";
     return null;
   }, [runtimeHealth, tasks, runningCount]);
+
+  const isNotificationsOpen = controlledNotificationsOpen ?? uncontrolledNotificationsOpen;
+  const setNotificationsOpen = useCallback(
+    (next: boolean) => {
+      if (controlledNotificationsOpen === undefined) setUncontrolledNotificationsOpen(next);
+      onToggleNotifications?.(next);
+    },
+    [controlledNotificationsOpen, onToggleNotifications],
+  );
+
+  const unreadNotificationCount = useMemo(
+    () => notifications.reduce((count, n) => (n.read ? count : count + 1), 0),
+    [notifications],
+  );
+
+  // Notification center feeds — every push records a real observed event.
+  // Runtime health: notify on transitions into/out of bad states; a normal
+  // boot resolving checking→ok is not an event worth a notification.
+  const prevHealthRef = useRef<RuntimeHealthState>("checking");
+  useEffect(() => {
+    const prev = prevHealthRef.current;
+    prevHealthRef.current = runtimeHealth;
+    if (runtimeHealth === prev || runtimeHealth === "checking") return;
+    if (prev === "checking" && runtimeHealth === "ok") return;
+    if (runtimeHealth === "unreachable") {
+      pushNotification({
+        kind: "error",
+        title: "Local runtime unreachable",
+        detail: "Actions that need the runtime are read-only.",
+        target: { type: "view", view: "operations" },
+      });
+    } else if (runtimeHealth === "degraded") {
+      pushNotification({
+        kind: "system",
+        title: "Runtime degraded",
+        detail: "Runtime is reachable but the database check failed.",
+        target: { type: "view", view: "operations" },
+      });
+    } else if (runtimeHealth === "ok" && (prev === "unreachable" || prev === "degraded")) {
+      pushNotification({
+        kind: "success",
+        title: "Runtime recovered",
+        detail: "Local runtime is healthy again.",
+      });
+    }
+  }, [runtimeHealth]);
+
+  // API errors: each new failure notifies; identical signature within 60s is
+  // deduped so a polling loop can't flood the center.
+  const lastNotifiedApiErrorRef = useRef<{ signature: string; at: number } | null>(null);
+  useEffect(() => {
+    if (!lastApiError) return;
+    const signature = `${lastApiError.path}:${lastApiError.status}:${lastApiError.kind}`;
+    const now = Date.now();
+    const prev = lastNotifiedApiErrorRef.current;
+    if (prev && prev.signature === signature && now - prev.at < 60_000) return;
+    lastNotifiedApiErrorRef.current = { signature, at: now };
+    pushNotification({
+      kind: "error",
+      title: `API request failed — ${lastApiError.path}`,
+      detail: `${lastApiError.kind} error${lastApiError.status ? ` · HTTP ${lastApiError.status}` : ""}`,
+    });
+  }, [lastApiError]);
+
+  // Approval queue growth: notify on increases only; the initial mount value
+  // is the baseline, not an event.
+  const prevPendingRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (prevPendingRef.current === null) {
+      prevPendingRef.current = effectivePendingCount;
+      return;
+    }
+    if (effectivePendingCount > prevPendingRef.current) {
+      const added = effectivePendingCount - prevPendingRef.current;
+      pushNotification({
+        kind: "approval",
+        title: `${added} new approval${added === 1 ? "" : "s"} waiting`,
+        detail: `${effectivePendingCount} P-10 gate${effectivePendingCount === 1 ? "" : "s"} pending a human decision.`,
+        target: { type: "approvals" },
+      });
+    }
+    prevPendingRef.current = effectivePendingCount;
+  }, [effectivePendingCount]);
 
   const setLogsOpen = useCallback(
     (next: boolean) => {
@@ -661,6 +755,16 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
             <div className="min-h-0 flex-1 overflow-y-auto p-3">{reviewDrawerContent}</div>
           </aside>
         ) : null}
+
+        {!effectiveMobileCompanion && isNotificationsOpen ? (
+          <NotificationCenterDrawer
+            onClose={() => setNotificationsOpen(false)}
+            onOpenTarget={(target) => {
+              setNotificationsOpen(false);
+              onOpenNotificationTarget?.(target);
+            }}
+          />
+        ) : null}
       </div>
 
       {effectiveMobileCompanion ? (
@@ -809,6 +913,28 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
               <span className="sr-only">{`Bosun: ${COMPANION_LABEL[statusBarCompanion]}`}</span>
             </span>
           ) : null}
+          <button
+            type="button"
+            aria-expanded={isNotificationsOpen}
+            aria-controls="keelway-notification-center"
+            onClick={() => setNotificationsOpen(!isNotificationsOpen)}
+            className="flex items-center gap-1 rounded-xs px-1.5 py-0.5 font-mono text-[11px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
+          >
+            Alerts
+            {unreadNotificationCount > 0 ? (
+              <span
+                aria-hidden="true"
+                className="rounded-full bg-ochre px-1 py-px font-mono text-[9px] font-[640] leading-none text-ochre-ink"
+              >
+                {unreadNotificationCount}
+              </span>
+            ) : null}
+            <span className="sr-only">
+              {unreadNotificationCount > 0
+                ? `Notifications, ${unreadNotificationCount} unread`
+                : "Notifications"}
+            </span>
+          </button>
           <button
             type="button"
             aria-expanded={isLogsOpen}
