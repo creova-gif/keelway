@@ -42,10 +42,10 @@ export default function PosturePage() {
           <table className="w-full min-w-[720px] border-collapse text-left">
             <thead>
               <tr className="border-b border-border bg-surface">
-                <th scope="col" className="w-12 px-5 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-fg-dim">#</th>
-                <th scope="col" className="px-5 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-fg-dim">Invariant</th>
-                <th scope="col" className="w-56 px-5 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-fg-dim">Enforcement</th>
-                <th scope="col" className="w-44 px-5 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-fg-dim">Tests</th>
+                <th scope="col" className="w-12 px-5 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-fg-muted">#</th>
+                <th scope="col" className="px-5 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-fg-muted">Invariant</th>
+                <th scope="col" className="w-56 px-5 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-fg-muted">Enforcement</th>
+                <th scope="col" className="w-44 px-5 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-fg-muted">Tests</th>
               </tr>
             </thead>
             <tbody>
@@ -53,8 +53,8 @@ export default function PosturePage() {
                 <tr key={inv.n} className="border-b border-border last:border-b-0">
                   <td className="px-5 py-3.5 font-mono text-[12px] text-accent">{inv.n}</td>
                   <td className="px-5 py-3.5 text-sm font-medium text-fg">{inv.name}</td>
-                  <td className="px-5 py-3.5 font-mono text-[11px] text-fg-dim">{inv.enforcement}</td>
-                  <td className="px-5 py-3.5 font-mono text-[11px] text-fg-dim">{inv.tests}</td>
+                  <td className="px-5 py-3.5 font-mono text-[11px] text-fg-muted">{inv.enforcement}</td>
+                  <td className="px-5 py-3.5 font-mono text-[11px] text-fg-muted">{inv.tests}</td>
                 </tr>
               ))}
             </tbody>
@@ -67,7 +67,7 @@ export default function PosturePage() {
           <h2 className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-accent">
             Tier 2 — hardware attestation (HAL)
           </h2>
-          <span className="font-mono text-[11px] text-fg-dim">ADR-076…083</span>
+          <span className="font-mono text-[11px] text-fg-muted">ADR-076…083</span>
         </div>
         <p className="mt-5 max-w-3xl text-sm leading-7 text-fg-muted">
           We don&apos;t simulate hardware controls and call them certified. The{" "}

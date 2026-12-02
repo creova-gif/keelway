@@ -96,7 +96,7 @@ export default function LabsPage() {
                 <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-accent">
                   Phase {phase.id}
                 </span>
-                <span className="font-mono text-[10px] text-fg-dim">{phase.window}</span>
+                <span className="font-mono text-[10px] text-fg-muted">{phase.window}</span>
               </div>
               <h3 className="mt-4 text-lg font-semibold tracking-tight text-fg">{phase.name}</h3>
               <p className="mt-3 text-sm leading-6 text-fg-muted">{phase.body}</p>

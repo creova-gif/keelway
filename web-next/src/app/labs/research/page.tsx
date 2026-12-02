@@ -78,7 +78,7 @@ export default function ResearchPage() {
                 <h2 className="text-2xl font-semibold tracking-tight text-fg">{phase.name}</h2>
               </div>
               <div className="flex items-center gap-4">
-                <span className="font-mono text-[10px] text-fg-dim">{phase.window}</span>
+                <span className="font-mono text-[10px] text-fg-muted">{phase.window}</span>
                 <span className="rounded-sm border border-border-strong px-2 py-1 font-mono text-[10px] uppercase tracking-[0.12em] text-fg-muted">
                   {phase.status}
                 </span>
@@ -87,7 +87,7 @@ export default function ResearchPage() {
 
             <div className="mt-8 grid gap-8 md:grid-cols-3">
               <div>
-                <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-dim">Scope</h3>
+                <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-muted">Scope</h3>
                 <ul className="mt-3 space-y-2.5">
                   {phase.scope.map((item) => (
                     <li key={item} className="flex gap-2.5 text-sm leading-6 text-fg-muted">
@@ -98,11 +98,11 @@ export default function ResearchPage() {
                 </ul>
               </div>
               <div>
-                <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-dim">Recipe</h3>
+                <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-muted">Recipe</h3>
                 <p className="mt-3 text-sm leading-6 text-fg-muted">{phase.recipe}</p>
               </div>
               <div>
-                <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-dim">Decision gate</h3>
+                <h3 className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-muted">Decision gate</h3>
                 <p className="mt-3 text-sm leading-6 text-fg-muted">{phase.gate}</p>
               </div>
             </div>

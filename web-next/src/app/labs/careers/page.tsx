@@ -56,7 +56,7 @@ export default function CareersPage() {
       <section className="mt-16 grid gap-5 md:grid-cols-3" aria-label="Principles">
         {PRINCIPLES.map((p) => (
           <div key={p.title} className="rounded-md border border-border bg-surface p-6">
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-dim">Principle</p>
+            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-muted">Principle</p>
             <h2 className="mt-3 text-lg font-semibold tracking-tight text-fg">{p.title}</h2>
             <p className="mt-2.5 text-sm leading-6 text-fg-muted">{p.body}</p>
           </div>
