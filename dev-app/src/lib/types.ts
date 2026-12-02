@@ -42,7 +42,8 @@ export type SettingsSubSection =
   | "labs"
   | "billing"
   | "general"
-  | "keyboard";
+  | "keyboard"
+  | "danger";
 
 export type ThemeMode = "dark" | "light" | "system";
 export type ContrastMode = "standard" | "high";

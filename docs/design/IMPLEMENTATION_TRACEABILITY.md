@@ -70,7 +70,7 @@
 | 25.16 Cost monitoring | ✅ Cost ledger exists | Per-provider/model breakdown + savings counter refinement |
 | 25.17 Audit history | ✅ Audit/receipt chain exists | Actor/action filters + signed export new |
 | 25.18 Runtime health | 🟡 Partial | Component health grid + diagnostics runner new |
-| 25.19 Settings | ✅ Settings view exists | Reorganize sections; add HC theme, density, danger zone |
+| 25.19 Settings | ✅ Settings view exists | ✅ KEEL-APP-112 — grouped nav + danger zone shipped; HC theme (APP-110) + density prefs live |
 | 25.20 Notifications | 🟡 Partial | Dedicated center view new |
 | 25.21 Help/docs | ❌ Missing | In-app docs browser new |
 | 25.22 Error recovery | 🟡 Partial honest states | Consolidate offline/degraded/recovery cards |
@@ -96,13 +96,13 @@
 
 ## 3. Missing implementation work (prioritized)
 
-1. **Task queue Level-1 view** — biggest IA gap; unlocks §9 operational workflow.
-2. **Unified status bar** — prerequisite for honest-state consistency across views.
-3. **P-10 approval queue view** — aggregates gates across runs.
-4. **Receipt-joined timeline model** — merges existing data sources chronologically.
-5. **High-contrast theme tokens** — palette specified; needs `tokens.css` implementation + `tokens-sync`.
+1. ~~**Task queue Level-1 view**~~ — ✅ KEEL-APP-107 (`TaskQueueView`, `?pane=` deep links, filters URL-synced).
+2. ~~**Unified status bar**~~ — ✅ KEEL-APP-108 (runtime dot, chain chip, run count, Bosun glyph, ⌘K hint).
+3. ~~**P-10 approval queue view**~~ — ✅ KEEL-APP-109 (`ApprovalQueueView` at `?pane=approvals`).
+4. **Receipt-joined timeline model** — merges existing data sources chronologically. *(Not yet implemented — likely lands with the Frontend-V2 data layer in PR #384.)*
+5. ~~**High-contrast theme tokens**~~ — ✅ KEEL-APP-110 (`data-contrast="high"` dark+light HC palettes, Appearance toggle).
 6. ~~**Orchestration graph + accessible list**~~ — ✅ KEEL-APP-111 (`OrchestrationMap`, Graph/List toggle, axe-verified); live-run edge overlay remains future work.
-7. **Settings reorganization** — sections + danger zone + theme/density prefs.
+7. ~~**Settings reorganization**~~ — ✅ KEEL-APP-112 (`SETTINGS_NAV_GROUPS` + `SettingsDangerPanel`, `?settings=danger` deep link, axe-verified).
 8. **Website re-skin** — token swap + copy audit; Sorvex decision gates one page.
 9. **New surfaces**: skills library, marketplace, help/docs, notifications center, mobile companion.
 
