@@ -111,7 +111,7 @@ export function GoldenThreadJourneyBar({
       aria-label="Golden-thread lifecycle journey"
       className="flex flex-wrap items-center gap-0.5"
     >
-      <span aria-hidden="true" className="me-0.5 font-mono text-[10px] text-fg-dim">
+      <span aria-hidden="true" className="me-0.5 font-mono text-[10px] text-fg-muted">
         ◈
       </span>
       {GOLDEN_STAGES.map((stage, idx) => {
@@ -124,7 +124,7 @@ export function GoldenThreadJourneyBar({
             : "font-semibold text-accent"
           : isCompleted
             ? "text-fg hover:text-accent"
-            : "text-fg-dim hover:text-fg";
+            : "text-fg-muted hover:text-fg";
 
         return (
           <React.Fragment key={stage.id}>
@@ -136,7 +136,7 @@ export function GoldenThreadJourneyBar({
               onClick={() => onSelectView(resolvePrimaryStageView(stage.id, experienceMode))}
               className={`inline-flex items-baseline gap-1 rounded-xs px-1 py-0.5 font-mono text-[10px] transition-colors duration-fast ease-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${tone}`}
             >
-              <span aria-hidden="true" className="text-fg-dim">
+              <span aria-hidden="true" className="text-fg-muted">
                 {isCompleted ? "✓" : stage.stepNumber}
               </span>
               <span>{stage.shortLabel}</span>
@@ -146,7 +146,7 @@ export function GoldenThreadJourneyBar({
               <span
                 aria-hidden="true"
                 className={`px-0.5 font-mono text-[10px] select-none ${
-                  idx < resolvedIdx ? "text-accent" : "text-fg-dim"
+                  idx < resolvedIdx ? "text-accent" : "text-fg-muted"
                 }`}
               >
                 →

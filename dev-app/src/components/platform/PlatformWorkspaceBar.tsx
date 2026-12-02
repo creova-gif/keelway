@@ -210,7 +210,7 @@ export function PlatformWorkspaceBar({
               >
                 <div className="flex items-baseline justify-between gap-2 border-b border-border px-3 py-2">
                   <span className="font-semibold text-fg">Workspace &amp; access</span>
-                  <span className="font-mono text-[10px] text-fg-dim">secondary controls</span>
+                  <span className="font-mono text-[10px] text-fg-muted">secondary controls</span>
                 </div>
                 <div className="flex items-center justify-between gap-2 px-3 py-2.5">
                   <span className="font-mono text-[10px] uppercase tracking-wide text-fg-muted">Persona</span>
@@ -232,7 +232,7 @@ export function PlatformWorkspaceBar({
                       <option value="byom">BYOM · 0% Markup</option>
                       <option value="enterprise">Enterprise</option>
                     </select>
-                    <span className="shrink-0 font-mono text-[10px] text-fg-dim">{tierMeta.priceLabel}</span>
+                    <span className="shrink-0 font-mono text-[10px] text-fg-muted">{tierMeta.priceLabel}</span>
                   </span>
                 </div>
                 <div className="border-t border-border px-3 py-2.5">

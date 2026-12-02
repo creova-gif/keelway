@@ -87,7 +87,7 @@ function renderMarkdownPreview(markdown: string): React.ReactNode {
               const checked = item.startsWith("[x] ");
               return (
                 <li key={itemIdx} className="-ms-4 flex list-none items-center gap-2 text-fg">
-                  <span aria-hidden="true" className={`font-mono text-[11px] ${checked ? "text-ok" : "text-fg-dim"}`}>
+                  <span aria-hidden="true" className={`font-mono text-[11px] ${checked ? "text-ok" : "text-fg-muted"}`}>
                     {checked ? "[x]" : "[ ]"}
                   </span>
                   <span>{item.slice(4)}</span>
@@ -263,7 +263,7 @@ export function DocumentationWorkspaceView({
 
       <div className="grid gap-4 lg:grid-cols-12">
         <section aria-label="Diataxis guides" className="space-y-2.5 lg:col-span-4">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-fg-dim">
+          <h2 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
             {`Knowledge Base (${filteredDocs.length})`}
           </h2>
           <SearchField
@@ -288,7 +288,7 @@ export function DocumentationWorkspaceView({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10px] uppercase text-accent">{doc.quadrant}</span>
-                    <span className="font-mono text-[10px] text-fg-dim">{doc.updatedAt}</span>
+                    <span className="font-mono text-[10px] text-fg-muted">{doc.updatedAt}</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-fg">
                     {doc.title}
@@ -365,7 +365,7 @@ export function DocumentationWorkspaceView({
               <div className={`grid gap-3 ${editorMode === "split" ? "md:grid-cols-2" : "grid-cols-1"}`}>
                 {editorMode !== "preview" ? (
                   <label className="flex flex-col gap-1 text-xs text-fg-muted">
-                    <span className="font-mono text-[11px] text-fg-dim">Markdown Source</span>
+                    <span className="font-mono text-[11px] text-fg-muted">Markdown Source</span>
                     <textarea
                       rows={12}
                       aria-label="Markdown document editor"
@@ -377,7 +377,7 @@ export function DocumentationWorkspaceView({
                 ) : null}
                 {editorMode !== "source" ? (
                   <div className="flex flex-col gap-1">
-                    <span className="font-mono text-[11px] text-fg-dim">Structured Preview</span>
+                    <span className="font-mono text-[11px] text-fg-muted">Structured Preview</span>
                     <div aria-label="Rendered markdown preview" className="min-h-[240px] space-y-2.5 rounded-sm border border-border bg-chrome p-3">
                       {renderMarkdownPreview(activeDoc.body)}
                     </div>
@@ -402,7 +402,7 @@ export function DocumentationWorkspaceView({
                 />
               </div>
               <div className="mt-1 font-medium text-fg">{st.title}</div>
-              <div className="mt-0.5 font-mono text-[10px] text-fg-dim">{`${st.leadAgent} · ${st.crossAgentHarness}`}</div>
+              <div className="mt-0.5 font-mono text-[10px] text-fg-muted">{`${st.leadAgent} · ${st.crossAgentHarness}`}</div>
             </div>
           ))}
         </div>

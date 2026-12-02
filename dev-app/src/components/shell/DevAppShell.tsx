@@ -130,7 +130,7 @@ function TasksQueueList({
                 <span className="line-clamp-2 text-xs font-medium text-fg">{task.title}</span>
                 <div className="flex w-full flex-wrap items-center justify-between gap-1.5">
                   <SemanticBadge kind={badgeKindForTaskStatus(task.status)} />
-                  <span className="font-mono text-[10px] text-fg-dim">{task.updatedAt}</span>
+                  <span className="font-mono text-[10px] text-fg-muted">{task.updatedAt}</span>
                 </div>
                 {task.branch ? (
                   <div className="truncate font-mono text-[10px] text-fg-muted">
@@ -175,7 +175,7 @@ function AgentsRailList({ agents, onSelectAgent }: AgentsRailListProps): React.J
           <span aria-hidden="true" className={`font-mono text-[9px] transition-transform ${collapsed ? "" : "rotate-90"}`}>▸</span>
           Agents
         </span>
-        <span className="font-mono text-[10px] text-fg-dim">
+        <span className="font-mono text-[10px] text-fg-muted">
           {attentionCount > 0 ? `${attentionCount} need attention · ` : ""}
           {agents.length} registered
         </span>
@@ -193,7 +193,7 @@ function AgentsRailList({ agents, onSelectAgent }: AgentsRailListProps): React.J
               >
                 <span className="flex min-w-0 flex-col">
                   <code className="truncate font-mono text-[11px] font-medium text-fg">{agent.name}</code>
-                  <span className="truncate text-[10px] text-fg-dim">{agent.roleTitle}</span>
+                  <span className="truncate text-[10px] text-fg-muted">{agent.roleTitle}</span>
                 </span>
                 {status ? (
                   <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-fg-muted">
@@ -681,7 +681,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
             </span>
           ) : null}
           {typeof recordSeqLatest === "number" ? (
-            <span className="font-mono tabular-nums text-fg-dim">{`Record #${recordSeqLatest}`}</span>
+            <span className="font-mono tabular-nums text-fg-muted">{`Record #${recordSeqLatest}`}</span>
           ) : null}
           <button
             type="button"

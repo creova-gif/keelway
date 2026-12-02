@@ -205,7 +205,7 @@ export function AutomationWorkspaceView({
         <Button type="submit" size="sm" variant="secondary">+ Add DAG Step</Button>
         </form>
       ) : (
-        <p className="rounded-md border border-border bg-surface px-3 py-2 font-mono text-[11px] text-fg-dim">
+        <p className="rounded-md border border-border bg-surface px-3 py-2 font-mono text-[11px] text-fg-muted">
           DAG step authoring and simulated execution are unavailable — workflows persist to the workspace store; execute them via Stream Live DAG.
         </p>
       )}
@@ -239,7 +239,7 @@ export function AutomationWorkspaceView({
                       {wfStatus.label}
                     </span>
                   </div>
-                  <div className="mt-0.5 font-mono text-[11px] text-fg-dim">
+                  <div className="mt-0.5 font-mono text-[11px] text-fg-muted">
                     {`Trigger: ${wf.triggerKind.toUpperCase()} (${wf.triggerSpec}) · Budget: ${wf.tokenBudget.toLocaleString()} tok`}
                   </div>
                 </div>
@@ -275,7 +275,7 @@ export function AutomationWorkspaceView({
                           </span>
                         </div>
                       </div>
-                      <div className="font-mono text-[10px] text-fg-dim">
+                      <div className="font-mono text-[10px] text-fg-muted">
                         {`Agent: ${node.agentId}${node.dependsOn.length ? ` · after ${node.dependsOn.join(", ")}` : ""}`}
                       </div>
                       {node.errorDetail ? (
@@ -525,7 +525,7 @@ export function OperationsWorkspaceView({
                       {dep.status === "rolled_back" ? "Rolled back with P-10 receipt" : dep.status === "staging_ready" ? "Staging Verified" : "Healthy"}
                     </span>
                   </div>
-                  <div className="font-mono text-[11px] text-fg-dim">{`${dep.url} · Last deploy: ${dep.lastDeployedAt}${dep.rollbackReceipt ? ` · ${dep.rollbackReceipt}` : ""}`}</div>
+                  <div className="font-mono text-[11px] text-fg-muted">{`${dep.url} · Last deploy: ${dep.lastDeployedAt}${dep.rollbackReceipt ? ` · ${dep.rollbackReceipt}` : ""}`}</div>
                 </div>
                 {dep.id === "dep-prod" ? (
                   isConfirming ? (

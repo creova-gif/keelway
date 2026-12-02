@@ -158,7 +158,7 @@ export function SettingsModelsPanel({
               Executes on local unified memory with zero external network egress.
             </p>
           </div>
-          <span className="font-mono text-[11px] text-fg-dim">127.0.0.1 · loopback only</span>
+          <span className="font-mono text-[11px] text-fg-muted">127.0.0.1 · loopback only</span>
         </div>
 
         <div className="space-y-1.5 rounded-sm border border-border bg-canvas p-3">
@@ -320,7 +320,7 @@ export function SettingsModelsPanel({
               Blocked automatically whenever <code dir="ltr" className="unicode-bidi-isolate font-mono">privacy=&quot;private&quot;</code>{" "}
               or Air-Gap Lock is active.
             </p>
-            <div className="font-mono text-[11px] text-fg-dim">
+            <div className="font-mono text-[11px] text-fg-muted">
               OS Keychain: Not configured · stays local by default
             </div>
           </div>
@@ -334,7 +334,7 @@ export function SettingsModelsPanel({
               Customer-controlled mTLS enclave (<code dir="ltr" className="unicode-bidi-isolate font-mono">sovereign_vpc</code>)
               with zero third-party prompt retention.
             </p>
-            <div className="font-mono text-[11px] text-fg-dim">
+            <div className="font-mono text-[11px] text-fg-muted">
               OS Keychain: Not configured · stays local by default
             </div>
           </div>

@@ -221,7 +221,7 @@ export function TaskQueueView({
       {/* Header — Paper 25.2 */}
       <header className="flex flex-wrap items-end justify-between gap-3 border-b border-border px-4 py-3">
         <div className="min-w-0">
-          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-fg-dim">
+          <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-fg-muted">
             Tasks · Level 1 queue
           </p>
           <h1 className="mt-0.5 text-base font-semibold text-fg">
@@ -256,16 +256,16 @@ export function TaskQueueView({
                 value={filters.q}
                 onChange={(e) => onFiltersChange({ ...filters, q: e.target.value })}
                 placeholder="Search tasks…"
-                className="w-full rounded-sm border border-border-control bg-surface px-2.5 py-1.5 pe-12 text-xs text-fg placeholder:text-fg-dim focus:border-border-focus focus:outline-none"
+                className="w-full rounded-sm border border-border-control bg-surface px-2.5 py-1.5 pe-12 text-xs text-fg placeholder:text-fg-muted focus:border-border-focus focus:outline-none"
               />
-              <kbd className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 font-mono text-[10px] text-fg-dim">
+              <kbd className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 font-mono text-[10px] text-fg-muted">
                 ⌘F
               </kbd>
             </div>
           </div>
 
           <fieldset>
-            <legend className="mb-1 px-1 font-mono text-[10px] uppercase tracking-wide text-fg-dim">
+            <legend className="mb-1 px-1 font-mono text-[10px] uppercase tracking-wide text-fg-muted">
               Status
             </legend>
             <ul className="space-y-0.5">
@@ -293,7 +293,7 @@ export function TaskQueueView({
                         <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${STATUS_DOT[status]}`} />
                         {STATUS_LABEL[status]}
                       </span>
-                      <span className="font-mono text-[10px] tabular-nums text-fg-dim">{count}</span>
+                      <span className="font-mono text-[10px] tabular-nums text-fg-muted">{count}</span>
                     </button>
                   </li>
                 );
@@ -303,7 +303,7 @@ export function TaskQueueView({
 
           {agentOptions.length > 0 ? (
             <fieldset>
-              <legend className="mb-1 px-1 font-mono text-[10px] uppercase tracking-wide text-fg-dim">
+              <legend className="mb-1 px-1 font-mono text-[10px] uppercase tracking-wide text-fg-muted">
                 Agent
               </legend>
               <ul className="space-y-0.5">
@@ -319,7 +319,7 @@ export function TaskQueueView({
                     }`}
                   >
                     <span>All agents</span>
-                    <span className="font-mono text-[10px] tabular-nums text-fg-dim">{searched.length}</span>
+                    <span className="font-mono text-[10px] tabular-nums text-fg-muted">{searched.length}</span>
                   </button>
                 </li>
                 {agentOptions.map(([label, count]) => {
@@ -339,7 +339,7 @@ export function TaskQueueView({
                         }`}
                       >
                         <span className="truncate">{label}</span>
-                        <span className="font-mono text-[10px] tabular-nums text-fg-dim">{count}</span>
+                        <span className="font-mono text-[10px] tabular-nums text-fg-muted">{count}</span>
                       </button>
                     </li>
                   );
@@ -348,7 +348,7 @@ export function TaskQueueView({
             </fieldset>
           ) : null}
 
-          <p className="mt-auto hidden px-1 font-mono text-[10px] leading-relaxed text-fg-dim md:block">
+          <p className="mt-auto hidden px-1 font-mono text-[10px] leading-relaxed text-fg-muted md:block">
             Filters sync to the URL — status, agent, q.
           </p>
         </aside>
@@ -383,7 +383,7 @@ export function TaskQueueView({
             {tasks.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
                 <p className="text-sm text-fg-muted">No tasks in this workspace yet.</p>
-                <p className="max-w-sm text-xs text-fg-dim">
+                <p className="max-w-sm text-xs text-fg-muted">
                   Describe a task and Keelway will run it through the governed agent loop — plan,
                   approvals, receipts, all on the record.
                 </p>
@@ -415,16 +415,16 @@ export function TaskQueueView({
                         className="accent-[var(--color-accent)]"
                       />
                     </th>
-                    <th scope="col" className="px-2 py-2 text-start font-mono text-[10px] font-medium uppercase tracking-wide text-fg-dim">
+                    <th scope="col" className="px-2 py-2 text-start font-mono text-[10px] font-medium uppercase tracking-wide text-fg-muted">
                       Task
                     </th>
-                    <th scope="col" className="hidden w-28 px-2 py-2 text-start font-mono text-[10px] font-medium uppercase tracking-wide text-fg-dim md:table-cell">
+                    <th scope="col" className="hidden w-28 px-2 py-2 text-start font-mono text-[10px] font-medium uppercase tracking-wide text-fg-muted md:table-cell">
                       Agent
                     </th>
-                    <th scope="col" className="w-32 px-2 py-2 text-start font-mono text-[10px] font-medium uppercase tracking-wide text-fg-dim">
+                    <th scope="col" className="w-32 px-2 py-2 text-start font-mono text-[10px] font-medium uppercase tracking-wide text-fg-muted">
                       Status
                     </th>
-                    <th scope="col" className="w-16 px-3 py-2 text-end font-mono text-[10px] font-medium uppercase tracking-wide text-fg-dim">
+                    <th scope="col" className="w-16 px-3 py-2 text-end font-mono text-[10px] font-medium uppercase tracking-wide text-fg-muted">
                       Age
                     </th>
                   </tr>
@@ -465,7 +465,7 @@ export function TaskQueueView({
                             <span className="line-clamp-1 font-medium text-fg">{task.title}</span>
                             <code
                               dir="ltr"
-                              className="unicode-bidi-isolate mt-0.5 block truncate font-mono text-[10px] text-fg-dim"
+                              className="unicode-bidi-isolate mt-0.5 block truncate font-mono text-[10px] text-fg-muted"
                             >
                               {taskSubline(task)}
                             </code>
@@ -480,7 +480,7 @@ export function TaskQueueView({
                           <SemanticBadge kind={badgeKindForTaskStatus(task.status)} />
                         </td>
                         <td className="px-3 py-2 align-top text-end">
-                          <span className="font-mono text-[10px] tabular-nums text-fg-dim">
+                          <span className="font-mono text-[10px] tabular-nums text-fg-muted">
                             {task.updatedAt}
                           </span>
                         </td>
@@ -492,7 +492,7 @@ export function TaskQueueView({
             )}
           </div>
 
-          <footer className="border-t border-border px-3 py-1.5 font-mono text-[10px] text-fg-dim">
+          <footer className="border-t border-border px-3 py-1.5 font-mono text-[10px] text-fg-muted">
             {`End of queue — ${visible.length} of ${tasks.length} task${tasks.length === 1 ? "" : "s"} · filters sync to URL`}
           </footer>
         </div>
