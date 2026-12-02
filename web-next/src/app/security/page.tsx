@@ -110,8 +110,8 @@ export default function SecurityPage() {
             ))}
           </ul>
         </section>
-        <section aria-label="External — gated egress" className="rounded-md border border-border bg-surface p-6">
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-danger">
+        <section aria-label="External — gated egress" className="rounded-md border border-danger/30 bg-surface p-6">
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-fg-muted">
             External — gated egress
           </p>
           <ul className="mt-5 space-y-3">
