@@ -3051,6 +3051,33 @@ async def get_model_economics(
     return cost_ledger.get_economics_report()
 
 
+@router.get("/v1/models/outcomes", tags=["Models"])
+async def get_model_outcomes(
+    limit: int = 100,
+    offset: int = 0,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Outcome telemetry for outcome-aware routing (KEEL-MOAT-001 M2).
+
+    Local-only, opt-in (KEELWAY_OUTCOME_TELEMETRY=1): reports per-provider
+    success rates, latency percentiles, and recent outcome records. Contains
+    no prompt or response content."""
+    from core.models.gateway import gateway
+    tel = gateway._outcomes
+    if tel is None:
+        return {
+            "enabled": False,
+            "message": "Outcome telemetry disabled; set KEELWAY_OUTCOME_TELEMETRY=1 to enable local outcome recording and outcome-aware routing.",
+            "by_provider": {},
+            "entries": [],
+        }
+    return {
+        "enabled": True,
+        "by_provider": tel.routing_summary(),
+        "entries": tel.list_records(limit=limit, offset=offset),
+    }
+
+
 @router.post("/v1/models/ledger/reset", tags=["Models"])
 async def reset_model_cost_ledger(
     principal: Principal = Depends(current_principal),
