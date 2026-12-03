@@ -136,3 +136,28 @@ def test_api_agent_builder_routes(test_client, tmp_path):
     assert s_data["status"] == "created"
     assert s_data["receipt"]["tests_passed"] is True
     assert (tmp_path / "agents" / "auto_reviewer" / "auto-reviewer.agent.json").exists()
+
+
+def test_api_template_catalog_and_export(test_client, tmp_path):
+    # GET /v1/agent/builder/templates/catalog — seed catalog, security-screened
+    c_res = test_client.get("/v1/agent/builder/templates/catalog")
+    assert c_res.status_code == 200
+    c_data = c_res.json()
+    assert c_data["schema"] == "keelway.template-catalog/v1"
+    assert c_data["all_security_verified"] is True
+    assert c_data["template_count"] >= 6
+    assert {t["template_id"] for t in c_data["templates"]} >= {"test-fixer", "code-reviewer"}
+
+    # POST /v1/agent/builder/templates/export — signed bundles + catalog.json
+    e_res = test_client.post(
+        "/v1/agent/builder/templates/export",
+        json={"output_dir": "marketplace/template-catalog"},
+    )
+    assert e_res.status_code == 200
+    e_data = e_res.json()
+    assert e_data["status"] == "exported"
+    assert e_data["all_security_verified"] is True
+    out_dir = tmp_path / "marketplace" / "template-catalog"
+    assert (out_dir / "catalog.json").exists()
+    assert (out_dir / "test-fixer.tar.gz").exists()
+    assert (out_dir / "code-reviewer.tar.gz").exists()

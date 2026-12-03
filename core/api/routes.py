@@ -2553,6 +2553,56 @@ async def list_agent_templates() -> Dict[str, Any]:
     return {"templates": AgentBuilder.list_templates()}
 
 
+@router.get("/v1/agent/builder/templates/catalog", dependencies=[Depends(current_principal)], tags=["Agent Builder"])
+async def get_template_catalog() -> Dict[str, Any]:
+    """Return the seed template catalog: every built-in template as a real,
+    runnable agent definition, pre-screened by the marketplace security
+    scanner (KEEL-COMP-001 marketplace/webapp surfacing)."""
+    from core.agents.template_catalog import build_template_catalog
+    return build_template_catalog()
+
+
+@router.post("/v1/agent/builder/templates/export", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Agent Builder"])
+async def export_template_catalog_endpoint(payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Export all built-in templates as signed portable spec bundles plus a
+    pinned catalog.json into a workspace directory for marketplace/webapp
+    distribution. Requires a configured first-party signing key."""
+    from core.agents.spec_bundle import SpecBundleError
+    from core.agents.template_catalog import CATALOG_FILENAME, export_template_catalog
+
+    out_subpath = payload.get("output_dir", "marketplace/template-catalog")
+    try:
+        output_dir = _workspace_fs.resolve_safe_path(out_subpath)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid output directory: {exc}") from exc
+
+    try:
+        catalog = export_template_catalog(
+            output_dir,
+            author=payload.get("author") or principal.actor,
+        )
+    except SpecBundleError as exc:
+        await record_audit(principal, "template_catalog_export", out_subpath, False)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        await record_audit(principal, "template_catalog_export", out_subpath, False)
+        raise HTTPException(status_code=500, detail=f"Template catalog export failed: {exc}") from exc
+
+    try:
+        rel_dir = str(output_dir.relative_to(_workspace_fs.root))
+    except ValueError:
+        rel_dir = out_subpath
+    await record_audit(principal, "template_catalog_export", f"{out_subpath} ({catalog['template_count']} templates)", True)
+    return {
+        "status": "exported",
+        "output_dir": rel_dir,
+        "catalog_file": f"{rel_dir}/{CATALOG_FILENAME}",
+        "template_count": catalog["template_count"],
+        "all_security_verified": catalog["all_security_verified"],
+        "catalog": catalog,
+    }
+
+
 @router.post("/v1/agent/builder/scaffold", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Agent Builder"])
 async def scaffold_agent(payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
     """Scaffold a new agent from template or spec, compile manifest, and run initial test harness."""
