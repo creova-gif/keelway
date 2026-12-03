@@ -36,6 +36,37 @@ class WorkspaceSecurityError(PermissionError):
     pass
 
 
+def _unquote_git_porcelain_path(path: str) -> str:
+    """Decode a C-style quoted path emitted by `git status --porcelain`
+    (paths with spaces/control chars/non-ASCII get wrapped in double quotes
+    with backslash escapes, including octal \\NNN byte sequences)."""
+    if len(path) < 2 or not (path.startswith('"') and path.endswith('"')):
+        return path
+    inner = path[1:-1]
+    out: List[str] = []
+    i = 0
+    simple = {'n': '\n', 't': '\t', 'r': '\r', '"': '"', '\\': '\\', 'a': '\a', 'b': '\b', 'f': '\f', 'v': '\v'}
+    while i < len(inner):
+        ch = inner[i]
+        if ch == '\\' and i + 1 < len(inner):
+            nxt = inner[i + 1]
+            if nxt in '01234567':
+                j = i + 1
+                digits = ''
+                while j < len(inner) and len(digits) < 3 and inner[j] in '01234567':
+                    digits += inner[j]
+                    j += 1
+                out.append(chr(int(digits, 8)))
+                i = j
+                continue
+            out.append(simple.get(nxt, nxt))
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+    return ''.join(out)
+
+
 class WorkspaceFilesystem:
     """Safe, scoped filesystem operations for the local developer workspace."""
 
@@ -206,7 +237,9 @@ class WorkspaceFilesystem:
         """Inspects working directory Git status."""
         try:
             res = subprocess.run(
-                ["git", "status", "--porcelain", "-b"],
+                # core.quotePath=false: emit non-ASCII paths raw instead of
+                # C-quoted ("…") so /v1/files/content lookups resolve.
+                ["git", "-c", "core.quotePath=false", "status", "--porcelain", "-b"],
                 cwd=str(self.root),
                 capture_output=True,
                 text=True,
@@ -242,7 +275,7 @@ class WorkspaceFilesystem:
                 if not line.strip():
                     continue
                 status_code = line[:2].strip()
-                file_path = line[3:].strip()
+                file_path = _unquote_git_porcelain_path(line[3:].strip())
                 if root_prefix:
                     if file_path.startswith(root_prefix):
                         file_path = file_path[len(root_prefix):]

@@ -75,6 +75,27 @@ def test_git_status_paths_relativized_for_subdirectory_workspace(git_repo_dir, t
         assert "content" in content
 
 
+def test_git_status_unquotes_porcelain_paths(git_repo_dir):
+    """Paths with spaces/non-ASCII are C-quoted by porcelain; emitted paths
+    must be decoded so /v1/files/content resolves them."""
+    weird = git_repo_dir / "my file héllo.py"
+    weird.write_text("x = 1\n")
+    subprocess.run(["git", "add", "-A"], cwd=git_repo_dir, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Tester", "-c", "user.email=test@keelway.local", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "add weird"],
+        cwd=git_repo_dir,
+        check=True,
+    )
+    weird.write_text("x = 2\n")
+
+    ws = WorkspaceFilesystem(root_dir=str(git_repo_dir))
+    status = ws.get_git_status()
+    paths = {f["path"] for f in status["files"]}
+    assert "my file héllo.py" in paths
+    for f in status["files"]:
+        ws.read_file(f["path"])
+
+
 def test_prepare_commit_proposal_clean_and_modified(git_repo_dir):
     ws = WorkspaceFilesystem(root_dir=str(git_repo_dir))
     
