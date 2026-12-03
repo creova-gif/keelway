@@ -36,6 +36,37 @@ class WorkspaceSecurityError(PermissionError):
     pass
 
 
+def _unquote_git_porcelain_path(path: str) -> str:
+    """Decode a C-style quoted path emitted by `git status --porcelain`
+    (paths with spaces/control chars/non-ASCII get wrapped in double quotes
+    with backslash escapes, including octal \\NNN byte sequences)."""
+    if len(path) < 2 or not (path.startswith('"') and path.endswith('"')):
+        return path
+    inner = path[1:-1]
+    out: List[str] = []
+    i = 0
+    simple = {'n': '\n', 't': '\t', 'r': '\r', '"': '"', '\\': '\\', 'a': '\a', 'b': '\b', 'f': '\f', 'v': '\v'}
+    while i < len(inner):
+        ch = inner[i]
+        if ch == '\\' and i + 1 < len(inner):
+            nxt = inner[i + 1]
+            if nxt in '01234567':
+                j = i + 1
+                digits = ''
+                while j < len(inner) and len(digits) < 3 and inner[j] in '01234567':
+                    digits += inner[j]
+                    j += 1
+                out.append(chr(int(digits, 8)))
+                i = j
+                continue
+            out.append(simple.get(nxt, nxt))
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+    return ''.join(out)
+
+
 class WorkspaceFilesystem:
     """Safe, scoped filesystem operations for the local developer workspace."""
 
@@ -43,7 +74,16 @@ class WorkspaceFilesystem:
         if root_dir:
             self.root = Path(root_dir).resolve()
         else:
-            self.root = Path.cwd().resolve()
+            cwd = Path.cwd().resolve()
+            # GUI/packaged launches inherit a meaningless cwd ("/" or $HOME).
+            # Scanning those roots produces huge, useless trees — fall back to
+            # a dedicated workspace dir. CLI usage (cwd = project) is unaffected.
+            if cwd == cwd.parent or cwd == Path.home().resolve():
+                fallback = Path.home() / ".keelway" / "workspace"
+                fallback.mkdir(parents=True, exist_ok=True)
+                self.root = fallback.resolve()
+            else:
+                self.root = cwd
 
     def resolve_safe_path(self, relative_path: str) -> Path:
         """
@@ -124,7 +164,13 @@ class WorkspaceFilesystem:
                         continue
                     if entry.name.startswith(".") and entry.name not in (".env.example", ".gitignore"):
                         continue
-                    
+                    # Skip non-regular entries (sockets, fifos, devices, broken
+                    # symlinks): is_dir()/is_file() both follow symlinks, and
+                    # treating them as directories crashes iterdir() with
+                    # NotADirectoryError (observed: /tmp *.sock → HTTP 500).
+                    if not (entry.is_dir() or entry.is_file()):
+                        continue
+
                     file_count += 1
                     children.append(_scan(entry, depth + 1))
             except PermissionError:
@@ -200,7 +246,9 @@ class WorkspaceFilesystem:
         """Inspects working directory Git status."""
         try:
             res = subprocess.run(
-                ["git", "status", "--porcelain", "-b"],
+                # core.quotePath=false: emit non-ASCII paths raw instead of
+                # C-quoted ("…") so /v1/files/content lookups resolve.
+                ["git", "-c", "core.quotePath=false", "status", "--porcelain", "-b"],
                 cwd=str(self.root),
                 capture_output=True,
                 text=True,
@@ -213,12 +261,37 @@ class WorkspaceFilesystem:
             branch_line = lines[0] if lines else "## unknown"
             branch = branch_line.replace("## ", "").split("...")[0].strip()
 
+            # `git status --porcelain` emits repo-root-relative paths. When the
+            # workspace root is a subdirectory of the repo, relativize them to
+            # the workspace root so /v1/files/content lookups resolve; files
+            # outside the workspace root are out of scope and skipped.
+            top_res = subprocess.run(
+                ["git", "rev-parse", "--show-toplevel"],
+                cwd=str(self.root),
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            repo_root = Path(top_res.stdout.strip()).resolve() if top_res.returncode == 0 else self.root
+            try:
+                root_rel = os.path.relpath(str(self.root), str(repo_root))
+            except ValueError:
+                root_rel = "."
+            root_prefix = "" if root_rel == "." else root_rel.replace(os.sep, "/").rstrip("/") + "/"
+
             files = []
             for line in lines[1:]:
                 if not line.strip():
                     continue
                 status_code = line[:2].strip()
-                file_path = line[3:].strip()
+                file_path = _unquote_git_porcelain_path(line[3:].strip())
+                if root_prefix:
+                    if file_path.startswith(root_prefix):
+                        file_path = file_path[len(root_prefix):]
+                    else:
+                        continue
+                if not file_path or file_path.endswith("/"):
+                    continue
                 files.append({"status": status_code, "path": file_path})
 
             return {

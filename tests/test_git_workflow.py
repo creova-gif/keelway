@@ -44,6 +44,58 @@ def git_client(git_repo_dir, monkeypatch):
         routes.set_workspace_fs(prev_fs)
 
 
+def test_git_status_paths_relativized_for_subdirectory_workspace(git_repo_dir, tmp_path):
+    """Workspace rooted at a repo subdirectory must emit workspace-relative
+    paths so /v1/files/content lookups resolve (was: repo-root-relative → 404)."""
+    sub = git_repo_dir / "pkg"
+    sub.mkdir()
+    (sub / "inner.py").write_text("x = 1\n")
+    (git_repo_dir / "outside.py").write_text("y = 2\n")
+    subprocess.run(["git", "add", "-A"], cwd=git_repo_dir, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Tester", "-c", "user.email=test@keelway.local", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "add pkg"],
+        cwd=git_repo_dir,
+        check=True,
+    )
+    (sub / "inner.py").write_text("x = 2\n")
+    (git_repo_dir / "outside.py").write_text("y = 3\n")
+
+    ws = WorkspaceFilesystem(root_dir=str(sub))
+    status = ws.get_git_status()
+    paths = {f["path"] for f in status["files"]}
+    assert "inner.py" in paths
+    assert "pkg/inner.py" not in paths
+    assert not any(p.startswith("..") for p in paths)
+    # Files outside the workspace root are out of scope.
+    assert "outside.py" not in paths
+
+    # Every emitted path must resolve via read_file within the workspace.
+    for f in status["files"]:
+        content = ws.read_file(f["path"])
+        assert "content" in content
+
+
+def test_git_status_unquotes_porcelain_paths(git_repo_dir):
+    """Paths with spaces/non-ASCII are C-quoted by porcelain; emitted paths
+    must be decoded so /v1/files/content resolves them."""
+    weird = git_repo_dir / "my file héllo.py"
+    weird.write_text("x = 1\n")
+    subprocess.run(["git", "add", "-A"], cwd=git_repo_dir, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Tester", "-c", "user.email=test@keelway.local", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "add weird"],
+        cwd=git_repo_dir,
+        check=True,
+    )
+    weird.write_text("x = 2\n")
+
+    ws = WorkspaceFilesystem(root_dir=str(git_repo_dir))
+    status = ws.get_git_status()
+    paths = {f["path"] for f in status["files"]}
+    assert "my file héllo.py" in paths
+    for f in status["files"]:
+        ws.read_file(f["path"])
+
+
 def test_prepare_commit_proposal_clean_and_modified(git_repo_dir):
     ws = WorkspaceFilesystem(root_dir=str(git_repo_dir))
     
