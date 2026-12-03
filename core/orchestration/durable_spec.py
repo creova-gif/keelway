@@ -125,12 +125,12 @@ _CAPABILITY_MAP: Dict[str, Dict[str, Any]] = {
     "restart_resume": {
         "status": "supported",
         "evidence": "agent_sessions snapshot + POST /v1/agent/resume/{task_id}; tape-seeded recorder continuation via adopt_taped_recorder",
-        "notes": "Explicit, audited resume only — loops never auto-resume. Resume is single-process/single-workspace; no leader election or distributed resume.",
+        "notes": "Explicit, audited resume only — loops never auto-resume unless a per-task retry policy sets auto_retry (core/orchestration/retry_policy.py). Resume is single-process/single-workspace; no leader election or distributed resume.",
     },
     "idempotency": {
         "status": "partial",
-        "evidence": "core/api/idempotency.py: Idempotency-Key records on POST /v1/agent/run (and space-scoped runs); core/billing/entitlements.py:billing dedup",
-        "notes": "Agent run creation is idempotent (same key+payload replays, different payload 409s); tool execution and other mutating endpoints still lack idempotency keys.",
+        "evidence": "core/api/idempotency.py: keys on POST /v1/agent/run, space-scoped runs, and /v1/agent/step (explicit key or step_id); core/billing/entitlements.py:billing dedup",
+        "notes": "Run creation and tool-step execution are idempotent (same key+payload replays, different payload 409s); approve/cancel/quorum and non-agent endpoints still lack keys.",
     },
     "replay": {
         "status": "partial",

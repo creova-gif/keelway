@@ -72,8 +72,11 @@ def lookup(key: str) -> Optional[Dict[str, Any]]:
     return data
 
 
-def record(key: str, task_id: str, fingerprint: str) -> None:
-    """Atomically persist the key→run binding. First write wins."""
+def record(key: str, task_id: str, fingerprint: str, response: Optional[Dict[str, Any]] = None) -> None:
+    """Atomically persist the key→run binding. First write wins.
+
+    ``response`` optionally stores a small replay payload (e.g. a step
+    result); it must already be redacted — never store raw secrets."""
     if not _TASK_ID_PATTERN.fullmatch(task_id):
         raise ValueError(f"Invalid task_id for idempotency record: {task_id!r}")
     path = _record_path(key)
@@ -85,6 +88,8 @@ def record(key: str, task_id: str, fingerprint: str) -> None:
         "fingerprint": fingerprint,
         "created_at": time.time(),
     }
+    if response is not None:
+        payload["response"] = response
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     os.replace(tmp, path)

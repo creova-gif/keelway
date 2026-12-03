@@ -3,6 +3,7 @@ FastAPI Routes for Keelway Core.
 """
 
 import asyncio
+import hashlib
 import json
 import logging
 import re
@@ -1635,7 +1636,7 @@ async def codebase_definition(symbol: str) -> Dict[str, Any]:
 # =====================================================================
 
 from core.orchestration.agent_loop import AgentLoopStatus, AutonomousAgentLoop, AutonomyPolicy, PlanStep
-from core.orchestration import agent_sessions, artifacts, attempts, session_shares
+from core.orchestration import agent_sessions, artifacts, attempts, retry_policy, session_shares
 from core.agents import manifest as agent_manifest
 from core.agents.guard import ManifestNotRunnable, loop_from_manifest, not_enforced, preflight
 from core.runner.dispatch import resolve_agent_command_runner
@@ -1665,6 +1666,11 @@ async def _publish_agent(agent: AutonomousAgentLoop) -> Dict[str, Any]:
             attempts.finish_open_attempt(agent.task_id, outcome=lifecycle)
         except Exception as e:
             _logger.warning("Agent attempt finalize failed for %s: %s", agent.task_id, type(e).__name__)
+    if lifecycle == "failed":
+        try:
+            _maybe_schedule_auto_retry(agent.task_id)
+        except Exception as e:
+            _logger.warning("Auto-retry scheduling failed for %s: %s", agent.task_id, type(e).__name__)
     await ws_manager.broadcast({
         "type": "agent_loop_updated",
         "task_id": agent.task_id,
@@ -1673,6 +1679,41 @@ async def _publish_agent(agent: AutonomousAgentLoop) -> Dict[str, Any]:
     })
     _record_space_run_events(agent, state)
     return state
+
+
+_RETRY_SYSTEM_PRINCIPAL = Principal(actor="system:retry-policy", role=Role.ENGINEER)
+
+
+def _maybe_schedule_auto_retry(task_id: str) -> None:
+    """Schedule a policy-gated auto-retry after a failed publish (KEEL-COMP-001 WS-D).
+
+    Off by default: requires ``enabled`` + ``auto_retry`` on the task's retry
+    policy and a passing ``can_retry`` check. The retry itself goes through the
+    audited resume path as a new attempt.
+    """
+    policy = retry_policy.get_policy(task_id)
+    if not (policy.get("enabled") and policy.get("auto_retry")):
+        return
+    ok, reason = retry_policy.can_retry(task_id)
+    if not ok:
+        _logger.info("Auto-retry skipped for %s: %s", task_id, reason)
+        return
+    delay = float(policy.get("backoff_seconds") or 0)
+    asyncio.create_task(_auto_retry(task_id, delay))
+
+
+async def _auto_retry(task_id: str, delay: float) -> None:
+    if delay > 0:
+        await asyncio.sleep(delay)
+    try:
+        ok, reason = retry_policy.can_retry(task_id)
+        if not ok:
+            _logger.info("Auto-retry aborted for %s: %s", task_id, reason)
+            return
+        await resume_agent_task(task_id, {"retry": True}, _RETRY_SYSTEM_PRINCIPAL)
+        await record_audit(_RETRY_SYSTEM_PRINCIPAL, "agent_task_auto_retry", task_id, True)
+    except Exception as e:
+        _logger.warning("Auto-retry failed for %s: %s", task_id, type(e).__name__)
 
 
 # Last derived lifecycle emitted per agent task id, so space timelines don't spam on every publish.
@@ -2006,6 +2047,56 @@ async def list_agent_artifacts(task_id: str) -> Dict[str, Any]:
     return {"task_id": task_id, "artifacts": records}
 
 
+@router.get("/v1/agent/retry-policy/{task_id}", dependencies=[Depends(current_principal)], tags=["Autonomous Agent Loop"])
+async def get_agent_retry_policy(task_id: str) -> Dict[str, Any]:
+    """Effective retry policy + current eligibility for a task (KEEL-COMP-001 WS-D)."""
+    try:
+        policy = retry_policy.get_policy(task_id)
+        can, reason = retry_policy.can_retry(task_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {
+        "task_id": task_id,
+        "policy": policy,
+        "can_retry": can,
+        "reason": reason,
+        "attempts_used": retry_policy.attempts_used(task_id),
+        "last_outcome": retry_policy.last_outcome(task_id),
+    }
+
+
+@router.put("/v1/agent/retry-policy/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
+async def set_agent_retry_policy(task_id: str, payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Set/merge the opt-in retry policy for a task. Off by default; retries
+    always flow through the audited resume path as new attempts."""
+    try:
+        policy = retry_policy.set_policy(
+            task_id,
+            enabled=payload.get("enabled"),
+            max_attempts=payload.get("max_attempts"),
+            backoff_seconds=payload.get("backoff_seconds"),
+            retry_on=payload.get("retry_on"),
+            auto_retry=payload.get("auto_retry"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await record_audit(principal, "agent_retry_policy_set", task_id, True)
+    return {"task_id": task_id, "policy": policy}
+
+
+@router.post("/v1/agent/retry/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
+async def retry_agent_task(task_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Policy-gated retry of a failed run: validates the retry policy, then
+    resumes the persisted session (failed snapshots are resumable only via
+    this path) as a new recorded attempt."""
+    can, reason = retry_policy.can_retry(task_id)
+    if not can:
+        raise HTTPException(status_code=409, detail=f"Retry not permitted for task '{task_id}': {reason}.")
+    result = await resume_agent_task(task_id, {"retry": True}, principal)
+    await record_audit(principal, "agent_task_retry", task_id, True)
+    return {"retried": True, **result}
+
+
 @router.post("/v1/agent/resume/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
 async def resume_agent_task(
     task_id: str,
@@ -2031,9 +2122,19 @@ async def resume_agent_task(
         raise HTTPException(status_code=404, detail=f"No persisted agent session for task '{task_id}'.")
     if task_id in _active_agent_loops:
         raise HTTPException(status_code=409, detail=f"Agent task {task_id} is already live.")
+    retry_of_failed = False
     if agent_sessions.is_terminal(snap):
-        raise HTTPException(status_code=409, detail=f"Agent task {task_id} already ended; start a new run.")
-    if not agent_sessions.is_resumable(snap):
+        snap_status = ((snap.get("state") or {}).get("status") or "").lower()
+        retry_requested = bool(payload and payload.get("retry"))
+        if not (retry_requested and snap_status == "failed"):
+            raise HTTPException(status_code=409, detail=f"Agent task {task_id} already ended; start a new run.")
+        can, reason = retry_policy.can_retry(task_id)
+        if not can:
+            raise HTTPException(status_code=409, detail=f"Retry not permitted for task '{task_id}': {reason}.")
+        retry_of_failed = True
+    # A policy-approved retry of a failed run resumes from its terminal
+    # snapshot; is_resumable() only applies to non-terminal sessions.
+    if not retry_of_failed and not agent_sessions.is_resumable(snap):
         raise HTTPException(status_code=409, detail=f"Agent session for task '{task_id}' cannot be resumed.")
 
     checkpoint_id: Optional[str] = None
@@ -2437,6 +2538,41 @@ async def step_agent_tool(task_id: str, payload: dict, principal: Principal = De
         raise HTTPException(status_code=400, detail="Missing 'tool_name' in request payload.")
 
     agent = _active_agent_loops[task_id]
+
+    # Idempotency (KEEL-COMP-001 WS-D): explicit idempotency_key wins; a
+    # caller-supplied step_id doubles as the key so retried step POSTs replay
+    # instead of re-executing mutating tools. The step_id is hashed so the
+    # derived key always satisfies the key charset regardless of step_id.
+    from core.api import idempotency
+    raw_idem = payload.get("idempotency_key")
+    if raw_idem is None and step_id:
+        digest = hashlib.sha256(f"{task_id}:{step_id}".encode("utf-8")).hexdigest()[:32]
+        raw_idem = f"agent-step:{digest}"
+    idem: Optional[str] = None
+    idem_fp: Optional[str] = None
+    if raw_idem is not None:
+        try:
+            idem = idempotency.normalize_key(raw_idem)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        idem_fp = idempotency.request_fingerprint(
+            {"tool_name": tool_name, "arguments": arguments, "step_id": step_id}
+        )
+        prior = idempotency.lookup(idem)
+        if prior is not None:
+            if prior.get("fingerprint") != idem_fp:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Idempotency key was already used with a different step payload.",
+                )
+            stored = prior.get("response") or {}
+            return {
+                "task_id": task_id,
+                "step_result": stored.get("step_result") or {"status": "idempotent_replay"},
+                "agent_state": agent.get_state(),
+                "idempotent_replay": True,
+            }
+
     if agent.policy == AutonomyPolicy.AUTONOMOUS:
         allowed = principal.can(Permission.APPROVE_TIER3)
         await record_audit(principal, Permission.APPROVE_TIER3.value, f"agent step autonomous {task_id}", allowed)
@@ -2447,6 +2583,8 @@ async def step_agent_tool(task_id: str, payload: dict, principal: Principal = De
             )
     try:
         res = await agent.execute_tool(tool_name=tool_name, arguments=arguments, step_id=step_id)
+        if idem is not None and idem_fp is not None:
+            idempotency.record(idem, task_id, idem_fp, response={"step_result": res})
         if isinstance(res, dict) and res.get("status") == "denied_by_manifest" and agent.guard is not None:
             await record_audit(principal, "manifest_denied", f"{task_id} {tool_name}: {res.get('code')} [{agent.guard.manifest_digest[:19]}]", False)
         state = await _publish_agent(agent)

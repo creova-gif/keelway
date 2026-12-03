@@ -18,7 +18,7 @@ The machine-readable document is emitted by
 | task | supported | `task_id` → `.keelway/sessions/<task_id>.json` snapshot |
 | workflow | partial | `FlowScheduler` + fixed workflow runners; no user-defined durable DAG |
 | run | supported | `AutonomousAgentLoop` session state (goal/plan/status) |
-| attempt | supported | `core/orchestration/attempts.py` — `keelway.agent-attempt/v1` records per run/resume; `GET /v1/agent/attempts/{task_id}`; **no automatic retry policy** |
+| attempt | supported | `core/orchestration/attempts.py` — `keelway.agent-attempt/v1` records per run/resume; `GET /v1/agent/attempts/{task_id}`; opt-in retry policy via `core/orchestration/retry_policy.py` + `GET/PUT /v1/agent/retry-policy/{task_id}` + `POST /v1/agent/retry/{task_id}` |
 | event | supported | flight-recorder tape, hash-chained, SHA-256 verified |
 | tool_invocation | supported | `tool:<name>` tape events (args + result); replayable subset only |
 | artifact | supported | `core/orchestration/artifacts.py` — content-addressed registry derived from tape `write_file`/`edit_file` events; `GET /v1/agent/artifacts/{task_id}`; **file-mutating tools only** |
@@ -29,27 +29,43 @@ The machine-readable document is emitted by
 
 | Capability | Status | Notes |
 |---|---|---|
-| restart_resume | supported | explicit audited `POST /v1/agent/resume/{task_id}`; never auto-resumes |
-| idempotency | partial | `core/api/idempotency.py` — `idempotency_key` on agent run creation (replay/409); billing dedup + idempotent migrations; tool execution and other endpoints still lack keys |
+| restart_resume | supported | explicit audited `POST /v1/agent/resume/{task_id}`; auto-resume only via per-task opt-in retry policy (`auto_retry`), still routed through the audited resume path as a new attempt |
+| idempotency | partial | `core/api/idempotency.py` — `idempotency_key` on agent run creation (replay/409) and on `POST /v1/agent/step/{task_id}` (explicit key or derived from `step_id`); billing dedup + idempotent migrations; approve/cancel/quorum and non-agent endpoints still lack keys |
 | replay | partial | `tape_replay.py` — integrity-gated, workspace-pure tools only |
 | tamper_evidence | supported | hash-chained tape + audit chain; `verify_integrity` refuses bad tapes |
 | cross_process_durability | partial | per-workspace filesystem state; no replication or remote handoff |
 | multi_tenant_isolation | partial | tenant governance + workspace scoping; no tenant-keyed durable store |
 
+## Retry policy (`keelway.agent-retry/v1` semantics)
+
+`core/orchestration/retry_policy.py` stores a per-task policy under
+`.keelway/retries/<task_id>.json`: `enabled` (default off), `max_attempts`
+(1–10, default 3), `backoff_seconds` (0–3600), `retry_on` (terminal outcomes;
+`completed`/`cancelled` can never be retried), and `auto_retry` (default off).
+
+- `GET /v1/agent/retry-policy/{task_id}` — effective policy + `can_retry` + reason.
+- `PUT /v1/agent/retry-policy/{task_id}` — merge-update (EXECUTE_AGENT, audited).
+- `POST /v1/agent/retry/{task_id}` — policy-gated retry; resumes the failed
+  session through the audited resume path as a new `resume` attempt.
+- `POST /v1/agent/resume/{task_id}` with `{"retry": true}` — same gate for
+  direct callers; a `failed` snapshot is resumable *only* through this path.
+- `auto_retry` schedules an in-process retry after a `failed` publish;
+  single-process only — see gap 4.
+
 ## Honest gaps (prioritized)
 
-1. **automatic retry policy** — attempt records now exist for every run and
-   resume, but retries are explicit operator resumes; there is no policy
-   engine that automatically re-attempts failed runs.
-2. **idempotency beyond run creation** — `POST /v1/agent/run` (and
-   space-scoped runs) now honor `idempotency_key`; tool execution and other
-   mutating endpoints still lack keys.
-3. **artifact coverage** — the registry covers `write_file`/`edit_file`
+1. **idempotency beyond run/step creation** — `POST /v1/agent/run` (and
+   space-scoped runs) and `POST /v1/agent/step/{task_id}` now honor
+   `idempotency_key`; approve/cancel/quorum and other mutating endpoints
+   still lack keys.
+2. **artifact coverage** — the registry covers `write_file`/`edit_file`
    tape events only; shell-command outputs, model artifacts, and external
    side effects are not registered, and there is no cross-run artifact
    referencing or retention policy.
-4. **checkpoint freshness** — resume-time checkpoint restore is explicit
+3. **checkpoint freshness** — resume-time checkpoint restore is explicit
    opt-in; there is no automatic checkpoint-per-attempt or drift detection
    between snapshot and restore.
-5. **cross-process/multi-node durability** — state is single-host filesystem;
-   no replication or worker handoff.
+4. **cross-process/multi-node durability** — state is single-host filesystem;
+   no replication or worker handoff. The retry policy's `auto_retry` is
+   in-process scheduling only (an `asyncio` task in the API process): it does
+   not survive a restart and is not coordinated across nodes.
