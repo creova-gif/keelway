@@ -443,14 +443,27 @@ class Sandbox:
         self._max_cpu_seconds = _resolve_limit("max_cpu_seconds", max_cpu_seconds)
         self._max_file_size_mb = _resolve_limit("max_file_size_mb", max_file_size_mb)
         self._max_processes = _resolve_limit("max_processes", max_processes)
+        self.compute_provider_id = ""
         if backend is not None:
             self.backend_name = backend
-        elif SeatbeltBackend.available():
-            self.backend_name = SeatbeltBackend.name
-        elif BubblewrapBackend.available():
-            self.backend_name = BubblewrapBackend.name
+            provider_by_backend = {SeatbeltBackend.name: "seatbelt_sandbox",
+                                   BubblewrapBackend.name: "bubblewrap_sandbox"}
+            self.compute_provider_id = provider_by_backend.get(backend, "")
         else:
-            self.backend_name = ""
+            # Capability-driven backend selection via keelway.compute-spec/v1
+            # (KEEL-COMP-001 WS-C): wrap-exec providers only, live availability
+            # probe, deterministic preference order. Lazy import —
+            # core.platform.compute_spec imports this module (circular).
+            from core.platform.compute_spec import select_compute_provider
+            sel = select_compute_provider(
+                ("isolation", "resource_limits"), kind="exec",
+                execution_model="wrap_exec", probe=True)
+            backend_by_provider = {
+                "seatbelt_sandbox": SeatbeltBackend.name,
+                "bubblewrap_sandbox": BubblewrapBackend.name,
+            }
+            self.backend_name = backend_by_provider.get(sel["provider_id"], "") if sel else ""
+            self.compute_provider_id = sel["provider_id"] if sel else ""
         self._verified: Optional[Tuple[bool, str]] = None
 
     @property
@@ -474,6 +487,7 @@ class Sandbox:
             "bubblewrap_diagnostic": BubblewrapBackend.diagnostic_reason(),
             "verified": verified,
             "detail": detail,
+            "compute_provider": self.compute_provider_id,
         }
 
     # ---- resource governance ------------------------------------------

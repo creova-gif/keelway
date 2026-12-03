@@ -44,13 +44,20 @@ capability-based selection via `select_compute_provider`.
 
 ## Selection contract
 
-`select_compute_provider(requirements, kind="exec"|"environment")`
-returns the first provider in deterministic preference order
-(docker → bubblewrap → seatbelt → local) satisfying all `supported`
-requirements. `kind="environment"` additionally requires
-provisioning+persistence (docker_runner only). Returns `None` when
+`select_compute_provider(requirements, kind="exec"|"environment",
+execution_model=..., probe=...)` returns the first provider in
+deterministic preference order (docker → bubblewrap → seatbelt → local)
+satisfying all `supported` requirements. `kind="environment"` requires
+provisioning+persistence (docker_runner only). `execution_model` filters
+to `container_env` / `wrap_exec` / `process`; `probe=True` skips
+providers whose live availability check fails. Returns `None` when
 nothing qualifies — it never fabricates a node and never selects a
-planned provider. Availability is machine-dependent: probe before use.
+planned provider.
+
+**Wired**: `core.agents.sandbox.Sandbox` resolves its backend through
+this selector (`execution_model="wrap_exec"`, `probe=True`,
+requirements `isolation`+`resource_limits`) when no explicit backend is
+given, and records `compute_provider_id` (surfaced in `diagnose()`).
 
 ## WS-C follow-ups this spec exposes
 

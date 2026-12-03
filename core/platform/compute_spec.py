@@ -102,6 +102,15 @@ _PROVIDER_MATRIX: Dict[str, Dict[str, Any]] = {
 # implemented providers — never a planned one.
 _SELECTION_ORDER = ("docker_runner", "bubblewrap_sandbox", "seatbelt_sandbox", "local_process")
 
+# How each provider executes work — callers filter on this so e.g. the
+# wrap-executor Sandbox never selects a container environment.
+_EXECUTION_MODEL = {
+    "docker_runner": "container_env",
+    "bubblewrap_sandbox": "wrap_exec",
+    "seatbelt_sandbox": "wrap_exec",
+    "local_process": "process",
+}
+
 
 def _dims(matrix: Dict[str, Any]) -> Dict[str, Dict[str, str]]:
     return {dim: {"status": matrix[dim][0], "evidence": matrix[dim][1]}
@@ -122,6 +131,7 @@ def _provider_entry(provider_id: str, display_name: str, matrix: Dict[str, Any],
         "provider_id": provider_id,
         "display_name": display_name,
         "status": "implemented",
+        "execution_model": _EXECUTION_MODEL[provider_id],
         "dimensions": dims,
         "summary": _summary(dims),
         "selectable": True,
@@ -184,6 +194,8 @@ def select_compute_provider(
     requirements: Optional[Sequence[str]] = None,
     *,
     kind: str = "exec",
+    execution_model: Optional[str] = None,
+    probe: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """Deterministically select an implemented compute provider.
 
@@ -192,12 +204,20 @@ def select_compute_provider(
     ``kind="exec"`` requires command execution capability (every current
     provider has it); ``kind="environment"`` additionally requires
     provisioning+persistence (docker_runner only today).
+    ``execution_model`` filters to ``"container_env"``, ``"wrap_exec"``,
+    or ``"process"`` providers. ``probe=True`` skips providers whose live
+    availability check fails (cached by each backend).
 
     Returns a provider descriptor ``{"provider_id", "display_name",
-    "matched_requirements"}`` or ``None`` — never a planned provider.
+    "execution_model", "matched_requirements"}`` or ``None`` — never a
+    planned provider.
     """
     required = set(requirements or ())
     for pid in _SELECTION_ORDER:
+        if execution_model is not None and _EXECUTION_MODEL[pid] != execution_model:
+            continue
+        if probe and not _probe_provider(pid).get("available"):
+            continue
         matrix = _PROVIDER_MATRIX[pid]
         dims = {dim: matrix[dim][0] for dim in CAPABILITY_DIMENSIONS}
         if kind == "environment" and not (
@@ -215,6 +235,7 @@ def select_compute_provider(
                     "bubblewrap_sandbox": "Linux Bubblewrap Sandbox",
                     "local_process": "Local Process (env-scrubbed, unsandboxed)",
                 }[pid],
+                "execution_model": _EXECUTION_MODEL[pid],
                 "matched_requirements": sorted(required),
                 "note": "availability is machine-dependent; call probe before use",
             }

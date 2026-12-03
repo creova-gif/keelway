@@ -83,6 +83,53 @@ class TestComputeSelection:
         assert sel["provider_id"] in {
             "docker_runner", "seatbelt_sandbox", "bubblewrap_sandbox", "local_process"}
 
+    def test_execution_model_filter(self):
+        sel = select_compute_provider(
+            ("isolation", "resource_limits"), kind="exec",
+            execution_model="wrap_exec")
+        assert sel is not None
+        assert sel["execution_model"] == "wrap_exec"
+        assert sel["provider_id"] in {"bubblewrap_sandbox", "seatbelt_sandbox"}
+        # container_env filter excludes wrap providers entirely.
+        sel_env = select_compute_provider(kind="exec", execution_model="container_env")
+        assert sel_env["provider_id"] == "docker_runner"
+        # No wrap_exec provider satisfies provisioning+persistence.
+        assert select_compute_provider(
+            ("provisioning",), kind="exec", execution_model="wrap_exec") is None
+
+    def test_probe_skips_unavailable(self, monkeypatch):
+        from core.agents.sandbox import BubblewrapBackend, SeatbeltBackend
+
+        monkeypatch.setattr(BubblewrapBackend, "available", classmethod(lambda cls: False))
+        monkeypatch.setattr(SeatbeltBackend, "available", classmethod(lambda cls: True))
+        sel = select_compute_provider(
+            ("isolation", "resource_limits"), kind="exec",
+            execution_model="wrap_exec", probe=True)
+        assert sel is not None and sel["provider_id"] == "seatbelt_sandbox"
+
+
+class TestSandboxWiring:
+    def test_sandbox_uses_compute_selection(self, tmp_path):
+        """WS-C: Sandbox.__init__ resolves backend via compute-spec selection."""
+        from core.agents.sandbox import Sandbox
+        sb = Sandbox(tmp_path)
+        # On any dev machine the selected provider id must be a real spec id
+        # and consistent with the resolved backend name.
+        assert sb.compute_provider_id in {
+            "seatbelt_sandbox", "bubblewrap_sandbox", ""}
+        provider_to_backend = {"seatbelt_sandbox": "seatbelt",
+                               "bubblewrap_sandbox": "bubblewrap"}
+        if sb.compute_provider_id:
+            assert sb.backend_name == provider_to_backend[sb.compute_provider_id]
+        diag = sb.diagnose()
+        assert diag["compute_provider"] == sb.compute_provider_id
+
+    def test_explicit_backend_still_wins(self, tmp_path):
+        from core.agents.sandbox import Sandbox
+        sb = Sandbox(tmp_path, backend="seatbelt")
+        assert sb.backend_name == "seatbelt"
+        assert sb.compute_provider_id == "seatbelt_sandbox"
+
 
 class TestComputeSpecProbe:
     def test_probe_attaches_detection(self):
