@@ -46,9 +46,9 @@
 | Surface | Code target | Status |
 |---|---|---|
 | Level-1 task queue | new view (route + list) | ❌ Missing — today tasks only via `?task=` deep link; add route + URL-synced filters (`status`, `agent`, `q`) |
-| Task workspace reorganize | `TasksWorkspace.tsx` | 🟡 Exists — adopt timeline-as-canonical layout |
-| Receipt-anchored timeline | merge `StepReceiptItem` + plan steps + conversation + gate events | 🟡 Data exists (`P10ApprovalProposal`, `StepReceiptItem`); needs merged chronological model |
-| P-10 inline decisions | `p10-approval-safety` components | 🟡 Exists in drawer/pinned rows; must render inline in timeline too |
+| Task workspace reorganize | `TasksWorkspace.tsx` | ✅ Live runs adopt timeline-as-canonical layout (`TaskTimeline`, KEEL-APP-117); static path unchanged |
+| Receipt-anchored timeline | merge `StepReceiptItem` + plan steps + conversation + gate events | ✅ `buildTaskTimeline` merges messages + plan + paired tool receipts + gate events chronologically (KEEL-APP-117) |
+| P-10 inline decisions | `p10-approval-safety` components | ✅ `P10ApprovalCard` renders inline at its `approval_requested` event in the timeline (KEEL-APP-117) |
 | Progressive disclosure (no-code path) | `NoCodeBuilderView.tsx` | ✅ Live — align copy/steps to 25.5 wizard spec |
 
 ### Screen coverage → code
@@ -100,7 +100,7 @@
 1. ~~**Task queue Level-1 view**~~ — ✅ KEEL-APP-107 (`TaskQueueView`, `?pane=` deep links, filters URL-synced).
 2. ~~**Unified status bar**~~ — ✅ KEEL-APP-108 (runtime dot, chain chip, run count, Bosun glyph, ⌘K hint).
 3. ~~**P-10 approval queue view**~~ — ✅ KEEL-APP-109 (`ApprovalQueueView` at `?pane=approvals`).
-4. **Receipt-joined timeline model** — merges existing data sources chronologically. *(Not yet implemented — likely lands with the Frontend-V2 data layer in PR #384.)*
+4. ~~**Receipt-joined timeline model**~~ — ✅ KEEL-APP-117 (`buildTaskTimeline` + `TaskTimeline`: conversation + plan + paired tool_call→result receipts + gate events merged chronologically; P-10 card inline at its request event; live-run path only, static demo path unchanged).
 5. ~~**High-contrast theme tokens**~~ — ✅ KEEL-APP-110 (`data-contrast="high"` dark+light HC palettes, Appearance toggle).
 6. ~~**Orchestration graph + accessible list**~~ — ✅ KEEL-APP-111 (`OrchestrationMap`, Graph/List toggle, axe-verified); live-run edge overlay remains future work.
 7. ~~**Settings reorganization**~~ — ✅ KEEL-APP-112 (`SETTINGS_NAV_GROUPS` + `SettingsDangerPanel`, `?settings=danger` deep link, axe-verified).
