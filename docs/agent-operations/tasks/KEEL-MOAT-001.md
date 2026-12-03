@@ -199,6 +199,14 @@ simulated remote root, asserts `VERIFIED_ED25519` + materialized files.
 Tests: 5 new spec-bundle tests (round-trip, untrusted signer, tampered
 payload, invalid manifest, traversal) + runtime_resilience 6/6.
 
-### NEXT — M6 research agenda
+### 2026-12-02 — M6 research agenda (SHIPPED — PROGRAM COMPLETE)
 
-M6: publishable sovereign-agent-execution research agenda.
+`docs/research/SOVEREIGN_AGENT_EXECUTION_AGENDA.md`: publishable agenda
+grounded in verified evidence — thesis (moats won on verifiable execution),
+substrate table citing M0–M5 mechanisms + eval probes, 5 open research
+questions (replay scope, routing convergence, bundle network effects,
+policy portability, cross-harness), benchmark methodology commitment,
+phased publication plan, and explicit non-claims. All 8 moat capabilities
+now have shipped, tested substrate or an honest documented gap.
+
+### PROGRAM STATUS: M0–M6 COMPLETE
