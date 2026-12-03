@@ -8,7 +8,8 @@
 import type {
   CheckModelLicenseRequest, CheckModelLicenseResponse, CompileBlueprintRequest, CompiledBlueprintResponse,
   CreateIssueRequest, CreatePrdRequest, CreateWorkflowRequest, DispatchTeamRequest, ExtensionSpecInput,
-  InstallMarketplacePackageRequest, InstallMarketplacePackageResponse, LifecycleAgentsResponse,
+  InstallMarketplacePackageRequest, InstallMarketplacePackageResponse, IntegrationCatalogParams,
+  IntegrationCatalogResponse, LifecycleAgentsResponse,
   ListExtensionsParams, ListIssuesParams, ListMarketplacePackagesParams, ListMarketplaceSettlementsParams,
   MarketplacePackageInput, MarketplacePackageListResponse, MarketplacePackageRecord, MarketplaceScanReport,
   MarketplaceSettlementRecord, MarketplaceSettlementSummaryResponse, PlatformExtensionListResponse,
@@ -153,6 +154,16 @@ export class PlatformNamespace {
     const tenantId = typeof params === "string" ? params : params.tenant_id;
     const query: Record<string, string> | undefined = tenantId !== undefined ? { tenant_id: tenantId } : undefined;
     return this.requestJson<MarketplaceSettlementSummaryResponse>("GET", "/v1/platform/marketplace/settlements", { query, options });
+  }
+
+  public listIntegrations(params: IntegrationCatalogParams = {}, options?: RequestOptions): Promise<IntegrationCatalogResponse> {
+    const query: Record<string, string> = {};
+    if (params.detect) query.detect = "true";
+    if (params.probe) query.probe = "true";
+    return this.requestJson<IntegrationCatalogResponse>("GET", "/v1/platform/integrations/catalog", {
+      query: Object.keys(query).length > 0 ? query : undefined,
+      options,
+    });
   }
 
   public listAgents(params: { workspace_id?: string } = {}, options?: RequestOptions): Promise<LifecycleAgentsResponse> {

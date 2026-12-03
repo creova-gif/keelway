@@ -394,6 +394,9 @@ export class KeelwayClient {
                 options: opts,
             }),
             toggleManifest: (name, version, enabled, opts) => this.requestJson("POST", `/v1/agents/registry/${encodeURIComponent(name)}/${encodeURIComponent(version)}/toggle`, { body: { enabled }, options: opts }),
+            templateCatalog: (opts) => this.requestJson("GET", "/v1/agent/builder/templates/catalog", { options: opts }),
+            exportTemplates: (req, opts) => this.requestJson("POST", "/v1/agent/builder/templates/export", { body: { ...(req ?? {}) }, options: opts }),
+            installTemplate: (req, opts) => this.requestJson("POST", "/v1/agent/builder/templates/install", { body: { ...req }, options: opts }),
         };
         this.platform = new PlatformNamespace((method, path, params) => this.requestJson(method, path, params), (method, path, params) => this.requestSseFrames(method, path, params));
         this.cluster = new ClusterNamespace((method, path, params) => this.requestJson(method, path, params));

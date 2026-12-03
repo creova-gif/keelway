@@ -421,3 +421,74 @@ func TestContextCancellation(t *testing.T) {
 		t.Fatalf("expected context.Canceled, got %v", err)
 	}
 }
+
+func TestComp001TemplateBundlesAndIntegrationCatalog(t *testing.T) {
+	t.Parallel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/agent/builder/templates/catalog":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"schema": "keelway.template-catalog/v1", "template_count": 1, "all_security_verified": true,
+				"templates": []map[string]any{{"template_id": "test-fixer", "bundle_schema": "keelway.agent-bundle/v1", "security": map[string]any{"passed": true, "risk_grade": "A"}}},
+			})
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/agent/builder/templates/export":
+			var req map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			if req["output_dir"] != "dist/catalog" {
+				t.Errorf("unexpected export body: %+v", req)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"status": "exported", "output_dir": "dist/catalog", "catalog_file": "dist/catalog/catalog.json",
+				"template_count": 6, "all_security_verified": true,
+				"catalog": map[string]any{"schema": "keelway.template-catalog/v1", "template_count": 6, "all_security_verified": true, "templates": []any{}},
+			})
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/agent/builder/templates/install":
+			var req map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			if req["template_id"] != "test-fixer" && req["package_id"] != "keelway-template-doc-writer" {
+				t.Errorf("unexpected install body: %+v", req)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"status": "installed", "template_id": "test-fixer", "target_dir": "agents/test-fixer",
+				"signature": "VERIFIED_ED25519", "files_written": []string{"test-fixer.agent.json"},
+			})
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/platform/integrations/catalog":
+			if r.URL.Query().Get("detect") != "true" || r.URL.Query().Get("probe") != "true" {
+				t.Errorf("unexpected integrations query: %s", r.URL.RawQuery)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"schema": "keelway.integration-catalog/v1", "integration_count": 2,
+				"by_kind":      map[string]int{"harness_adapter": 1, "mcp_integration": 1},
+				"integrations": []map[string]any{{"kind": "mcp_integration", "id": "keelway-core-mcp", "name": "Keelway Core Workspace MCP", "status": "implemented"}},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	c := NewClient(srv.URL, WithAPIKey("kw_live_comp001"))
+	ctx := context.Background()
+
+	cat, err := c.Agents.TemplateCatalog(ctx)
+	if err != nil || cat.Schema != "keelway.template-catalog/v1" || !cat.AllSecurityVerified || len(cat.Templates) != 1 {
+		t.Fatalf("TemplateCatalog failed: %+v, err=%v", cat, err)
+	}
+	exp, err := c.Agents.ExportTemplates(ctx, ExportAgentTemplatesRequest{OutputDir: "dist/catalog", Author: "go-test"})
+	if err != nil || exp.Status != "exported" || exp.TemplateCount != 6 {
+		t.Fatalf("ExportTemplates failed: %+v, err=%v", exp, err)
+	}
+	inst, err := c.Agents.InstallTemplate(ctx, InstallAgentTemplateRequest{TemplateID: "test-fixer", TargetDir: "agents/test-fixer"})
+	if err != nil || inst.Status != "installed" || inst.Signature != "VERIFIED_ED25519" {
+		t.Fatalf("InstallTemplate failed: %+v, err=%v", inst, err)
+	}
+	if _, err := c.Agents.InstallTemplate(ctx, InstallAgentTemplateRequest{PackageID: "keelway-template-doc-writer"}); err != nil {
+		t.Fatalf("InstallTemplate by package_id failed: %v", err)
+	}
+	ic, err := c.Platform.ListIntegrations(ctx, true, true)
+	if err != nil || ic.Schema != "keelway.integration-catalog/v1" || ic.IntegrationCount != 2 {
+		t.Fatalf("ListIntegrations failed: %+v, err=%v", ic, err)
+	}
+}

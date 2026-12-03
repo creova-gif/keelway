@@ -126,6 +126,17 @@ export class PlatformNamespace {
         const query = tenantId !== undefined ? { tenant_id: tenantId } : undefined;
         return this.requestJson("GET", "/v1/platform/marketplace/settlements", { query, options });
     }
+    listIntegrations(params = {}, options) {
+        const query = {};
+        if (params.detect)
+            query.detect = "true";
+        if (params.probe)
+            query.probe = "true";
+        return this.requestJson("GET", "/v1/platform/integrations/catalog", {
+            query: Object.keys(query).length > 0 ? query : undefined,
+            options,
+        });
+    }
     listAgents(params = {}, options) {
         return this.requestJson("GET", "/v1/platform/agents", { query: { workspace_id: params.workspace_id ?? "default" }, options });
     }

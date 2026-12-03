@@ -6,7 +6,7 @@
  */
 import { ClusterNamespace } from "./cluster.js";
 import { PlatformNamespace } from "./platform.js";
-import type { AdaptRecipeRequest, ChatCompletionCreateRequest, ChatCompletionResponse, ChatCompletionStreamRequest, ChatStreamChunk, CompileModelfileRequest, CompileModelfileResponse, GovernanceAuditResponse, GovernanceDecisionResponse, GovernanceEvaluateRequest, IssuedKeyResponse, IssueKeyRequest, KeelwayClientOptions, LoadOpenCoreModelRequest, ModelListResponse, AgentRegistryListResponse, AgentRegistryToggleResponse, KStackExecuteRequest, ModelsListParams, OpenCoreAdaptersResponse, OpenCoreStatusResponse, OpenCoreWeightManifest, RequestOptions, ResponseCreateRequest, ResponseObject, ResponseStreamEvent, ResponseStreamRequest, RoutingDecisionsResponse, RoutingExplainRequest, RoutingExplainResponse, SkillExecutionProof, SwarmEvaluateRequest, SwarmEvaluateResponse, TenantPolicy, TenantPolicyUpsertRequest, UsageSummary } from "./types.js";
+import type { AdaptRecipeRequest, ChatCompletionCreateRequest, ChatCompletionResponse, ChatCompletionStreamRequest, ChatStreamChunk, CompileModelfileRequest, CompileModelfileResponse, GovernanceAuditResponse, GovernanceDecisionResponse, GovernanceEvaluateRequest, IssuedKeyResponse, IssueKeyRequest, KeelwayClientOptions, LoadOpenCoreModelRequest, ModelListResponse, AgentRegistryListResponse, AgentRegistryToggleResponse, AgentTemplateCatalogResponse, ExportAgentTemplatesRequest, ExportAgentTemplatesResponse, InstallAgentTemplateRequest, InstallAgentTemplateResponse, KStackExecuteRequest, ModelsListParams, OpenCoreAdaptersResponse, OpenCoreStatusResponse, OpenCoreWeightManifest, RequestOptions, ResponseCreateRequest, ResponseObject, ResponseStreamEvent, ResponseStreamRequest, RoutingDecisionsResponse, RoutingExplainRequest, RoutingExplainResponse, SkillExecutionProof, SwarmEvaluateRequest, SwarmEvaluateResponse, TenantPolicy, TenantPolicyUpsertRequest, UsageSummary } from "./types.js";
 /**
  * Official Keelway Platform Client (`@keelway/sdk` v1.0.0).
  */
@@ -72,6 +72,9 @@ export declare class KeelwayClient {
             enabled_only?: boolean;
         }, options?: RequestOptions) => Promise<AgentRegistryListResponse>;
         toggleManifest: (name: string, version: string, enabled: boolean, options?: RequestOptions) => Promise<AgentRegistryToggleResponse>;
+        templateCatalog: (options?: RequestOptions) => Promise<AgentTemplateCatalogResponse>;
+        exportTemplates: (req?: ExportAgentTemplatesRequest, options?: RequestOptions) => Promise<ExportAgentTemplatesResponse>;
+        installTemplate: (req: InstallAgentTemplateRequest, options?: RequestOptions) => Promise<InstallAgentTemplateResponse>;
     };
     readonly platform: PlatformNamespace;
     readonly cluster: ClusterNamespace;

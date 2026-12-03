@@ -437,3 +437,37 @@ type RBACCheckResult struct {
 	Reason      string `json:"reason"`
 	WorkspaceID string `json:"workspace_id,omitempty"`
 }
+
+// --- KEEL-COMP-001 §8: Unified Integration Catalog ---
+
+type IntegrationCatalogEntry struct {
+	Kind         string         `json:"kind"`
+	ID           string         `json:"id"`
+	Name         string         `json:"name"`
+	Status       string         `json:"status"`
+	Capabilities map[string]any `json:"capabilities,omitempty"`
+	Evidence     string         `json:"evidence,omitempty"`
+	Detection    map[string]any `json:"detection,omitempty"`
+}
+
+type IntegrationCatalogResponse struct {
+	Schema           string                    `json:"schema"`
+	IntegrationCount int                       `json:"integration_count"`
+	ByKind           map[string]int            `json:"by_kind"`
+	Integrations     []IntegrationCatalogEntry `json:"integrations"`
+}
+
+func (p *PlatformService) ListIntegrations(ctx context.Context, detect, probe bool) (*IntegrationCatalogResponse, error) {
+	q := url.Values{}
+	if detect {
+		q.Set("detect", "true")
+	}
+	if probe {
+		q.Set("probe", "true")
+	}
+	var out IntegrationCatalogResponse
+	if err := p.client.doJSON(ctx, http.MethodGet, "/v1/platform/integrations/catalog", q, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}

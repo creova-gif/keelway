@@ -51,3 +51,80 @@ func (s *AgentsService) ToggleManifest(ctx context.Context, name, version string
 	}
 	return &out, nil
 }
+
+// --- KEEL-COMP-001 §8: Agent Builder Template Bundles ---
+
+type AgentTemplateCatalogEntry struct {
+	TemplateID   string         `json:"template_id"`
+	Name         string         `json:"name,omitempty"`
+	Description  string         `json:"description,omitempty"`
+	Autonomy     string         `json:"autonomy,omitempty"`
+	BundleSchema string         `json:"bundle_schema,omitempty"`
+	Security     map[string]any `json:"security,omitempty"`
+}
+
+type AgentTemplateCatalogResponse struct {
+	Schema              string                      `json:"schema"`
+	TemplateCount       int                         `json:"template_count"`
+	AllSecurityVerified bool                        `json:"all_security_verified"`
+	Templates           []AgentTemplateCatalogEntry `json:"templates"`
+}
+
+type ExportAgentTemplatesRequest struct {
+	OutputDir string `json:"output_dir,omitempty"`
+	Author    string `json:"author,omitempty"`
+}
+
+type ExportAgentTemplatesResponse struct {
+	Status              string                       `json:"status"`
+	OutputDir           string                       `json:"output_dir"`
+	CatalogFile         string                       `json:"catalog_file"`
+	TemplateCount       int                          `json:"template_count"`
+	AllSecurityVerified bool                         `json:"all_security_verified"`
+	Catalog             AgentTemplateCatalogResponse `json:"catalog"`
+}
+
+type InstallAgentTemplateRequest struct {
+	TemplateID string         `json:"template_id,omitempty"`
+	PackageID  string         `json:"package_id,omitempty"`
+	TargetDir  string         `json:"target_dir,omitempty"`
+	Name       string         `json:"name,omitempty"`
+	Author     string         `json:"author,omitempty"`
+	Overrides  map[string]any `json:"overrides,omitempty"`
+}
+
+type InstallAgentTemplateResponse struct {
+	Status       string   `json:"status"`
+	TemplateID   string   `json:"template_id"`
+	PackageID    string   `json:"package_id,omitempty"`
+	TargetDir    string   `json:"target_dir"`
+	Signature    string   `json:"signature,omitempty"`
+	SignerKeyID  string   `json:"signer_key_id,omitempty"`
+	FilesWritten []string `json:"files_written,omitempty"`
+	AgentName    string   `json:"agent_name,omitempty"`
+	AgentVersion string   `json:"agent_version,omitempty"`
+}
+
+func (s *AgentsService) TemplateCatalog(ctx context.Context) (*AgentTemplateCatalogResponse, error) {
+	var out AgentTemplateCatalogResponse
+	if err := s.client.doJSON(ctx, http.MethodGet, "/v1/agent/builder/templates/catalog", nil, nil, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (s *AgentsService) ExportTemplates(ctx context.Context, req ExportAgentTemplatesRequest) (*ExportAgentTemplatesResponse, error) {
+	var out ExportAgentTemplatesResponse
+	if err := s.client.doJSON(ctx, http.MethodPost, "/v1/agent/builder/templates/export", nil, req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (s *AgentsService) InstallTemplate(ctx context.Context, req InstallAgentTemplateRequest) (*InstallAgentTemplateResponse, error) {
+	var out InstallAgentTemplateResponse
+	if err := s.client.doJSON(ctx, http.MethodPost, "/v1/agent/builder/templates/install", nil, req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
