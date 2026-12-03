@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, RefreshControl, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { AppState, Linking, RefreshControl, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { AgentRun, Connection, KeelwayClient, KeelwayError, PendingApproval, PhoneReceipt, StudioStatus, WhoAmI } from '../services/api';
 import { verifyMerkleProof } from '../services/sha256';
 import { confirmLocally } from '../services/biometrics';
@@ -289,6 +289,14 @@ export default function MissionControlScreen({ conn, lang, setLang, onDisconnect
       {status && (
         <Text style={[styles.footer, align]}>{t.localModel}: {status.local_model} · v{status.version}</Text>
       )}
+      <TouchableOpacity
+        onPress={() => Linking.openURL(conn.baseUrl).catch(() => setNotice(t.unreachable))}
+        style={styles.disconnect}
+        accessibilityRole="link"
+        testID="open-studio"
+      >
+        <Text style={styles.muted}>{t.openStudio}</Text>
+      </TouchableOpacity>
       <LanguagePicker lang={lang} setLang={setLang} />
       <TouchableOpacity onPress={onDisconnect} style={styles.disconnect} accessibilityRole="button" testID="disconnect">
         <Text style={styles.muted}>{t.disconnect}</Text>

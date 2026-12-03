@@ -93,7 +93,7 @@
 |---|---|---|
 | CLI help/identity | `cli.py` / `keelway-cli` (Rust) + gateway CLI | 🟡 Exists — align help formatting + `keelway companion` already shipped |
 | Desktop chrome | `desktop/src-tauri` + dev-app | 🟡 Exists — apply shell V2 + Bosun dock |
-| Mobile companion | ❌ Missing | Read-only monitoring only; approvals deep-link out |
+| Mobile companion | 🟢 Exists (KEEL-MOB-001..007) | RN app: pairing, runs, receipts+Merkle verify, biometric approvals, air-gap toggle; 25.21-c3 "Open studio" deep link added (MOB-007). Spec read-only scope intentionally exceeded per MOB-003 |
 
 ## 3. Missing implementation work (prioritized)
 
@@ -105,7 +105,7 @@
 6. ~~**Orchestration graph + accessible list**~~ — ✅ KEEL-APP-111 (`OrchestrationMap`, Graph/List toggle, axe-verified); live-run edge overlay remains future work.
 7. ~~**Settings reorganization**~~ — ✅ KEEL-APP-112 (`SETTINGS_NAV_GROUPS` + `SettingsDangerPanel`, `?settings=danger` deep link, axe-verified).
 8. ~~**Website re-skin**~~ — ✅ KEEL-WEB-059 (`/labs*` Sorvex section) + KEEL-WEB-060 (W3 `/security`, W4 `/downloads` `/status` `/community`, tagline, footer spec, copy audit). W5 pricing remains concept-only pending founder approval.
-9. **New surfaces**: ~~skills library~~ (KEEL-APP-113 — catalog + contracts shipped, authoring open), ~~notifications center~~ (KEEL-APP-114 — local persistent feed + drawer shipped, OS notifications open), marketplace honest-state alignment, help/docs browser refinement, mobile companion.
+9. **New surfaces**: ~~skills library~~ (KEEL-APP-113 — catalog + contracts shipped, authoring open), ~~notifications center~~ (KEEL-APP-114 — local persistent feed + drawer shipped, OS notifications open), ~~mobile companion~~ (KEEL-MOB-007 — RN app + "Open studio" deep link shipped).
 
 ## 4. Traceability rules for implementation PRs
 
