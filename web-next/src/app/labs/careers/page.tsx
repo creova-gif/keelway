@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CareerNotifyForm } from "@/components/labs/career-notify-form";
-import { LabsOrbit } from "@/components/labs/labs-orbit";
+import { LabsConstellation } from "@/components/labs/labs-constellation";
 import { Reveal } from "@/components/motion/reveal";
 
 export const metadata: Metadata = {
@@ -48,7 +48,7 @@ export default function CareersPage() {
           aria-hidden="true"
           className="pointer-events-none absolute -right-48 -top-48 hidden h-[520px] w-[520px] opacity-70 lg:block"
         >
-          <LabsOrbit className="h-full w-full" />
+          <LabsConstellation className="h-full w-full" />
         </div>
         <div className="relative max-w-2xl">
           <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-accent">Careers</p>

@@ -55,17 +55,11 @@ body:has([data-labs]) .site-footer {
   display: none;
 }
 
-/* --- Sorvex Labs motion (KEEL-WEB-061) ----------------------------------
-   Slow orbital rotation, pulse, and dash-draw for the labs figures.
-   All decorative SVG is aria-hidden; every animation freezes under
-   prefers-reduced-motion. */
+/* --- Sorvex Labs motion -----------------------------------------------
+   Pulse, dash-flow, draw-in, and float for the labs figures (research
+   constellation, gate curve, hash chain). All decorative SVG is
+   aria-hidden; every animation freezes under prefers-reduced-motion. */
 
-@keyframes labs-orbit-spin {
-  to { transform: rotate(360deg); }
-}
-@keyframes labs-orbit-spin-rev {
-  to { transform: rotate(-360deg); }
-}
 @keyframes labs-pulse {
   0%, 100% { opacity: 0.25; }
   50% { opacity: 1; }
@@ -82,15 +76,6 @@ body:has([data-labs]) .site-footer {
   50% { transform: translateY(-10px); }
 }
 
-[data-labs] .labs-orbit-rotor {
-  animation: labs-orbit-spin 26s linear infinite;
-}
-[data-labs] .labs-orbit-rotor-slow {
-  animation: labs-orbit-spin 44s linear infinite;
-}
-[data-labs] .labs-orbit-rotor-rev {
-  animation: labs-orbit-spin-rev 34s linear infinite;
-}
 [data-labs] .labs-pulse {
   animation: labs-pulse 3.2s ease-in-out infinite;
 }
@@ -112,9 +97,6 @@ body:has([data-labs]) .site-footer {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-labs] .labs-orbit-rotor,
-  [data-labs] .labs-orbit-rotor-slow,
-  [data-labs] .labs-orbit-rotor-rev,
   [data-labs] .labs-pulse,
   [data-labs] .labs-dash,
   [data-labs] .labs-draw,
