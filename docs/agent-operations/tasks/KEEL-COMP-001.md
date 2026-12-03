@@ -1,6 +1,6 @@
 # KEEL-COMP-001 — Global Competitive Superiority & Unified Platform Program
 
-> **Status**: IN PROGRESS — §8 template/marketplace/integrations increment shipped (PR #427); remaining workstreams pending
+> **Status**: IN PROGRESS — §8 + WS-P (CLI/API/SDK parity) shipped (PR #427); WS-A audit delivered; remaining workstreams pending
 > **Owner directive**: 2026-12-02 (attached "Global Competitive Superiority Program" brief, post-AgentRun review)
 > **Relationship to KEEL-MOAT-001**: complementary. The moat program builds the
 > defensible execution infrastructure; this program productizes it across the
@@ -89,6 +89,7 @@ of aggregate score.
 
 - **WS-A Repository reality audit** — inventory all Keelway repos/apps/services;
   implemented vs simulated vs missing; security posture; deployment blockers.
+  **DONE 2026-12-03** — `docs/audits/KEEL-COMP-001-WS-A-REPOSITORY_REALITY.md`.
 - **WS-B Harness adapter spec** — provider-neutral interface (capability
   discovery, session init, task submission, streaming, tools, permissions,
   cancellation, recovery, artifacts, usage, errors) for Claude Code, Codex,
@@ -254,3 +255,17 @@ defines the portable bundle format.
   verify-import into workspace. Tests: 16 template/bundle/catalog +
   7 agent-builder API + 5 integration-registry + marketplace regression
   suites green.
+- **2026-12-03 — WS-P CLI/API/SDK parity shipped (same PR #427)**:
+  `cli.py agent catalog|tpl-export|tpl-install` + `integrations list`;
+  TS SDK `agents.templateCatalog/exportTemplates/installTemplate` +
+  `platform.listIntegrations`; Go SDK `AgentsService`/`PlatformService`
+  equivalents; Python SDK sync+async `get_agent_template_catalog`/
+  `export_agent_templates`/`install_agent_template` +
+  `platform.list_integrations`. All four §8 endpoints now have parity
+  across CLI, TypeScript, Go, and Python clients.
+- **2026-12-03 — WS-A repository reality audit delivered**:
+  `docs/audits/KEEL-COMP-001-WS-A-REPOSITORY_REALITY.md` — consolidated
+  surface inventory, implemented/simulated/missing matrix per
+  competitive domain, security posture, deployment blockers (incl. new
+  signing-key provisioning gap), and verified deltas since M0 (emergency
+  stop now implemented; template bundle round-trip real).
