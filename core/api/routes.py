@@ -2660,6 +2660,16 @@ async def install_agent_template(payload: dict, principal: Principal = Depends(c
     }
 
 
+@router.get("/v1/agent/harness/spec", dependencies=[Depends(current_principal)], tags=["Agent Builder"])
+async def get_harness_spec(detect: bool = False) -> Dict[str, Any]:
+    """Return the ``keelway.harness-spec/v1`` capability document: an
+    honest per-dimension capability matrix for the Keelway native harness,
+    every registered external adapter, and mandated-but-unimplemented hosts
+    (KEEL-COMP-001 WS-B). ``detect=true`` attaches live binary probes."""
+    from core.agents.external.harness_spec import build_harness_spec
+    return build_harness_spec(detect=detect)
+
+
 @router.post("/v1/agent/builder/scaffold", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Agent Builder"])
 async def scaffold_agent(payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
     """Scaffold a new agent from template or spec, compile manifest, and run initial test harness."""
