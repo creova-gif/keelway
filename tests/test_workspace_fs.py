@@ -90,6 +90,27 @@ class TestWorkspaceFilesystem(unittest.TestCase):
         for child in tree_res["tree"]["children"]:
             self.assertIn(child["type"], ("file", "directory"))
 
+    def test_default_root_falls_back_when_cwd_is_root_or_home(self):
+        """Packaged/GUI launches inherit '/' or $HOME as cwd — the default
+        workspace must not scan those; it falls back to ~/.keelway/workspace."""
+        original = Path.cwd()
+        try:
+            os.chdir("/")
+            ws = WorkspaceFilesystem()
+            self.assertEqual(ws.root, (Path.home() / ".keelway" / "workspace").resolve())
+            self.assertTrue(ws.root.is_dir())
+        finally:
+            os.chdir(original)
+
+    def test_default_root_uses_project_cwd(self):
+        original = Path.cwd()
+        try:
+            os.chdir(self.temp_dir)
+            ws = WorkspaceFilesystem()
+            self.assertEqual(ws.root, self.temp_dir.resolve())
+        finally:
+            os.chdir(original)
+
     def test_file_tree_fifo_skipped(self):
         """FIFOs are neither file nor dir; must be skipped, not recursed into."""
         fifo_path = self.temp_dir / "pipe"

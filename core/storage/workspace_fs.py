@@ -74,7 +74,16 @@ class WorkspaceFilesystem:
         if root_dir:
             self.root = Path(root_dir).resolve()
         else:
-            self.root = Path.cwd().resolve()
+            cwd = Path.cwd().resolve()
+            # GUI/packaged launches inherit a meaningless cwd ("/" or $HOME).
+            # Scanning those roots produces huge, useless trees — fall back to
+            # a dedicated workspace dir. CLI usage (cwd = project) is unaffected.
+            if cwd == cwd.parent or cwd == Path.home().resolve():
+                fallback = Path.home() / ".keelway" / "workspace"
+                fallback.mkdir(parents=True, exist_ok=True)
+                self.root = fallback.resolve()
+            else:
+                self.root = cwd
 
     def resolve_safe_path(self, relative_path: str) -> Path:
         """
