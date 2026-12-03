@@ -3,7 +3,7 @@ FastAPI MCP Registry & Production Golden Eval Routes (`/v1/platform`).
 
 Exposes workspace-scoped Model Context Protocol (`2025-06-18`) server registration,
 built-in tool discovery & DLP-redacted tool invocation (`PlatformMcpRegistry`), and
-the 21-case Golden Evaluation & Adversarial Red-Team Suite (`GoldenEvalSuite`).
+the 22-case Golden Evaluation & Adversarial Red-Team Suite (`GoldenEvalSuite`).
 """
 
 from __future__ import annotations

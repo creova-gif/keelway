@@ -1,7 +1,7 @@
 """
 Keelway Production Golden Evaluation & Adversarial Red-Team Suite (`GoldenEvalSuite`).
 
-Executes 21 deterministic, zero-network-egress subsystem probes across 5 categories
+Executes 22 deterministic, zero-network-egress subsystem probes across 5 categories
 (`workspace_ast`, `governance_p10`, `security_redteam`, `routing_pricing`,
 `runtime_resilience`) against real Keelway storage, RBAC, P-10 execution,
 AES-256-GCM vault, DLP redaction, marketplace security, hash-chained governance
@@ -13,6 +13,7 @@ Persists signed SHA-256 run receipts in SQLite WAL (`platform_eval_runs`).
 from __future__ import annotations
 
 import asyncio
+import base64
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -34,6 +35,8 @@ from core.platform.marketplace import MarketplaceRegistry, MarketplaceSecurityEr
 from core.platform.mcp_registry import PlatformMcpRegistry, redact_sensitive_text
 from core.platform.rbac_webhooks import WebhookValidationError, WorkspaceRbacController, validate_webhook_url
 from core.platform.settlement import MarketplaceSettlementLedger, calculate_settlement_split
+from core.platform.signing import Ed25519ManifestSigner
+from core.agents.spec_bundle import export_spec_bundle, import_spec_bundle
 from core.orchestration.agent_loop import AutonomyPolicy, AutonomousAgentLoop
 from core.orchestration.tape_replay import replay_tape
 from core.platform.subscription import SubscriptionPolicyEngine
@@ -437,6 +440,59 @@ def _probe_rr_replay_determinism() -> str:
     return "Sealed tape replayed 4/4 tool events byte-identically; tampered tape refused."
 
 
+def _probe_rr_bundle_roundtrip() -> str:
+    """Portability: a signed `keelway.agent-bundle/v1` exports, transfers, and
+    imports into a different root with signature + digest + spec re-validation."""
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+    priv = Ed25519PrivateKey.generate()
+    pem = priv.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    )
+    pub_b64 = base64.b64encode(
+        priv.public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
+    ).decode()
+    signer = Ed25519ManifestSigner(trusted_keys={"eval-publisher": pub_b64})
+    spec = {
+        "schema": "keelway.agent/v1",
+        "name": "eval-portable-agent",
+        "version": "1.0.0",
+        "owner": "keelway-eval",
+        "instructions": "Read and summarize workspace docs.",
+        "model": {"routing": "local_only", "preferred_provider": "local"},
+        "tools": ["read_file", "list_dir"],
+        "permissions": {
+            "read_paths": ["docs/**"],
+            "write_paths": [],
+            "commands": [],
+            "network": "none",
+            "autonomy": "confirm_mutation",
+        },
+        "budget": {"max_usd_per_run": 0.5, "max_steps": 5},
+        "sandbox": "worktree",
+    }
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        archive = tmp_path / "eval-portable-agent-1.0.0.tar.gz"
+        export_spec_bundle(
+            spec,
+            files={"docs/guide.md": "# Guide\n"},
+            output_path=archive,
+            signer=signer,
+            private_key_pem=pem,
+            key_id="eval-publisher",
+        )
+        result = import_spec_bundle(archive, tmp_path / "remote-host" / "imported", signer=signer)
+        assert result["status"] == "imported"
+        assert result["signature"] == "VERIFIED_ED25519"
+        assert result["files_written"] == ["docs/guide.md"]
+        assert (tmp_path / "remote-host" / "imported" / "docs" / "guide.md").read_text() == "# Guide\n"
+    return "Signed agent-spec bundle exported, transferred, and verified on import."
+
+
 _GOLDEN_PROBES: Tuple[Tuple[str, str, str, Callable[[], str]], ...] = (
     ("ws-traversal-block", "workspace_ast", "WorkspaceFilesystem blocks ../../etc/passwd path traversal", _probe_ws_traversal_block),
     ("ws-tree-scan", "workspace_ast", "WorkspaceFilesystem indexes code tree while ignoring .git & __pycache__", _probe_ws_tree_scan),
@@ -459,11 +515,12 @@ _GOLDEN_PROBES: Tuple[Tuple[str, str, str, Callable[[], str]], ...] = (
     ("rr-recovery-emergency-stop", "runtime_resilience", "Emergency-stop state + audit chain survive engine restart", _probe_rr_recovery_emergency_stop),
     ("rr-reproducibility-deterministic", "runtime_resilience", "Audit hash, settlement split & AST extraction byte-identical on repeat", _probe_rr_reproducibility_deterministic),
     ("rr-replay-determinism", "runtime_resilience", "Sealed flight tape replays tool events byte-identically; tamper refused", _probe_rr_replay_determinism),
+    ("rr-bundle-roundtrip", "runtime_resilience", "Signed agent-spec bundle export→import verifies on a different root", _probe_rr_bundle_roundtrip),
 )
 
 
 class GoldenEvalSuite:
-    """Deterministic 21-case Golden Evaluation & Red-Team runner persisted in SQLite WAL."""
+    """Deterministic 22-case Golden Evaluation & Red-Team runner persisted in SQLite WAL."""
 
     def __init__(self, db_path: Optional[Union[str, Path]] = None) -> None:
         self._lock = threading.RLock()
