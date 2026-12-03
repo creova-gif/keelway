@@ -37,7 +37,10 @@ if is_sqlite:
                 local_dir = Path("./.keelway").resolve()
                 local_dir.mkdir(parents=True, exist_ok=True)
                 settings.database_url = f"sqlite+aiosqlite:///{local_dir}/keelway.db"
-    engine_kwargs["connect_args"] = {"check_same_thread": False}
+    # timeout=30: sqlite busy-timeout. The default 5s is too tight under CI
+    # contention (gates subset + suite share one keelway-ci.db file); contended
+    # writers were failing with "database is locked" and hanging SSE observes.
+    engine_kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
 else:
     engine_kwargs["pool_pre_ping"] = True
     engine_kwargs["pool_size"] = 10
