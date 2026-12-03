@@ -1,6 +1,6 @@
 # KEEL-COMP-001 — Global Competitive Superiority & Unified Platform Program
 
-> **Status**: PROGRAM DEFINED — execution not started
+> **Status**: IN PROGRESS — §8 template/marketplace/integrations increment shipped (PR #427); remaining workstreams pending
 > **Owner directive**: 2026-12-02 (attached "Global Competitive Superiority Program" brief, post-AgentRun review)
 > **Relationship to KEEL-MOAT-001**: complementary. The moat program builds the
 > defensible execution infrastructure; this program productizes it across the
@@ -231,3 +231,26 @@ audit work can reuse the M0 sovereignty audit; Phase 5 competitive advantages
 consume moat evidence (replay proof, outcome telemetry, eval suite, resource
 governance, emergency stop). Template/marketplace work (§8) begins after M5
 defines the portable bundle format.
+
+## 14. Progress log
+
+- **2026-12-03 — §8 templates & integrations increment shipped (PR #427,
+  branch `feat/comp-001-template-bundles`, stacked on
+  `feat/moat-m6-research-agenda`)**: full §8 sequence implemented and tested —
+  `core/agents/template_bundles.py` (built-in templates -> signed
+  `keelway.agent-bundle/v1` archives, fail-closed signing),
+  `core/agents/template_catalog.py` (deterministic
+  `keelway.template-catalog/v1`, all 6 templates MarketplaceSecurityScanner-
+  verified), `core/agents/template_marketplace.py` + `MarketplaceRegistry`
+  seeding (first-party signed `keelway.package/v1` listings
+  `keelway-template-*`), `core/platform/integration_registry.py`
+  (`keelway.integration-catalog/v1`: 6 harness adapters, model providers,
+  compute backends, MCP bridges), and API surface
+  (`GET /v1/agent/builder/templates/catalog`,
+  `POST /v1/agent/builder/templates/export`,
+  `POST /v1/agent/builder/templates/install`,
+  `GET /v1/platform/integrations/catalog`). Install path is one-motion:
+  marketplace `package_id` -> signed bundle export -> fail-closed
+  verify-import into workspace. Tests: 16 template/bundle/catalog +
+  7 agent-builder API + 5 integration-registry + marketplace regression
+  suites green.
