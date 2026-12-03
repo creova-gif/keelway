@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { AccountPairingPanel } from "@/components/platform/AccountPairingPanel";
 import { KHubAirgapMirrorPanel } from "@/components/platform/KHubAirgapMirrorPanel";
 import { McpLockfileAndBenchPanel } from "@/components/platform/McpLockfileAndBenchPanel";
 import { Button } from "@/components/ui/Button";
@@ -74,6 +75,7 @@ export function MarketplaceWorkspaceView({
     "Audit workspace schemas in read-only mode and summarize migration steps.",
   );
   const [pkgWritePaths, setPkgWritePaths] = useState("reports/*");
+  const [pkgPriceUsd, setPkgPriceUsd] = useState("14");
   const [scanReport, setScanReport] = useState<MarketplaceScanReport | null>(null);
   const [publishedCurrentScan, setPublishedCurrentScan] = useState(false);
 
@@ -130,6 +132,7 @@ export function MarketplaceWorkspaceView({
     const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "extension";
     const id = `pkg-custom-${slug}-${Date.now()}`;
     const writePathsList = pkgWritePaths.split(",").map((s) => s.trim()).filter(Boolean);
+    const priceUsd = Math.max(0, Number.parseFloat(pkgPriceUsd) || 0);
     const pkg: MarketplacePackageItem = {
       id,
       name: cleanName,
@@ -137,7 +140,7 @@ export function MarketplaceWorkspaceView({
       publisher: "Workspace Creator",
       publisherTier: "verified_third_party",
       revenueSplitLabel: report.revenueSplitLabel,
-      priceLabel: "$14 / mo",
+      priceLabel: priceUsd <= 0 ? "Free" : `$${priceUsd} / mo`,
       summary: pkgInstructions.trim().slice(0, 140),
       manifestSha256: report.manifestSha256,
       securityVerified: true,
@@ -150,7 +153,7 @@ export function MarketplaceWorkspaceView({
       publisher: "Workspace Creator",
       publisher_tier: "verified_third_party",
       pricing_model: "monthly",
-      price_usd: 14,
+      price_usd: priceUsd,
       description: pkgInstructions.trim(),
       permissions: {
         read_paths: ["./"],
@@ -221,7 +224,8 @@ export function MarketplaceWorkspaceView({
         onChange={setSelectedCategory}
       />
 
-      <section aria-label="Marketplace catalog listings" className="grid gap-3 md:grid-cols-2">
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <section aria-label="Marketplace catalog listings" className="grid content-start gap-3 md:grid-cols-2">
         <h2 className="sr-only">Verified Packages</h2>
         {visiblePackages.map((pkg) => {
           const isInstalled = localInstalledIds.includes(pkg.id);
@@ -253,7 +257,7 @@ export function MarketplaceWorkspaceView({
                 </div>
                 {isInstalled ? (
                   <div className="mt-1.5 rounded-xs border border-accent/35 bg-accent-subtle px-2 py-1 font-mono text-[10px] text-accent">
-                    {`Receipt ${pkg.manifestSha256} · SPDX License · 85/15 Creator Settlement Verified`}
+                    {`Installed · manifest ${pkg.manifestSha256} · scoped writes editable via Configure`}
                   </div>
                 ) : null}
               </div>
@@ -321,6 +325,11 @@ export function MarketplaceWorkspaceView({
         })}
       </section>
 
+      <aside aria-label="Account and pairing" className="xl:sticky xl:top-4">
+        <AccountPairingPanel />
+      </aside>
+      </div>
+
       <section aria-label="Validate and publish package" className="space-y-3 rounded-md border border-border-strong bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -369,7 +378,19 @@ export function MarketplaceWorkspaceView({
               className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2.5 py-1 font-mono text-xs text-fg"
             />
           </label>
-          <label className="flex flex-col gap-1 text-xs text-fg-muted md:col-span-3">
+          <label className="flex flex-col gap-1 text-xs text-fg-muted">
+            <span>Price (USD / month, 0 = free)</span>
+            <input
+              type="number"
+              min={0}
+              step="0.01"
+              aria-label="Price USD per month"
+              value={pkgPriceUsd}
+              onChange={(e) => setPkgPriceUsd(e.target.value)}
+              className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2.5 py-1 font-mono text-xs text-fg"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-xs text-fg-muted md:col-span-2">
             <span>Manifest instructions &amp; execution hooks</span>
             <textarea
               rows={2}

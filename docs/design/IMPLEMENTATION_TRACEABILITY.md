@@ -75,7 +75,7 @@
 | 25.21 Help/docs | ❌ Missing | In-app docs browser new |
 | 25.22 Error recovery | 🟡 Partial honest states | Consolidate offline/degraded/recovery cards |
 | 25.23 Desktop update | 🟡 Tauri updater exists | Branded dialog + signature badge refinement |
-| 25.24 Marketplace/account | ❌ Missing | New surfaces; account explicitly optional/local-first |
+| 25.24 Marketplace/account | 🟢 Partial (KEEL-APP-115) | Marketplace catalog + honest install/publish flows + Account · optional pairing rail (real `/v1/auth/*` tokens, single-use codes, revocation); grant-chip model and device-fingerprint ceremony still open |
 
 ### Website (W1–W5 → `web-next/`)
 
