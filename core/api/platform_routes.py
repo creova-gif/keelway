@@ -255,6 +255,19 @@ async def check_model_license(
     )
 
 
+@router.get("/integrations/catalog")
+async def get_integration_catalog(
+    detect: bool = Query(default=False),
+    probe: bool = Query(default=False),
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Unified integration catalog: harness adapters, model providers,
+    compute backends, and MCP bridges (KEEL-COMP-001 §8). Live host
+    detection / compute probes are opt-in query flags."""
+    from core.platform.integration_registry import build_integration_catalog
+    return build_integration_catalog(detect_harnesses=detect, probe_compute=probe)
+
+
 @router.get("/marketplace/packages")
 async def list_marketplace_packages(
     kind: Optional[str] = Query(default=None),
