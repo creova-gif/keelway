@@ -1,0 +1,98 @@
+"""Template → portable signed bundle export tests (webapp/marketplace carrier)."""
+
+import base64
+import tempfile
+from pathlib import Path
+
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
+from core.agents.builder import AgentBuilder
+from core.agents.spec_bundle import SpecBundleError, import_spec_bundle
+from core.agents.template_bundles import export_template_bundle, list_exportable_templates
+from core.platform.signing import Ed25519ManifestSigner, FirstPartySigningKeyUnavailable
+
+
+def _keypair():
+    priv = Ed25519PrivateKey.generate()
+    pem = priv.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    )
+    pub_raw = priv.public_key().public_bytes(
+        serialization.Encoding.Raw, serialization.PublicFormat.Raw
+    )
+    return pem, base64.b64encode(pub_raw).decode()
+
+
+def test_list_exportable_templates_covers_all_builtins() -> None:
+    templates = list_exportable_templates()
+    builtin_ids = {t["id"] for t in AgentBuilder.list_templates()}
+    assert {t["id"] for t in templates} == builtin_ids
+    assert all(t["bundle_exportable"] is True for t in templates)
+    assert all(t["bundle_schema"] == "keelway.agent-bundle/v1" for t in templates)
+
+
+@pytest.mark.parametrize("template_id", ["test-fixer", "code-reviewer", "doc-writer"])
+def test_template_bundle_export_import_round_trip(template_id: str) -> None:
+    pem, pub = _keypair()
+    signer = Ed25519ManifestSigner(trusted_keys={"tpl-publisher": pub})
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        archive = tmp_path / f"{template_id}.tar.gz"
+        bundle = export_template_bundle(
+            template_id,
+            agent_name=f"exported-{template_id}",
+            author="eval-engineer",
+            output_path=archive,
+            signer=signer,
+            private_key_pem=pem,
+            key_id="tpl-publisher",
+        )
+        assert archive.is_file()
+        assert bundle["agent_name"] == f"exported-{template_id}"
+        assert bundle["file_count"] >= 4  # agent.json + spec.json + runner + test + readme
+
+        dest = tmp_path / "remote" / "workspace"
+        result = import_spec_bundle(archive, dest, signer=signer)
+        assert result["status"] == "imported"
+        assert result["signature"] == "VERIFIED_ED25519"
+        assert result["agent_name"] == f"exported-{template_id}"
+        assert any(f.endswith(".agent.json") for f in result["files_written"])
+        assert (dest / "README.md").is_file()
+
+
+def test_template_bundle_export_requires_key_id_for_custom_key() -> None:
+    pem, pub = _keypair()
+    signer = Ed25519ManifestSigner(trusted_keys={"tpl-publisher": pub})
+    with tempfile.TemporaryDirectory() as tmp:
+        with pytest.raises(SpecBundleError, match="key_id"):
+            export_template_bundle(
+                "test-fixer",
+                agent_name="custom-key-agent",
+                author="eval",
+                output_path=Path(tmp) / "x.tar.gz",
+                signer=signer,
+                private_key_pem=pem,
+            )
+
+
+def test_template_bundle_export_fails_closed_without_signing_key(monkeypatch) -> None:
+    import core.agents.template_bundles as tb
+
+    def _unavailable():
+        raise FirstPartySigningKeyUnavailable("no key configured")
+
+    monkeypatch.setattr(tb, "get_sorvex_first_party_keypair", _unavailable)
+    monkeypatch.setattr(tb, "manifest_signer", Ed25519ManifestSigner(trusted_keys={}))
+    with tempfile.TemporaryDirectory() as tmp:
+        with pytest.raises(SpecBundleError, match="signing key"):
+            export_template_bundle(
+                "test-fixer",
+                agent_name="no-key-agent",
+                author="eval",
+                output_path=Path(tmp) / "x.tar.gz",
+            )
