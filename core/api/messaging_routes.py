@@ -1,7 +1,7 @@
 """Messaging endpoints: channel status, a test send, the WhatsApp webhook, and remote approval decisions."""
 
 import logging
-from typing import Any, Dict
+from typing import Any, Dict, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
@@ -30,7 +30,7 @@ def _actor_member_ids(actor: str) -> list:
     return ids
 
 
-def _space_member_role(space_id: str, actor: str):
+def _space_member_role(space_id: str, actor: str) -> Tuple[Optional[str], Any]:
     """Resolve a channel actor to its KSpace membership role, or None."""
     from core.kspaces import kspaces_manager
     from core.kspaces.models import SpaceRole
