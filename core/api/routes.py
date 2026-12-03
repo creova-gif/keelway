@@ -1763,9 +1763,57 @@ async def run_agent_task(payload: dict, principal: Principal = Depends(current_p
     return await _execute_agent_run(payload, principal)
 
 
+async def _idempotent_run_response(task_id: str) -> Dict[str, Any]:
+    """Replay response for a keyed retry: live state, else the persisted snapshot."""
+    agent = _active_agent_loops.get(task_id)
+    state: Optional[Dict[str, Any]] = agent.get_state() if agent is not None else None
+    if state is None:
+        try:
+            snap = agent_sessions.load_session(task_id)
+        except Exception:
+            snap = None
+        state = (snap or {}).get("state")
+    resp: Dict[str, Any] = {"task_id": task_id, "idempotent_replay": True}
+    if state is not None:
+        resp["state"] = state
+    else:
+        resp["status"] = "ended"
+    return resp
+
+
 async def _execute_agent_run(payload: dict, principal: Principal) -> Dict[str, Any]:
-    """Shared agent-loop launch path for /v1/agent/run and space-scoped runs (KEEL-COL-005)."""
-    task_id = payload.get("task_id") or f"task_{time.time_ns()}"
+    """Shared agent-loop launch path for /v1/agent/run and space-scoped runs (KEEL-COL-005).
+
+    ``payload["idempotency_key"]`` (KEEL-COMP-001 WS-D): a retry with the same
+    key and identical payload replays the existing run instead of creating a
+    second loop; the same key with a different payload fails closed with 409.
+    """
+    from core.api import idempotency
+
+    idem_key: Optional[str] = None
+    idem_fp: Optional[str] = None
+    if payload.get("idempotency_key") is not None:
+        try:
+            idem_key = idempotency.normalize_key(payload.get("idempotency_key"))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if idem_key is not None:
+            idem_fp = idempotency.request_fingerprint(payload)
+            prior = idempotency.lookup(idem_key)
+            if prior is not None:
+                if prior.get("fingerprint") != idem_fp:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Idempotency key was already used with a different payload.",
+                    )
+                return await _idempotent_run_response(str(prior["task_id"]))
+
+    if payload.get("task_id"):
+        task_id = payload["task_id"]
+    elif idem_key is not None:
+        task_id = idempotency.derive_task_id(idem_key, principal.actor)
+    else:
+        task_id = f"task_{time.time_ns()}"
     _tape_path(task_id)
     goal = payload.get("goal", "Inspect codebase and prepare solution")
     steps = payload.get("steps") or AutonomousAgentLoop.formulate_plan(goal)
@@ -1841,6 +1889,8 @@ async def _execute_agent_run(payload: dict, principal: Principal) -> Dict[str, A
         agent.command_runner, _ = await asyncio.to_thread(resolve_agent_command_runner, _workspace_fs.root)
     agent.initialize_plan(goal=goal, steps=steps)
     _active_agent_loops[task_id] = agent
+    if idem_key is not None and idem_fp is not None:
+        idempotency.record(idem_key, task_id, idem_fp)
 
     response: Dict[str, Any] = {
         "task_id": task_id,

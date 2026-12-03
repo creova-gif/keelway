@@ -129,8 +129,8 @@ _CAPABILITY_MAP: Dict[str, Dict[str, Any]] = {
     },
     "idempotency": {
         "status": "partial",
-        "evidence": "core/billing/entitlements.py:billing event dedup; core/storage/migrations.py:idempotent migrations",
-        "notes": "Dedup exists for billing events and migrations only; task creation and tool execution have no idempotency keys — a retried POST /v1/agent/tasks creates a second run.",
+        "evidence": "core/api/idempotency.py: Idempotency-Key records on POST /v1/agent/run (and space-scoped runs); core/billing/entitlements.py:billing dedup",
+        "notes": "Agent run creation is idempotent (same key+payload replays, different payload 409s); tool execution and other mutating endpoints still lack idempotency keys.",
     },
     "replay": {
         "status": "partial",

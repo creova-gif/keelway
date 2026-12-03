@@ -30,7 +30,7 @@ The machine-readable document is emitted by
 | Capability | Status | Notes |
 |---|---|---|
 | restart_resume | supported | explicit audited `POST /v1/agent/resume/{task_id}`; never auto-resumes |
-| idempotency | partial | billing dedup + idempotent migrations only; task creation has no idempotency key |
+| idempotency | partial | `core/api/idempotency.py` — `idempotency_key` on agent run creation (replay/409); billing dedup + idempotent migrations; tool execution and other endpoints still lack keys |
 | replay | partial | `tape_replay.py` — integrity-gated, workspace-pure tools only |
 | tamper_evidence | supported | hash-chained tape + audit chain; `verify_integrity` refuses bad tapes |
 | cross_process_durability | partial | per-workspace filesystem state; no replication or remote handoff |
@@ -40,8 +40,9 @@ The machine-readable document is emitted by
 
 1. **attempt** — no first-class attempt/retry entity; a resume continues the
    same loop rather than recording a new attempt.
-2. **idempotency on task creation** — a retried `POST /v1/agent/tasks`
-   creates a second run; no `Idempotency-Key` support.
+2. **idempotency beyond run creation** — `POST /v1/agent/run` (and
+   space-scoped runs) now honor `idempotency_key`; tool execution and other
+   mutating endpoints still lack keys.
 3. **artifact registry** — outputs are files + tape spans, not content-addressed
    durable artifacts with retention.
 4. **checkpoint binding** — workspace checkpoints exist but are not wired into
