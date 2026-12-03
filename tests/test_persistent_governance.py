@@ -453,6 +453,7 @@ def test_persistence_endpoint_and_env_configured_controller(
             "audit_events_count",
             "chain_verified",
             "chain_head",
+            "emergency_stop_engaged",
         }
         assert body["persistent"] is True
         assert body["backend"] == "sqlite_wal"
