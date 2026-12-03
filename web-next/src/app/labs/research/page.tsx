@@ -123,7 +123,7 @@ export default function ResearchPage() {
           <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-fg-muted">
             Checkpoint ledger
           </h2>
-          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-fg-dim">
+          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-fg-muted">
             No adapted checkpoints published — first gate record lands after Phase A
           </span>
         </div>
@@ -160,7 +160,7 @@ export default function ResearchPage() {
             </tbody>
           </table>
         </div>
-        <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-fg-dim">
+        <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-fg-muted">
           We publish gate records, not vibes — adapted checkpoints appear here only after clearing their decision gate.
         </p>
       </section>
