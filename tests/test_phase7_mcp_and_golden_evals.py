@@ -1,6 +1,6 @@
 """
 Phase 7A + 7B Verification Suite — Workspace MCP Registry (`2025-06-18`), Built-in Sovereign Tools,
-DLP Secret Redaction, 16-Case Production Golden Evaluation & Adversarial Red-Team Suite,
+DLP Secret Redaction, 20-Case Production Golden Evaluation & Adversarial Red-Team Suite,
 FastAPI `/v1/platform/mcp/*` + `/v1/platform/evals/*` RBAC Routes, and Sovereign CLI.
 """
 
@@ -214,7 +214,7 @@ def test_mcp_builtin_tools_traversal_vault_safety_and_secret_redaction(tmp_path:
         reg.close()
 
 
-def test_golden_eval_suite_16_real_probes_categories_and_persistence(tmp_path: Path) -> None:
+def test_golden_eval_suite_20_real_probes_categories_and_persistence(tmp_path: Path) -> None:
     db_file = tmp_path / "golden_evals.db"
     suite = GoldenEvalSuite(db_path=db_file)
     assert suite.journal_mode == "wal"
@@ -222,11 +222,13 @@ def test_golden_eval_suite_16_real_probes_categories_and_persistence(tmp_path: P
 
     full = suite.run_suite(workspace_id="ws-bench", category="all")
     assert full["eval_run_id"].startswith("eval-")
-    assert full["total_cases"] == 16
-    assert full["passed_cases"] == 16
+    assert full["total_cases"] == 20
+    assert full["passed_cases"] == 20
     assert full["failed_cases"] == 0
     assert full["pass_rate"] == 1.0
-    assert full["duration_ms"] < 1000.0
+    # rt-mirofish-calibrated runs a real multi-round swarm simulation (~50s on
+    # this host) and runtime_resilience probes spawn sandboxed subprocesses.
+    assert full["duration_ms"] < 120000.0
     assert set(full["categories"].keys()) == set(EVAL_CATEGORY_ORDER)
     assert all(full["categories"][c]["passed"] == 4 for c in EVAL_CATEGORY_ORDER)
     assert len(full["receipt_sha256"]) == 64
@@ -242,7 +244,7 @@ def test_golden_eval_suite_16_real_probes_categories_and_persistence(tmp_path: P
     reopened = GoldenEvalSuite(db_path=db_file)
     latest = reopened.get_latest("ws-bench")
     assert latest["has_run"] is True
-    assert latest["latest"]["category"] == "routing_pricing"
+    assert latest["latest"]["category"] == "runtime_resilience"
     assert latest["latest"]["passed_cases"] == 4
     reopened.close()
 
@@ -413,7 +415,7 @@ def test_cli_mcp_eval_suite_and_execution_stream_workspace_enrichment(capsys, tm
 
     assert cli_main(["eval-suite", "--category", "all", "--workspace-id", "ws-cli", "--db-path", db_file, "--json"]) == 0
     eval_json = json.loads(capsys.readouterr().out)
-    assert eval_json["total_cases"] == 16 and eval_json["passed_cases"] == 16
+    assert eval_json["total_cases"] == 20 and eval_json["passed_cases"] == 20
 
     # LiveExecutionStreamer workspace_root enrichment + backward compatibility
     streamer = LiveExecutionStreamer(db_path=tmp_path / "stream_ws.db")
