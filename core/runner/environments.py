@@ -27,6 +27,7 @@ EnvironmentUnavailable rather than degrading to host execution.
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -48,6 +49,50 @@ _MINIMAL_ENV: Dict[str, str] = {
 _NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.\-/:@]*$")
 _MAX_ENV_NAME = 64
 _TIMEOUT_BUFFER_S = 10
+# Resource governance (KEEL-MOAT-001 M1b): docker-native cgroup limits applied at
+# `docker create`. Constructor/env-configured; 0 disables. Memory defaults to
+# 2 GiB; cpus and pids-limit are opt-in via env or kwargs.
+_ENV_MEMORY_MB = "KEELWAY_RUNNER_ENV_MEMORY_MB"
+_ENV_CPUS = "KEELWAY_RUNNER_ENV_CPUS"
+_ENV_PIDS_LIMIT = "KEELWAY_RUNNER_ENV_PIDS_LIMIT"
+_DEFAULT_MEMORY_MB = 2048
+
+
+def _env_int(name: str, default: int = 0) -> int:
+    raw = (os.environ.get(name) or "").strip()
+    if not raw:
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+def _env_float(name: str, default: float = 0.0) -> float:
+    raw = (os.environ.get(name) or "").strip()
+    if not raw:
+        return default
+    try:
+        return float(raw)
+    except ValueError:
+        return default
+
+
+def _resource_args(
+    memory_mb: Optional[int], cpus: Optional[float], pids_limit: Optional[int]
+) -> List[str]:
+    """Resolve docker create resource flags: explicit arg > env > defaults."""
+    mem = _env_int(_ENV_MEMORY_MB, _DEFAULT_MEMORY_MB) if memory_mb is None else int(memory_mb)
+    cpu = _env_float(_ENV_CPUS) if cpus is None else float(cpus)
+    pids = _env_int(_ENV_PIDS_LIMIT) if pids_limit is None else int(pids_limit)
+    args: List[str] = []
+    if mem > 0:
+        args += ["--memory", f"{mem}m"]
+    if cpu > 0:
+        args += ["--cpus", str(cpu)]
+    if pids > 0:
+        args += ["--pids-limit", str(pids)]
+    return args
 
 
 class EnvironmentUnavailable(RuntimeError):
@@ -202,12 +247,17 @@ class DockerRunnerBackend:
         env_id: Optional[str] = None,
         env_allow: Sequence[str] = (),
         network: str = "none",
+        memory_mb: Optional[int] = None,
+        cpus: Optional[float] = None,
+        pids_limit: Optional[int] = None,
     ) -> RunnerEnvironment:
         """Create + start an isolated container.
 
         `docker create --network none` + bind-mounted workspace only, then
         `docker start`. The image must already be present locally — the
         backend does not pull implicitly (a failed create reports honestly).
+        `memory_mb`/`cpus`/`pids_limit` map to docker cgroup limits; None
+        falls back to `KEELWAY_RUNNER_ENV_*` env vars (memory defaults 2048).
         """
         if not self.available():
             raise EnvironmentUnavailable(f"docker backend unavailable: {self.diagnostic_reason()}")
@@ -228,6 +278,7 @@ class DockerRunnerBackend:
             [
                 "create", "--name", env_id,
                 "--network", network,
+                *_resource_args(memory_mb, cpus, pids_limit),
                 "--workdir", _WORK_MOUNT,
                 "-v", f"{ws}:{_WORK_MOUNT}",
                 "-i", *env_args,
@@ -331,6 +382,7 @@ class DockerRunnerBackend:
             env_args += ["-e", f"{key}={val}"]
         create_args = [
             "create", "--name", env_id, "--network", "none",
+            *_resource_args(None, None, None),
             "--workdir", _WORK_MOUNT,
         ]
         if workspace:
