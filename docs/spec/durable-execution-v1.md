@@ -23,7 +23,7 @@ The machine-readable document is emitted by
 | tool_invocation | supported | `tool:<name>` tape events (args + result); replayable subset only |
 | artifact | partial | tape spans + workspace FS; **no artifact registry** |
 | approval | supported | pending-approval fingerprint matched against tape (fail-closed) |
-| checkpoint | partial | `/v1/checkpoints` git-stash + `EnvSnapshot`; not bound into resume path |
+| checkpoint | supported | `/v1/checkpoints` git-stash + untracked capture, `task_id`-linked; `POST /v1/agent/resume/{task_id}` accepts `checkpoint_id` or `restore_checkpoint: true` (explicit only) |
 
 ## Cross-cutting capabilities
 
@@ -46,7 +46,8 @@ The machine-readable document is emitted by
    mutating endpoints still lack keys.
 3. **artifact registry** — outputs are files + tape spans, not content-addressed
    durable artifacts with retention.
-4. **checkpoint binding** — workspace checkpoints exist but are not wired into
-   the session resume path.
+4. **checkpoint freshness** — resume-time checkpoint restore is explicit
+   opt-in; there is no automatic checkpoint-per-attempt or drift detection
+   between snapshot and restore.
 5. **cross-process/multi-node durability** — state is single-host filesystem;
    no replication or worker handoff.

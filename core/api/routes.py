@@ -1991,12 +1991,21 @@ async def list_agent_attempts(task_id: str) -> Dict[str, Any]:
 
 
 @router.post("/v1/agent/resume/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
-async def resume_agent_task(task_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+async def resume_agent_task(
+    task_id: str,
+    payload: Optional[Dict[str, Any]] = None,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
     """Rebuild a persisted agent session after a restart and re-register it as live.
 
     Resume is explicit and audited — loops never auto-resume. A pending approval is
     restored only when its fingerprint still matches the flight tape's last approval
     request; anything else fails closed rather than approving an unproven call.
+
+    Optional body (KEEL-COMP-001 WS-D checkpoint binding): ``checkpoint_id``
+    restores that workspace checkpoint before the loop is rebuilt;
+    ``restore_checkpoint: true`` restores the newest checkpoint linked to
+    this task_id. Restoration is explicit — never implicit.
     """
     try:
         snap = agent_sessions.load_session(task_id)
@@ -2010,6 +2019,22 @@ async def resume_agent_task(task_id: str, principal: Principal = Depends(current
         raise HTTPException(status_code=409, detail=f"Agent task {task_id} already ended; start a new run.")
     if not agent_sessions.is_resumable(snap):
         raise HTTPException(status_code=409, detail=f"Agent session for task '{task_id}' cannot be resumed.")
+
+    checkpoint_id: Optional[str] = None
+    if payload:
+        checkpoint_id = payload.get("checkpoint_id")
+        if payload.get("restore_checkpoint") and not checkpoint_id:
+            latest = _workspace_fs.latest_checkpoint_for_task(task_id)
+            if latest is None:
+                raise HTTPException(status_code=400, detail=f"No checkpoint linked to task '{task_id}'.")
+            checkpoint_id = latest["id"]
+    checkpoint_result: Optional[Dict[str, Any]] = None
+    if checkpoint_id:
+        try:
+            checkpoint_result = _workspace_fs.restore_checkpoint(str(checkpoint_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        await record_audit(principal, "checkpoint_restore_on_resume", f"{task_id}:{checkpoint_id}", True)
 
     snap_state = snap.get("state") or {}
     resume_opts = snap.get("resume") or {}
@@ -2097,6 +2122,7 @@ async def resume_agent_task(task_id: str, principal: Principal = Depends(current
         "resumed_from_status": orig_status,
         "pending_restored": pending_restored,
         "resumed_by": principal.actor,
+        "checkpoint_id": checkpoint_id,
     })
 
     if task_id in _active_agent_loops:
@@ -2112,6 +2138,7 @@ async def resume_agent_task(task_id: str, principal: Principal = Depends(current
         "task_id": task_id,
         "resumed_from": orig_status,
         "pending_restored": pending_restored,
+        "checkpoint_restored": checkpoint_result,
         "agent_state": state,
     }
 
@@ -4791,7 +4818,10 @@ async def remove_agent_worktree(task_id: str, force: bool = False, principal: Pr
 async def create_checkpoint(payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
     """Snapshots working-tree state without modifying it."""
     try:
-        res = _workspace_fs.create_checkpoint(label=payload.get("label", ""))
+        res = _workspace_fs.create_checkpoint(
+            label=payload.get("label", ""),
+            task_id=str(payload.get("task_id") or ""),
+        )
         await record_audit(principal, "checkpoint_create", res["id"], True)
         return res
     except ValueError as e:

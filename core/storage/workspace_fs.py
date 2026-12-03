@@ -479,7 +479,7 @@ class WorkspaceFilesystem:
                 return []
         return []
 
-    def create_checkpoint(self, label: str = "") -> Dict[str, Any]:
+    def create_checkpoint(self, label: str = "", task_id: str = "") -> Dict[str, Any]:
         """Snapshots working-tree state without modifying it.
         Uses `git stash create`+`stash store`: a real commit object capturing
         staged+unstaged changes. Untracked files are NOT captured (git limit —
@@ -508,6 +508,7 @@ class WorkspaceFilesystem:
         cp = {
             "id": cp_id,
             "label": label or f"checkpoint-{head[:8]}",
+            "task_id": task_id or None,
             "head_sha": head,
             "stash_oid": stash_oid or None,
             "untracked_files": untracked,
@@ -525,6 +526,11 @@ class WorkspaceFilesystem:
 
     def list_checkpoints(self) -> Dict[str, Any]:
         return {"checkpoints": self._load_checkpoints()}
+
+    def latest_checkpoint_for_task(self, task_id: str) -> Optional[Dict[str, Any]]:
+        """Newest checkpoint linked to an agent task_id, or None."""
+        matches = [c for c in self._load_checkpoints() if c.get("task_id") == task_id]
+        return matches[-1] if matches else None
 
     def restore_checkpoint(self, checkpoint_id: str) -> Dict[str, Any]:
         """Restores a checkpoint's working-tree snapshot via `git stash apply`.

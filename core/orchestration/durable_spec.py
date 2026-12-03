@@ -113,10 +113,10 @@ _ENTITY_MAP: Dict[str, Dict[str, Any]] = {
         "notes": "Pending approvals are fingerprinted against the tape's last approval_requested event; resume restores them only on exact match (fail-closed).",
     },
     "checkpoint": {
-        "status": "partial",
-        "substrate": "workspace_checkpoints_env_snapshots",
-        "evidence": "core/api/routes.py:POST /v1/checkpoints + /restore; core/runner/environments.py:EnvSnapshot",
-        "notes": "Git-stash workspace checkpoints and container env snapshots exist; they are not yet bound into the session resume path as durable checkpoints.",
+        "status": "supported",
+        "substrate": "workspace_checkpoints_resume_binding",
+        "evidence": "core/storage/workspace_fs.py:create_checkpoint(task_id)/latest_checkpoint_for_task/restore_checkpoint; POST /v1/agent/resume/{task_id} checkpoint_id|restore_checkpoint",
+        "notes": "Git-stash + untracked-file checkpoints link to task_id and can be restored explicitly during resume (never implicit). EnvSnapshot container snapshots remain separate.",
     },
 }
 
