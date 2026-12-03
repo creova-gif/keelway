@@ -591,8 +591,10 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
 
-    // 1. Documentation: Living Markdown Studio edit + Save Document + Sync Doc from Active PRD
+    // 1. Documentation: Help center is the default surface; Docs studio holds the Markdown editor
     await user.click(within(platformNav).getByRole("button", { name: /^Documentation$/i }));
+    await screen.findByRole("button", { name: /First-run checklist/i });
+    await user.click(screen.getByRole("button", { name: /^Docs studio$/i }));
     const mdEditor = (await screen.findByLabelText(/Markdown document editor/i));
     await user.type(mdEditor, "\n## Live Operator Runbook Note\n- [x] Verified local loopback sync");
     await user.click(screen.getByRole("button", { name: /^Save Document$/i }));
