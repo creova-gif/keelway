@@ -101,10 +101,10 @@ _ENTITY_MAP: Dict[str, Dict[str, Any]] = {
         "notes": "Recorded as tape events rather than a dedicated table; replay coverage is limited to workspace-pure tools.",
     },
     "artifact": {
-        "status": "partial",
-        "substrate": "tape_spans_workspace_fs",
-        "evidence": "run_result_to_tape_span; WorkspaceFilesystem writes under workspace root; .keelway/recordings",
-        "notes": "Outputs land in the workspace and tape spans, but there is no artifact registry with content addressing, retention, or cross-run references.",
+        "status": "supported",
+        "substrate": "tape_derived_artifact_registry",
+        "evidence": "core/orchestration/artifacts.py:sync_artifacts/list_artifacts; GET /v1/agent/artifacts/{task_id}; synced in _publish_agent",
+        "notes": "Content-addressed per-(task,path) records derived from tape file-mutating tool events; covers write_file/edit_file only — shell/model/external outputs are not artifacts.",
     },
     "approval": {
         "status": "supported",

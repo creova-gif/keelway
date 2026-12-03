@@ -1635,7 +1635,7 @@ async def codebase_definition(symbol: str) -> Dict[str, Any]:
 # =====================================================================
 
 from core.orchestration.agent_loop import AgentLoopStatus, AutonomousAgentLoop, AutonomyPolicy, PlanStep
-from core.orchestration import agent_sessions, attempts, session_shares
+from core.orchestration import agent_sessions, artifacts, attempts, session_shares
 from core.agents import manifest as agent_manifest
 from core.agents.guard import ManifestNotRunnable, loop_from_manifest, not_enforced, preflight
 from core.runner.dispatch import resolve_agent_command_runner
@@ -1655,6 +1655,10 @@ async def _publish_agent(agent: AutonomousAgentLoop) -> Dict[str, Any]:
         agent_sessions.save_session(agent)
     except Exception as e:
         _logger.warning("Agent session snapshot failed for %s: %s", agent.task_id, type(e).__name__)
+    try:
+        artifacts.sync_artifacts(agent.task_id, Path(agent.fs.root))
+    except Exception as e:
+        _logger.warning("Agent artifact sync failed for %s: %s", agent.task_id, type(e).__name__)
     lifecycle = _agent_run_lifecycle(state)
     if lifecycle in ("completed", "failed", "cancelled"):
         try:
@@ -1988,6 +1992,18 @@ async def list_agent_attempts(task_id: str) -> Dict[str, Any]:
     if not records:
         raise HTTPException(status_code=404, detail=f"No attempt records for task '{task_id}'.")
     return {"task_id": task_id, "attempts": records}
+
+
+@router.get("/v1/agent/artifacts/{task_id}", dependencies=[Depends(current_principal)], tags=["Autonomous Agent Loop"])
+async def list_agent_artifacts(task_id: str) -> Dict[str, Any]:
+    """Durable artifact registry for an agent task (KEEL-COMP-001 WS-D):
+    content-addressed records derived from the flight tape's file-mutating
+    tool events (write_file/edit_file), synced on every publish."""
+    try:
+        records = artifacts.list_artifacts(task_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"task_id": task_id, "artifacts": records}
 
 
 @router.post("/v1/agent/resume/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])

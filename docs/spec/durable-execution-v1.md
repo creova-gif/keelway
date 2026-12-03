@@ -21,7 +21,7 @@ The machine-readable document is emitted by
 | attempt | supported | `core/orchestration/attempts.py` — `keelway.agent-attempt/v1` records per run/resume; `GET /v1/agent/attempts/{task_id}`; **no automatic retry policy** |
 | event | supported | flight-recorder tape, hash-chained, SHA-256 verified |
 | tool_invocation | supported | `tool:<name>` tape events (args + result); replayable subset only |
-| artifact | partial | tape spans + workspace FS; **no artifact registry** |
+| artifact | supported | `core/orchestration/artifacts.py` — content-addressed registry derived from tape `write_file`/`edit_file` events; `GET /v1/agent/artifacts/{task_id}`; **file-mutating tools only** |
 | approval | supported | pending-approval fingerprint matched against tape (fail-closed) |
 | checkpoint | supported | `/v1/checkpoints` git-stash + untracked capture, `task_id`-linked; `POST /v1/agent/resume/{task_id}` accepts `checkpoint_id` or `restore_checkpoint: true` (explicit only) |
 
@@ -44,8 +44,10 @@ The machine-readable document is emitted by
 2. **idempotency beyond run creation** — `POST /v1/agent/run` (and
    space-scoped runs) now honor `idempotency_key`; tool execution and other
    mutating endpoints still lack keys.
-3. **artifact registry** — outputs are files + tape spans, not content-addressed
-   durable artifacts with retention.
+3. **artifact coverage** — the registry covers `write_file`/`edit_file`
+   tape events only; shell-command outputs, model artifacts, and external
+   side effects are not registered, and there is no cross-run artifact
+   referencing or retention policy.
 4. **checkpoint freshness** — resume-time checkpoint restore is explicit
    opt-in; there is no automatic checkpoint-per-attempt or drift detection
    between snapshot and restore.
