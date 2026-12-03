@@ -2211,7 +2211,13 @@ async def observe_agent_session(task_id: str, request: Request) -> StreamingResp
             pass
         finally:
             ws_manager.unregister_sse(q)
-            await record_audit(observer_principal, "session_observe_disconnect", f"{task_id} via {via}", True)
+            try:
+                await asyncio.wait_for(
+                    record_audit(observer_principal, "session_observe_disconnect", f"{task_id} via {via}", True),
+                    timeout=5.0,
+                )
+            except Exception:
+                pass
 
     return StreamingResponse(
         event_generator(),
