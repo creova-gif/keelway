@@ -35,6 +35,8 @@ export interface MarketplaceWorkspaceViewProps {
   ) => void;
   workspaceId?: string;
   activeRbacRole?: WorkspaceRbacRole;
+  /** Platform hydration state — drives honest loading/empty/unavailable catalog states. */
+  hydration?: "loading" | "live" | "example";
 }
 
 type PublisherTierFilter = "all" | "first_party" | "verified_third_party" | "enterprise_partner";
@@ -59,6 +61,7 @@ export function MarketplaceWorkspaceView({
   onPublishVerifiedPackage,
   workspaceId = "default",
   activeRbacRole = "owner",
+  hydration = "live",
 }: MarketplaceWorkspaceViewProps): React.JSX.Element {
   const [selectedCategory, setSelectedCategory] = useState<MarketplaceCategoryId | "all">("all");
   const [publisherFilter, setPublisherFilter] = useState<PublisherTierFilter>("all");
@@ -221,9 +224,23 @@ export function MarketplaceWorkspaceView({
         onChange={setSelectedCategory}
       />
 
-      <section aria-label="Marketplace catalog listings" className="grid gap-3 md:grid-cols-2">
+      <section aria-label="Marketplace catalog listings" className="grid gap-3 md:grid-cols-2" aria-busy={hydration === "loading"}>
         <h2 className="sr-only">Verified Packages</h2>
-        {visiblePackages.map((pkg) => {
+        {hydration === "loading" ? (
+          <div role="status" className="col-span-full rounded-md border border-border bg-surface p-4 text-xs text-fg-muted">
+            Loading marketplace catalog…
+          </div>
+        ) : visiblePackages.length === 0 ? (
+          <div className="col-span-full rounded-md border border-border bg-surface p-4 text-xs text-fg-muted">
+            {hydration === "example"
+              ? "Catalog unavailable — the platform runtime did not return workspace data, so no listings can be shown. Check the runtime connection; published packages will appear here once hydration succeeds."
+              : allPackages.length === 0
+                ? "No packages published yet — use Validate & Publish Package below to list the first verified extension."
+                : "No packages match the current search or filters."}
+          </div>
+        ) : null}
+        {hydration !== "loading"
+          ? visiblePackages.map((pkg) => {
           const isInstalled = localInstalledIds.includes(pkg.id);
           const isConfigOpen = isInstalled && openConfigPkgId === pkg.id;
           const cfg = getPkgConfig(pkg.id);
@@ -253,7 +270,7 @@ export function MarketplaceWorkspaceView({
                 </div>
                 {isInstalled ? (
                   <div className="mt-1.5 rounded-xs border border-accent/35 bg-accent-subtle px-2 py-1 font-mono text-[10px] text-accent">
-                    {`Receipt ${pkg.manifestSha256} · SPDX License · 85/15 Creator Settlement Verified`}
+                    {`Install receipt ${pkg.manifestSha256}`}
                   </div>
                 ) : null}
               </div>
@@ -318,7 +335,7 @@ export function MarketplaceWorkspaceView({
               </div>
             </article>
           );
-        })}
+          }) : null}
       </section>
 
       <section aria-label="Validate and publish package" className="space-y-3 rounded-md border border-border-strong bg-surface p-4">

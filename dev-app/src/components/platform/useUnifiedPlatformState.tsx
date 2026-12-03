@@ -776,6 +776,7 @@ export function useUnifiedPlatformState(options: {
             installedPackageIds={installedPackageIds}
             workspaceId={activeWorkspaceId}
             activeRbacRole={activeRbacRole}
+            hydration={platformHydration}
             onToggleInstallPackage={handleToggleInstallPackage}
             onPublishVerifiedPackage={handlePublishVerifiedPackage}
           />
