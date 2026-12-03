@@ -812,6 +812,52 @@ def cmd_agent(action: str, path: Optional[Path] = None, by: str = "", out: Optio
             print(f"[-] Unpacking failed: {exc}")
             return 1
 
+    if action == "catalog":
+        from core.agents.template_catalog import build_template_catalog
+        catalog = build_template_catalog()
+        print("\n" + "=" * 65)
+        print(f"  🗂️  KEELWAY TEMPLATE CATALOG ({catalog['template_count']} templates)")
+        print(f"  Schema: {catalog['schema']}  Security: {'ALL VERIFIED' if catalog['all_security_verified'] else 'FINDINGS PRESENT'}")
+        print("=" * 65 + "\n")
+        for t in catalog["templates"]:
+            sec = t["security"]
+            print(f"  • {t['template_id']:<24} {t['description'][:60]}")
+            print(f"    Bundle: {t['bundle_schema']}  Security: {'PASS' if sec['passed'] else 'FAIL'} (risk {sec['risk_grade']})\n")
+        return 0 if catalog["all_security_verified"] else 1
+
+    if action == "tpl-export":
+        from core.agents.template_catalog import export_template_catalog
+        out_dir = Path(out).resolve() if out else (Path.cwd() / "marketplace" / "template-catalog")
+        try:
+            catalog = export_template_catalog(out_dir, author=os.environ.get("USER", "developer"))
+        except Exception as exc:
+            print(f"[-] Template catalog export failed: {exc}")
+            return 1
+        print(f"[+] Exported {catalog['template_count']} signed template bundles to {out_dir}")
+        print(f"[+] Catalog manifest: {out_dir / 'catalog.json'}")
+        return 0
+
+    if action == "tpl-install":
+        from core.agents.template_bundles import install_template_agent
+        tpl_id = str(path) if path else ""
+        if not tpl_id:
+            print("[-] Template ID is required (positional argument).")
+            return 1
+        dest = Path(out).resolve() if out else (Path.cwd() / "agents" / tpl_id)
+        try:
+            result = install_template_agent(
+                tpl_id, dest,
+                agent_name=by or tpl_id,
+                author=os.environ.get("USER", "developer"),
+            )
+        except Exception as exc:
+            print(f"[-] Template install failed: {exc}")
+            return 1
+        print(f"[+] Installed '{tpl_id}' -> {dest} (signature: {result.get('signature')})")
+        for f in result.get("files_written") or []:
+            print(f"    - {f}")
+        return 0
+
     if path is None:
         print("[-] Path to agent manifest file is required.")
         return 1
@@ -872,6 +918,29 @@ def cmd_agent(action: str, path: Optional[Path] = None, by: str = "", out: Optio
     sig = agent_manifest.signature
     print(f"[+] Signature valid ({sig.signed_by}, {sig.signed_at})" if ok and sig is not None else f"[-] Signature check failed: {reason}")
     return 0 if ok else 1
+
+
+def cmd_integrations(action: str, detect: bool = False, probe: bool = False) -> int:
+    """List the unified platform integration catalog (GET /v1/platform/integrations/catalog parity)."""
+    from core.platform.integration_registry import build_integration_catalog
+
+    if action != "list":
+        print(f"[-] Unknown integrations action: {action}")
+        return 1
+    catalog = build_integration_catalog(detect_harnesses=detect, probe_compute=probe)
+    print("\n" + "=" * 65)
+    print(f"  KEELWAY INTEGRATION CATALOG ({catalog['integration_count']} integrations)")
+    print(f"  Schema: {catalog['schema']}  Detect: {'on' if detect else 'off'}  Probe: {'on' if probe else 'off'}")
+    print("=" * 65 + "\n")
+    for kind, count in catalog["by_kind"].items():
+        print(f"  {kind.replace('_', ' ').title()}: {count}")
+    print()
+    for e in catalog["integrations"]:
+        det = e.get("detection") or {}
+        det_str = f"  [installed: {det.get('installed')}]" if "installed" in det else ""
+        print(f"  [{e['kind']}] {e['id']:<28} {e['name']:<32} {e['status']}{det_str}")
+    print()
+    return 0
 
 
 def cmd_project(action: str, path: Optional[Path] = None) -> int:
@@ -3511,6 +3580,19 @@ def build_parser() -> argparse.ArgumentParser:
     _import = agent_sub.add_parser("import", help="Import and cryptographically verify an agent bundle (alias for unpack)")
     _import.add_argument("path", type=Path, help="Agent archive file (.tar.gz)")
     _import.add_argument("--out", "--dest", dest="out", type=Path, default=None, help="Destination directory (default: ./agents/<bundle_name>)")
+    agent_sub.add_parser("catalog", help="Show the seed template catalog with marketplace security scan results")
+    _tpl_export = agent_sub.add_parser("tpl-export", help="Export all built-in templates as signed portable bundles + catalog.json")
+    _tpl_export.add_argument("--out", type=Path, default=None, help="Output directory (default: ./marketplace/template-catalog)")
+    _tpl_install = agent_sub.add_parser("tpl-install", help="Install a built-in template: signed bundle export + verified import")
+    _tpl_install.add_argument("path", type=str, help="Template ID (e.g. test-fixer)")
+    _tpl_install.add_argument("--by", "--name", dest="by", default="", help="Custom agent name (default: template ID)")
+    _tpl_install.add_argument("--out", type=Path, default=None, help="Target directory (default: ./agents/<template_id>)")
+
+    integrations_parser = subparsers.add_parser("integrations", help="Unified catalog of harness, model, compute, and MCP integrations")
+    integrations_sub = integrations_parser.add_subparsers(dest="integrations_command", required=True)
+    _int_list = integrations_sub.add_parser("list", help="List all cataloged integrations")
+    _int_list.add_argument("--detect", action="store_true", help="Probe the host for installed harness CLIs")
+    _int_list.add_argument("--probe", action="store_true", help="Probe compute backends for live availability")
 
     project_parser = subparsers.add_parser("project", help="Inspect project runtime, frameworks, and run tests")
     project_sub = project_parser.add_subparsers(dest="project_command", required=True)
@@ -4032,6 +4114,8 @@ def _main(argv: Optional[List[str]] = None) -> int:
                 print("[+] Candidate established as new baseline receipt (no prior run to compare).\n")
     elif args.command == "agent":
         sys.exit(cmd_agent(args.agent_command, getattr(args, "path", None), getattr(args, "by", ""), getattr(args, "out", None)))
+    elif args.command == "integrations":
+        sys.exit(cmd_integrations(getattr(args, "integrations_command", "list"), getattr(args, "detect", False), getattr(args, "probe", False)))
     elif args.command == "project":
         sys.exit(cmd_project(args.project_command, getattr(args, "path", None)))
     elif args.command == "workspace":

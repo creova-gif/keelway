@@ -155,3 +155,36 @@ def test_template_bundle_export_fails_closed_without_signing_key(monkeypatch) ->
                 author="eval",
                 output_path=Path(tmp) / "x.tar.gz",
             )
+
+
+def test_cli_agent_catalog_lists_templates(capsys) -> None:
+    from cli import cmd_agent
+
+    assert cmd_agent("catalog") == 0
+    out = capsys.readouterr().out
+    assert "test-fixer" in out
+    assert "ALL VERIFIED" in out
+
+
+def test_cli_agent_tpl_export_and_install(tmp_path, capsys) -> None:
+    from cli import cmd_agent
+
+    out_dir = tmp_path / "catalog"
+    assert cmd_agent("tpl-export", out=out_dir) == 0
+    assert (out_dir / "catalog.json").is_file()
+    assert (out_dir / "test-fixer.tar.gz").is_file()
+
+    dest = tmp_path / "installed"
+    assert cmd_agent("tpl-install", path="test-fixer", by="cli-agent", out=dest) == 0
+    assert (dest / "cli-agent.agent.json").is_file()
+    assert "VERIFIED_ED25519" in capsys.readouterr().out
+
+
+def test_cli_integrations_list(capsys) -> None:
+    from cli import cmd_integrations
+
+    assert cmd_integrations("list") == 0
+    out = capsys.readouterr().out
+    assert "INTEGRATION CATALOG" in out
+    assert "keelway-core-mcp" in out
+    assert cmd_integrations("bogus") == 1
