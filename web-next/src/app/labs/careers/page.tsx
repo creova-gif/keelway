@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { CareerNotifyForm } from "@/components/labs/career-notify-form";
-import { LabsConstellation } from "@/components/labs/labs-constellation";
+import { LabsAurora } from "@/components/labs/labs-aurora";
 import { Reveal } from "@/components/motion/reveal";
 
 export const metadata: Metadata = {
@@ -44,12 +44,7 @@ export default function CareersPage() {
   return (
     <main className="mx-auto w-full max-w-6xl px-5 pb-20 sm:px-8">
       <section className="labs-grid-bg relative overflow-hidden pt-20 sm:pt-28">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-48 -top-48 hidden h-[520px] w-[520px] opacity-70 lg:block"
-        >
-          <LabsConstellation className="h-full w-full" />
-        </div>
+        <LabsAurora className="absolute inset-0 opacity-70" />
         <div className="relative max-w-2xl">
           <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-accent">Careers</p>
           <h1 className="mt-5 text-4xl font-semibold leading-[1.05] tracking-tight text-fg sm:text-6xl">

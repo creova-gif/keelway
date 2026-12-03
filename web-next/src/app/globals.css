@@ -96,11 +96,51 @@ body:has([data-labs]) .site-footer {
   background-size: 26px 26px;
 }
 
+/* ambient aurora field — blurred steel-warm color washes, slow drift */
+[data-labs] .labs-aurora {
+  filter: blur(70px);
+}
+[data-labs] .labs-aurora-blob {
+  position: absolute;
+  border-radius: 9999px;
+}
+[data-labs] .labs-aurora-1 {
+  width: 55%;
+  height: 70%;
+  top: -10%;
+  right: -5%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 26%, transparent), transparent 72%);
+}
+[data-labs] .labs-aurora-2 {
+  width: 45%;
+  height: 60%;
+  bottom: -15%;
+  left: -8%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%);
+}
+[data-labs] .labs-aurora-3 {
+  width: 34%;
+  height: 44%;
+  top: 30%;
+  left: 38%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--fg-muted) 10%, transparent), transparent 70%);
+}
+@keyframes labs-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  33% { transform: translate3d(3%, -2%, 0) scale(1.04); }
+  66% { transform: translate3d(-2%, 3%, 0) scale(0.98); }
+}
+[data-labs] .labs-drift {
+  animation: labs-drift 18s ease-in-out infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   [data-labs] .labs-pulse,
   [data-labs] .labs-dash,
   [data-labs] .labs-draw,
-  [data-labs] .labs-float {
+  [data-labs] .labs-float,
+  [data-labs] .labs-drift {
     animation: none !important;
   }
   /* draw-in still needs a visible end state */

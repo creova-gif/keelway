@@ -118,6 +118,53 @@ export default function ResearchPage() {
         ))}
       </section>
 
+      <section className="mt-16" aria-label="Checkpoint ledger">
+        <div className="flex flex-wrap items-baseline justify-between gap-4">
+          <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-fg-muted">
+            Checkpoint ledger
+          </h2>
+          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-fg-dim">
+            No adapted checkpoints published — first gate record lands after Phase A
+          </span>
+        </div>
+        <div className="mt-6 overflow-x-auto rounded-md border border-border">
+          <table className="w-full min-w-[640px] border-collapse text-left">
+            <thead>
+              <tr className="border-b border-border bg-surface">
+                <th scope="col" className="px-5 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-fg-muted">Checkpoint</th>
+                <th scope="col" className="w-44 px-5 py-3 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-fg-muted">Role</th>
+                <th scope="col" className="w-36 px-5 py-3 text-right font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-fg-muted">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                { name: "qwen2.5-coder-7b-instruct", role: "Base — Phase B candidate", status: "reference" },
+                { name: "llama-3.1-8b-instruct", role: "Base — Phase B candidate", status: "reference" },
+                { name: "keelway-adapted · r16", role: "LoRA — gated on Phase A", status: "not yet run" },
+                { name: "keelway-adapted · qlora", role: "QLoRA — gated on Phase A", status: "not yet run" },
+              ].map((row) => (
+                <tr key={row.name} className="border-b border-border last:border-b-0">
+                  <td className="px-5 py-3.5 font-mono text-[12px] text-fg">{row.name}</td>
+                  <td className="px-5 py-3.5 text-[12px] text-fg-muted">{row.role}</td>
+                  <td className="px-5 py-3.5 text-right">
+                    <span className={`rounded-sm border px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.1em] ${
+                      row.status === "reference"
+                        ? "border-border text-fg-muted"
+                        : "border-accent/40 text-accent"
+                    }`}>
+                      {row.status}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-fg-dim">
+          We publish gate records, not vibes — adapted checkpoints appear here only after clearing their decision gate.
+        </p>
+      </section>
+
       <Reveal className="mt-16">
       <section
         aria-label="What a decision-gate record looks like"
