@@ -34,8 +34,8 @@ Tests: `pytest tests/test_workspace_fs.py tests/test_git_workflow.py` 14/14 (+3 
 |---|---|---|
 | Typography below accessible floor | 599 hardcoded `text-[9px]`/`[10px]`/`[11px]` call sites bypass the density token system (`--font-size-ui` 0.75–0.875rem). Many are defensible mono micro-labels (Linear/Raycast pattern), but 9px content text and non-token sizes break density modes. | P1: classify call sites (content vs decorative), route content text through density tokens, set 10px floor for readable text. Belongs with design-system v3 (P2). |
 | Competing nav layers | Sidebar + top bar + command palette + workspace bar + per-view tab bars coexist; no single canonical nav grammar. | P1: nav audit vs reference board (Linear/Raycast/Zed patterns), consolidate to one grammar in Paper board first. |
-| Default workspace = process cwd | `_workspace_fs = WorkspaceFilesystem()` binds `Path.cwd()` at import; packaged `.app` launched from Finder gets an arbitrary root (e.g. `/`). `/v1/files/tree` on `/` is slow and meaningless. | Small backend slice: fall back to `~/.keelway/workspace` or last-registered workspace when cwd isn't a plausible project root. |
-| `git status` quoted paths | Porcelain quotes paths with special chars (`"a b.py"`); emitted path keeps quotes → content lookup 404. | Backend slice: parse porcelain `-z` or unquote C-style. |
+| ~~Default workspace = process cwd~~ **FIXED** | `_workspace_fs` bound `Path.cwd()` at import; packaged `.app` got arbitrary root (`/`, `$HOME`). | `WorkspaceFilesystem()` now falls back to `~/.keelway/workspace` when cwd is fs-root or home; project-cwd behavior unchanged. (+2 tests) |
+| ~~`git status` quoted paths~~ **FIXED** | Porcelain C-quotes paths with spaces/control chars/non-ASCII → content lookup 404. | `core.quotePath=false` + `_unquote_git_porcelain_path` decoder (octal `\NNN`, simple escapes). (+1 test) |
 | `get_git_diff` in subdir workspaces | `git diff HEAD` run at subdir root only diffs that subtree; pathspec handling assumes workspace==repo root. | Same slice as above or defer to workspace-root normalization. |
 
 ## Notes for the Paper reference board (P1)
