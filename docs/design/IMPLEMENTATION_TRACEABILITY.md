@@ -83,7 +83,7 @@
 |---|---|
 | Homepage | ✅ KEEL-WEB-060 — Maritime v3 live; tagline "Your agents. Your infrastructure." (founder-approved) |
 | Product/security/enterprise | ✅ KEEL-WEB-060 — `/security` per W3 (two-zone egress, SHIPS TODAY vs PLANNED); honest-claims audit applied |
-| Sorvex Labs section (`/labs`, `/labs/research`, `/labs/posture`, `/labs/careers`) | ✅ KEEL-WEB-059 — Paper 28.1–28.4, steel-accent `[data-labs]` scope, separate chrome per 28.5 spec |
+| Sorvex Labs section (`/labs`, `/labs/research`, `/labs/posture`, `/labs/careers`) | ✅ KEEL-WEB-059 + KEEL-WEB-061 — Paper 28.1–28.4, steel-accent `[data-labs]` scope, own LabsMark + animated orbit/figures, careers notify-me capture |
 | Downloads/docs/changelog/status/community/legal | ✅ KEEL-WEB-060 — `/downloads` `/status` `/community` added; footer rebuilt per W4 spec |
 | Pricing | ❌ Not approved | W5 is concept-only — do NOT implement until founder approves |
 

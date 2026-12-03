@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Menu, X } from "lucide-react";
-import { Mark } from "@/components/site/mark";
+import { LabsMark } from "@/components/labs/labs-mark";
 
 const NAV = [
   { href: "/labs/research", label: "Research" },
@@ -24,8 +24,8 @@ export function LabsHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-canvas/85 backdrop-blur-sm">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5 sm:px-8">
-        <Link href="/labs" className="flex items-center gap-2.5 text-fg" aria-label="K′ Sorvex Labs home">
-          <Mark />
+        <Link href="/labs" className="flex items-center gap-2.5 text-fg" aria-label="Sorvex Labs home">
+          <LabsMark />
           <span className="text-[15px] font-[640] tracking-tight">
             Sorvex <span className="font-normal text-fg-muted">Labs</span>
           </span>

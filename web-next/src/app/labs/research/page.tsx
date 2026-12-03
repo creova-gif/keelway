@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { ResearchGateFigure } from "@/components/labs/labs-figures";
+import { Reveal } from "@/components/motion/reveal";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/labs/research" },
@@ -64,6 +66,12 @@ export default function ResearchPage() {
         </p>
       </section>
 
+      <Reveal className="mt-14">
+        <div className="rounded-md border border-border bg-surface px-6 py-8 sm:px-10">
+          <ResearchGateFigure />
+        </div>
+      </Reveal>
+
       <section className="mt-16 space-y-6" aria-label="Research phases">
         {PHASES.map((phase) => (
           <article
@@ -110,7 +118,8 @@ export default function ResearchPage() {
         ))}
       </section>
 
-      <section className="mt-16 rounded-md border border-border bg-surface p-8 sm:p-10">
+      <Reveal className="mt-16">
+      <section className="rounded-md border border-border bg-surface p-8 sm:p-10">
         <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-fg-muted">Why this track</h2>
         <p className="mt-4 max-w-3xl text-sm leading-7 text-fg-muted">
           Multilingual technical capability — including Swahili, French, and
@@ -120,6 +129,7 @@ export default function ResearchPage() {
           scored by <code className="font-mono text-[13px] text-fg">evals/eval_compare.py</code> against canonical baselines.
         </p>
       </section>
+      </Reveal>
     </main>
   );
 }
