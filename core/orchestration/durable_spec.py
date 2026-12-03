@@ -83,10 +83,10 @@ _ENTITY_MAP: Dict[str, Dict[str, Any]] = {
         "notes": "One run == one task_id session; state snapshot is written on every publish and survives process restart.",
     },
     "attempt": {
-        "status": "unsupported",
-        "substrate": None,
-        "evidence": None,
-        "notes": "No attempt/retry entity: a resumed session continues the same loop; there is no per-attempt record, attempt counter, or retry policy object.",
+        "status": "supported",
+        "substrate": "agent_attempt_records",
+        "evidence": "core/orchestration/attempts.py:begin_attempt/finish_open_attempt; GET /v1/agent/attempts/{task_id}",
+        "notes": "Each initial run and explicit resume opens a keelway.agent-attempt/v1 record under .keelway/attempts/, finalized on terminal lifecycle. No automatic retry policy — retries are explicit resumes.",
     },
     "event": {
         "status": "supported",

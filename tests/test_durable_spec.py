@@ -24,11 +24,11 @@ def test_schema_and_shape():
         assert cap["capability"]
 
 
-def test_attempt_is_honestly_unsupported():
+def test_attempt_entity_supported_with_records():
     spec = durable_execution_spec()
     attempt = next(e for e in spec["entities"] if e["entity"] == "attempt")
-    assert attempt["status"] == "unsupported"
-    assert attempt["substrate"] is None
+    assert attempt["status"] == "supported"
+    assert attempt["substrate"] == "agent_attempt_records"
 
 
 def test_core_durability_supported():

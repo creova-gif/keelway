@@ -1635,7 +1635,7 @@ async def codebase_definition(symbol: str) -> Dict[str, Any]:
 # =====================================================================
 
 from core.orchestration.agent_loop import AgentLoopStatus, AutonomousAgentLoop, AutonomyPolicy, PlanStep
-from core.orchestration import agent_sessions, session_shares
+from core.orchestration import agent_sessions, attempts, session_shares
 from core.agents import manifest as agent_manifest
 from core.agents.guard import ManifestNotRunnable, loop_from_manifest, not_enforced, preflight
 from core.runner.dispatch import resolve_agent_command_runner
@@ -1655,6 +1655,12 @@ async def _publish_agent(agent: AutonomousAgentLoop) -> Dict[str, Any]:
         agent_sessions.save_session(agent)
     except Exception as e:
         _logger.warning("Agent session snapshot failed for %s: %s", agent.task_id, type(e).__name__)
+    lifecycle = _agent_run_lifecycle(state)
+    if lifecycle in ("completed", "failed", "cancelled"):
+        try:
+            attempts.finish_open_attempt(agent.task_id, outcome=lifecycle)
+        except Exception as e:
+            _logger.warning("Agent attempt finalize failed for %s: %s", agent.task_id, type(e).__name__)
     await ws_manager.broadcast({
         "type": "agent_loop_updated",
         "task_id": agent.task_id,
@@ -1891,6 +1897,10 @@ async def _execute_agent_run(payload: dict, principal: Principal) -> Dict[str, A
     _active_agent_loops[task_id] = agent
     if idem_key is not None and idem_fp is not None:
         idempotency.record(idem_key, task_id, idem_fp)
+    try:
+        attempts.begin_attempt(task_id, trigger="initial", actor_id=principal.actor)
+    except Exception as e:
+        _logger.warning("Agent attempt record failed for %s: %s", task_id, type(e).__name__)
 
     response: Dict[str, Any] = {
         "task_id": task_id,
@@ -1964,6 +1974,20 @@ async def get_agent_status(task_id: str) -> Dict[str, Any]:
     state["ended"] = agent_sessions.is_terminal(snap)
     state["resumable"] = agent_sessions.is_resumable(snap)
     return state
+
+
+@router.get("/v1/agent/attempts/{task_id}", dependencies=[Depends(current_principal)], tags=["Autonomous Agent Loop"])
+async def list_agent_attempts(task_id: str) -> Dict[str, Any]:
+    """Durable per-attempt history for an agent task (KEEL-COMP-001 WS-D):
+    each initial run and explicit resume is recorded as a
+    ``keelway.agent-attempt/v1`` record under ``.keelway/attempts/``."""
+    try:
+        records = attempts.list_attempts(task_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not records:
+        raise HTTPException(status_code=404, detail=f"No attempt records for task '{task_id}'.")
+    return {"task_id": task_id, "attempts": records}
 
 
 @router.post("/v1/agent/resume/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
@@ -2078,6 +2102,10 @@ async def resume_agent_task(task_id: str, principal: Principal = Depends(current
     if task_id in _active_agent_loops:
         raise HTTPException(status_code=409, detail=f"Agent task {task_id} was resumed concurrently.")
     _active_agent_loops[task_id] = agent
+    try:
+        attempts.begin_attempt(task_id, trigger="resume", actor_id=principal.actor)
+    except Exception as e:
+        _logger.warning("Agent attempt record failed for %s: %s", task_id, type(e).__name__)
     await record_audit(principal, "agent_task_resume", task_id, True)
     state = await _publish_agent(agent)
     return {

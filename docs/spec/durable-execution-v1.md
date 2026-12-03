@@ -18,7 +18,7 @@ The machine-readable document is emitted by
 | task | supported | `task_id` → `.keelway/sessions/<task_id>.json` snapshot |
 | workflow | partial | `FlowScheduler` + fixed workflow runners; no user-defined durable DAG |
 | run | supported | `AutonomousAgentLoop` session state (goal/plan/status) |
-| attempt | **unsupported** | no attempt/retry entity exists |
+| attempt | supported | `core/orchestration/attempts.py` — `keelway.agent-attempt/v1` records per run/resume; `GET /v1/agent/attempts/{task_id}`; **no automatic retry policy** |
 | event | supported | flight-recorder tape, hash-chained, SHA-256 verified |
 | tool_invocation | supported | `tool:<name>` tape events (args + result); replayable subset only |
 | artifact | partial | tape spans + workspace FS; **no artifact registry** |
@@ -38,8 +38,9 @@ The machine-readable document is emitted by
 
 ## Honest gaps (prioritized)
 
-1. **attempt** — no first-class attempt/retry entity; a resume continues the
-   same loop rather than recording a new attempt.
+1. **automatic retry policy** — attempt records now exist for every run and
+   resume, but retries are explicit operator resumes; there is no policy
+   engine that automatically re-attempts failed runs.
 2. **idempotency beyond run creation** — `POST /v1/agent/run` (and
    space-scoped runs) now honor `idempotency_key`; tool execution and other
    mutating endpoints still lack keys.
