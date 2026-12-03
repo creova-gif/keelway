@@ -243,7 +243,7 @@ def test_web_next_public_surface_facts() -> None:
     app = SITE_DIR / "src" / "app"
 
     home = (app / "page.tsx").read_text(encoding="utf-8")
-    assert "Agents that answer to you" in home
+    assert "Your agents. Your infrastructure." in home
     assert "signed receipt" in home
     assert "P-10" in home
 

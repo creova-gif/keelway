@@ -42,9 +42,11 @@ export type SettingsSubSection =
   | "labs"
   | "billing"
   | "general"
-  | "keyboard";
+  | "keyboard"
+  | "danger";
 
 export type ThemeMode = "dark" | "light" | "system";
+export type ContrastMode = "standard" | "high";
 export type DensityMode = "compact" | "default" | "comfortable";
 export type LocaleCode = "en-US" | "es" | "fr" | "de" | "ja" | "zh-CN" | "pt-BR" | "ar";
 
@@ -95,6 +97,12 @@ export interface SidebarTaskItem {
   updatedAt: string;
   pendingApprovalId?: string;
   filesChangedCount?: number;
+  /** Assigned agent display name — present only when the runtime reports one. */
+  agentLabel?: string;
+  /** Operator priority — present only when set; never inferred. */
+  priority?: "P1" | "P2" | "P3";
+  /** True when the task's receipt chain is sealed/verified. */
+  receiptSealed?: boolean;
 }
 
 export interface SidebarAgentItem {

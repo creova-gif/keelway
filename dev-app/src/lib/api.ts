@@ -434,6 +434,39 @@ export async function verifyAuditChain(): Promise<ChainVerificationState> {
   );
 }
 
+export interface RuntimeHealthInfo {
+  status: string;
+  version: string;
+  environment: string;
+  databaseConnected: boolean;
+}
+
+/**
+ * Root liveness probe (`GET /health`) — intentionally outside the `/v1/*`
+ * guarded client: the endpoint is unauthenticated by design. Returns null
+ * when the runtime cannot be reached or returns an unexpected shape;
+ * callers must treat null as unreachable, never as healthy.
+ */
+export async function fetchRuntimeHealth(): Promise<RuntimeHealthInfo | null> {
+  if (shouldUseOfflineFallbackInTest()) {
+    return { status: "ok", version: "test", environment: "test", databaseConnected: true };
+  }
+  try {
+    const response = await fetch("/health", { credentials: "same-origin" });
+    if (!response.ok) return null;
+    const raw: unknown = await response.json();
+    if (!isRecord(raw)) return null;
+    return {
+      status: typeof raw.status === "string" ? raw.status : "unknown",
+      version: typeof raw.version === "string" ? raw.version : "",
+      environment: typeof raw.environment === "string" ? raw.environment : "",
+      databaseConnected: raw.database_connected === true,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchAuditMerkleProof(seq: number): Promise<AuditMerkleProof> {
   return requestSameOriginDecoded(
     `/v1/audit/merkle/proof/${encodeURIComponent(String(seq))}`,
@@ -977,4 +1010,95 @@ export async function fetchSettlementSummary(): Promise<SettlementSummary> {
     decodeSettlementSummary,
     getFallbackSettlementSummary,
   );
+}
+
+/* ==========================================================================
+   Auth Tokens & Phone Pairing — Account · optional surface (Paper 25.24)
+   ========================================================================== */
+
+export interface AuthTokenRecord {
+  id: string;
+  name: string;
+  role: string;
+  createdAt: string | null;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+  expiresAt: string | null;
+}
+
+export interface PhonePairingCode {
+  code: string;
+  expiresAt: string | null;
+}
+
+function decodeAuthToken(raw: unknown): AuthTokenRecord | null {
+  if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.name !== "string") return null;
+  return {
+    id: raw.id,
+    name: raw.name,
+    role: typeof raw.role === "string" ? raw.role : "",
+    createdAt: typeof raw.created_at === "string" ? raw.created_at : null,
+    lastUsedAt: typeof raw.last_used_at === "string" ? raw.last_used_at : null,
+    revokedAt: typeof raw.revoked_at === "string" ? raw.revoked_at : null,
+    expiresAt: typeof raw.expires_at === "string" ? raw.expires_at : null,
+  };
+}
+
+function decodeAuthTokenList(raw: unknown): AuthTokenRecord[] | null {
+  if (!Array.isArray(raw)) return null;
+  return raw.map(decodeAuthToken).filter((t): t is AuthTokenRecord => t !== null);
+}
+
+function decodePairingCode(raw: unknown): PhonePairingCode | null {
+  if (!isRecord(raw) || typeof raw.code !== "string" || raw.code.length === 0) return null;
+  return {
+    code: raw.code,
+    expiresAt: typeof raw.expires_at === "string" ? raw.expires_at : null,
+  };
+}
+
+/** All API tokens incl. role:"phone" paired devices. Requires MANAGE_KEYS. */
+export async function fetchAuthTokens(): Promise<AuthTokenRecord[] | null> {
+  try {
+    return await requestSameOriginDecoded(
+      "/v1/auth/tokens",
+      { method: "GET" },
+      decodeAuthTokenList,
+      () => null,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** Mint a single-use phone pairing code (shown once; only its hash is stored). */
+export async function createPhonePairingCode(): Promise<PhonePairingCode | null> {
+  try {
+    return await requestSameOriginDecoded(
+      "/v1/auth/pairing-codes",
+      { method: "POST", body: JSON.stringify({}) },
+      decodePairingCode,
+      () => null,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** Revoke a token/device. `/v1/auth/tokens/{id}` answers 204 with no body, so this
+ *  uses a raw same-origin request rather than the JSON decoder helper. */
+export async function revokeAuthToken(tokenId: string): Promise<boolean> {
+  if (!tokenId) return false;
+  if (shouldUseOfflineFallbackInTest()) return false;
+  try {
+    const headers = buildAuthHeaders();
+    const response = await fetch(`/v1/auth/tokens/${encodeURIComponent(tokenId)}`, {
+      method: "DELETE",
+      credentials: "same-origin",
+      headers,
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
 }

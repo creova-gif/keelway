@@ -9,7 +9,7 @@ develop-eggs/
 /dist/
 !sdk/typescript/dist/
 !sdk/typescript/dist/**
-downloads/
+/downloads/
 eggs/
 .eggs/
 /lib/

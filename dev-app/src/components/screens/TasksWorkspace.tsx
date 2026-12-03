@@ -10,6 +10,7 @@ import {
   type ReviewChangesContentProps,
   type TerminalExecEntry,
 } from "@/components/screens/TasksDrawers";
+import { BosunDock } from "@/components/screens/BosunDock";
 import { Button } from "@/components/ui/Button";
 import { CalloutBanner } from "@/components/ui/CalloutBanner";
 import { SemanticBadge, type SemanticBadgeKind } from "@/components/ui/SemanticBadge";
@@ -28,6 +29,7 @@ import {
   type AgentRunState,
 } from "@/lib/agentLoopApi";
 import { getFallbackDiffHunks } from "@/lib/apiFallbacks";
+import { mapAgentLoopStatus } from "@/lib/companion";
 import type {
   EgressBarMode,
   FileDiffHunk,
@@ -166,6 +168,8 @@ export interface TasksWorkspaceProps {
   onRetryPreview?: (proposalId: string) => void;
   onCreateScopedRule?: (rule: P10ScopedRuleSpec) => void;
   onEgressModeChange?: (mode: EgressBarMode, airGapEnabled: boolean) => void;
+  /** Level-1 queue drill-down escape hatch (NO_CODE_TASKS_V2 §2). */
+  onBackToQueue?: () => void;
   execTerminalFn?: typeof execSandboxTerminal;
   toggleAirGapFn?: typeof toggleAirGap;
 }
@@ -214,6 +218,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     onRetryPreview,
     onCreateScopedRule,
     onEgressModeChange,
+    onBackToQueue,
     execTerminalFn = execSandboxTerminal,
     toggleAirGapFn = toggleAirGap,
   } = props;
@@ -320,6 +325,9 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   // not steppable until explicitly resumed via `/v1/agent/resume/{id}`.
   const liveRunIsLive = liveRun ? liveRun.state.live !== false : true;
   const livePending = liveRunIsLive ? (liveRun?.state.pending_approval ?? null) : null;
+  // Bosun companion: deterministic projection of the live run status (or
+  // idle/offline when no run exists). Never fabricates execution state.
+  const companionState = mapAgentLoopStatus(liveRun?.state.status, runtimeReachable);
   const liveQuorumPending = livePending?.requires_quorum === true ? livePending : null;
   const liveProposals = useMemo<P10ApprovalProposal[]>(
     () =>
@@ -728,6 +736,11 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
         >
           <header className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
+              {onBackToQueue ? (
+                <Button size="sm" variant="ghost" onClick={onBackToQueue}>
+                  ← Queue
+                </Button>
+              ) : null}
               <h1 id={workspaceHeadingId} className="truncate text-sm font-semibold text-fg">
                 {taskTitle}
               </h1>
@@ -770,6 +783,13 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
               className="mb-3"
             />
           ) : null}
+
+          <BosunDock
+            state={companionState}
+            rawStatus={liveRun?.state.status}
+            onAsk={updateComposerValue}
+            className="mb-3"
+          />
 
           {liveRun ? (
             <div

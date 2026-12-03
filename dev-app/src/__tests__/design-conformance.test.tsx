@@ -69,6 +69,9 @@ function parseThemeBlocks(css: string): { dark: Map<string, string>; light: Map<
   while ((m = blockRe.exec(stripped)) !== null) {
     const selector = m[1];
     const body = m[2];
+    // High-contrast overrides ([data-contrast="high"]) are an orthogonal axis —
+    // they must not contaminate the standard dark/light fixture comparison.
+    if (selector.includes('data-contrast')) continue;
     const isDark = selector.includes('[data-theme="dark"]') || /^\s*:root/.test(selector);
     const isLight = selector.includes('[data-theme="light"]');
     if (!isDark && !isLight) continue;

@@ -8,3 +8,122 @@ body {
   background: var(--bg-canvas);
   color: var(--fg-primary);
 }
+
+/* Sorvex Labs section (KEEL-WEB-059, Paper 28.x / connection spec 28.5):
+   the company site keeps the same surface/type family but swaps the brass
+   accent for steel blue so the two sites read as related, never identical. */
+[data-labs] {
+  --accent: #6f87a3;
+  --accent-ink: #08090a;
+  --accent-subtle: rgba(111, 135, 163, 0.12);
+  --border-focus: #6f87a3;
+  --teal-accent: var(--accent);
+  --teal-ink: var(--accent-ink);
+  --teal-surface: var(--accent-subtle);
+  --attn-ochre: var(--accent);
+  --attn-ochre-subtle: var(--accent-subtle);
+  --attn-ochre-ink: var(--accent-ink);
+}
+
+[data-theme="light"] [data-labs] {
+  --accent: #4a5f78;
+  --accent-ink: #ffffff;
+  --accent-subtle: rgba(74, 95, 120, 0.10);
+  --border-focus: #4a5f78;
+}
+
+/* High-contrast themes keep the labs steel accent (it already meets HC
+   contrast on both canvases) rather than falling back to brass. */
+[data-contrast="high"] [data-labs] {
+  --accent: #6f87a3;
+  --accent-ink: #000000;
+  --accent-subtle: rgba(111, 135, 163, 0.18);
+  --border-focus: #6f87a3;
+}
+
+[data-theme="light"][data-contrast="high"] [data-labs] {
+  --accent: #2e4258;
+  --accent-subtle: rgba(46, 66, 88, 0.14);
+  --border-focus: #2e4258;
+}
+
+/* Labs pages carry their own chrome (28.5 R1 — separate navs, deliberate
+   cross-links). Hide the product header/footer while the labs subtree is
+   present; works pre-hydration via :has() so there's no chrome flash. */
+body:has([data-labs]) .site-header,
+body:has([data-labs]) .site-footer {
+  display: none;
+}
+
+/* --- Sorvex Labs motion (KEEL-WEB-061) ----------------------------------
+   Slow orbital rotation, pulse, and dash-draw for the labs figures.
+   All decorative SVG is aria-hidden; every animation freezes under
+   prefers-reduced-motion. */
+
+@keyframes labs-orbit-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes labs-orbit-spin-rev {
+  to { transform: rotate(-360deg); }
+}
+@keyframes labs-pulse {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+@keyframes labs-dash {
+  to { stroke-dashoffset: -28; }
+}
+@keyframes labs-draw {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes labs-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+
+[data-labs] .labs-orbit-rotor {
+  animation: labs-orbit-spin 26s linear infinite;
+}
+[data-labs] .labs-orbit-rotor-slow {
+  animation: labs-orbit-spin 44s linear infinite;
+}
+[data-labs] .labs-orbit-rotor-rev {
+  animation: labs-orbit-spin-rev 34s linear infinite;
+}
+[data-labs] .labs-pulse {
+  animation: labs-pulse 3.2s ease-in-out infinite;
+}
+[data-labs] .labs-dash {
+  animation: labs-dash 1.4s linear infinite;
+}
+[data-labs] .labs-draw {
+  stroke-dasharray: 100;
+  animation: labs-draw 2.2s var(--ease-settle, ease-out) both;
+}
+[data-labs] .labs-float {
+  animation: labs-float 7s ease-in-out infinite;
+}
+
+/* dotted instrument-grid backdrop for labs heroes */
+[data-labs] .labs-grid-bg {
+  background-image: radial-gradient(circle, var(--border-subtle) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-labs] .labs-orbit-rotor,
+  [data-labs] .labs-orbit-rotor-slow,
+  [data-labs] .labs-orbit-rotor-rev,
+  [data-labs] .labs-pulse,
+  [data-labs] .labs-dash,
+  [data-labs] .labs-draw,
+  [data-labs] .labs-float {
+    animation: none !important;
+  }
+  /* draw-in still needs a visible end state */
+  [data-labs] .labs-draw {
+    stroke-dashoffset: 0;
+    stroke-dasharray: none;
+  }
+}

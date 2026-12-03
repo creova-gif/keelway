@@ -86,3 +86,35 @@ plugin, updater + signing/notarization → installable DMG → beta checklist.
   completion → kill mid-flow re-presents modal on relaunch; 3/3 modal
   lifecycle tests pass.
 - Beta readiness: Mode-A **~95%** verified.
+
+## Companion character increment (PR #356) — design phase only
+
+- `docs/design/CHARACTER_ENGINEERING.md`: full Character Intelligence & Interaction Engineering Standard applied — layered architecture (assets → renderer → state machine → product event adapter → conversation → model/tool/memory/permissions/eval/observability), security invariants (no tool access outside existing P-10/SoD/gateway policy; untrusted-input handling), performance budgets + static fallbacks, evaluation plan, roadmap, acceptance criteria.
+- Character identity: **Bosun** — abstract brass instrument entity (rounded-square dial housing + horizontal keel beam + single aperture eye). Six concepts explored, one selected. No face/limbs → anthropomorphism excluded by construction.
+- State mapping: all 16 real `TaskState` enum values verified against `core/orchestration/state.py`; `awaiting_approval` is deliberately the calmest state (double ring, static — the P-10 gate is the brand). `offline` is derived from transport, not a fabricated enum.
+- Dependency assessment: hand-authored SVG + CSS/WAAPI for v1 (~15KB, zero new runtime deps, git-diffable); Rive reserved as optional enhanced tier; no paid component libraries used.
+- Paper assets (file `01M7T488WTKN3AQNQ2K9DB40TN`, new page "22 - Companion"): A — Character Sheet, B — State Matrix (16 states w/ transitions), C — Integration Mock (agent workspace + companion dock at the approval gate).
+- **Engineering is NOT started** — per the standard, implementation requires explicit product-owner authorization. MCP Gateway must reuse the same identity when built.
+
+## Bosun v1 engineering increment (KEEL-APP-101)
+
+Engineering phase authorized by product owner ("proceed"). First slice shipped on `feature/app-101-bosun-companion`:
+
+- `dev-app/src/lib/companion.ts` — pure state machine: `mapAgentLoopStatus` (7 live `/v1/agent` statuses), `mapTaskState` (all 16 `TaskState` enum values), `COMPANION_LABEL`, `companionAnnouncement`, `motionClass`. Offline derived from `runtimeReachable`, never fabricated; unknown statuses → `unknown` (dormant + raw status text).
+- `dev-app/src/components/screens/Bosun.tsx` — hand-authored SVG glyph (dial housing + keel beam + aperture), variants dock/compact/pip, `data-state`/`data-motion`/`data-animated` hooks. Zero deps.
+- `dev-app/src/components/screens/BosunDock.tsx` — dock surface: glyph + label + sr-only polite live region (announces on state change only), user toggles for visibility + animation persisted to `localStorage` (`keelway.companion.*`).
+- `TasksWorkspace.tsx` — dock rendered above the live-run card, fed by `liveRun.state.status` + `runtimeReachable`. Idle with no run = dormant; unreachable = offline.
+- `tokens.css` — per-state visuals: gate states (plan_ready/awaiting_approval) static double brass ring; run = bounded pulse; verify/done = green seal/check draw-in; fail/timeout = red cross; paused/blocked/offline/unknown dimmed static. `data-animated="false"` + existing `prefers-reduced-motion` freeze all keyframes.
+- Tests: `companion.test.tsx` 16/16 (state maps, labels/announcements, toggles+localStorage, axe, workspace integration incl. offline + unknown honesty). tsc clean, build clean, dist rebuilt.
+
+## Bosun surfaces increment (KEEL-APP-101, second slice)
+
+Remaining spec deliverables on `feature/app-101-bosun-surfaces`:
+
+- `dev-app/src/components/screens/BosunAscii.tsx` — terminal variant: single-line box-drawing glyph (`┌─────┐ ═══◉═══ └─────┘`), aperture carries state via `bosun-ascii--<motion>` token classes; no ANSI escapes, degrades to monochrome. Rendered inside BosunDock next to the label.
+- Conversation surface — BosunDock "Ask Bosun" input: `onAsk` prop hands draft text to the governed composer (`updateComposerValue` in TasksWorkspace). Bosun never calls a model/tool; user must still send through the existing approval path. No `onAsk` → no composer rendered.
+- Onboarding — `OnboardingModal.tsx` header shows compact Bosun reflecting real setup workflow: step1 `idle`, doctor loading `context_loading`, failed checks `failed`, checks present `plan_ready`; `data-testid="onboarding-bosun-state"` exposes the label.
+- Stickers — `docs/design/assets/bosun/bosun-{idle,planning,executing,awaiting-approval,completed,failed}.svg`: 512×512 rounded-square exports reusing the same geometry + Maritime Instrument tokens.
+- MCP Gateway parity — `keelway-mcp-gateway` `keelway companion [--state …]` subcommand prints the same Bosun terminal glyph (8 gateway-relevant states); gateway is CLI-only so terminal is the parity surface. No separate mascot.
+- Perf measured — Bosun sources ~17.7KB unminified; TasksWorkspace chunk 33.40kB/10.65kB gzip incl. companion; zero new deps; recorded in `CHARACTER_ENGINEERING.md` §12.
+- Tests: companion.test.tsx 21/21 (added ASCII glyph/labels, Ask-Bosun handoff, no-composer-without-onAsk); onboarding-modal 3/3; tsc clean; tokens-sync run (web-next copy refreshed).

@@ -1,0 +1,115 @@
+# Keelway V2.0 — Implementation Traceability
+
+> Maps every approved V2.0 design artifact to existing code or identifies the missing implementation work. Source of truth for the frontend handoff.
+
+## 1. Design artifact index
+
+| Artifact | Location | Status |
+|---|---|---|
+| Brand audit / strategy | `docs/design/BRAND_AUDIT_V2.md`, `BRAND_STRATEGY_V2.md` | Approved (tagline + Sorvex quarantine pending founder) |
+| DS 2.0 foundations | `docs/design/DS2_FOUNDATIONS.md` | Specified |
+| Component states | `docs/design/COMPONENT_STATES.md` | Specified |
+| App shell V2 | `docs/design/APP_SHELL_V2.md` | Specified |
+| No-Code Tasks V2 | `docs/design/NO_CODE_TASKS_V2.md` | Specified |
+| Screen inventory | `docs/design/SCREEN_INVENTORY_V2.md` | Complete classification |
+| Accessibility | `docs/design/ACCESSIBILITY_V2.md` | Specified |
+| Identity artboards | Paper `p-N-0` (24.1–24.3) | Designed |
+| Screen artboards | Paper `p-O-0` (25.1–25.25) | Designed |
+| Website artboards | Paper `26 - Website V2` (W1–W5) | Designed |
+| CLI/desktop artboards | Paper `27 - CLI & Desktop V2` (C1–C3) | Designed |
+
+## 2. Design → code mapping
+
+### Foundations (DS2_FOUNDATIONS.md → code)
+
+| Token layer | Code target | Exists? | Gap |
+|---|---|---|---|
+| Primitive colors | `dev-app/src/styles/tokens.css`, `web-next/src/styles/tokens.css` (generated via `make tokens-sync`) | ✅ Partial — maritime palette live; needs HC theme + `--z-*` scale + density vars | Add `data-theme="high-contrast"` palette, `--z-*` tokens, density scale |
+| Typography | Inter Variable + JetBrains Mono already bundled | ✅ | Configurable text-scaling hook (`font-size` on root) |
+| Semantic tokens | `tokens.css` semantic layer | ✅ | Audit each semantic alias against DS2 §3 |
+| Component tokens | per-component CSS vars | ❌ Missing | Introduce as components are touched (no big-bang) |
+
+### App shell (APP_SHELL_V2.md → code)
+
+| Region | Code target | Status |
+|---|---|---|
+| Nav rail (12 `PlatformViewId`s) | `dev-app` rail component | ✅ Live — keep |
+| Contextual sidebar | per-view sidebar | 🟡 Exists per view; needs unified header (absorb `PlatformWorkspaceBar`) |
+| Journey bar | `GoldenThreadJourneyBar` | 🟡 Demote to golden-thread scope only |
+| Workspace bar | `PlatformWorkspaceBar` | ❌ Consolidate into sidebar header |
+| Command palette | `CommandPalette` | ✅ Live — verify dialog semantics (a11y §2) |
+| Status bar (unified connectivity) | new component | ❌ Missing — single source for runtime/provider/vault state |
+| Execution panel | `TasksWorkspace` bottom panel | 🟡 Exists; adopt `--z-*` layering |
+
+### No-Code Tasks (NO_CODE_TASKS_V2.md → code)
+
+| Surface | Code target | Status |
+|---|---|---|
+| Level-1 task queue | new view (route + list) | ❌ Missing — today tasks only via `?task=` deep link; add route + URL-synced filters (`status`, `agent`, `q`) |
+| Task workspace reorganize | `TasksWorkspace.tsx` | 🟡 Exists — adopt timeline-as-canonical layout |
+| Receipt-anchored timeline | merge `StepReceiptItem` + plan steps + conversation + gate events | 🟡 Data exists (`P10ApprovalProposal`, `StepReceiptItem`); needs merged chronological model |
+| P-10 inline decisions | `p10-approval-safety` components | 🟡 Exists in drawer/pinned rows; must render inline in timeline too |
+| Progressive disclosure (no-code path) | `NoCodeBuilderView.tsx` | ✅ Live — align copy/steps to 25.5 wizard spec |
+
+### Screen coverage → code
+
+| Screen (artboard) | Live today? | Implementation notes |
+|---|---|---|
+| 25.4 First launch/onboarding | 🟡 `OnboardingModal` exists (Bosun wired) | Extend to 4-step flow: runtime verify → provider → workspace → first task |
+| 25.5 Agent creation wizard | 🟡 Partial (custom-agent-links) | Formalize 4-step wizard; grant review step before save |
+| 25.6 Model/provider config | ✅ Providers exist in settings | Re-skin cards with egress-posture badges; routing policy panel new |
+| 25.7 Agent sessions | ✅ Chat view exists | Add session↔task linkage column + receipt-coverage label |
+| 25.8/25.25 Orchestration + command center | 🟢 Map shipped (KEEL-APP-111) | `OrchestrationMap` in Agents workspace map pane: stage-column nodes, team-handoff edges w/ tool envelope + P-10 flags, attention roll-up, accessible edge list; live-run overlay + command-center roll-up still open |
+| 25.9 Approval queue | ✅ P-10 proposals exist | Needs dedicated queue view aggregating all pending gates; risk tiers new |
+| 25.10 Logs & traces | 🟡 Partial (receipt views) | Unified receipt-joined log table new |
+| 25.11 Agent registry | ✅ Agents view exists | Add grants/egress/cost columns from policy engine |
+| 25.12 Workflow editor | ❌ Missing | Node canvas + accessible list equivalent (§12 risk) |
+| 25.13 Tools & MCP | 🟡 Partial | MCP server table + per-tool grants new |
+| 25.14 Skills library | 🟢 Partial (KEEL-APP-113) | `SkillsLibraryView` in Agents workspace skills pane: 22-skill bundled catalog + live `/v1/kstack/skills` decode w/ honest source label, search + role filters, expandable typed contracts; custom-skill authoring still open |
+| 25.15 Schedules/triggers | 🟡 Partial (automation view) | Cron/webhook schedule list refinement |
+| 25.16 Cost monitoring | ✅ Cost ledger exists | Per-provider/model breakdown + savings counter refinement |
+| 25.17 Audit history | ✅ Audit/receipt chain exists | Actor/action filters + signed export new |
+| 25.18 Runtime health | 🟡 Partial | Component health grid + diagnostics runner new |
+| 25.19 Settings | ✅ Settings view exists | ✅ KEEL-APP-112 — grouped nav + danger zone shipped; HC theme (APP-110) + density prefs live |
+| 25.20 Notifications | 🟢 Partial (KEEL-APP-114) | Notification center drawer shipped — persistent local feed (toasts + runtime health + API errors + approval growth), filters/read-state/deep-links, honest local-only label; OS-level desktop notifications still open |
+| 25.21 Help/docs | 🟢 Partial (KEEL-APP-116) | `OperatorHelpCenter` shipped — sectioned guide index + search + quick topics + real shortcut table + redacted diagnostic bundle; Diataxis studio preserved behind tab |
+| 25.22 Error recovery | 🟡 Partial honest states | Consolidate offline/degraded/recovery cards |
+| 25.23 Desktop update | 🟡 Tauri updater exists | Branded dialog + signature badge refinement |
+| 25.24 Marketplace/account | 🟢 Partial (KEEL-APP-115) | Marketplace catalog + honest install/publish flows + Account · optional pairing rail (real `/v1/auth/*` tokens, single-use codes, revocation); grant-chip model and device-fingerprint ceremony still open |
+
+### Website (W1–W5 → `web-next/`)
+
+| Page | Status |
+|---|---|
+| Homepage | ✅ KEEL-WEB-060 — Maritime v3 live; tagline "Your agents. Your infrastructure." (founder-approved) |
+| Product/security/enterprise | ✅ KEEL-WEB-060 — `/security` per W3 (two-zone egress, SHIPS TODAY vs PLANNED); honest-claims audit applied |
+| Sorvex Labs section (`/labs`, `/labs/research`, `/labs/posture`, `/labs/careers`) | ✅ KEEL-WEB-059 + KEEL-WEB-061 — Paper 28.1–28.4, steel-accent `[data-labs]` scope, own LabsMark + animated orbit/figures, careers notify-me capture |
+| Downloads/docs/changelog/status/community/legal | ✅ KEEL-WEB-060 — `/downloads` `/status` `/community` added; footer rebuilt per W4 spec |
+| Pricing | ❌ Not approved | W5 is concept-only — do NOT implement until founder approves |
+
+### CLI/desktop (C1–C3)
+
+| Surface | Code target | Status |
+|---|---|---|
+| CLI help/identity | `cli.py` / `keelway-cli` (Rust) + gateway CLI | 🟡 Exists — align help formatting + `keelway companion` already shipped |
+| Desktop chrome | `desktop/src-tauri` + dev-app | 🟡 Exists — apply shell V2 + Bosun dock |
+| Mobile companion | 🟢 Exists (KEEL-MOB-001..007) | RN app: pairing, runs, receipts+Merkle verify, biometric approvals, air-gap toggle; 25.21-c3 "Open studio" deep link added (MOB-007). Spec read-only scope intentionally exceeded per MOB-003 |
+
+## 3. Missing implementation work (prioritized)
+
+1. ~~**Task queue Level-1 view**~~ — ✅ KEEL-APP-107 (`TaskQueueView`, `?pane=` deep links, filters URL-synced).
+2. ~~**Unified status bar**~~ — ✅ KEEL-APP-108 (runtime dot, chain chip, run count, Bosun glyph, ⌘K hint).
+3. ~~**P-10 approval queue view**~~ — ✅ KEEL-APP-109 (`ApprovalQueueView` at `?pane=approvals`).
+4. **Receipt-joined timeline model** — merges existing data sources chronologically. *(Not yet implemented — likely lands with the Frontend-V2 data layer in PR #384.)*
+5. ~~**High-contrast theme tokens**~~ — ✅ KEEL-APP-110 (`data-contrast="high"` dark+light HC palettes, Appearance toggle).
+6. ~~**Orchestration graph + accessible list**~~ — ✅ KEEL-APP-111 (`OrchestrationMap`, Graph/List toggle, axe-verified); live-run edge overlay remains future work.
+7. ~~**Settings reorganization**~~ — ✅ KEEL-APP-112 (`SETTINGS_NAV_GROUPS` + `SettingsDangerPanel`, `?settings=danger` deep link, axe-verified).
+8. ~~**Website re-skin**~~ — ✅ KEEL-WEB-059 (`/labs*` Sorvex section) + KEEL-WEB-060 (W3 `/security`, W4 `/downloads` `/status` `/community`, tagline, footer spec, copy audit). W5 pricing remains concept-only pending founder approval.
+9. **New surfaces**: ~~skills library~~ (KEEL-APP-113 — catalog + contracts shipped, authoring open), ~~notifications center~~ (KEEL-APP-114 — local persistent feed + drawer shipped, OS notifications open), ~~marketplace honest-state alignment~~ (KEEL-APP-115), ~~help/docs browser refinement~~ (KEEL-APP-116 — task-first index + diagnostics shipped, studio kept), ~~mobile companion~~ (KEEL-MOB-007 — RN app + "Open studio" deep link shipped).
+
+## 4. Traceability rules for implementation PRs
+
+- Every UI PR must cite the artboard/spec it implements (e.g., "Implements 25.9 per `NO_CODE_TASKS_V2.md`").
+- Honest-state rules (§12 contract) are acceptance criteria, not suggestions: no fabricated statuses, per-decision P-10, egress labels before connect.
+- Token changes go through `tokens.css` → `make tokens-sync` → `make tokens-check` (CI enforced).
+- A11y checklist in `ACCESSIBILITY_V2.md` §3 is part of DoD for UI PRs.

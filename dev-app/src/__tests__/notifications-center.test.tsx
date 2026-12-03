@@ -1,0 +1,191 @@
+import React from "react";
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {
+  clearNotifications,
+  getNotificationsSnapshot,
+  getUnreadNotificationCount,
+  markAllNotificationsRead,
+  markNotificationRead,
+  pushNotification,
+} from "@/lib/notifications";
+import { pushToast } from "@/lib/toasts";
+import { NotificationCenterDrawer } from "@/components/shell/NotificationCenterDrawer";
+import { DevAppShell } from "@/components/shell/DevAppShell";
+import { axe } from "@/test/setup";
+import "@/styles/tokens.css";
+
+const STORAGE_KEY = "keelway.notifications.v1";
+
+beforeEach(() => {
+  clearNotifications();
+  window.localStorage.removeItem(STORAGE_KEY);
+});
+
+describe("notifications store — persistent local history (25.20)", () => {
+  it("records items newest-first with unread state and persists to localStorage", () => {
+    pushNotification({ kind: "approval", title: "Approval waiting", target: { type: "approvals" } });
+    pushNotification({ kind: "error", title: "Runtime unreachable", detail: "read-only" });
+
+    const items = getNotificationsSnapshot();
+    expect(items).toHaveLength(2);
+    expect(items[0].title).toBe("Runtime unreachable");
+    expect(items[1].title).toBe("Approval waiting");
+    expect(getUnreadNotificationCount()).toBe(2);
+
+    const persisted = JSON.parse(window.localStorage.getItem(STORAGE_KEY)!);
+    expect(persisted).toHaveLength(2);
+    expect(persisted[0].kind).toBe("error");
+  });
+
+  it("marks single and all notifications read, and clears history", () => {
+    const a = pushNotification({ kind: "info", title: "First" });
+    pushNotification({ kind: "info", title: "Second" });
+
+    markNotificationRead(a.id);
+    expect(getUnreadNotificationCount()).toBe(1);
+
+    markAllNotificationsRead();
+    expect(getUnreadNotificationCount()).toBe(0);
+
+    clearNotifications();
+    expect(getNotificationsSnapshot()).toHaveLength(0);
+    expect(JSON.parse(window.localStorage.getItem(STORAGE_KEY)!)).toHaveLength(0);
+  });
+
+  it("caps history at 100 items, keeping the newest", () => {
+    for (let i = 0; i < 105; i += 1) {
+      pushNotification({ kind: "info", title: `n${i}` });
+    }
+    const items = getNotificationsSnapshot();
+    expect(items).toHaveLength(100);
+    expect(items[0].title).toBe("n104");
+    expect(items[99].title).toBe("n5");
+  });
+
+  it("bridges every toast into the persistent center with mapped kind", () => {
+    pushToast("ok", "P-10 approved — receipt sealed", "seq 12");
+    pushToast("danger", "P-10 denied — run aborted");
+
+    const items = getNotificationsSnapshot();
+    expect(items).toHaveLength(2);
+    expect(items[0]).toMatchObject({ kind: "error", title: "P-10 denied — run aborted" });
+    expect(items[1]).toMatchObject({ kind: "success", title: "P-10 approved — receipt sealed", detail: "seq 12" });
+  });
+});
+
+describe("NotificationCenterDrawer — artboard 25.20", () => {
+  function seedItems() {
+    pushNotification({
+      kind: "approval",
+      title: "2 new approvals waiting",
+      detail: "P-10 gates pending",
+      target: { type: "approvals" },
+    });
+    pushNotification({ kind: "error", title: "API request failed — /v1/tasks", detail: "network error" });
+    pushNotification({ kind: "success", title: "Runtime recovered" });
+  }
+
+  it("lists notifications with unread markers, filters, and axe-clean markup", async () => {
+    seedItems();
+    const user = userEvent.setup();
+    render(<NotificationCenterDrawer onClose={() => {}} />);
+
+    const dialog = screen.getByRole("dialog", { name: "Notification center" });
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(dialog).getByText("3 unread")).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Unread" }));
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(3);
+
+    markAllNotificationsRead();
+    await user.click(within(dialog).getByRole("button", { name: "Unread" }));
+    expect(within(dialog).getByText(/no unread notifications/i)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "All" }));
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(3);
+
+    expect(await axe(dialog)).toHaveNoViolations();
+  });
+
+  it("opens the notification target and marks the item read on click", async () => {
+    seedItems();
+    const user = userEvent.setup();
+    const onOpenTarget = vi.fn();
+    render(<NotificationCenterDrawer onClose={() => {}} onOpenTarget={onOpenTarget} />);
+
+    const approvalRow = screen.getByRole("button", { name: /2 new approvals waiting/i });
+    await user.click(approvalRow);
+
+    expect(onOpenTarget).toHaveBeenCalledWith({ type: "approvals" });
+    expect(getNotificationsSnapshot()[2].read).toBe(true);
+  });
+
+  it("marks read without navigation for targetless items, and supports mark-all + clear", async () => {
+    seedItems();
+    const user = userEvent.setup();
+    render(<NotificationCenterDrawer onClose={() => {}} />);
+
+    await user.click(screen.getByRole("button", { name: /runtime recovered/i }));
+    expect(getNotificationsSnapshot()[0].read).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Mark all read" }));
+    expect(getUnreadNotificationCount()).toBe(0);
+
+    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    expect(screen.getByText(/no notifications/i)).toBeInTheDocument();
+    expect(getNotificationsSnapshot()).toHaveLength(0);
+  });
+
+  it("closes on Escape", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<NotificationCenterDrawer onClose={onClose} />);
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("DevAppShell — alerts bell + drawer wiring", () => {
+  it("shows unread badge on the status-bar alerts button and opens the center", async () => {
+    pushNotification({ kind: "system", title: "Test event" });
+    const user = userEvent.setup();
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+
+    const bell = screen.getByRole("button", { name: /notifications, 1 unread/i });
+    expect(bell).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(bell);
+    expect(bell).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("dialog", { name: "Notification center" })).toBeInTheDocument();
+    expect(screen.getByText("Test event")).toBeInTheDocument();
+  });
+
+  it("routes notification targets through onOpenNotificationTarget", async () => {
+    pushNotification({
+      kind: "approval",
+      title: "Approval waiting",
+      target: { type: "approvals" },
+    });
+    const user = userEvent.setup();
+    const onOpenTarget = vi.fn();
+    render(
+      <DevAppShell
+        activeSection="tasks"
+        onSelectSection={() => {}}
+        onOpenNotificationTarget={onOpenTarget}
+      >
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+
+    await user.click(screen.getByRole("button", { name: /notifications/i }));
+    await user.click(screen.getByRole("button", { name: /approval waiting/i }));
+    expect(onOpenTarget).toHaveBeenCalledWith({ type: "approvals" });
+  });
+});

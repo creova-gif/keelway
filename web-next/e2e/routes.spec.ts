@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 // Keep in sync with e2e/a11y.spec.ts ROUTES.
-const ROUTES = ["/", "/product", "/pricing", "/docs", "/changelog", "/about", "/blog", "/contact", "/legal", "/sign-in", "/signup", "/offline"] as const;
+const ROUTES = ["/", "/product", "/security", "/pricing", "/docs", "/downloads", "/status", "/community", "/changelog", "/about", "/labs", "/labs/research", "/labs/posture", "/labs/careers", "/blog", "/contact", "/legal", "/sign-in", "/signup", "/offline"] as const;
 
 for (const route of ROUTES) {
   test(`route smoke: ${route} renders`, async ({ page }) => {

@@ -31,7 +31,8 @@ function isSettingsSubSection(val: string | null): val is SettingsSubSection {
     val === "labs" ||
     val === "billing" ||
     val === "general" ||
-    val === "keyboard"
+    val === "keyboard" ||
+    val === "danger"
   );
 }
 
@@ -45,6 +46,12 @@ export function readInitialUrlState(): {
   seq?: number;
   agent?: string;
   workspace?: string;
+  taskStatus?: string;
+  taskAgent?: string;
+  taskPriority?: string;
+  taskBranch?: string;
+  taskQ?: string;
+  pane?: string;
   invalidView: boolean;
   invalidSeq: boolean;
 } {
@@ -66,6 +73,12 @@ export function readInitialUrlState(): {
       seq: route.seq,
       agent: route.agent,
       workspace: route.workspace,
+      taskStatus: route.taskStatus,
+      taskAgent: route.taskAgent,
+      taskPriority: route.taskPriority,
+      taskBranch: route.taskBranch,
+      taskQ: route.taskQ,
+      pane: route.pane,
       invalidView: route.invalidView,
       invalidSeq: route.invalidSeq,
     };

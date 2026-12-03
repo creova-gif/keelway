@@ -162,6 +162,105 @@
 }
 
 /* ==========================================================================
+   High-contrast themes — DS2_FOUNDATIONS.md §2.1 / tokens.v2.json "highContrast"
+   Orthogonal to data-theme: `data-contrast="high"` remaps every color token to
+   solid, WCAG-AAA-adjacent values for both dark and light base themes.
+   Alpha washes are removed — separation is carried by solid borders, never by
+   translucent fills. Status hues keep Bosun glyph-shape differentiation;
+   color is redundant reinforcement, never the sole carrier.
+   ========================================================================== */
+
+/* Dark high contrast — canvas #000, brass lightened to #F0C96A */
+[data-theme="dark"][data-contrast="high"],
+:root[data-contrast="high"]:not([data-theme="light"]) {
+  color-scheme: dark;
+
+  --bg-canvas: #000000;
+  --bg-chrome: #0a0a0a;
+  --bg-code: #000000;
+  --bg-surface: #0a0a0a;
+  --bg-surface-elevated: #141414;
+
+  --border-subtle: #8a8f96;
+  --border-strong: #ffffff;
+  --border-control: #d1d5db;
+  --border-focus: #f5c86b;
+
+  --fg-primary: #ffffff;
+  --fg-muted: #d0d4d9;
+  --fg-dim: #a8adb3;
+  --fg-disabled: #8a8f96;
+
+  --accent: #f0c96a;
+  --accent-ink: #000000;
+  --accent-subtle: #241f12;
+
+  --status-ok: #7dd3a8;
+  --status-ok-subtle: #12211a;
+  --status-ok-ink: #000000;
+
+  --status-warning: #f0c96a;
+  --status-warning-subtle: #241f12;
+  --status-warning-ink: #000000;
+
+  --status-running: #8ac4ff;
+  --status-running-subtle: #101a26;
+
+  --red-danger: #ff8a80;
+  --red-surface: #2a1212;
+  --red-ink: #ffffff;
+
+  --diff-add-bg: #12211a;
+  --diff-del-bg: #2a1212;
+}
+
+/* Light high contrast — canvas #FFF, brass deepened to #8A6420 */
+[data-theme="light"][data-contrast="high"] {
+  color-scheme: light;
+
+  --bg-canvas: #ffffff;
+  --bg-chrome: #ffffff;
+  --bg-code: #ffffff;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #f3f4f6;
+
+  --border-subtle: #6b7280;
+  --border-strong: #1f2937;
+  --border-control: #1f2937;
+  --border-focus: #8a6420;
+
+  --fg-primary: #000000;
+  --fg-muted: #1f2937;
+  --fg-dim: #4b5563;
+  --fg-disabled: #6b7280;
+
+  --accent: #8a6420;
+  --accent-ink: #ffffff;
+  --accent-subtle: #f3ead6;
+
+  --status-ok: #1e6b45;
+  --status-ok-subtle: #e2efe8;
+  --status-ok-ink: #ffffff;
+
+  --status-warning: #8a6420;
+  --status-warning-subtle: #f3ead6;
+  --status-warning-ink: #ffffff;
+
+  --status-running: #1e40af;
+  --status-running-subtle: #e6ecf7;
+
+  --red-danger: #b3261e;
+  --red-surface: #f8e6e4;
+  --red-ink: #ffffff;
+
+  --diff-add-bg: #e2efe8;
+  --diff-del-bg: #f8e6e4;
+
+  --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-modal: 0 20px 48px rgba(0, 0, 0, 0.45);
+}
+
+/* ==========================================================================
    3-Mode Density System (Default, Compact, Comfortable) + Coarse Pointer
    ========================================================================== */
 
@@ -246,6 +345,12 @@
 [data-programmatic-focus="true"]:focus {
   outline: 2px dashed var(--border-focus);
   outline-offset: 2px;
+}
+
+/* HC focus ring — DS2 §2.1: 3px solid accent + 1px canvas gap */
+[data-contrast="high"] :focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 1px;
 }
 
 /* Diagonal hatch pattern for [Simulated] epistemic honesty badges */
@@ -385,3 +490,248 @@
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/* ============================== Bosun companion ============================== */
+/* Deterministic projection of runtime state — see docs/design/CHARACTER_ENGINEERING.md.
+   Animations are CSS-only; data-animated="false" and prefers-reduced-motion freeze all. */
+
+.bosun {
+  display: inline-block;
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.bosun-gate-ring,
+.bosun-check,
+.bosun-cross {
+  opacity: 0;
+}
+
+/* --- gather: context_loading — slow sweep arc --- */
+.bosun[data-motion="gather"] .bosun-gate-ring {
+  opacity: 1;
+  stroke: var(--status-running);
+  animation: bosun-sweep 2.4s linear infinite;
+  transform-origin: 140px 100px;
+}
+
+/* --- deliberate: planning — drafting ticks along the keel --- */
+.bosun[data-motion="deliberate"] .bosun-keel {
+  stroke-dasharray: 14 10;
+  animation: bosun-draft 1.6s linear infinite;
+}
+.bosun[data-motion="deliberate"] .bosun-aperture-ring {
+  stroke: var(--status-running);
+}
+
+/* --- gate: plan_ready / awaiting_approval — calm double ring, never busy --- */
+.bosun[data-motion="gate"] .bosun-gate-ring {
+  opacity: 1;
+}
+.bosun[data-state="awaiting_approval"] .bosun-aperture {
+  fill: var(--accent);
+}
+.bosun[data-state="plan_ready"] .bosun-aperture {
+  fill: var(--accent);
+  opacity: 0.55;
+}
+
+/* --- run: running / executing — filled aperture, bounded pulse --- */
+.bosun[data-motion="run"] .bosun-aperture {
+  fill: var(--accent);
+}
+.bosun[data-motion="run"] .bosun-aperture-ring {
+  animation: bosun-pulse 1.8s ease-in-out infinite;
+  transform-origin: 140px 100px;
+}
+.bosun[data-motion="run"] .bosun-pupil {
+  fill: var(--bg-canvas);
+}
+
+/* --- verify: verifying — seal/check motion --- */
+.bosun[data-motion="verify"] .bosun-aperture-ring {
+  stroke: var(--status-ok);
+  animation: bosun-verify 1.4s ease-in-out infinite;
+  transform-origin: 140px 100px;
+}
+.bosun[data-motion="verify"] .bosun-aperture {
+  fill: var(--status-ok);
+  opacity: 0.7;
+}
+
+/* --- pause / halt / off / unknown: static, dimmed --- */
+.bosun[data-motion="pause"],
+.bosun[data-motion="halt"],
+.bosun[data-motion="off"],
+.bosun[data-motion="unknown"] {
+  opacity: 0.55;
+}
+.bosun[data-state="cancelled"],
+.bosun[data-state="created"],
+.bosun[data-state="planned"] {
+  opacity: 0.7;
+}
+.bosun[data-state="paused"] {
+  opacity: 0.55;
+}
+.bosun[data-state="offline"] {
+  opacity: 0.4;
+}
+.bosun[data-motion="halt"] .bosun-aperture-ring,
+.bosun[data-state="blocked"] .bosun-aperture-ring {
+  stroke: var(--status-warning);
+}
+
+/* --- retry: awaiting_retry — single bounded tick --- */
+.bosun[data-motion="retry"] .bosun-gate-ring {
+  opacity: 1;
+  stroke: var(--status-warning);
+  animation: bosun-tick 1.2s ease-in-out 3;
+}
+
+/* --- timeout: timed_out — honest timeout mark --- */
+.bosun[data-motion="timeout"] .bosun-cross {
+  opacity: 1;
+}
+.bosun[data-motion="timeout"] .bosun-aperture {
+  fill: var(--red-danger);
+  opacity: 0.5;
+}
+
+/* --- done: completed — check draw-in, then rest --- */
+.bosun[data-motion="done"] .bosun-check {
+  opacity: 1;
+  stroke-dasharray: 60;
+  stroke-dashoffset: 60;
+  animation: bosun-draw-check 0.6s var(--ease-settle, ease-out) 0.15s forwards;
+}
+.bosun[data-motion="done"] .bosun-aperture {
+  fill: var(--status-ok);
+  opacity: 0.4;
+}
+
+/* --- fail: failed — error mark --- */
+.bosun[data-motion="fail"] .bosun-cross {
+  opacity: 1;
+}
+.bosun[data-motion="fail"] .bosun-aperture {
+  fill: var(--red-danger);
+  opacity: 0.6;
+}
+.bosun[data-motion="fail"] .bosun-aperture-ring {
+  stroke: var(--red-danger);
+}
+
+/* --- rest: idle — dormant, unlit --- */
+.bosun[data-motion="rest"] .bosun-aperture {
+  fill: var(--fg-dim);
+  opacity: 0.6;
+}
+.bosun[data-motion="rest"] .bosun-aperture-ring {
+  stroke: var(--fg-dim);
+  opacity: 0.5;
+}
+.bosun[data-state="idle"] .bosun-keel {
+  opacity: 0.5;
+}
+
+/* --- pip variant: status dot --- */
+.bosun-pip {
+  border-radius: 9999px;
+  background: var(--fg-dim);
+}
+.bosun-pip[data-motion="gather"],
+.bosun-pip[data-motion="deliberate"] {
+  background: var(--status-running);
+  animation: bosun-pip-pulse 1.6s ease-in-out infinite;
+}
+.bosun-pip[data-motion="run"] {
+  background: var(--accent);
+  animation: bosun-pip-pulse 1.2s ease-in-out infinite;
+}
+.bosun-pip[data-motion="verify"] {
+  background: var(--status-ok);
+  animation: bosun-pip-pulse 1.4s ease-in-out infinite;
+}
+.bosun-pip[data-motion="gate"] {
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-subtle);
+}
+.bosun-pip[data-motion="retry"],
+.bosun-pip[data-motion="halt"],
+.bosun-pip[data-state="blocked"] {
+  background: var(--status-warning);
+}
+.bosun-pip[data-motion="timeout"],
+.bosun-pip[data-motion="fail"],
+.bosun-pip[data-state="failed"],
+.bosun-pip[data-state="timed_out"] {
+  background: var(--red-danger);
+}
+.bosun-pip[data-motion="done"] {
+  background: var(--status-ok);
+}
+.bosun-pip[data-motion="pause"],
+.bosun-pip[data-motion="off"],
+.bosun-pip[data-motion="unknown"],
+.bosun-pip[data-state="paused"],
+.bosun-pip[data-state="offline"],
+.bosun-pip[data-state="cancelled"] {
+  opacity: 0.5;
+}
+
+@keyframes bosun-sweep {
+  to { transform: rotate(360deg); }
+}
+@keyframes bosun-draft {
+  to { stroke-dashoffset: -24; }
+}
+@keyframes bosun-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.12); opacity: 0.75; }
+}
+@keyframes bosun-verify {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+@keyframes bosun-tick {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+@keyframes bosun-draw-check {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes bosun-pip-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+/* User-controlled animation off — freezes every Bosun keyframe. */
+.bosun[data-animated="false"] *,
+.bosun[data-animated="false"] {
+  animation: none !important;
+}
+
+/* --- Bosun terminal (ASCII) variant — semantic classes only, no ANSI escapes --- */
+.bosun-ascii {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0;
+  white-space: pre;
+  color: var(--fg-dim);
+  user-select: none;
+}
+.bosun-ascii--gather,
+.bosun-ascii--deliberate { color: var(--status-running); }
+.bosun-ascii--run { color: var(--accent); }
+.bosun-ascii--verify { color: var(--status-ok); }
+.bosun-ascii--gate { color: var(--accent); }
+.bosun-ascii--retry,
+.bosun-ascii--halt { color: var(--status-warning); }
+.bosun-ascii--timeout,
+.bosun-ascii--fail { color: var(--red-danger); }
+.bosun-ascii--done { color: var(--status-ok); }
+.bosun-ascii--pause,
+.bosun-ascii--off,
+.bosun-ascii--unknown,
+.bosun-ascii--rest { color: var(--fg-dim); }

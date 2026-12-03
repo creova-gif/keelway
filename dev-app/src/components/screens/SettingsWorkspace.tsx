@@ -15,6 +15,7 @@ import {
   SettingsNetworkPanel,
 } from "@/components/screens/settings/SettingsSystemPanels";
 import { SettingsBillingPanel } from "@/components/screens/settings/SettingsBillingPanel";
+import { SettingsDangerPanel } from "@/components/screens/settings/SettingsDangerPanel";
 import {
   explainRouting,
   fetchAgentManifests,
@@ -34,6 +35,7 @@ import {
 } from "@/lib/api";
 import type {
   ApprovalRuleItem,
+  ContrastMode,
   DensityMode,
   LocaleCode,
   SettingsSubSection,
@@ -42,6 +44,7 @@ import type {
 } from "@/lib/types";
 
 import {
+  applyContrastToDocument,
   applyDensityToDocument,
   applyLocaleToDocument,
   applyReduceMotionToDocument,
@@ -55,6 +58,7 @@ export {
   SETTINGS_SUB_SECTIONS,
   isEditableKeyboardTarget,
   applyThemeToDocument,
+  applyContrastToDocument,
   applyDensityToDocument,
   applyLocaleToDocument,
   applyReduceMotionToDocument,
@@ -70,6 +74,8 @@ export interface SettingsWorkspaceProps {
   onSidebarStateChange?: (sidebarNode: React.ReactNode) => void;
   themeMode?: ThemeMode;
   onThemeModeChange?: (mode: ThemeMode) => void;
+  contrastMode?: ContrastMode;
+  onContrastModeChange?: (mode: ContrastMode) => void;
   densityMode?: DensityMode;
   onDensityModeChange?: (density: DensityMode) => void;
   locale?: LocaleCode;
@@ -114,6 +120,8 @@ export function SettingsWorkspace({
   onSidebarStateChange,
   themeMode: controlledTheme,
   onThemeModeChange,
+  contrastMode: controlledContrast,
+  onContrastModeChange,
   densityMode: controlledDensity,
   onDensityModeChange,
   locale: controlledLocale,
@@ -166,6 +174,13 @@ export function SettingsWorkspace({
       : "dark",
   );
   const currentTheme = controlledTheme ?? uncontrolledTheme;
+
+  const [uncontrolledContrast, setUncontrolledContrast] = useState<ContrastMode>(() =>
+    typeof document !== "undefined" && document.documentElement.dataset.contrast === "high"
+      ? "high"
+      : "standard",
+  );
+  const currentContrast = controlledContrast ?? uncontrolledContrast;
 
   const [uncontrolledDensity, setUncontrolledDensity] = useState<DensityMode>(() => {
     if (typeof document !== "undefined") {
@@ -247,6 +262,15 @@ export function SettingsWorkspace({
     [controlledTheme, onThemeModeChange],
   );
 
+  const handleContrastChange = useCallback(
+    (next: ContrastMode) => {
+      if (controlledContrast === undefined) setUncontrolledContrast(next);
+      applyContrastToDocument(next);
+      onContrastModeChange?.(next);
+    },
+    [controlledContrast, onContrastModeChange],
+  );
+
   const handleDensityChange = useCallback(
     (next: DensityMode) => {
       if (controlledDensity === undefined) setUncontrolledDensity(next);
@@ -273,6 +297,14 @@ export function SettingsWorkspace({
     },
     [controlledReduceMotion, onReduceMotionChange],
   );
+
+  const handleResetPreferences = useCallback(() => {
+    handleThemeChange("dark");
+    handleContrastChange("standard");
+    handleDensityChange("default");
+    handleLocaleChange("en-US");
+    handleReduceMotionChange(false);
+  }, [handleThemeChange, handleContrastChange, handleDensityChange, handleLocaleChange, handleReduceMotionChange]);
 
   const triggerToggleAirGap = useCallback(async () => {
     const previous = currentAirGapRef.current;
@@ -401,6 +433,8 @@ export function SettingsWorkspace({
             <SettingsAppearancePanel
               themeMode={currentTheme}
               onThemeModeChange={handleThemeChange}
+              contrastMode={currentContrast}
+              onContrastModeChange={handleContrastChange}
               densityMode={currentDensity}
               onDensityModeChange={handleDensityChange}
               locale={currentLocale}
@@ -421,9 +455,15 @@ export function SettingsWorkspace({
               workspaceBranch={workspaceBranch}
               onOpenOnboarding={onOpenOnboarding}
             />
-          ) : (
+          ) : currentSubSection === "keyboard" ? (
             <SettingsKeyboardPanel />
-          )}
+          ) : currentSubSection === "danger" ? (
+            <SettingsDangerPanel
+              scopedRules={controlledScopedRules}
+              onUpdateScopedRules={handleUpdateRules}
+              onResetPreferences={handleResetPreferences}
+            />
+          ) : null}
         </div>
       </div>
     </div>

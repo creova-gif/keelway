@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/about" },
@@ -35,7 +36,9 @@ export default function AboutPage() {
         ))}
       </div>
       <div className="mt-16 border-t border-border pt-10">
-        <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-fg-muted">Sorvex Labs</h2>
+        <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-fg-muted">
+          <Link href="/labs" className="transition-colors hover:text-accent">Sorvex Labs</Link>
+        </h2>
         <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-fg-muted">
           Sorvex Labs is the company behind Keelway. We build sovereign AI
           infrastructure — systems that keep models, keys, and records under the

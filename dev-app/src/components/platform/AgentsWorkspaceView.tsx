@@ -3,6 +3,8 @@ import { AgentProfilePanel } from "@/components/platform/AgentProfilePanel";
 import { FlightTapeDebuggerPanel } from "@/components/platform/FlightTapeDebuggerPanel";
 import { LiveExecutionDrawer } from "@/components/platform/LiveExecutionDrawer";
 import { McpInspectorPanel } from "@/components/platform/McpInspectorPanel";
+import { OrchestrationMap } from "@/components/platform/OrchestrationMap";
+import { SkillsLibraryView } from "@/components/platform/SkillsLibraryView";
 import { ShadowCacheAndDistillationPanel } from "@/components/platform/ShadowCacheAndDistillationPanel";
 import { StepDebuggerAndBridgePanel } from "@/components/platform/StepDebuggerAndBridgePanel";
 import { StructuredOutputAndSelfHealingPanel } from "@/components/platform/StructuredOutputAndSelfHealingPanel";
@@ -83,6 +85,7 @@ export function AgentsWorkspaceView({
   const [scaffoldOutcome, setScaffoldOutcome] = useState<AgentScaffoldOutcome | null>(null);
   const [scaffoldBusy, setScaffoldBusy] = useState(false);
   const [searchFilter, setSearchFilter] = useState("");
+  const [agentsPane, setAgentsPane] = useState<"catalog" | "map" | "skills">("catalog");
 
   const [supervisedAgentId, setSupervisedAgentId] = useState<string | null>(null);
   const [internalProfiledAgentId, setInternalProfiledAgentId] = useState<string | null>(null);
@@ -295,6 +298,45 @@ export function AgentsWorkspaceView({
         />
       </div>
 
+      <div role="group" aria-label="Agents workspace pane" className="flex gap-1">
+        {(["catalog", "map", "skills"] as const).map((pane) => (
+          <button
+            key={pane}
+            type="button"
+            aria-pressed={agentsPane === pane}
+            onClick={() => setAgentsPane(pane)}
+            className={`min-h-ctrl-sm rounded-sm border px-2.5 py-1 font-mono text-[11px] transition-colors duration-fast ease-state ${
+              agentsPane === pane
+                ? "border-accent bg-accent-subtle text-accent"
+                : "border-border-control bg-canvas text-fg-muted hover:bg-surface-elevated"
+            }`}
+          >
+            {pane === "catalog" ? "Agent catalog" : pane === "map" ? "Orchestration map" : "Skills library"}
+          </button>
+        ))}
+      </div>
+
+      {agentsPane === "skills" ? (
+        <SkillsLibraryView />
+      ) : agentsPane === "map" ? (
+        <>
+          <OrchestrationMap
+            agents={localAgents}
+            teams={localTeams}
+            onOpenProfile={setProfiledAgent}
+          />
+          {profiledAgent ? (
+            <AgentProfilePanel
+              agent={profiledAgent}
+              registryRecord={agentRegistry?.get(profiledAgent.id) ?? agentRegistry?.get(profiledAgent.name) ?? null}
+              teams={localTeams}
+              onClose={() => setProfiledAgent(null)}
+              onOpenSupervisor={() => handleToggleSupervise(profiledAgent)}
+            />
+          ) : null}
+        </>
+      ) : (
+        <>
       <section aria-label="Lifecycle agents catalog" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-fg">{`Lifecycle Agents (${filteredAgents.length})`}</h2>
@@ -763,6 +805,8 @@ export function AgentsWorkspaceView({
       <FlightTapeDebuggerPanel workspaceId={workspaceId} activeRbacRole={activeRbacRole} />
 
       <StructuredOutputAndSelfHealingPanel workspaceId={workspaceId} activeRbacRole={activeRbacRole} />
+        </>
+      )}
     </div>
   );
 }

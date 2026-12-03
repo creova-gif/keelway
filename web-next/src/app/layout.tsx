@@ -30,7 +30,7 @@ export const metadata: Metadata = {
     template: "%s · Keelway",
   },
   description:
-    "Agents that answer to you. Local inference, governed cloud routing, and a signed receipt for every action. Apache-2.0 open core from Sorvex Labs.",
+    "Your agents. Your infrastructure. Local inference, governed cloud routing, and a signed receipt for every action. Apache-2.0 open core from Sorvex Labs.",
   alternates: { types: { "application/rss+xml": "/feed.xml" } },
   manifest: "/manifest.webmanifest",
   icons: { icon: "/favicon.svg" },
