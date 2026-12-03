@@ -78,13 +78,13 @@ export function AgentProfilePanel({
           />
           <StatCard
             label="Prompt version"
-            value={`prompt:${agent.promptVersion}`}
+            value={agent.promptVersion}
             delta={agent.requiresP10 ? "P-10 human gate required" : "Read/plan scope only"}
           />
           <StatCard
             label="Registry"
             value={registryRecord ? (registryRecord.enabled ? "Enabled" : "Disabled") : "Unverified"}
-            delta={digest ? `digest ${digest}` : "No signed manifest record"}
+            delta={digest ? `manifest sha256:${digest}` : "No signed manifest record"}
             emphasis={registryRecord?.enabled === true}
           />
         </dl>

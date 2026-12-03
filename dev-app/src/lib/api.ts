@@ -404,9 +404,10 @@ export async function fetchAirGapAudit(): Promise<EgressTelemetryState> {
   );
 }
 
-export async function fetchAuditEntries(): Promise<RecordLedgerEntry[]> {
+export async function fetchAuditEntries(limit?: number): Promise<RecordLedgerEntry[]> {
+  const path = typeof limit === "number" ? `/v1/audit?limit=${Math.max(1, Math.min(limit, 500))}` : "/v1/audit";
   return requestSameOriginDecoded(
-    "/v1/audit",
+    path,
     { method: "GET" },
     (raw) => {
       const list = Array.isArray(raw)

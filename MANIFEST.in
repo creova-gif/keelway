@@ -1,0 +1,7 @@
+# Ship runtime data files that live inside packages (mirrors
+# [tool.setuptools.package-data] in pyproject.toml) so sdists rebuild
+# complete wheels.
+recursive-include core/kstack *.json *.md
+recursive-include core/agents/builtin *.json
+recursive-include core/studio *.html *.css *.js *.map *.ttf *.woff *.woff2 *.png *.svg *.json
+recursive-include core/dev_app_dist *.html *.js *.css *.map *.png *.svg *.ico *.webmanifest *.json

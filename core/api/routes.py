@@ -4,6 +4,7 @@ FastAPI Routes for Keelway Core.
 
 import asyncio
 import json
+import logging
 import re
 import subprocess
 import time
@@ -1626,28 +1627,94 @@ async def codebase_definition(symbol: str) -> Dict[str, Any]:
 # Autonomous ReAct Agent Loop Endpoints
 # =====================================================================
 
-from core.orchestration.agent_loop import AutonomousAgentLoop, AutonomyPolicy
+from core.orchestration.agent_loop import AgentLoopStatus, AutonomousAgentLoop, AutonomyPolicy, PlanStep
+from core.orchestration import agent_sessions, session_shares
 from core.agents import manifest as agent_manifest
 from core.agents.guard import ManifestNotRunnable, loop_from_manifest, not_enforced, preflight
 from core.agents.sandbox import verified_command_runner
 from core.security.approval_rules import ApprovalRuleError, ApprovalRuleStore, is_expired, validate_scope
 
 _active_agent_loops: Dict[str, AutonomousAgentLoop] = {}
+_logger = logging.getLogger("keelway.api.routes")
 
 
 async def _publish_agent(agent: AutonomousAgentLoop) -> Dict[str, Any]:
-    """Persist the agent's flight tape and push its new state to every Studio client."""
+    """Persist the agent's flight tape and session snapshot, then push its new state to every Studio client."""
     state = agent.get_state()
     if agent.flight_recorder and agent.flight_recorder.events:
         agent.flight_recorder.recordings_dir = FLIGHT_RECORDINGS_DIR
         agent.flight_recorder.save_tape()
+    try:
+        agent_sessions.save_session(agent)
+    except Exception as e:
+        _logger.warning("Agent session snapshot failed for %s: %s", agent.task_id, type(e).__name__)
     await ws_manager.broadcast({
         "type": "agent_loop_updated",
         "task_id": agent.task_id,
         "state": state,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     })
+    _record_space_run_events(agent, state)
     return state
+
+
+# Last derived lifecycle emitted per agent task id, so space timelines don't spam on every publish.
+_space_run_last: Dict[str, str] = {}
+
+
+def _agent_run_lifecycle(state: Dict[str, Any]) -> str:
+    """Derived run lifecycle for space linkage: the loop has no COMPLETED status —
+    a run is 'completed' when every plan step finished."""
+    status = state.get("status")
+    if status == "cancelled":
+        return "cancelled"
+    if status == "failed":
+        return "failed"
+    plan = state.get("plan") or []
+    if plan and all(step.get("status") == "completed" for step in plan):
+        return "completed"
+    if status == "awaiting_approval":
+        return "awaiting_approval"
+    return "running"
+
+
+def _record_space_run_events(agent: AutonomousAgentLoop, state: Dict[str, Any]) -> None:
+    """Mirror linked agent-run lifecycle into KSpace task status + space timelines (KEEL-COL-005)."""
+    try:
+        from core.kspaces.manager import kspaces_manager
+        links = kspaces_manager.agent_run_links(agent.task_id)
+        if not links:
+            return
+        lifecycle = _agent_run_lifecycle(state)
+        last = _space_run_last.get(agent.task_id)
+        if lifecycle == last:
+            return
+        _space_run_last[agent.task_id] = lifecycle
+        event_type = {
+            "awaiting_approval": "agent_approval_requested",
+            "completed": "agent_run_completed",
+            "failed": "agent_run_failed",
+            "cancelled": "agent_run_cancelled",
+        }.get(lifecycle)
+        if event_type is None:
+            # First sighting starts the run; later 'running' transitions stay silent.
+            event_type = "agent_run_started" if last is None else None
+        for space_id, space_task in links:
+            kspaces_manager.update_agent_run_status(space_id, space_task.task_id, lifecycle)
+            if event_type is not None:
+                kspaces_manager.record_timeline_event(
+                    space_id=space_id,
+                    actor=f"agent:{agent.task_id}",
+                    event_type=event_type,
+                    details={
+                        "space_task_id": space_task.task_id,
+                        "agent_task_id": agent.task_id,
+                        "run_status": lifecycle,
+                        "agent_status": state.get("status"),
+                    },
+                )
+    except Exception as e:
+        _logger.warning("Space run event recording failed for %s: %s", agent.task_id, type(e).__name__)
 
 
 def _signature_state(manifest: "agent_manifest.AgentManifest") -> Tuple[str, str]:
@@ -1686,6 +1753,11 @@ async def _checked_manifest(raw: Any, principal: Principal, task_id: str) -> Tup
 @router.post("/v1/agent/run", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
 async def run_agent_task(payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
     """Initialize and run an autonomous agent engineering task."""
+    return await _execute_agent_run(payload, principal)
+
+
+async def _execute_agent_run(payload: dict, principal: Principal) -> Dict[str, Any]:
+    """Shared agent-loop launch path for /v1/agent/run and space-scoped runs (KEEL-COL-005)."""
     task_id = payload.get("task_id") or f"task_{time.time_ns()}"
     _tape_path(task_id)
     goal = payload.get("goal", "Inspect codebase and prepare solution")
@@ -1778,10 +1850,12 @@ async def run_agent_task(payload: dict, principal: Principal = Depends(current_p
 
 @router.get("/v1/agent/runs", dependencies=[Depends(current_principal)], tags=["Autonomous Agent Loop"])
 async def list_agent_runs() -> Dict[str, Any]:
-    """Agent runs in this server process, newest first, summarised for the Studio task list."""
+    """Agent runs in this server process plus persisted sessions, newest first, summarised for the Studio task list."""
     runs = []
+    live_ids = set()
     for agent in reversed(list(_active_agent_loops.values())):
         state = agent.get_state()
+        live_ids.add(state["task_id"])
         runs.append({
             "task_id": state["task_id"],
             "goal": state["goal"],
@@ -1790,6 +1864,28 @@ async def list_agent_runs() -> Dict[str, Any]:
             "steps_total": len(state["plan"]),
             "steps_done": sum(step["status"] == "completed" for step in state["plan"]),
             "pending_approval": state["pending_approval"],
+            "live": True,
+            "ended": agent_sessions.is_terminal({"state": state}),
+            "resumable": False,
+            "updated_at": state.get("updated_at"),
+        })
+    for snap in agent_sessions.list_sessions():
+        if snap["task_id"] in live_ids:
+            continue
+        state = snap.get("state") or {}
+        plan = state.get("plan") or []
+        runs.append({
+            "task_id": snap["task_id"],
+            "goal": state.get("goal", ""),
+            "status": state.get("status", "unknown"),
+            "policy": state.get("policy"),
+            "steps_total": len(plan),
+            "steps_done": sum(step.get("status") == "completed" for step in plan),
+            "pending_approval": state.get("pending_approval"),
+            "live": False,
+            "ended": agent_sessions.is_terminal(snap),
+            "resumable": agent_sessions.is_resumable(snap),
+            "updated_at": snap.get("updated_at"),
         })
     return {"runs": runs}
 
@@ -1797,9 +1893,406 @@ async def list_agent_runs() -> Dict[str, Any]:
 @router.get("/v1/agent/status/{task_id}", dependencies=[Depends(current_principal)], tags=["Autonomous Agent Loop"])
 async def get_agent_status(task_id: str) -> Dict[str, Any]:
     """Retrieve current state, plan steps, and pending approvals for an agent."""
-    if task_id not in _active_agent_loops:
+    if task_id in _active_agent_loops:
+        return _active_agent_loops[task_id].get_state()
+    try:
+        snap = agent_sessions.load_session(task_id)
+    except (ValueError, OSError) as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    if snap is None:
         raise HTTPException(status_code=404, detail=f"Agent loop for task '{task_id}' not found.")
-    return _active_agent_loops[task_id].get_state()
+    state = dict(snap.get("state") or {})
+    state["persisted"] = True
+    state["live"] = False
+    state["ended"] = agent_sessions.is_terminal(snap)
+    state["resumable"] = agent_sessions.is_resumable(snap)
+    return state
+
+
+@router.post("/v1/agent/resume/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
+async def resume_agent_task(task_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Rebuild a persisted agent session after a restart and re-register it as live.
+
+    Resume is explicit and audited — loops never auto-resume. A pending approval is
+    restored only when its fingerprint still matches the flight tape's last approval
+    request; anything else fails closed rather than approving an unproven call.
+    """
+    try:
+        snap = agent_sessions.load_session(task_id)
+    except (ValueError, OSError) as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    if snap is None:
+        raise HTTPException(status_code=404, detail=f"No persisted agent session for task '{task_id}'.")
+    if task_id in _active_agent_loops:
+        raise HTTPException(status_code=409, detail=f"Agent task {task_id} is already live.")
+    if agent_sessions.is_terminal(snap):
+        raise HTTPException(status_code=409, detail=f"Agent task {task_id} already ended; start a new run.")
+    if not agent_sessions.is_resumable(snap):
+        raise HTTPException(status_code=409, detail=f"Agent session for task '{task_id}' cannot be resumed.")
+
+    snap_state = snap.get("state") or {}
+    resume_opts = snap.get("resume") or {}
+    manifest_block = snap.get("manifest") or {}
+
+    agent: Optional[AutonomousAgentLoop] = None
+    if manifest_block.get("manifest_json") is not None:
+        manifest, manifest_signed = await _checked_manifest(manifest_block["manifest_json"], principal, task_id)
+        try:
+            agent = await asyncio.to_thread(loop_from_manifest, manifest, task_id, _workspace_fs, True, ApprovalRuleStore(_workspace_fs.root))
+        except ManifestNotRunnable as exc:
+            await record_audit(principal, "agent_task_resume", f"{task_id} not runnable: {exc}", False)
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        assert agent.guard is not None
+        agent.guard.signed = manifest_signed or bool(manifest_block.get("signed"))
+        agent_sessions.adopt_taped_recorder(agent, task_id)
+    else:
+        pol_engine = None
+        if resume_opts.get("governed") or resume_opts.get("policy_version"):
+            from keelway.policy.engine import PolicyEngine
+            pol_engine = PolicyEngine(policy_id=resume_opts.get("policy_version") or "default_governed_v1")
+
+        q_service = None
+        env_mode = resume_opts.get("environment") or "internal"
+        if env_mode == "production" or resume_opts.get("quorum"):
+            from keelway.approvals.quorum import QUORUM_SECRET_KEY, TwoHumanQuorumService
+            from keelway.security.source_defaults import configured_signing_key
+            q_service = TwoHumanQuorumService(
+                signing_key=configured_signing_key("KEELWAY_QUORUM_SIGNING_KEY", QUORUM_SECRET_KEY)
+            )
+
+        policy_str = resume_opts.get("policy")
+        policy = AutonomyPolicy(policy_str) if policy_str in [p.value for p in AutonomyPolicy] else AutonomyPolicy.CONFIRM_ALL
+
+        agent = AutonomousAgentLoop(
+            task_id=task_id,
+            workspace_fs=_workspace_fs,
+            policy=policy,
+            flight_recorder=agent_sessions.recorder_from_tape(task_id),
+            approval_rules=ApprovalRuleStore(_workspace_fs.root),
+            policy_engine=pol_engine,
+            quorum_service=q_service,
+            environment=env_mode,
+            actor_id=resume_opts.get("actor_id") or principal.actor,
+            model_id=resume_opts.get("model_id") if isinstance(resume_opts.get("model_id"), str) else None,
+            prompt_version=resume_opts.get("prompt_version") if isinstance(resume_opts.get("prompt_version"), str) else None,
+        )
+        agent.command_runner, _ = await asyncio.to_thread(verified_command_runner, _workspace_fs.root)
+
+    agent.goal = str(snap_state.get("goal") or "")
+    agent.plan = [
+        PlanStep(
+            id=str(s.get("id") or f"step_{idx + 1}"),
+            description=str(s.get("description") or ""),
+            status=str(s.get("status") or "pending"),
+            observation=s.get("observation"),
+        )
+        for idx, s in enumerate(snap_state.get("plan") or [])
+    ]
+
+    orig_status = str(snap_state.get("status") or "")
+    pending = snap_state.get("pending_approval")
+    pending_restored = False
+    if orig_status == AgentLoopStatus.AWAITING_APPROVAL.value:
+        if pending and not pending.get("requires_quorum") and agent_sessions.pending_matches_tape(snap):
+            agent.pending_approval = pending
+            agent.status = AgentLoopStatus.AWAITING_APPROVAL
+            pending_restored = True
+        else:
+            agent.status = AgentLoopStatus.FAILED
+            reason = "quorum approvals cannot survive a restart" if pending and pending.get("requires_quorum") else "pending approval could not be proven against the flight tape"
+            if pending and pending.get("step_id"):
+                agent._update_step_status(str(pending["step_id"]), "failed", f"Approval lost across restart: {reason}.")
+    elif orig_status == AgentLoopStatus.EXECUTING_TOOL.value:
+        agent.status = AgentLoopStatus.IDLE
+        for s in agent.plan:
+            if s.status == "running":
+                s.status = "failed"
+                s.observation = "Tool execution interrupted by server restart."
+    else:
+        agent.status = AgentLoopStatus.IDLE
+
+    agent._record_event("session_resumed", {
+        "task_id": task_id,
+        "resumed_from_status": orig_status,
+        "pending_restored": pending_restored,
+        "resumed_by": principal.actor,
+    })
+
+    if task_id in _active_agent_loops:
+        raise HTTPException(status_code=409, detail=f"Agent task {task_id} was resumed concurrently.")
+    _active_agent_loops[task_id] = agent
+    await record_audit(principal, "agent_task_resume", task_id, True)
+    state = await _publish_agent(agent)
+    return {
+        "task_id": task_id,
+        "resumed_from": orig_status,
+        "pending_restored": pending_restored,
+        "agent_state": state,
+    }
+
+
+class SessionShareRequest(BaseModel):
+    """Optional body for creating a session share; all fields have safe defaults."""
+    scope: str = "observer"
+    ttl_seconds: Optional[int] = None
+    space_id: Optional[str] = None
+    label: Optional[str] = None
+
+
+def _session_exists(task_id: str) -> bool:
+    """A shareable session is either live in memory or has a persisted snapshot."""
+    if task_id in _active_agent_loops:
+        return True
+    try:
+        return agent_sessions.load_session(task_id) is not None
+    except (ValueError, OSError):
+        return False
+
+
+@router.post("/v1/agent/sessions/{task_id}/share", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
+async def create_session_share(task_id: str, payload: Optional[SessionShareRequest] = None, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Create a revocable, expiring, read-only observer share for an agent session.
+
+    The raw token is returned exactly once; only its hash is persisted. Observer
+    scope can watch this task's event stream but can never step, approve, or
+    resume — those still require a full API principal.
+    """
+    if not _session_exists(task_id):
+        raise HTTPException(status_code=404, detail=f"No agent session for task '{task_id}'.")
+    body = payload or SessionShareRequest()
+    if body.space_id:
+        from core.kspaces import kspaces_manager
+        if body.space_id not in kspaces_manager._spaces:
+            raise HTTPException(status_code=400, detail=f"Unknown KSpace '{body.space_id}'.")
+    try:
+        created = session_shares.create_share(
+            task_id,
+            scope=body.scope,
+            ttl_seconds=body.ttl_seconds,
+            created_by=principal.actor,
+            space_id=body.space_id,
+            label=body.label,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    await record_audit(principal, "session_share_create", f"{task_id} share {created['share']['share_id']}", True)
+    return {
+        "share": session_shares.share_public_view(created["share"]),
+        "token": created["token"],
+        "observe_url": f"/v1/agent/observe/{task_id}?share={created['token']}",
+    }
+
+
+@router.get("/v1/agent/sessions/{task_id}/shares", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
+async def list_session_shares(task_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """List share records for a session for audit — token hashes are never exposed."""
+    return {
+        "task_id": task_id,
+        "shares": [session_shares.share_public_view(s) for s in session_shares.list_shares(task_id)],
+    }
+
+
+@router.delete("/v1/agent/sessions/{task_id}/shares/{share_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
+async def revoke_session_share(task_id: str, share_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Revoke a share immediately; open observer streams close on their next tick."""
+    try:
+        share = session_shares.load_share(share_id)
+    except (ValueError, OSError) as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+    if share is None or share.get("task_id") != task_id:
+        raise HTTPException(status_code=404, detail=f"No share '{share_id}' for task '{task_id}'.")
+    updated = session_shares.revoke_share(share_id)
+    await record_audit(principal, "session_share_revoke", f"{task_id} share {share_id}", True)
+    return {"share": session_shares.share_public_view(updated) if updated else None}
+
+
+@router.get("/v1/agent/observe/{task_id}", tags=["Autonomous Agent Loop"])
+async def observe_agent_session(task_id: str, request: Request) -> StreamingResponse:
+    """Scoped, read-only SSE observation of one agent session.
+
+    Accepts either a share token (``?share=ks_...``) or a full API token — share
+    holders see only this task's ``agent_loop_updated`` frames plus a labelled
+    baseline, and lose the stream the moment the share is revoked or expires.
+    """
+    if not origin_allowed(request.headers.get("origin"), request.headers.get("host")):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Origin not allowed.")
+
+    share_token = request.query_params.get("share")
+    share = session_shares.find_share_by_token(share_token) if share_token else None
+    observer_principal: Optional[Principal] = None
+    if share is not None:
+        if share.get("task_id") != task_id:
+            await record_audit(Principal(actor=f"share:{share.get('share_id')}", role=Role.AUDITOR), "session_observe_denied", f"{task_id} via share {share.get('share_id')}", False)
+            raise HTTPException(status_code=403, detail="This share token is bound to a different session.")
+        if not session_shares.is_valid(share):
+            await record_audit(Principal(actor=f"share:{share.get('share_id')}", role=Role.AUDITOR), "session_observe_denied", f"{task_id} via share {share.get('share_id')}", False)
+            raise HTTPException(status_code=403, detail="This share token is expired or revoked.")
+        observer_principal = Principal(actor=f"share:{share.get('share_id')}", role=Role.AUDITOR)
+    else:
+        token = request.query_params.get("token") or token_from_headers(request.headers)
+        if settings.auth_required:
+            principal = await principal_for_token(token)
+            if principal is None:
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing or invalid API token.")
+            if principal.role == Role.PHONE:
+                raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Paired phones have no event streams.")
+            observer_principal = principal
+        else:
+            observer_principal = LOCAL_OWNER
+
+    share_id = share.get("share_id") if share else None
+    via = f"session_share:{share_id}" if share_id else "api"
+    await record_audit(observer_principal, "session_observe_connect", f"{task_id} via {via}", True)
+
+    async def event_generator() -> AsyncGenerator[str, None]:
+        q = ws_manager.register_sse()
+        try:
+            handshake = {
+                "type": "handshake",
+                "stage": "INSPECT",
+                "server": "Keelway Studio",
+                "scope": "observer",
+                "task_id": task_id,
+                "via": via,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+            }
+            yield f"data: {json.dumps(handshake)}\n\n"
+
+            baseline_state: Optional[Dict[str, Any]] = None
+            if task_id in _active_agent_loops:
+                baseline_state = _active_agent_loops[task_id].get_state()
+            else:
+                try:
+                    snap = agent_sessions.load_session(task_id)
+                except (ValueError, OSError):
+                    snap = None
+                if snap is not None:
+                    baseline_state = dict(snap.get("state") or {})
+                    baseline_state["live"] = False
+                    baseline_state["persisted"] = True
+            if baseline_state is not None:
+                frame = {
+                    "type": "agent_loop_updated",
+                    "task_id": task_id,
+                    "state": baseline_state,
+                    "via": via,
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                }
+                yield f"data: {json.dumps(frame)}\n\n"
+
+            while True:
+                if await request.is_disconnected():
+                    break
+                if share_id is not None:
+                    try:
+                        current = session_shares.load_share(share_id)
+                    except (ValueError, OSError):
+                        current = None
+                    if current is None or not session_shares.is_valid(current):
+                        revoked = {
+                            "type": "session_share_revoked",
+                            "task_id": task_id,
+                            "via": via,
+                            "timestamp": datetime.now(timezone.utc).isoformat(),
+                        }
+                        yield f"data: {json.dumps(revoked)}\n\n"
+                        break
+                try:
+                    msg = await asyncio.wait_for(q.get(), timeout=0.5)
+                except asyncio.TimeoutError:
+                    yield ": ping\n\n"
+                    continue
+                if msg.get("type") != "agent_loop_updated" or msg.get("task_id") != task_id:
+                    continue
+                msg = dict(msg)
+                msg["via"] = via
+                yield f"data: {json.dumps(msg)}\n\n"
+        except (asyncio.CancelledError, GeneratorExit):
+            pass
+        finally:
+            ws_manager.unregister_sse(q)
+            await record_audit(observer_principal, "session_observe_disconnect", f"{task_id} via {via}", True)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+class SessionHandoffRequest(BaseModel):
+    """Transfer pending-approval stewardship for a live session to a space member."""
+    space_id: str
+    to_member: str
+
+
+def _kspace_member_role(space: Any, user_id: str) -> str:
+    role = space.members.get(user_id)
+    return role.value if hasattr(role, "value") else str(role or "")
+
+
+@router.post("/v1/agent/sessions/{task_id}/handoff", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
+async def handoff_agent_session(task_id: str, payload: SessionHandoffRequest, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Hand pending-approval stewardship to another KSpace member.
+
+    The caller must be a space owner/agent_manager (or the local API owner); the
+    target must be a contributor-or-above member. Outstanding relay nonces for
+    the task are invalidated and a fresh nonce is issued bound to the new
+    steward — sent over configured channels when not air-gapped, otherwise
+    persisted for later delivery. Quorum pendings use the quorum endpoints.
+    """
+    agent = _active_agent_loops.get(task_id)
+    if agent is None:
+        raise HTTPException(status_code=404, detail=f"No live agent session for task '{task_id}'.")
+    pending = agent.pending_approval
+    if not pending:
+        raise HTTPException(status_code=409, detail=f"Agent task '{task_id}' has no pending approval to hand off.")
+    if pending.get("requires_quorum"):
+        raise HTTPException(status_code=409, detail="Quorum approvals use the quorum endpoints, not handoff.")
+
+    from core.kspaces import kspaces_manager
+    space = kspaces_manager._spaces.get(payload.space_id)
+    if space is None:
+        raise HTTPException(status_code=400, detail=f"Unknown KSpace '{payload.space_id}'.")
+
+    caller_role = _kspace_member_role(space, principal.actor)
+    caller_ok = principal.role == Role.OWNER or caller_role in ("owner", "agent_manager")
+    if not caller_ok:
+        await record_audit(principal, "session_handoff", f"{task_id} -> {payload.space_id}:{payload.to_member}", False)
+        raise HTTPException(status_code=403, detail="Only a space owner or agent manager can hand off approvals.")
+
+    target_role = _kspace_member_role(space, payload.to_member)
+    if not target_role:
+        raise HTTPException(status_code=400, detail=f"'{payload.to_member}' is not a member of space '{payload.space_id}'.")
+    if target_role == "viewer":
+        raise HTTPException(status_code=403, detail="Viewers cannot hold approval stewardship.")
+
+    from core.api.approval_relay import RelayBlocked
+    from core.api.messaging_routes import relay
+    relay.forget_task(task_id)
+    notified = False
+    try:
+        await relay.notify_pending(pending, space_id=payload.space_id, approver_identity=payload.to_member)
+        notified = True
+    except RelayBlocked:
+        # Air-gapped or no channels: keep a durable bound nonce for later delivery.
+        relay._new_nonce(task_id, pending, space_id=payload.space_id, approver_identity=payload.to_member)
+    except Exception as e:
+        _logger.warning("Handoff notification failed for %s: %s", task_id, type(e).__name__)
+        relay._new_nonce(task_id, pending, space_id=payload.space_id, approver_identity=payload.to_member)
+
+    await record_audit(principal, "session_handoff", f"{task_id} -> {payload.space_id}:{payload.to_member}", True)
+    return {
+        "task_id": task_id,
+        "handed_off_to": payload.to_member,
+        "space_id": payload.space_id,
+        "notified": notified,
+        "pending_approval": pending.get("tool_name"),
+    }
 
 
 @router.post("/v1/agent/step/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
@@ -3473,6 +3966,270 @@ async def get_kspace_timeline(
     from core.kspaces.manager import kspaces_manager
     events = kspaces_manager.get_timeline(space_id, limit=limit)
     return {"space_id": space_id, "events": events}
+
+
+def _space_role_value(space: Any, principal: Principal) -> str:
+    """Space role for an API principal; the local owner acts as space owner when not a member."""
+    role = space.members.get(principal.actor)
+    if role is not None:
+        return role.value if hasattr(role, "value") else str(role)
+    return "owner" if principal.role == Role.OWNER else ""
+
+
+def _require_space(space_id: str, principal: Principal, allowed_roles: tuple) -> Any:
+    from core.kspaces.manager import kspaces_manager
+    space = kspaces_manager._spaces.get(space_id)
+    if space is None:
+        raise HTTPException(status_code=404, detail=f"Unknown KSpace '{space_id}'.")
+    if _space_role_value(space, principal) not in allowed_roles:
+        raise HTTPException(status_code=403, detail=f"Space role cannot perform this action in '{space_id}'.")
+    return space
+
+
+def _effective_member_id(space: Any, principal: Principal) -> str:
+    """Member id to attribute space actions to; local owner falls back to the space owner."""
+    if principal.actor in space.members:
+        return principal.actor
+    return space.owner_id if principal.role == Role.OWNER else principal.actor
+
+
+_MEMBER_ROLES = ("owner", "agent_manager", "contributor")
+_MANAGER_ROLES = ("owner", "agent_manager")
+
+
+@router.post("/v1/kspaces/{space_id}/members", tags=["KSpaces Multi-Tenant"])
+async def add_kspace_member(
+    space_id: str,
+    payload: Dict[str, Any],
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Add a member to a space. Caller must be owner/agent_manager."""
+    from core.kspaces.manager import kspaces_manager
+    from core.kspaces.models import SpaceRole
+    space = _require_space(space_id, principal, _MANAGER_ROLES)
+    user_id = str(payload.get("user_id", "")).strip()
+    role_raw = str(payload.get("role", "contributor")).strip()
+    if not user_id:
+        raise HTTPException(status_code=400, detail="Field 'user_id' is required.")
+    try:
+        role = SpaceRole(role_raw)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"Unknown role '{role_raw}'.") from None
+    try:
+        kspaces_manager.add_member(space_id, user_id, role, caller_id=_effective_member_id(space, principal))
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
+    await record_audit(principal, "kspace_member_add", f"{space_id}:{user_id}:{role.value}", True)
+    return {"space_id": space_id, "user_id": user_id, "role": role.value}
+
+
+@router.post("/v1/kspaces/{space_id}/tasks", tags=["KSpaces Multi-Tenant"])
+async def create_kspace_task(
+    space_id: str,
+    payload: Dict[str, Any],
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Create a space task. Any contributor-or-above member may create."""
+    from core.kspaces.manager import kspaces_manager
+    space = _require_space(space_id, principal, _MEMBER_ROLES)
+    title = str(payload.get("title", "")).strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Field 'title' is required.")
+    try:
+        task = kspaces_manager.create_task(
+            space_id=space_id,
+            title=title,
+            branch_name=str(payload.get("branch_name", "")).strip() or "main",
+            base_commit_sha=str(payload.get("base_commit_sha", "")).strip(),
+            caller_id=_effective_member_id(space, principal),
+            assigned_to=payload.get("assigned_to") or None,
+        )
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
+    await record_audit(principal, "kspace_task_create", f"{space_id}:{task.task_id}", True)
+    return {"space_id": space_id, "task": task.to_dict()}
+
+
+@router.get("/v1/kspaces/{space_id}/tasks", tags=["KSpaces Multi-Tenant"])
+async def list_kspace_tasks(
+    space_id: str,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """List space tasks; viewers may read."""
+    space = _require_space(space_id, principal, ("owner", "agent_manager", "contributor", "viewer"))
+    return {"space_id": space_id, "tasks": [t.to_dict() for t in space.tasks.values()]}
+
+
+@router.post("/v1/kspaces/{space_id}/tasks/{task_id}/comments", tags=["KSpaces Multi-Tenant"])
+async def add_kspace_review_comment(
+    space_id: str,
+    task_id: str,
+    payload: Dict[str, Any],
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Add a review comment to a space task."""
+    from core.kspaces.manager import kspaces_manager
+    space = _require_space(space_id, principal, _MEMBER_ROLES)
+    body = str(payload.get("body", "")).strip()
+    if not body:
+        raise HTTPException(status_code=400, detail="Field 'body' is required.")
+    try:
+        comment = kspaces_manager.add_review_comment(
+            space_id=space_id,
+            task_id=task_id,
+            author_id=_effective_member_id(space, principal),
+            file_path=str(payload.get("file_path", "")),
+            line_number=int(payload.get("line_number", 0)),
+            body=body,
+        )
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
+    await record_audit(principal, "kspace_comment_add", f"{space_id}:{task_id}:{comment.comment_id}", True)
+    return {"space_id": space_id, "comment": comment.to_dict()}
+
+
+@router.post("/v1/kspaces/{space_id}/tasks/{task_id}/comments/{comment_id}/resolve", tags=["KSpaces Multi-Tenant"])
+async def resolve_kspace_review_comment(
+    space_id: str,
+    task_id: str,
+    comment_id: str,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Resolve a review comment; required before merge approval on run-linked tasks."""
+    from core.kspaces.manager import kspaces_manager
+    space = _require_space(space_id, principal, _MEMBER_ROLES)
+    try:
+        comment = kspaces_manager.resolve_review_comment(
+            space_id=space_id,
+            task_id=task_id,
+            comment_id=comment_id,
+            resolver_id=_effective_member_id(space, principal),
+        )
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
+    await record_audit(principal, "kspace_comment_resolve", f"{space_id}:{task_id}:{comment_id}", True)
+    return {"space_id": space_id, "comment": comment.to_dict()}
+
+
+@router.post("/v1/kspaces/{space_id}/tasks/{task_id}/run", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["KSpaces Multi-Tenant"])
+async def run_kspace_task(
+    space_id: str,
+    task_id: str,
+    payload: Dict[str, Any],
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Launch an agent loop bound to a space task (KEEL-COL-005).
+
+    The agent task id defaults to '<space_task_id>-run' unless 'agent_task_id'
+    is supplied. Goal defaults to the space task title. Run lifecycle events
+    are mirrored into the space timeline by the publish hook.
+    """
+    from core.kspaces.manager import kspaces_manager
+    space = _require_space(space_id, principal, _MEMBER_ROLES)
+    space_task = space.tasks.get(task_id)
+    if space_task is None:
+        raise HTTPException(status_code=404, detail=f"Task '{task_id}' not found in space '{space_id}'.")
+    if space_task.agent_task_id:
+        raise HTTPException(status_code=409, detail=f"Task already linked to agent run '{space_task.agent_task_id}'.")
+
+    agent_task_id = str(payload.get("agent_task_id") or f"{task_id}-run").strip()
+    run_payload = dict(payload)
+    run_payload["task_id"] = agent_task_id
+    run_payload.setdefault("goal", space_task.title)
+    result = await _execute_agent_run(run_payload, principal)
+
+    state = result.get("state") or {}
+    lifecycle = _agent_run_lifecycle(state)
+    kspaces_manager.link_agent_run(space_id, task_id, agent_task_id, initial_status=lifecycle)
+    _space_run_last[agent_task_id] = lifecycle
+    kspaces_manager.record_timeline_event(
+        space_id=space_id,
+        actor=principal.actor,
+        event_type="agent_run_started",
+        details={
+            "space_task_id": task_id,
+            "agent_task_id": agent_task_id,
+            "run_status": lifecycle,
+        },
+    )
+    await record_audit(principal, "kspace_task_run", f"{space_id}:{task_id}->{agent_task_id}", True)
+    return {
+        "space_id": space_id,
+        "space_task_id": task_id,
+        "agent_task_id": agent_task_id,
+        "run_status": lifecycle,
+        "agent_state": state,
+    }
+
+
+@router.get("/v1/kspaces/{space_id}/runs", tags=["KSpaces Multi-Tenant"])
+async def list_kspace_runs(
+    space_id: str,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Space-scoped run listing: live loops plus persisted sessions, honestly labeled."""
+    _require_space(space_id, principal, ("owner", "agent_manager", "contributor", "viewer"))
+    from core.kspaces.manager import kspaces_manager
+    space = kspaces_manager._spaces[space_id]
+    runs = []
+    for task in space.tasks.values():
+        agent_task_id = task.agent_task_id
+        if not agent_task_id:
+            continue
+        agent = _active_agent_loops.get(agent_task_id)
+        state: Optional[Dict[str, Any]]
+        live: bool
+        if agent is not None:
+            state, live = agent.get_state(), True
+        else:
+            snap = agent_sessions.load_session(agent_task_id)
+            state, live = (snap.get("state") if snap else None), False
+        runs.append({
+            "space_task_id": task.task_id,
+            "agent_task_id": agent_task_id,
+            "title": task.title,
+            "task_status": task.status.value if hasattr(task.status, "value") else str(task.status),
+            "agent_run_status": task.agent_run_status,
+            "live": live,
+            "state": state,
+        })
+    return {"space_id": space_id, "runs": runs}
+
+
+@router.post("/v1/kspaces/{space_id}/tasks/{task_id}/approve-merge", tags=["KSpaces Multi-Tenant"])
+async def approve_kspace_task_merge(
+    space_id: str,
+    task_id: str,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Approve a space task for merge. Owner/agent_manager only.
+
+    Run-linked tasks additionally require the agent run to be completed and all
+    review comments resolved (enforced in KSpacesManager.approve_merge).
+    """
+    from core.kspaces.manager import kspaces_manager
+    space = _require_space(space_id, principal, _MANAGER_ROLES)
+    manager_id = principal.actor if principal.actor in space.members else space.owner_id
+    try:
+        kspaces_manager.approve_merge(space_id, task_id, manager_id=manager_id)
+    except KeyError as e:
+        raise HTTPException(status_code=404, detail=str(e)) from e
+    except PermissionError as e:
+        raise HTTPException(status_code=403, detail=str(e)) from e
+    except ValueError as e:
+        raise HTTPException(status_code=409, detail=str(e)) from e
+    await record_audit(principal, "kspace_merge_approve", f"{space_id}:{task_id}", True)
+    kspaces_manager.record_timeline_event(
+        space_id=space_id,
+        actor=principal.actor,
+        event_type="task_merge_approved",
+        details={"space_task_id": task_id, "approved_by": manager_id},
+    )
+    return {"space_id": space_id, "task_id": task_id, "status": "merged", "approved_by": manager_id}
 
 
 @router.get("/v1/kflow/dags", tags=["KFlow"])

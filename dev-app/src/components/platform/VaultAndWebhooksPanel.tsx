@@ -92,7 +92,7 @@ export function VaultAndWebhooksPanel({
     const nextMask = typedReplacement ? maskSecretValue(typedReplacement) : target.maskedPreview;
     const nextFp = `sha256:${computeLocalFingerprintHex(`${target.name}:v${nextVersion}:${nextMask}`)}`;
     setSecrets((prev) => prev.map((s) => s.name === target.name ? { ...s, version: nextVersion, maskedPreview: nextMask, fingerprintSha256: nextFp, updatedAt: "Rotated just now" } : s));
-    setVaultFeedback(`Rotated ${target.name} to v${nextVersion} with fresh 12-byte GCM nonce.`);
+    setVaultFeedback(`Rotated ${target.name} to v${nextVersion}.`);
     void postRotateVaultSecret({
       workspaceId, name: target.name, namespace: target.namespace, secretValue: typedReplacement,
       currentVersion: target.version, currentMask: target.maskedPreview, role: activeRbacRole,
@@ -180,7 +180,7 @@ export function VaultAndWebhooksPanel({
               <input ref={secretInputRef} type="password" aria-label="Plaintext secret value" defaultValue="" autoComplete="off" placeholder="sk-live-..." disabled={!canMutate} className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2.5 py-1 font-mono text-xs text-fg" />
             </label>
             <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-3">
-              <span className="font-mono text-[11px] text-fg-muted">12-byte random nonce · masked **** preview only</span>
+              <span className="font-mono text-[11px] text-fg-muted">Encrypted at rest · masked **** preview only</span>
               <Button type="submit" size="sm" variant="primary" disabled={!canMutate}>Encrypt &amp; Store Secret</Button>
             </div>
           </form>
