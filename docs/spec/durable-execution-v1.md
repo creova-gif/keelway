@@ -30,7 +30,7 @@ The machine-readable document is emitted by
 | Capability | Status | Notes |
 |---|---|---|
 | restart_resume | supported | explicit audited `POST /v1/agent/resume/{task_id}`; auto-resume only via per-task opt-in retry policy (`auto_retry`), still routed through the audited resume path as a new attempt |
-| idempotency | partial | `core/api/idempotency.py` — `idempotency_key` on agent run creation (replay/409) and on `POST /v1/agent/step/{task_id}` (explicit key or derived from `step_id`); billing dedup + idempotent migrations; approve/cancel/quorum and non-agent endpoints still lack keys |
+| idempotency | partial | `core/api/idempotency.py` — `idempotency_key` on all agent mutating endpoints: run creation (replay/409), `/v1/agent/step` (explicit key or derived from `step_id`), `/v1/agent/approve`, `/v1/agent/cancel`, `/v1/agent/quorum-approve`; billing dedup + idempotent migrations; non-agent platform endpoints still lack keys |
 | replay | partial | `tape_replay.py` — integrity-gated, workspace-pure tools only |
 | tamper_evidence | supported | hash-chained tape + audit chain; `verify_integrity` refuses bad tapes |
 | cross_process_durability | partial | per-workspace filesystem state; no replication or remote handoff |
@@ -54,10 +54,10 @@ The machine-readable document is emitted by
 
 ## Honest gaps (prioritized)
 
-1. **idempotency beyond run/step creation** — `POST /v1/agent/run` (and
-   space-scoped runs) and `POST /v1/agent/step/{task_id}` now honor
-   `idempotency_key`; approve/cancel/quorum and other mutating endpoints
-   still lack keys.
+1. **idempotency beyond agent endpoints** — every agent mutating endpoint
+   (`run`, `step`, `approve`, `cancel`, `quorum-approve`, space-scoped runs)
+   now honors `idempotency_key`; non-agent platform endpoints still lack
+   keys.
 2. **artifact coverage** — the registry covers `write_file`/`edit_file`
    tape events only; shell-command outputs, model artifacts, and external
    side effects are not registered, and there is no cross-run artifact

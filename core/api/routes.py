@@ -1716,6 +1716,52 @@ async def _auto_retry(task_id: str, delay: float) -> None:
         _logger.warning("Auto-retry failed for %s: %s", task_id, type(e).__name__)
 
 
+def _payload_idempotency(payload: Optional[Dict[str, Any]]) -> "tuple[Optional[str], Optional[str], Optional[Dict[str, Any]]]":
+    """Shared idempotency preamble for agent mutation endpoints (KEEL-COMP-001 WS-D).
+
+    Returns ``(key, fingerprint, prior_record)``. Raises 400 on an invalid key
+    and 409 when the key was already used with a different payload. When
+    ``prior_record`` is not None the caller must replay its stored response.
+    """
+    from core.api import idempotency
+    raw = payload.get("idempotency_key") if isinstance(payload, dict) else None
+    if raw is None:
+        return None, None, None
+    try:
+        key = idempotency.normalize_key(raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    fp = idempotency.request_fingerprint(payload)
+    prior = idempotency.lookup(key)
+    if prior is not None and prior.get("fingerprint") != fp:
+        raise HTTPException(
+            status_code=409,
+            detail="Idempotency key was already used with a different payload.",
+        )
+    return key, fp, prior
+
+
+def _idempotent_replay(prior: Dict[str, Any], task_id: str) -> Dict[str, Any]:
+    """Rebuild a stored endpoint response, refreshing agent_state when the
+    loop is still live so replays never return a stale snapshot."""
+    out = dict((prior.get("response") or {}))
+    agent = _active_agent_loops.get(task_id)
+    if agent is not None:
+        out["agent_state"] = agent.get_state()
+    out["idempotent_replay"] = True
+    return out
+
+
+def _record_idempotent(key: Optional[str], task_id: str, fp: Optional[str], response: Dict[str, Any]) -> None:
+    if key is None or fp is None:
+        return
+    try:
+        from core.api import idempotency
+        idempotency.record(key, task_id, fp, response=response)
+    except Exception as e:
+        _logger.warning("Idempotency record failed for %s: %s", task_id, type(e).__name__)
+
+
 # Last derived lifecycle emitted per agent task id, so space timelines don't spam on every publish.
 _space_run_last: Dict[str, str] = {}
 
@@ -2610,6 +2656,9 @@ async def approve_agent_action(task_id: str, payload: dict, principal: Principal
             detail="Explicit boolean 'approved' is required (true or false). Omitting it is not an approval.",
         )
     approved = payload["approved"]
+    idem_key, idem_fp, idem_prior = _payload_idempotency(payload)
+    if idem_prior is not None:
+        return _idempotent_replay(idem_prior, task_id)
     if task_id not in _active_agent_loops:
         raise HTTPException(status_code=404, detail=f"Agent loop for task '{task_id}' not found.")
     agent = _active_agent_loops[task_id]
@@ -2640,33 +2689,43 @@ async def approve_agent_action(task_id: str, payload: dict, principal: Principal
     from core.api.messaging_routes import relay
     relay.forget_task(task_id)
     res = await agent.approve_pending(approved=approved)
-    return {
+    result = {
         "task_id": task_id,
         "approval_result": res,
         "rule": rule.to_dict() if rule else None,
         "agent_state": await _publish_agent(agent),
     }
+    _record_idempotent(idem_key, task_id, idem_fp, result)
+    return result
 
 
 @router.post("/v1/agent/cancel/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
-async def cancel_agent_task(task_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+async def cancel_agent_task(task_id: str, payload: Optional[dict] = None, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
     """Cancel an active agent task and terminate any running child subprocesses."""
+    idem_key, idem_fp, idem_prior = _payload_idempotency(payload)
+    if idem_prior is not None:
+        return _idempotent_replay(idem_prior, task_id)
     if task_id not in _active_agent_loops:
         raise HTTPException(status_code=404, detail=f"Agent loop for task '{task_id}' not found.")
     agent = _active_agent_loops[task_id]
     cancel_res = agent.cancel()
     await record_audit(principal, "agent_task_cancel", task_id, True)
     state = await _publish_agent(agent)
-    return {
+    result = {
         "task_id": task_id,
         "result": cancel_res,
         "agent_state": state,
     }
+    _record_idempotent(idem_key, task_id, idem_fp, result)
+    return result
 
 
 @router.post("/v1/agent/quorum-approve/{task_id}", dependencies=[Depends(require(Permission.APPROVE_TIER3))], tags=["Autonomous Agent Loop"])
 async def quorum_approve_agent_action(task_id: str, payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
     """Enterprise two-human quorum approval: submit role signature (Security Lead or Platform Owner)."""
+    idem_key, idem_fp, idem_prior = _payload_idempotency(payload)
+    if idem_prior is not None:
+        return _idempotent_replay(idem_prior, task_id)
     if task_id not in _active_agent_loops:
         raise HTTPException(status_code=404, detail=f"Agent loop for task '{task_id}' not found.")
     agent = _active_agent_loops[task_id]
@@ -2678,11 +2737,13 @@ async def quorum_approve_agent_action(task_id: str, payload: dict, principal: Pr
     if res.get("status") == "error":
         raise HTTPException(status_code=400, detail=res.get("message", "Quorum approval error"))
     await record_audit(principal, "agent_quorum_approval", f"{task_id}:{role}:{principal_id}", True)
-    return {
+    result = {
         "task_id": task_id,
         "quorum_result": res,
         "agent_state": await _publish_agent(agent),
     }
+    _record_idempotent(idem_key, task_id, idem_fp, result)
+    return result
 
 
 @router.post("/v1/terminal/exec", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], response_model=None, tags=["Workspace Filesystem"])

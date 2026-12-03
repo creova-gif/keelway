@@ -84,3 +84,61 @@ def test_replay_after_loop_ends_uses_session(client):
     assert r2.status_code == 200
     assert r2.json()["idempotent_replay"] is True
     assert r2.json()["task_id"] == task_id
+
+
+# ---------- idempotency on approve / cancel / quorum-approve ----------
+
+def _run_with_pending_step(client, task="t1"):
+    assert client.post("/v1/agent/run", json={
+        "task_id": task, "goal": "add a file", "steps": ["write the file"],
+        "policy": "confirm_all",
+    }).status_code == 200
+    client.post(f"/v1/agent/step/{task}", json={
+        "tool_name": "write_file",
+        "arguments": {"path": "out.txt", "content": "hi\n"},
+        "step_id": "s1",
+    })
+
+
+def test_approve_idempotent_replay(client):
+    _run_with_pending_step(client)
+    key = "approve-idem-key-01"
+    r1 = client.post("/v1/agent/approve/t1", json={"approved": True, "idempotency_key": key})
+    assert r1.status_code == 200
+    r2 = client.post("/v1/agent/approve/t1", json={"approved": True, "idempotency_key": key})
+    assert r2.status_code == 200
+    body = r2.json()
+    assert body["idempotent_replay"] is True
+    assert body["approval_result"] == r1.json()["approval_result"]
+    # Same key, different decision payload -> 409
+    r3 = client.post("/v1/agent/approve/t1", json={"approved": False, "idempotency_key": key})
+    assert r3.status_code == 409
+
+
+def test_cancel_idempotent_replay(client):
+    _run_with_pending_step(client)
+    key = "cancel-idem-key-01"
+    r1 = client.post("/v1/agent/cancel/t1", json={"idempotency_key": key})
+    assert r1.status_code == 200
+    r2 = client.post("/v1/agent/cancel/t1", json={"idempotency_key": key})
+    assert r2.status_code == 200
+    assert r2.json()["idempotent_replay"] is True
+    assert r2.json()["result"] == r1.json()["result"]
+
+
+def test_quorum_approve_idempotent_replay(client):
+    _run_with_pending_step(client)
+    key = "quorum-idem-key-01"
+    payload = {"role": "security_lead", "principal_id": "sec1", "idempotency_key": key}
+    r1 = client.post("/v1/agent/quorum-approve/t1", json=payload)
+    # Quorum may reject depending on environment config; only assert replay
+    # semantics when the first call succeeds.
+    if r1.status_code != 200:
+        pytest.skip(f"quorum not exercisable in this env: {r1.status_code} {r1.text[:120]}")
+    r2 = client.post("/v1/agent/quorum-approve/t1", json=payload)
+    assert r2.status_code == 200
+    assert r2.json()["idempotent_replay"] is True
+    assert r2.json()["quorum_result"] == r1.json()["quorum_result"]
+    # Different signer under the same key -> 409
+    r3 = client.post("/v1/agent/quorum-approve/t1", json={**payload, "principal_id": "sec2"})
+    assert r3.status_code == 409

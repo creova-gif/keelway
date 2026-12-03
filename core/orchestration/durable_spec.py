@@ -129,8 +129,8 @@ _CAPABILITY_MAP: Dict[str, Dict[str, Any]] = {
     },
     "idempotency": {
         "status": "partial",
-        "evidence": "core/api/idempotency.py: keys on POST /v1/agent/run, space-scoped runs, and /v1/agent/step (explicit key or step_id); core/billing/entitlements.py:billing dedup",
-        "notes": "Run creation and tool-step execution are idempotent (same key+payload replays, different payload 409s); approve/cancel/quorum and non-agent endpoints still lack keys.",
+        "evidence": "core/api/idempotency.py + routes helpers: keys on POST /v1/agent/run, space-scoped runs, /v1/agent/step (explicit key or step_id), /v1/agent/approve, /v1/agent/cancel, /v1/agent/quorum-approve; core/billing/entitlements.py:billing dedup",
+        "notes": "All agent mutating endpoints are idempotent (same key+payload replays with live state, different payload 409s); non-agent platform endpoints still lack keys.",
     },
     "replay": {
         "status": "partial",
