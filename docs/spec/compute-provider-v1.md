@@ -59,6 +59,16 @@ this selector (`execution_model="wrap_exec"`, `probe=True`,
 requirements `isolation`+`resource_limits`) when no explicit backend is
 given, and records `compute_provider_id` (surfaced in `diagnose()`).
 
+**Environment dispatch**: `core.runner.dispatch.environment_command_runner`
+provisions a `DockerEnvironmentRunner` via
+`select_compute_provider(kind="environment", probe=True)` — the only
+provider satisfying provisioning+persistence today. It adapts
+`DockerRunnerBackend.exec` to the agent `command_runner` contract
+(`(command, timeout) -> tool result`), runs commands as
+`sh -c` inside the `--network none` container with timeout capped at
+120s, tags results `sandbox="docker_runner"` + `env_id`, and fails
+closed `(None, reason)` when no provider qualifies.
+
 ## WS-C follow-ups this spec exposes
 
 - Wire `select_compute_provider` into agent task dispatch so model /
