@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from core.agents.builder import BUILTIN_TEMPLATES
 from core.main import app
 from core.platform import (
     CURATED_SEED_PACKAGES,
@@ -133,7 +134,7 @@ def test_sqlite_wal_store_durability_across_registry_and_hub_restarts(tmp_path: 
     assert store_1.journal_mode == "wal"
 
     registry_1 = MarketplaceRegistry(store=store_1)
-    initial_seed_count = len(CURATED_SEED_PACKAGES)
+    initial_seed_count = len(CURATED_SEED_PACKAGES) + len(BUILTIN_TEMPLATES)
     assert len(registry_1.list_packages()) == initial_seed_count
 
     custom_pkg = {

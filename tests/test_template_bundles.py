@@ -8,9 +8,14 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from core.agents.builder import AgentBuilder
+from core.agents.builder import BUILTIN_TEMPLATES, AgentBuilder
 from core.agents.spec_bundle import SpecBundleError, import_spec_bundle
-from core.agents.template_bundles import export_template_bundle, list_exportable_templates
+from core.agents.template_bundles import (
+    export_template_bundle,
+    list_exportable_templates,
+)
+from core.agents.template_marketplace import template_marketplace_payloads
+from core.platform.marketplace import MarketplaceRegistry
 from core.platform.signing import Ed25519ManifestSigner, FirstPartySigningKeyUnavailable
 
 
@@ -63,6 +68,36 @@ def test_template_bundle_export_import_round_trip(template_id: str) -> None:
         assert result["agent_name"] == f"exported-{template_id}"
         assert any(f.endswith(".agent.json") for f in result["files_written"])
         assert (dest / "README.md").is_file()
+
+
+def test_template_marketplace_payloads_shape() -> None:
+    payloads = template_marketplace_payloads()
+    assert len(payloads) == len(BUILTIN_TEMPLATES)
+    for payload in payloads:
+        assert payload["kind"] == "ai_agent"
+        assert payload["publisher_tier"] == "first_party"
+        assert payload["template_ref"]["bundle_schema"] == "keelway.agent-bundle/v1"
+        assert payload["permissions"]["network"] in {"none", "allowlist"}
+
+
+def test_marketplace_registry_surfaces_template_listings() -> None:
+    registry = MarketplaceRegistry()
+    template_ids = {f"keelway-template-{tid}" for tid in BUILTIN_TEMPLATES}
+    packages = registry.list_packages(kind="ai_agent")
+    listed_ids = {p["id"] for p in packages}
+    assert template_ids <= listed_ids
+
+    pkg = registry.get_package("keelway-template-test-fixer")
+    assert pkg is not None
+    assert pkg["template_ref"]["template_id"] == "test-fixer"
+    assert pkg["security_verified"] is True
+    assert pkg["manifest_sha256"]
+
+    installed = registry.install_package(
+        "keelway-template-doc-writer", workspace_id="ws-templates"
+    )
+    assert installed["installed"] is True
+    assert installed["package_id"] == "keelway-template-doc-writer"
 
 
 def test_template_bundle_export_requires_key_id_for_custom_key() -> None:
