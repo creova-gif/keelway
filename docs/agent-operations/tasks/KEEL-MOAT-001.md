@@ -130,9 +130,26 @@ per platform. `core/runner/environments.py`: DockerRunnerBackend emits
 `KEELWAY_RUNNER_ENV_*` env fallback, memory defaults 2048m. +11 tests
 (57 total across sandbox+runner suites green).
 
-### NEXT — M2 outcome telemetry → learned routing
+### 2026-12-02 — M2 outcome telemetry → learned routing (SHIPPED)
 
-Feed execution outcomes (success/failure, cost, latency, tool failures)
-from flight-recorder tapes + eval results into a local-only routing signal
-so `explain_route()` can rank by observed outcomes, not just static policy.
-Design constraint: telemetry opt-in, local-only, no cloud dependence.
+Branch `feat/moat-m2-outcome-telemetry`, commit `888627b` (stacked on M1b).
+`core/models/outcome_telemetry.py`: local-only opt-in outcome store —
+per-attempt provider/model/task-class success, latency, cost, error class;
+JSONL persistence via `KEELWAY_OUTCOME_TELEMETRY_PATH`; task classes from
+structured request metadata only (no content/PII). `core/models/gateway.py`:
+records success+failure outcomes on `complete`/`chat_complete` when enabled
+(`KEELWAY_OUTCOME_TELEMETRY=1`, off by default → static routing unchanged);
+`explain_route` demotes providers with ≥5 attempts and <50% observed success
+in a task class behind healthy candidates and annotates `routing_reason` with
+observed stats. Explicit model/provider preference and the private zero-egress
+path are never overridden. `GET /v1/models/outcomes` reports enabled state +
+per-provider stats honestly. +11 tests; 45 adjacent green. Known flake:
+`test_responses_default_model_local_first_fallback` fails on hosts with a
+live Ollama+models (real generate exceeds the adapter's 120s timeout) —
+pre-existing environmental issue, unrelated to telemetry (disabled by default).
+
+### NEXT — M3 eval expansion / M4 replay proof
+
+M3: extend `core/eval/golden_suite.py` with tool-failure, recovery,
+resource-consumption, and reproducibility probes (M0 audit gap).
+M4: prove end-to-end replay determinism from flight-recorder tapes.
