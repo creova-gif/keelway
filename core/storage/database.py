@@ -83,6 +83,10 @@ async def init_db() -> None:
     """Initialize tables in local/test development with automatic column migration."""
     async with engine.begin() as conn:
         if is_sqlite:
+            # WAL lets readers proceed while a writer holds the commit lock and
+            # persists in the db file, so pooled aiosqlite connections stop
+            # serializing every audit write behind each other under CI load.
+            await conn.execute(text("PRAGMA journal_mode=WAL"))
             res = await conn.execute(
                 text("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'kora_%'")
             )
