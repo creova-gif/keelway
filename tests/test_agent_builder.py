@@ -161,3 +161,32 @@ def test_api_template_catalog_and_export(test_client, tmp_path):
     assert (out_dir / "catalog.json").exists()
     assert (out_dir / "test-fixer.tar.gz").exists()
     assert (out_dir / "code-reviewer.tar.gz").exists()
+
+
+def test_api_template_install_via_marketplace_package(test_client, tmp_path):
+    # Install by marketplace package_id — resolves template_ref, exports a
+    # signed bundle, verifies it, and unpacks runnable agent files.
+    i_res = test_client.post(
+        "/v1/agent/builder/templates/install",
+        json={"package_id": "keelway-template-feature-scaffolder"},
+    )
+    assert i_res.status_code == 200
+    i_data = i_res.json()
+    assert i_data["status"] == "installed"
+    assert i_data["template_id"] == "feature-scaffolder"
+    assert i_data["signature"] == "VERIFIED_ED25519"
+    agent_dir = tmp_path / "agents" / "feature-scaffolder"
+    assert (agent_dir / "feature-scaffolder.agent.json").exists()
+    assert (agent_dir / "README.md").exists()
+
+    # Unknown package -> 404; non-template package -> 400.
+    missing = test_client.post(
+        "/v1/agent/builder/templates/install",
+        json={"package_id": "keelway-template-nope"},
+    )
+    assert missing.status_code == 404
+    bad_kind = test_client.post(
+        "/v1/agent/builder/templates/install",
+        json={"package_id": "kflow-ci-healer-dag"},
+    )
+    assert bad_kind.status_code == 400

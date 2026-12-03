@@ -10,11 +10,12 @@ verifiable packages — not mock listings.
 
 from __future__ import annotations
 
+import tempfile
 from pathlib import Path
 from typing import Any, Dict, Optional, Union
 
 from core.agents.builder import AgentBuilder
-from core.agents.spec_bundle import SpecBundleError, export_spec_bundle
+from core.agents.spec_bundle import SpecBundleError, export_spec_bundle, import_spec_bundle
 from core.platform.signing import (
     Ed25519ManifestSigner,
     FirstPartySigningKeyUnavailable,
@@ -86,3 +87,46 @@ def export_template_bundle(
         private_key_pem=private_key_pem,
         key_id=active_key_id,
     )
+
+
+def install_template_agent(
+    template_id: str,
+    dest_dir: Union[str, Path],
+    *,
+    agent_name: Optional[str] = None,
+    author: str = "Sorvex Labs",
+    overrides: Optional[Dict[str, Any]] = None,
+    signer: Optional[Ed25519ManifestSigner] = None,
+    private_key_pem: Optional[Union[bytes, str]] = None,
+    key_id: Optional[str] = None,
+    import_signer: Optional[Ed25519ManifestSigner] = None,
+) -> Dict[str, Any]:
+    """Export a built-in template as a signed bundle and verify-import it.
+
+    One-motion marketplace install: the bundle is exported to a temporary
+    archive, then ``import_spec_bundle`` re-verifies the Ed25519 signature,
+    spec digest, and per-file SHA-256 digests before writing anything into
+    ``dest_dir``. ``import_signer`` defaults to the platform manifest signer
+    (first-party trust set); pass a matching signer when exporting with a
+    custom key.
+    """
+    spec_name = agent_name or template_id
+    with tempfile.TemporaryDirectory(prefix="keelway-tpl-bundle-") as td:
+        archive = Path(td) / f"{template_id}.tar.gz"
+        export_template_bundle(
+            template_id,
+            agent_name=spec_name,
+            author=author,
+            output_path=archive,
+            overrides=overrides,
+            signer=signer,
+            private_key_pem=private_key_pem,
+            key_id=key_id,
+        )
+        result = import_spec_bundle(
+            archive,
+            dest_dir,
+            signer=import_signer or manifest_signer,
+        )
+    result["template_id"] = template_id
+    return result

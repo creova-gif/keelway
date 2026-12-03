@@ -12,6 +12,7 @@ from core.agents.builder import BUILTIN_TEMPLATES, AgentBuilder
 from core.agents.spec_bundle import SpecBundleError, import_spec_bundle
 from core.agents.template_bundles import (
     export_template_bundle,
+    install_template_agent,
     list_exportable_templates,
 )
 from core.agents.template_marketplace import template_marketplace_payloads
@@ -113,6 +114,29 @@ def test_template_bundle_export_requires_key_id_for_custom_key() -> None:
                 signer=signer,
                 private_key_pem=pem,
             )
+
+
+def test_install_template_agent_exports_verifies_and_imports() -> None:
+    pem, pub = _keypair()
+    signer = Ed25519ManifestSigner(trusted_keys={"tpl-publisher": pub})
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp) / "installed-agent"
+        result = install_template_agent(
+            "doc-writer",
+            dest,
+            agent_name="installed-doc-writer",
+            author="eval-engineer",
+            signer=signer,
+            private_key_pem=pem,
+            key_id="tpl-publisher",
+            import_signer=signer,
+        )
+        assert result["status"] == "imported"
+        assert result["signature"] == "VERIFIED_ED25519"
+        assert result["template_id"] == "doc-writer"
+        assert result["agent_name"] == "installed-doc-writer"
+        assert (dest / "installed-doc-writer.agent.json").is_file()
+        assert (dest / "README.md").is_file()
 
 
 def test_template_bundle_export_fails_closed_without_signing_key(monkeypatch) -> None:

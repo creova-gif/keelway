@@ -2603,6 +2603,63 @@ async def export_template_catalog_endpoint(payload: dict, principal: Principal =
     }
 
 
+@router.post("/v1/agent/builder/templates/install", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Agent Builder"])
+async def install_agent_template(payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """One-motion template install: export the built-in template as a signed
+    portable bundle, verify it (Ed25519 + digests), and unpack it into a
+    workspace directory. Accepts ``template_id`` or a marketplace
+    ``package_id`` (``keelway-template-*``)."""
+    from core.agents.spec_bundle import SpecBundleError
+    from core.agents.template_bundles import install_template_agent
+    from core.platform.marketplace import marketplace_registry
+
+    template_id = str(payload.get("template_id") or "").strip()
+    package_id = str(payload.get("package_id") or "").strip()
+    if package_id and not template_id:
+        pkg = marketplace_registry.get_package(package_id)
+        if pkg is None:
+            raise HTTPException(status_code=404, detail=f"Marketplace package '{package_id}' not found.")
+        template_id = str((pkg.get("template_ref") or {}).get("template_id") or "").strip()
+        if not template_id:
+            raise HTTPException(status_code=400, detail=f"Package '{package_id}' is not an agent template listing.")
+    if not template_id:
+        raise HTTPException(status_code=400, detail="Either 'template_id' or 'package_id' must be provided.")
+
+    target_subpath = payload.get("target_dir") or f"agents/{template_id}"
+    try:
+        dest_dir = _workspace_fs.resolve_safe_path(target_subpath)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid target directory: {exc}") from exc
+
+    try:
+        result = install_template_agent(
+            template_id,
+            dest_dir,
+            agent_name=payload.get("name") or template_id,
+            author=payload.get("author") or principal.actor,
+            overrides=payload.get("overrides"),
+        )
+    except SpecBundleError as exc:
+        await record_audit(principal, "agent_template_install", f"{package_id or template_id} -> {target_subpath}", False)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        await record_audit(principal, "agent_template_install", f"{package_id or template_id} -> {target_subpath}", False)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    await record_audit(principal, "agent_template_install", f"{package_id or template_id} -> {target_subpath}", True)
+    return {
+        "status": "installed",
+        "template_id": template_id,
+        "package_id": package_id or None,
+        "target_dir": target_subpath,
+        "signature": result.get("signature"),
+        "signer_key_id": result.get("signer_key_id"),
+        "files_written": result.get("files_written"),
+        "agent_name": result.get("agent_name"),
+        "agent_version": result.get("agent_version"),
+    }
+
+
 @router.post("/v1/agent/builder/scaffold", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Agent Builder"])
 async def scaffold_agent(payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
     """Scaffold a new agent from template or spec, compile manifest, and run initial test harness."""
