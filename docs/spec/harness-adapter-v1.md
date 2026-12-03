@@ -66,8 +66,9 @@ binary probes (never raises; failures surface as `installed: false`).
 - `usage` is `partial` on ACP adapters (agent-reported fields surfaced via
   `acp.extract_usage`, none synthesized) and `unsupported` on hook
   adapters — no token/cost accounting from host hook output.
-- `recovery` is `unsupported` everywhere external — no session resume
-  (`session/load` / `loadSession` unimplemented).
+- `recovery` is `partial` on ACP adapters (`session/load` implemented,
+  gated on the agent's `loadSession` capability, honest fallback to
+  `session/new`) and `unsupported` on hook adapters — no session resume.
 - `cancellation` is `supported` on ACP adapters (`session/cancel`) but
   `partial` on hook adapters and the native harness.
 - Cursor remains `permissions: partial` until its hook schema is

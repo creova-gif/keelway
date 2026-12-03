@@ -164,6 +164,30 @@ def test_acp_cancel_sends_session_cancel(fake_acp_agent: Path) -> None:
     assert client._proc is None
 
 
+def test_acp_resume_session_load(fake_acp_agent: Path,
+                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    """WS-B: session/load resumes when the agent advertises loadSession."""
+    monkeypatch.setenv("FAKE_ACP_LOAD_SESSION", "1")
+    result = run_acp_session(["claude"], "continue", agent_id="claude_code",
+                             permission_evaluator=None, rpc_timeout=15.0,
+                             resume_session_id="fixture-session-1")
+    assert result.error is None, result.error
+    assert result.resumed is True
+    assert result.stop_reason == "end_turn"
+    # Replay notification from session/load is captured as an event.
+    assert any("resumed context" in json.dumps(e) for e in result.events)
+
+
+def test_acp_resume_falls_back_to_new_session(fake_acp_agent: Path) -> None:
+    """WS-B: loadSession=False → honest fallback to session/new."""
+    result = run_acp_session(["claude"], "hi", agent_id="claude_code",
+                             permission_evaluator=None, rpc_timeout=15.0,
+                             resume_session_id="some-prior-session")
+    assert result.error is None, result.error
+    assert result.resumed is False
+    assert result.stop_reason == "end_turn"
+
+
 def test_acp_extract_tool_call_folds_edit_body() -> None:
     """rawInput edit bodies reach the evaluated string (KEEL-ENG-053)."""
     from core.agents.external.acp import AcpClient

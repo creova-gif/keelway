@@ -87,6 +87,7 @@ class AcpSessionResult:
     permission_decisions: List[AcpPermissionDecision] = field(default_factory=list)
     usage: Optional[Dict[str, Any]] = None
     cancelled: bool = False
+    resumed: bool = False
     error: Optional[str] = None
 
 
@@ -129,6 +130,7 @@ class AcpClient:
         self._stop_reason: Optional[str] = None
         self._last_prompt_result: Optional[Dict[str, Any]] = None
         self.cancelled = False
+        self.agent_capabilities: Dict[str, Any] = {}
 
     # -- transport ------------------------------------------------------
 
@@ -287,12 +289,16 @@ class AcpClient:
     # -- session lifecycle -----------------------------------------------
 
     def initialize(self) -> Dict[str, Any]:
-        return self._request("initialize", {
+        result = self._request("initialize", {
             "protocolVersion": ACP_PROTOCOL_VERSION,
             "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False},
                                    "terminal": False},
             "clientInfo": {"name": "keelway", "version": "1.1.0"},
         })
+        caps = result.get("agentCapabilities") or result.get("agent_capabilities") or {}
+        if isinstance(caps, dict):
+            self.agent_capabilities = caps
+        return result
 
     def session_new(self, cwd: Optional[str] = None) -> str:
         params: Dict[str, Any] = {"cwd": cwd or self.cwd or os.getcwd(), "mcpServers": []}
@@ -301,6 +307,23 @@ class AcpClient:
         if not sid:
             raise RuntimeError(f"ACP session/new returned no sessionId: {result}")
         self._session_id = str(sid)
+        return self._session_id
+
+    def session_load(self, session_id: str, cwd: Optional[str] = None) -> str:
+        """Resume a prior session via ``session/load`` (ACP).
+
+        Per ACP spec the agent replays ``session/update`` notifications
+        for the loaded history, then returns. Raises RuntimeError when
+        the agent does not advertise ``loadSession`` capability or the
+        method fails — callers decide whether to fall back to
+        ``session/new``.
+        """
+        if not self.agent_capabilities.get("loadSession"):
+            raise RuntimeError("ACP agent does not advertise loadSession capability")
+        params: Dict[str, Any] = {"sessionId": session_id, "cwd": cwd or self.cwd or os.getcwd(),
+                                  "mcpServers": []}
+        self._request("session/load", params)
+        self._session_id = str(session_id)
         return self._session_id
 
     def prompt(self, text: str) -> str:
@@ -332,12 +355,26 @@ class AcpClient:
         self.cancelled = True
         self.close()
 
-    def run_prompt(self, text: str, cwd: Optional[str] = None) -> AcpSessionResult:
-        """Full lifecycle: initialize → session/new → prompt."""
+    def run_prompt(self, text: str, cwd: Optional[str] = None,
+                   resume_session_id: Optional[str] = None) -> AcpSessionResult:
+        """Full lifecycle: initialize → session/new (or session/load) → prompt.
+
+        When ``resume_session_id`` is given, attempts ``session/load``;
+        falls back to ``session/new`` if the agent cannot resume, with
+        ``resumed=False`` recorded honestly on the result.
+        """
+        resumed = False
         try:
             self.start()
             self.initialize()
-            self.session_new(cwd=cwd)
+            if resume_session_id:
+                try:
+                    self.session_load(resume_session_id, cwd=cwd)
+                    resumed = True
+                except Exception:
+                    self.session_new(cwd=cwd)
+            else:
+                self.session_new(cwd=cwd)
             stop = self.prompt(text)
             usage = extract_usage(self._last_prompt_result,
                                   *[e.get("update") for e in self.events])
@@ -345,14 +382,15 @@ class AcpClient:
                                     returncode=self._proc.poll() if self._proc else None,
                                     stop_reason=stop, events=list(self.events),
                                     permission_decisions=list(self.permission_decisions),
-                                    usage=usage, cancelled=self.cancelled)
+                                    usage=usage, cancelled=self.cancelled,
+                                    resumed=resumed)
         except Exception as exc:
             return AcpSessionResult(agent_id=os.path.basename(self.argv[0]),
                                     returncode=self._proc.poll() if self._proc else None,
                                     events=list(self.events),
                                     permission_decisions=list(self.permission_decisions),
                                     usage=extract_usage(self._last_prompt_result),
-                                    cancelled=self.cancelled,
+                                    cancelled=self.cancelled, resumed=resumed,
                                     error=str(exc)[:300])
         finally:
             self.close()
@@ -378,7 +416,8 @@ def run_acp_session(argv: List[str], prompt_text: str, *,
                     cwd: Optional[str] = None,
                     env: Optional[Dict[str, str]] = None,
                     event_sink: Optional[Callable[[Dict[str, Any]], None]] = None,
-                    rpc_timeout: float = 30.0) -> AcpSessionResult:
+                    rpc_timeout: float = 30.0,
+                    resume_session_id: Optional[str] = None) -> AcpSessionResult:
     """Spawn an ACP agent and run one governed prompt session.
 
     `permission_evaluator` receives (tool_name, command, ticket_id) and must
@@ -388,6 +427,6 @@ def run_acp_session(argv: List[str], prompt_text: str, *,
     client = AcpClient(argv, cwd=cwd, env=env,
                        permission_evaluator=permission_evaluator,
                        event_sink=event_sink, rpc_timeout=rpc_timeout)
-    result = client.run_prompt(prompt_text, cwd=cwd)
+    result = client.run_prompt(prompt_text, cwd=cwd, resume_session_id=resume_session_id)
     result.agent_id = agent_id
     return result

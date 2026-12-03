@@ -43,8 +43,14 @@ def main():
 
         if method == "initialize":
             respond(rid, {"protocolVersion": 1,
-                          "agentCapabilities": {"loadSession": False},
+                          "agentCapabilities": {"loadSession": os.environ.get("FAKE_ACP_LOAD_SESSION") == "1"},
                           "agentInfo": {"name": "fake-acp", "version": "0.0.1"}})
+        elif method == "session/load":
+            sid = params.get("sessionId", session_id)
+            notify("session/update", {"sessionId": sid, "update": {
+                "sessionUpdate": "agent_message_chunk",
+                "content": {"type": "text", "text": "resumed context"}}})
+            respond(rid, {})
         elif method == "session/new":
             respond(rid, {"sessionId": session_id})
         elif method == "session/prompt":
