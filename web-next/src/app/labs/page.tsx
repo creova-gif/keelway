@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LabsAurora } from "@/components/labs/labs-aurora";
 import { LabsMark } from "@/components/labs/labs-mark";
+import { AgentLoopFigure } from "@/components/labs/labs-figures";
 import { Reveal } from "@/components/motion/reveal";
 
 export const metadata: Metadata = {
@@ -43,7 +44,8 @@ export default function LabsPage() {
     <main className="mx-auto w-full max-w-6xl px-5 pb-20 sm:px-8">
       <section className="labs-grid-bg relative overflow-hidden pt-20 sm:pt-28">
         <LabsAurora className="absolute inset-0 opacity-80" />
-        <div className="relative max-w-2xl">
+        <div className="relative grid items-center gap-12 lg:grid-cols-[1fr_1.15fr]">
+        <div className="max-w-2xl">
           <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em] text-accent">
             <LabsMark size={18} /> Sorvex Labs
           </p>
@@ -69,6 +71,8 @@ export default function LabsPage() {
               Research program
             </Link>
           </div>
+        </div>
+        <AgentLoopFigure />
         </div>
       </section>
 
