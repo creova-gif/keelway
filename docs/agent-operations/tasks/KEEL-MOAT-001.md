@@ -163,8 +163,26 @@ pre-existing `rt-mirofish-calibrated` swarm sim takes ~50s on this host).
 `tests/test_phase7_mcp_and_golden_evals.py` 5/5 pass (~146s); 11 adjacent
 eval tests green.
 
-### NEXT — M4 replay proof / M5 bundle round-trip / M6 research agenda
+### 2026-12-02 — M4 replay proof (SHIPPED)
 
-M4: prove end-to-end replay determinism from flight-recorder tapes.
+Branch `feat/moat-m4-replay-proof` (stacked on M3). New
+`core/orchestration/tape_replay.py`: `replay_tape`/`areplay_tape` verify a
+sealed tape's SHA-256 integrity (fail-closed — tampered tapes are never
+replayed), then re-execute recorded `tool:<name>` events against a fresh
+`WorkspaceFilesystem` and compare normalized results to the recording.
+Replayable set is explicit (`read_file`, `write_file`, `edit_file`,
+`list_dir` — pure functions of workspace state); `run_command`,
+`search_codebase`, and model events report `skipped_not_replayable` honestly.
+Volatile fields (mtimes, absolute paths, root binding, durations) are
+normalized before comparison; replay materializes real workspace state.
+Golden suite grew 20 → 21 probes: `rr-replay-determinism` records a real
+autonomous agent-loop tape (write/edit/read/list), replays it into a fresh
+root asserting 4/4 byte-identical matches + materialized file content, and
+proves a tampered tape is refused. `runtime_resilience` now has 5 probes.
+Tests: 3 new tape-replay tests + 5/5 phase-7 golden suite (237s) + 8 phase-16
+CLI tests green.
+
+### NEXT — M5 bundle round-trip / M6 research agenda
+
 M5: portable agent-spec bundle export→import round-trip verification.
 M6: publishable sovereign-agent-execution research agenda.

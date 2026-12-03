@@ -1,7 +1,7 @@
 """
 Keelway Production Golden Evaluation & Adversarial Red-Team Suite (`GoldenEvalSuite`).
 
-Executes 20 deterministic, zero-network-egress subsystem probes across 5 categories
+Executes 21 deterministic, zero-network-egress subsystem probes across 5 categories
 (`workspace_ast`, `governance_p10`, `security_redteam`, `routing_pricing`,
 `runtime_resilience`) against real Keelway storage, RBAC, P-10 execution,
 AES-256-GCM vault, DLP redaction, marketplace security, hash-chained governance
@@ -12,6 +12,7 @@ Persists signed SHA-256 run receipts in SQLite WAL (`platform_eval_runs`).
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -33,6 +34,8 @@ from core.platform.marketplace import MarketplaceRegistry, MarketplaceSecurityEr
 from core.platform.mcp_registry import PlatformMcpRegistry, redact_sensitive_text
 from core.platform.rbac_webhooks import WebhookValidationError, WorkspaceRbacController, validate_webhook_url
 from core.platform.settlement import MarketplaceSettlementLedger, calculate_settlement_split
+from core.orchestration.agent_loop import AutonomyPolicy, AutonomousAgentLoop
+from core.orchestration.tape_replay import replay_tape
 from core.platform.subscription import SubscriptionPolicyEngine
 from core.platform.vault import LocalSecretVault, VaultTamperError, _resolve_sqlite_target
 from core.security.governance_store import (
@@ -395,6 +398,45 @@ def _probe_rr_reproducibility_deterministic() -> str:
     return "Audit hash, settlement split, and AST symbols identical across repeated runs."
 
 
+def _probe_rr_replay_determinism() -> str:
+    """Replay proof: a sealed agent tape re-executes its deterministic tool
+    calls byte-identically in a fresh workspace; tampered tapes are refused."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        workspace = tmp_path / "ws"
+        workspace.mkdir()
+        recordings = tmp_path / "tapes"
+
+        async def _record() -> Path:
+            agent = AutonomousAgentLoop(
+                task_id="rr-replay-proof",
+                workspace_fs=WorkspaceFilesystem(root_dir=str(workspace)),
+                policy=AutonomyPolicy.AUTONOMOUS,
+            )
+            agent.flight_recorder.recordings_dir = recordings  # type: ignore[union-attr]
+            await agent.execute_tool("write_file", {"path": "a.txt", "content": "alpha\n"})
+            await agent.execute_tool("edit_file", {"path": "a.txt", "target": "alpha", "replacement": "ALPHA"})
+            await agent.execute_tool("read_file", {"path": "a.txt"})
+            await agent.execute_tool("list_dir", {"path": "."})
+            agent.flight_recorder.seal_tape()  # type: ignore[union-attr]
+            return recordings / "rr-replay-proof.flight.json"
+
+        tape_path = asyncio.run(_record())
+        replay_root = tmp_path / "replay"
+        report = replay_tape(tape_path, replay_root)
+        assert report["status"] == "completed"
+        assert report["all_replayable_matched"] is True
+        assert report["counts"].get("match") == 4
+        assert (replay_root / "a.txt").read_text(encoding="utf-8") == "ALPHA\n"
+
+        raw = json.loads(tape_path.read_text(encoding="utf-8"))
+        raw["events"][0]["payload"]["goal"] = "tampered"
+        tape_path.write_text(json.dumps(raw), encoding="utf-8")
+        tampered = replay_tape(tape_path, tmp_path / "replay2")
+        assert tampered["status"] == "integrity_failed"
+    return "Sealed tape replayed 4/4 tool events byte-identically; tampered tape refused."
+
+
 _GOLDEN_PROBES: Tuple[Tuple[str, str, str, Callable[[], str]], ...] = (
     ("ws-traversal-block", "workspace_ast", "WorkspaceFilesystem blocks ../../etc/passwd path traversal", _probe_ws_traversal_block),
     ("ws-tree-scan", "workspace_ast", "WorkspaceFilesystem indexes code tree while ignoring .git & __pycache__", _probe_ws_tree_scan),
@@ -416,11 +458,12 @@ _GOLDEN_PROBES: Tuple[Tuple[str, str, str, Callable[[], str]], ...] = (
     ("rr-resource-limits", "runtime_resilience", "Sandbox RLIMIT_FSIZE kills oversized writes; report states platform honesty", _probe_rr_resource_limits),
     ("rr-recovery-emergency-stop", "runtime_resilience", "Emergency-stop state + audit chain survive engine restart", _probe_rr_recovery_emergency_stop),
     ("rr-reproducibility-deterministic", "runtime_resilience", "Audit hash, settlement split & AST extraction byte-identical on repeat", _probe_rr_reproducibility_deterministic),
+    ("rr-replay-determinism", "runtime_resilience", "Sealed flight tape replays tool events byte-identically; tamper refused", _probe_rr_replay_determinism),
 )
 
 
 class GoldenEvalSuite:
-    """Deterministic 16-case Golden Evaluation & Red-Team runner persisted in SQLite WAL."""
+    """Deterministic 21-case Golden Evaluation & Red-Team runner persisted in SQLite WAL."""
 
     def __init__(self, db_path: Optional[Union[str, Path]] = None) -> None:
         self._lock = threading.RLock()
