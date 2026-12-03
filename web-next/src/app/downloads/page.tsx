@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Chip } from "@/components/ui/chip";
 import { InstallCommand } from "@/components/site/install-command";
+import { AgentSetupPrompt } from "@/components/site/agent-setup-prompt";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/downloads" },
@@ -81,6 +82,18 @@ export default function DownloadsPage() {
             releases on GitHub
           </a>
         </p>
+      </div>
+
+      <div className="mt-16">
+        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-accent">
+          Set up with your coding agent
+        </p>
+        <p className="mt-4 max-w-xl text-sm leading-6 text-fg-muted">
+          Already live in Claude Code, Codex, Cursor, or another repo-capable
+          agent? Paste this prompt — it installs Keelway and verifies the
+          runtime end to end.
+        </p>
+        <AgentSetupPrompt />
       </div>
 
       <div className="mt-16">
