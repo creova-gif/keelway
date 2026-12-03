@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { PostureChainFigure } from "@/components/labs/labs-figures";
+import { Reveal } from "@/components/motion/reveal";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/labs/posture" },
@@ -36,6 +38,12 @@ export default function PosturePage() {
           with negative test vectors, not aspirational policy.
         </p>
       </section>
+
+      <Reveal className="mt-14">
+        <div className="rounded-md border border-border bg-surface px-6 py-8 sm:px-10">
+          <PostureChainFigure />
+        </div>
+      </Reveal>
 
       <section className="mt-14" aria-label="Invariant ledger">
         <div className="overflow-x-auto rounded-md border border-border">

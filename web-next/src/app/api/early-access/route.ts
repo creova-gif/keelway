@@ -28,6 +28,7 @@ const INTEREST_LABELS: Record<string, string> = {
   agent: "Approval-Gated Autonomous Agents",
   team: "Team Governance & Spend Caps",
   vpc: "Dedicated Customer-Owned VPC Fleet",
+  careers: "Sorvex Labs — future roles",
 };
 
 const ROLE_LABELS: Record<string, string> = {
