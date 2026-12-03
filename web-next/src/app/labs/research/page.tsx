@@ -119,6 +119,40 @@ export default function ResearchPage() {
       </section>
 
       <Reveal className="mt-16">
+      <section
+        aria-label="What a decision-gate record looks like"
+        className="rounded-md border border-border bg-surface p-8 sm:p-10"
+      >
+        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-fg-muted">
+          What a decision-gate record looks like
+        </p>
+        <h2 className="mt-4 max-w-2xl text-2xl font-semibold tracking-tight text-fg">
+          Every phase ends in a record, not a vibe.
+        </h2>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-fg-muted">
+          When a phase reaches its gate, the harness emits a structured record —
+          this is the shape it takes (illustrative fields; no results exist yet
+          to publish):
+        </p>
+        <dl className="mt-8 grid gap-x-10 gap-y-5 sm:grid-cols-2">
+          {[
+            ["candidate", "qwen2.5-coder-7b + LoRA r16, epoch 3"],
+            ["baselines", "base instruct · claude-3.5-sonnet reference"],
+            ["task families", "5 seeds × held-out split, n=200 each"],
+            ["metrics", "task acc · citation acc · P95 latency"],
+            ["verdict", "pass / fail / inconclusive — inconclusive extends the window, never ships"],
+            ["trace", "dataset hashes + eval run IDs — reproducible from the repo"],
+          ].map(([k, v]) => (
+            <div key={k} className="border-l border-border pl-4">
+              <dt className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">{k}</dt>
+              <dd className="mt-1.5 font-mono text-[12px] leading-5 text-fg">{v}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      </Reveal>
+
+      <Reveal className="mt-16">
       <section className="rounded-md border border-border bg-surface p-8 sm:p-10">
         <h2 className="font-mono text-[11px] uppercase tracking-[0.2em] text-fg-muted">Why this track</h2>
         <p className="mt-4 max-w-3xl text-sm leading-7 text-fg-muted">

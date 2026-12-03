@@ -63,6 +63,34 @@ export default function Home() {
 
       <InstallCommand />
 
+      <section aria-label="How a gated action flows" className="mt-16">
+        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-fg-muted">
+          How a gated action flows
+        </p>
+        <ol className="mt-6 grid gap-3 sm:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] sm:items-stretch">
+          {[
+            { step: "01", title: "Agent acts", note: "Reads, edits, routes — inside policy" },
+            { step: "02", title: "Policy gate", note: "High-risk? Cedar rules decide" },
+            { step: "03", title: "Human approves", note: "P-10 — a named person, every time" },
+            { step: "04", title: "Receipt seals", note: "Merkle-chained, verifiable offline" },
+          ].map((s, i) => (
+            <li key={s.step} className="contents">
+              <div className="rounded-md border border-border bg-surface px-4 py-4">
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-accent">{s.step}</p>
+                <p className="mt-1.5 text-[14px] font-medium text-fg">{s.title}</p>
+                <p className="mt-1 text-[12px] leading-5 text-fg-muted">{s.note}</p>
+              </div>
+              {i < 3 ? (
+                <span aria-hidden="true" className="hidden items-center font-mono text-fg-muted sm:flex">→</span>
+              ) : null}
+            </li>
+          ))}
+        </ol>
+        <p className="mt-4 font-mono text-[10px] uppercase tracking-[0.18em] text-fg-muted">
+          Denied or timed-out gates seal too — the tape records the decision, not just the action.
+        </p>
+      </section>
+
       <figure className="mt-20">
         <div className="overflow-hidden rounded-md border border-border bg-surface-raised">
           <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
