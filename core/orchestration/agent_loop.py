@@ -15,6 +15,7 @@ from enum import Enum
 from typing import Dict, Any, List, Optional, Callable, Awaitable
 
 from core.agents.sandbox import CommandExecutionUnavailable
+from core.security.tenant_governance import get_governance_controller
 from core.storage.workspace_fs import WorkspaceFilesystem
 from core.storage.ast_index import CodebaseSemanticIndex
 from core.orchestration.flight_recorder import FlightRecorder
@@ -370,6 +371,15 @@ class AutonomousAgentLoop:
 
         tool = self.tools[tool_name]
 
+        # Global emergency stop fails closed before manifest/policy/approval gates.
+        if get_governance_controller().emergency_stop_engaged():
+            self._record_event("emergency_stop_denied", {
+                "task_id": self.task_id, "tool_name": tool_name, "arguments": arguments, "step_id": step_id,
+            })
+            if step_id:
+                self._update_step_status(step_id, "failed", "Denied: emergency stop engaged.")
+            return {"status": "denied_by_emergency_stop", "tool": tool_name}
+
         # An Agent Manifest can only narrow what is allowed: it denies before approvals are even considered.
         if self.guard is not None:
             decision = self.guard.check(tool_name, arguments)
@@ -557,6 +567,15 @@ class AutonomousAgentLoop:
 
     async def _run_approved_tool(self, tool: AgentTool, arguments: Dict[str, Any], step_id: Optional[str]) -> Dict[str, Any]:
         """Internal execution of an approved tool."""
+        # Global emergency stop fails closed even for already-approved calls.
+        if get_governance_controller().emergency_stop_engaged():
+            self._record_event("emergency_stop_denied", {
+                "task_id": self.task_id, "tool_name": tool.name, "arguments": arguments, "step_id": step_id,
+            })
+            if step_id:
+                self._update_step_status(step_id, "failed", "Denied: emergency stop engaged.")
+            return {"status": "denied_by_emergency_stop", "tool": tool.name}
+
         self.status = AgentLoopStatus.EXECUTING_TOOL
         if step_id:
             self._update_step_status(step_id, "running")
