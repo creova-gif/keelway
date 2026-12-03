@@ -89,3 +89,50 @@ resource consumption, privacy guarantees.
 - Local-first is architectural, not a feature flag: nothing in this program
   may introduce mandatory cloud dependence.
 - Telemetry for the intelligence engine is opt-in and local-only by default.
+
+## Progress log
+
+### 2026-12-02 — M0 sovereignty audit (COMPLETE)
+
+`docs/audits/MOAT_M0_SOVEREIGNTY_AUDIT.md` (branch `docs/sovereign-moat`,
+PR #416). ~6/8 capabilities already have real substrate: seatbelt/bubblewrap
+sandbox, byte-for-byte flight recorder, Ed25519 manifest signing, marketplace
+pre-publish validator, explainable cost+privacy routing, hybrid memory,
+16-probe golden eval suite. Hard gaps: emergency shutdown absent, routing
+deterministic not learned, replay determinism unproven, eval suite missing
+tool-failure/recovery/resource/reproducibility probes. Revised order:
+M1a emergency-stop → M1b resource governance → M2 outcome telemetry →
+M3 eval expansion → M4 replay proof → M5 bundle round-trip → M6 research.
+
+### 2026-12-02 — M1a emergency stop (SHIPPED, PR #418)
+
+Branch `feat/moat-m1a-emergency-stop`, commit `1f62437`. Global kill-switch:
+`TenantGovernanceEngine.engage/release_emergency_stop` persisted in
+governance-store meta (survives restart), idempotent, audited on the
+SHA-256 hash-chained governance log as `system` tenant events (engage=deny,
+release=allow). `evaluate_request`/`enforce_request` fail closed HTTP 503
+for all tenants while engaged; `AutonomousAgentLoop` denies tool dispatch on
+both direct and pre-approved paths. API: `GET/POST
+/v1/governance/emergency-stop{,/engage,/release}`, actor from authenticated
+Principal, reason DLP-redacted. +9 tests; 42 adjacent green.
+
+### 2026-12-02 — M1b resource governance (SHIPPED)
+
+Branch `feat/moat-m1b-resource-governance`, commit `24147a4` (stacked on
+`feat/moat-m1a-emergency-stop`). `core/agents/sandbox.py`: POSIX rlimits
+(RLIMIT_CPU/FSIZE/NPROC always when configured; RLIMIT_AS only on Linux —
+macOS accepts but does not enforce it, verified empirically) applied via
+`preexec_fn` in the sandboxed child. Config: constructor args >
+`KEELWAY_SANDBOX_MAX_*` env vars; memory defaults 2048 MB, rest opt-in,
+0/negative disables. `resource_limits_report()` reports enforcement honestly
+per platform. `core/runner/environments.py`: DockerRunnerBackend emits
+`--memory`/`--cpus`/`--pids-limit` cgroup flags on create/restore;
+`KEELWAY_RUNNER_ENV_*` env fallback, memory defaults 2048m. +11 tests
+(57 total across sandbox+runner suites green).
+
+### NEXT — M2 outcome telemetry → learned routing
+
+Feed execution outcomes (success/failure, cost, latency, tool failures)
+from flight-recorder tapes + eval results into a local-only routing signal
+so `explain_route()` can rank by observed outcomes, not just static policy.
+Design constraint: telemetry opt-in, local-only, no cloud dependence.
