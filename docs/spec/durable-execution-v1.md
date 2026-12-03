@@ -14,7 +14,7 @@ The machine-readable document is emitted by
 | Entity | Status | Substrate |
 |---|---|---|
 | definition | supported | `core/agents/manifest.py` — versioned, signable `AgentManifest` |
-| revision | partial | manifest `version` + `manifest_digest`; **no revision history store** |
+| revision | supported | manifest registry — immutable `name@version` records with digests; `GET /v1/agents/registry/{name}/revisions`; rollback via pinned ref; **no semantic diff view** |
 | task | supported | `task_id` → `.keelway/sessions/<task_id>.json` snapshot |
 | workflow | partial | `FlowScheduler` + fixed workflow runners; no user-defined durable DAG |
 | run | supported | `AutonomousAgentLoop` session state (goal/plan/status) |

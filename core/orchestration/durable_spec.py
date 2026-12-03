@@ -59,10 +59,10 @@ _ENTITY_MAP: Dict[str, Dict[str, Any]] = {
         "notes": "Manifest carries semver version, digest, and signature; loop_from_manifest rebuilds a runnable loop from it.",
     },
     "revision": {
-        "status": "partial",
-        "substrate": "manifest_version_digest",
-        "evidence": "core/agents/manifest.py:version + manifest_digest; core/agents/spec.py:version",
-        "notes": "Versions and content digests exist, but there is no revision history store — a manifest edit overwrites; no diff/rollback between revisions.",
+        "status": "supported",
+        "substrate": "manifest_registry_revisions",
+        "evidence": "core/agents/registry.py:register_manifest (immutable name@version) + list_manifest_revisions; GET /v1/agents/registry/{name}/revisions",
+        "notes": "Registry stores immutable per-version records with content digests; rollback = pin an older name@version ref. No semantic diff view between revisions.",
     },
     "task": {
         "status": "supported",

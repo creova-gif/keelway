@@ -116,3 +116,32 @@ def test_cost_budget_metering_enforcement(client):
     assert step2["step_result"]["status"] == "denied_by_manifest"
     assert step2["step_result"]["code"] == "cost_budget_exhausted"
     assert "budget of $0.05 is exhausted" in step2["step_result"]["reason"]
+
+
+def test_manifest_revisions_endpoint(client):
+    """KEEL-COMP-001 WS-D: revision history per manifest name."""
+    m1 = base_manifest(version="1.0.0")
+    m2 = base_manifest(version="1.1.0")
+    m2["description"] = "updated agent description"
+    name = m1["name"]
+    m2["name"] = name
+
+    assert client.post("/v1/agents/registry", json={"manifest": m1}).status_code == 200
+    assert client.post("/v1/agents/registry", json={"manifest": m2}).status_code == 200
+
+    res = client.get(f"/v1/agents/registry/{name}/revisions")
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["name"] == name
+    revs = body["revisions"]
+    assert [r["version"] for r in revs] == ["1.0.0", "1.1.0"]
+    assert revs[0]["is_latest"] is False and revs[0]["digest_changed"] is False
+    assert revs[1]["is_latest"] is True
+    # description edit changes the digest -> digest_changed marker on rev 2
+    assert revs[1]["digest_changed"] is True
+    assert all(r["digest"] and r["enabled"] for r in revs)
+
+    # Unknown name -> 404; 'revisions' must not be swallowed by {name}/{version}
+    assert client.get("/v1/agents/registry/no-such-agent/revisions").status_code == 404
+    # Exact-version fetch still works alongside the revisions route
+    assert client.get(f"/v1/agents/registry/{name}/1.0.0").status_code == 200

@@ -2626,6 +2626,19 @@ async def register_agent_manifest(payload: dict, principal: Principal = Depends(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.get("/v1/agents/registry/{name}/revisions", dependencies=[Depends(current_principal)], tags=["Agent Manifest Registry"])
+async def list_manifest_revisions_route(name: str, db: AsyncSession = Depends(get_db)) -> Dict[str, Any]:
+    """Revision history for one manifest name (KEEL-COMP-001 WS-D): every
+    registered name@version record oldest-first with digest-change and
+    is_latest markers. Declared before /{name}/{version} so 'revisions' is
+    not swallowed as a version."""
+    from core.agents.registry import list_manifest_revisions
+    revisions = await list_manifest_revisions(db, name)
+    if not revisions:
+        raise HTTPException(status_code=404, detail=f"No registered revisions for manifest '{name}'.")
+    return {"name": name, "revisions": revisions}
+
+
 @router.get("/v1/agents/registry/{name}/{version}", dependencies=[Depends(current_principal)], tags=["Agent Manifest Registry"])
 async def get_registry_manifest(name: str, version: str, db: AsyncSession = Depends(get_db)) -> Dict[str, Any]:
     """Get the full manifest definition by name and version."""
