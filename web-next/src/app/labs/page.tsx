@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LabsConstellation } from "@/components/labs/labs-constellation";
+import { LabsAurora } from "@/components/labs/labs-aurora";
 import { LabsMark } from "@/components/labs/labs-mark";
 import { Reveal } from "@/components/motion/reveal";
 
@@ -42,12 +42,7 @@ export default function LabsPage() {
   return (
     <main className="mx-auto w-full max-w-6xl px-5 pb-20 sm:px-8">
       <section className="labs-grid-bg relative overflow-hidden pt-20 sm:pt-28">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-40 -top-40 hidden h-[560px] w-[560px] lg:block"
-        >
-          <LabsConstellation className="labs-float h-full w-full" />
-        </div>
+        <LabsAurora className="absolute inset-0 opacity-80" />
         <div className="relative max-w-2xl">
           <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em] text-accent">
             <LabsMark size={18} /> Sorvex Labs
@@ -80,7 +75,7 @@ export default function LabsPage() {
       <Reveal className="mt-20">
         <section aria-labelledby="house-heading">
           <h2 id="house-heading" className="font-mono text-[11px] uppercase tracking-[0.2em] text-fg-muted">
-            One house, two sites
+            01 · One house, two sites
           </h2>
           <div className="mt-6 grid gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-[1fr_auto_1fr]">
             <Link
@@ -113,7 +108,7 @@ export default function LabsPage() {
       <Reveal delay={1} className="mt-20">
         <section aria-labelledby="ship-heading">
           <h2 id="ship-heading" className="font-mono text-[11px] uppercase tracking-[0.2em] text-fg-muted">
-            What we ship
+            02 · What we ship
           </h2>
           <div className="mt-6 grid gap-5 md:grid-cols-2">
             <Link
@@ -151,7 +146,7 @@ export default function LabsPage() {
       <Reveal className="mt-20">
         <section aria-labelledby="research-heading">
           <h2 id="research-heading" className="font-mono text-[11px] uppercase tracking-[0.2em] text-fg-muted">
-            Research program
+            03 · Research program
           </h2>
           <div className="mt-6 grid gap-px overflow-hidden rounded-md border border-border bg-border md:grid-cols-3">
             {PHASES.map((phase) => (
@@ -173,7 +168,7 @@ export default function LabsPage() {
       <Reveal delay={1} className="mt-20">
         <section aria-labelledby="posture-heading">
           <h2 id="posture-heading" className="font-mono text-[11px] uppercase tracking-[0.2em] text-fg-muted">
-            Security posture
+            04 · Security posture
           </h2>
           <div className="mt-6 divide-y divide-border rounded-md border border-border">
             {POSTURE.map((item) => (
