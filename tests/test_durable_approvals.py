@@ -9,12 +9,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from core.api import messaging_routes, routes
-from core.api.approval_relay import ApprovalRelay, RelayConfig
+from core.api.approval_relay import RelayConfig
 from core.kspaces import kspaces_manager
 from core.kspaces.models import SpaceRole
 from core.main import app
 from core.models.gateway import gateway
-from core.orchestration import session_shares
 
 
 class FakeTelegram:
@@ -49,9 +48,9 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(routes, "_workspace_fs", WorkspaceFilesystem(root_dir=str(tmp_path)))
     monkeypatch.setattr(routes, "_active_agent_loops", {})
     fake = FakeTelegram()
-    relay = messaging_routes.relay
     client = TestClient(app)
     client.__enter__()
+    relay = messaging_routes.relay
     monkeypatch.setattr(relay, "config", RelayConfig(
         telegram_token="T", telegram_chat_id="42",
         telegram_approver_ids=["42", "viewer1", "contrib1", "mgr1", "newbie1"],
@@ -196,7 +195,6 @@ def test_handoff_reissues_bound_nonce(env):
     assert not (root / "h.txt").exists()
 
     new_nonce = fake.nonce()
-    relay = messaging_routes.relay
     import asyncio as _aio
     out = _aio.run(messaging_routes.apply_remote_decision(new_nonce, True, "telegram:contrib1"))
     assert "handed to" in out
