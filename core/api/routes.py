@@ -1638,7 +1638,7 @@ from core.orchestration.agent_loop import AgentLoopStatus, AutonomousAgentLoop, 
 from core.orchestration import agent_sessions, session_shares
 from core.agents import manifest as agent_manifest
 from core.agents.guard import ManifestNotRunnable, loop_from_manifest, not_enforced, preflight
-from core.agents.sandbox import verified_command_runner
+from core.runner.dispatch import resolve_agent_command_runner
 from core.security.approval_rules import ApprovalRuleError, ApprovalRuleStore, is_expired, validate_scope
 
 _active_agent_loops: Dict[str, AutonomousAgentLoop] = {}
@@ -1838,7 +1838,7 @@ async def _execute_agent_run(payload: dict, principal: Principal) -> Dict[str, A
             prompt_version=payload.get("prompt_version") if isinstance(payload.get("prompt_version"), str) else None,
         )
         # Commands run only inside a verified sandbox; without one, run_command stays unavailable.
-        agent.command_runner, _ = await asyncio.to_thread(verified_command_runner, _workspace_fs.root)
+        agent.command_runner, _ = await asyncio.to_thread(resolve_agent_command_runner, _workspace_fs.root)
     agent.initialize_plan(goal=goal, steps=steps)
     _active_agent_loops[task_id] = agent
 
@@ -1983,7 +1983,7 @@ async def resume_agent_task(task_id: str, principal: Principal = Depends(current
             model_id=resume_opts.get("model_id") if isinstance(resume_opts.get("model_id"), str) else None,
             prompt_version=resume_opts.get("prompt_version") if isinstance(resume_opts.get("prompt_version"), str) else None,
         )
-        agent.command_runner, _ = await asyncio.to_thread(verified_command_runner, _workspace_fs.root)
+        agent.command_runner, _ = await asyncio.to_thread(resolve_agent_command_runner, _workspace_fs.root)
 
     agent.goal = str(snap_state.get("goal") or "")
     agent.plan = [

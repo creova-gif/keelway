@@ -260,9 +260,9 @@ def loop_from_manifest(
     )
     runner = None
     if "run_command" in manifest.tools and manifest.sandbox == "worktree":
-        from core.agents.sandbox import verified_command_runner
+        from core.runner.dispatch import resolve_agent_command_runner
 
-        runner, detail = verified_command_runner(agent.fs.root)
+        runner, detail = resolve_agent_command_runner(agent.fs.root)
         if runner is None:
             raise ManifestNotRunnable(
                 f"commands need a verified sandbox and this machine has none: {detail}"

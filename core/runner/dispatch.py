@@ -13,6 +13,8 @@ like the sandbox path.
 
 from __future__ import annotations
 
+import os
+import weakref
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Tuple
 
@@ -38,6 +40,9 @@ class DockerEnvironmentRunner:
         self.backend = backend
         self.env = backend.create(workspace, image=image) if image else backend.create(workspace)
         self.env_id = self.env.env_id
+        # Best-effort cleanup if the runner is garbage-collected without
+        # an explicit close() (e.g. agent task ends without teardown hook).
+        weakref.finalize(self, backend.destroy, self.env_id)
 
     def __call__(self, command: str, timeout: int) -> Dict[str, Any]:
         res = self.backend.exec(
@@ -84,3 +89,37 @@ def environment_command_runner(
     except (EnvironmentUnavailable, EnvironmentError, ValueError) as exc:
         return None, str(exc)[:300]
     return runner, f"docker env {runner.env_id} (image={runner.env.image}, network={runner.env.network})"
+
+
+def resolve_agent_command_runner(
+    workspace_root: Path,
+    *,
+    prefer: Optional[str] = None,
+) -> Tuple[Optional[Any], str]:
+    """Unified agent command_runner resolution across compute providers.
+
+    ``prefer`` selects the compute path (default: ``KEELWAY_AGENT_COMPUTE``
+    env var, else ``"sandbox"`` — preserving prior behavior):
+
+    - ``"sandbox"``: verified OS sandbox only (seatbelt/bubblewrap).
+    - ``"environment"``: docker runner environment only; fails closed.
+    - ``"auto"``: environment first, verified sandbox as fallback.
+
+    Returns ``(runner, detail)`` compatible with
+    ``AutonomousAgentLoop.command_runner`` — ``runner`` is callable
+    ``(command, timeout) -> tool result`` and may carry ``.close()``
+    (DockerEnvironmentRunner); ``None`` means fail closed.
+    """
+    mode = (prefer or os.environ.get("KEELWAY_AGENT_COMPUTE") or "sandbox").strip().lower()
+    if mode == "environment":
+        return environment_command_runner(workspace_root)
+    if mode == "auto":
+        runner, detail = environment_command_runner(workspace_root)
+        if runner is not None:
+            return runner, f"auto->{detail}"
+    if mode not in ("sandbox", "auto"):
+        return None, f"unknown KEELWAY_AGENT_COMPUTE preference: {mode!r}"
+    # Lazy import: core.agents.sandbox -> (indirect) platform imports make a
+    # top-level import here circular.
+    from core.agents.sandbox import verified_command_runner
+    return verified_command_runner(workspace_root)

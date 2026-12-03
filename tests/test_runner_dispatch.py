@@ -93,3 +93,58 @@ def test_runner_timeout_capped(tmp_path, monkeypatch):
     runner, _ = environment_command_runner(tmp_path)
     runner("sleep 999", 500)
     assert backend.exec_calls[0][2] == 120
+
+
+class TestResolveAgentCommandRunner:
+    def test_default_is_sandbox(self, tmp_path, monkeypatch):
+        import core.runner.dispatch as dispatch
+        monkeypatch.delenv("KEELWAY_AGENT_COMPUTE", raising=False)
+        called = {}
+
+        def _fake_sandbox(root):
+            called["sandbox"] = True
+            return (lambda c, t: {"ok": True}, "sandbox detail")
+
+        monkeypatch.setattr(
+            "core.agents.sandbox.verified_command_runner", _fake_sandbox)
+        runner, detail = dispatch.resolve_agent_command_runner(tmp_path)
+        assert called.get("sandbox") is True
+        assert detail == "sandbox detail"
+        assert runner("x", 1) == {"ok": True}
+
+    def test_environment_preference(self, tmp_path, monkeypatch):
+        import core.runner.dispatch as dispatch
+        backend = _FakeBackend()
+        monkeypatch.setattr(dispatch, "DockerRunnerBackend", lambda: backend)
+        monkeypatch.setattr(
+            dispatch, "select_compute_provider",
+            lambda *a, **k: {"provider_id": "docker_runner"},
+        )
+        runner, detail = dispatch.resolve_agent_command_runner(
+            tmp_path, prefer="environment")
+        assert isinstance(runner, DockerEnvironmentRunner)
+        assert "docker env" in detail
+
+    def test_environment_fails_closed(self, tmp_path, monkeypatch):
+        import core.runner.dispatch as dispatch
+        monkeypatch.setattr(dispatch, "select_compute_provider", lambda *a, **k: None)
+        runner, detail = dispatch.resolve_agent_command_runner(
+            tmp_path, prefer="environment")
+        assert runner is None
+
+    def test_auto_falls_back_to_sandbox(self, tmp_path, monkeypatch):
+        import core.runner.dispatch as dispatch
+        monkeypatch.setattr(dispatch, "select_compute_provider", lambda *a, **k: None)
+        monkeypatch.setattr(
+            "core.agents.sandbox.verified_command_runner",
+            lambda root: ((lambda c, t: {"via": "sandbox"}, "sb")))
+        runner, detail = dispatch.resolve_agent_command_runner(tmp_path, prefer="auto")
+        assert runner is not None
+        assert runner("x", 1) == {"via": "sandbox"}
+
+    def test_unknown_preference_fails_closed(self, tmp_path):
+        import core.runner.dispatch as dispatch
+        runner, detail = dispatch.resolve_agent_command_runner(
+            tmp_path, prefer="bogus")
+        assert runner is None
+        assert "unknown" in detail
