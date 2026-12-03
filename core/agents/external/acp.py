@@ -24,6 +24,46 @@ from typing import Any, Callable, Dict, List, Optional
 ACP_PROTOCOL_VERSION = 1
 _MAX_EVALUATED_CHARS = 262_144  # cap evaluated payload at 256 KiB
 
+# Canonical event types for normalized session/update notifications
+# (KEEL-COMP-001 WS-B). Unknown kinds pass through as "session_update".
+_SESSION_UPDATE_KINDS = {
+    "user_message_chunk": "message_chunk",
+    "agent_message_chunk": "message_chunk",
+    "agent_thought_chunk": "thought_chunk",
+    "tool_call": "tool_call",
+    "tool_call_update": "tool_call_update",
+    "plan": "plan",
+    "available_commands_update": "commands",
+    "current_mode_update": "mode",
+}
+
+
+def normalize_session_update(update: Dict[str, Any]) -> str:
+    """Map an ACP ``session/update`` payload to a canonical event type."""
+    kind = str(update.get("sessionUpdate") or update.get("session_update") or "")
+    return _SESSION_UPDATE_KINDS.get(kind, "session_update")
+
+
+def extract_usage(*sources: Any) -> Optional[Dict[str, Any]]:
+    """Pull a usage dict out of ACP prompt results / update payloads.
+
+    Agents may report usage under ``usage`` or ``_meta.usage`` with
+    token/cost fields. Returns the first non-empty mapping found, or
+    None — usage accounting stays honest: nothing is synthesized.
+    """
+    for src in sources:
+        if not isinstance(src, dict):
+            continue
+        containers = [src]
+        meta = src.get("_meta")
+        if isinstance(meta, dict):
+            containers.append(meta)
+        for container in containers:
+            usage = container.get("usage")
+            if isinstance(usage, dict) and usage:
+                return dict(usage)
+    return None
+
 
 @dataclass
 class AcpPermissionDecision:
@@ -45,6 +85,8 @@ class AcpSessionResult:
     stop_reason: Optional[str] = None
     events: List[Dict[str, Any]] = field(default_factory=list)
     permission_decisions: List[AcpPermissionDecision] = field(default_factory=list)
+    usage: Optional[Dict[str, Any]] = None
+    cancelled: bool = False
     error: Optional[str] = None
 
 
@@ -85,6 +127,8 @@ class AcpClient:
         self.events: List[Dict[str, Any]] = []
         self.permission_decisions: List[AcpPermissionDecision] = []
         self._stop_reason: Optional[str] = None
+        self._last_prompt_result: Optional[Dict[str, Any]] = None
+        self.cancelled = False
 
     # -- transport ------------------------------------------------------
 
@@ -141,7 +185,11 @@ class AcpClient:
             params = msg.get("params") or {}
             update = params.get("update") or {}
             kind = update.get("sessionUpdate") or update.get("session_update") or "unknown"
-            event = {"type": "session_update", "kind": kind, "update": update}
+            event = {"type": "session_update", "kind": kind,
+                     "canonical": normalize_session_update(update), "update": update}
+            usage = extract_usage(update)
+            if usage:
+                event["usage"] = usage
             self.events.append(event)
             if self.event_sink:
                 self.event_sink(event)
@@ -265,7 +313,24 @@ class AcpClient:
                                "prompt": [{"type": "text", "text": text}]}})
         result = self._await_response(rid)
         self._stop_reason = str(result.get("stopReason") or result.get("stop_reason") or "")
+        self._last_prompt_result = result
         return self._stop_reason
+
+    def cancel(self) -> None:
+        """Send ``session/cancel`` (ACP notification) then close the process.
+
+        Per ACP spec ``session/cancel`` is a notification — no response id.
+        Best-effort: transport errors during teardown are swallowed.
+        """
+        if self._proc is None or self._session_id is None:
+            return
+        try:
+            self._send({"jsonrpc": "2.0", "method": "session/cancel",
+                        "params": {"sessionId": self._session_id}})
+        except (OSError, BrokenPipeError, AssertionError):
+            pass
+        self.cancelled = True
+        self.close()
 
     def run_prompt(self, text: str, cwd: Optional[str] = None) -> AcpSessionResult:
         """Full lifecycle: initialize → session/new → prompt."""
@@ -274,15 +339,20 @@ class AcpClient:
             self.initialize()
             self.session_new(cwd=cwd)
             stop = self.prompt(text)
+            usage = extract_usage(self._last_prompt_result,
+                                  *[e.get("update") for e in self.events])
             return AcpSessionResult(agent_id=os.path.basename(self.argv[0]),
                                     returncode=self._proc.poll() if self._proc else None,
                                     stop_reason=stop, events=list(self.events),
-                                    permission_decisions=list(self.permission_decisions))
+                                    permission_decisions=list(self.permission_decisions),
+                                    usage=usage, cancelled=self.cancelled)
         except Exception as exc:
             return AcpSessionResult(agent_id=os.path.basename(self.argv[0]),
                                     returncode=self._proc.poll() if self._proc else None,
                                     events=list(self.events),
                                     permission_decisions=list(self.permission_decisions),
+                                    usage=extract_usage(self._last_prompt_result),
+                                    cancelled=self.cancelled,
                                     error=str(exc)[:300])
         finally:
             self.close()

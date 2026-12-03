@@ -118,6 +118,52 @@ def test_acp_missing_binary_errors() -> None:
     assert result.error is not None
 
 
+def test_acp_session_events_carry_canonical_type(fake_acp_agent: Path) -> None:
+    """WS-B: session/update notifications normalize to canonical event types."""
+    result = run_acp_session(["claude"], "hi", agent_id="claude_code",
+                             permission_evaluator=None, rpc_timeout=15.0)
+    assert result.error is None, result.error
+    canon = [e.get("canonical") for e in result.events]
+    assert "message_chunk" in canon
+    assert "tool_call" in canon
+    assert result.cancelled is False
+    assert result.usage is None  # fixture emits no usage; nothing synthesized
+
+
+def test_acp_normalize_session_update_kinds() -> None:
+    from core.agents.external.acp import normalize_session_update
+    assert normalize_session_update({"sessionUpdate": "agent_message_chunk"}) == "message_chunk"
+    assert normalize_session_update({"sessionUpdate": "agent_thought_chunk"}) == "thought_chunk"
+    assert normalize_session_update({"sessionUpdate": "tool_call_update"}) == "tool_call_update"
+    assert normalize_session_update({"sessionUpdate": "plan"}) == "plan"
+    assert normalize_session_update({"sessionUpdate": "current_mode_update"}) == "mode"
+    assert normalize_session_update({"session_update": "tool_call"}) == "tool_call"
+    assert normalize_session_update({"sessionUpdate": "something_new"}) == "session_update"
+    assert normalize_session_update({}) == "session_update"
+
+
+def test_acp_extract_usage() -> None:
+    from core.agents.external.acp import extract_usage
+    assert extract_usage({"usage": {"inputTokens": 3, "outputTokens": 5}}) == {
+        "inputTokens": 3, "outputTokens": 5}
+    assert extract_usage({"_meta": {"usage": {"totalTokens": 9}}}) == {"totalTokens": 9}
+    assert extract_usage({"usage": {}}, "not-a-dict") is None
+    assert extract_usage({"stopReason": "end_turn"}) is None
+
+
+def test_acp_cancel_sends_session_cancel(fake_acp_agent: Path) -> None:
+    """WS-B: AcpClient.cancel emits session/cancel notification and closes."""
+    from core.agents.external.acp import AcpClient
+    client = AcpClient(["claude"], cwd=None, env=dict(os.environ),
+                       rpc_timeout=15.0)
+    client.start()
+    client.initialize()
+    client.session_new()
+    client.cancel()
+    assert client.cancelled is True
+    assert client._proc is None
+
+
 def test_acp_extract_tool_call_folds_edit_body() -> None:
     """rawInput edit bodies reach the evaluated string (KEEL-ENG-053)."""
     from core.agents.external.acp import AcpClient

@@ -63,9 +63,12 @@ binary probes (never raises; failures surface as `installed: false`).
 
 ## Known gaps this spec exposes (WS-B follow-ups)
 
-- `usage` is `unsupported` on every external adapter — no token/cost
-  accounting from host output.
-- `recovery` is `unsupported` everywhere external — no session resume.
-- `cancellation` is `partial` — process kill / `AcpClient.close` only.
+- `usage` is `partial` on ACP adapters (agent-reported fields surfaced via
+  `acp.extract_usage`, none synthesized) and `unsupported` on hook
+  adapters — no token/cost accounting from host hook output.
+- `recovery` is `unsupported` everywhere external — no session resume
+  (`session/load` / `loadSession` unimplemented).
+- `cancellation` is `supported` on ACP adapters (`session/cancel`) but
+  `partial` on hook adapters and the native harness.
 - Cursor remains `permissions: partial` until its hook schema is
   contract-tested against a pinned CLI version.
