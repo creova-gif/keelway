@@ -11,9 +11,10 @@ import {
   type TerminalExecEntry,
 } from "@/components/screens/TasksDrawers";
 import { BosunDock } from "@/components/screens/BosunDock";
+import { StepReceiptRow, TaskTimeline } from "@/components/screens/TaskTimeline";
 import { Button } from "@/components/ui/Button";
 import { CalloutBanner } from "@/components/ui/CalloutBanner";
-import { SemanticBadge, type SemanticBadgeKind } from "@/components/ui/SemanticBadge";
+import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import { execSandboxTerminal, explainRouting, toggleAirGap } from "@/lib/api";
 import {
   approveAgentStep,
@@ -30,6 +31,7 @@ import {
 } from "@/lib/agentLoopApi";
 import { getFallbackDiffHunks } from "@/lib/apiFallbacks";
 import { mapAgentLoopStatus } from "@/lib/companion";
+import { buildTaskTimeline } from "@/lib/taskTimeline";
 import type {
   EgressBarMode,
   FileDiffHunk,
@@ -68,65 +70,6 @@ export interface ConversationMessage {
   role: "user" | "agent";
   content: string;
   timestamp?: string;
-}
-
-function resolveStepBadgeKind(item: StepReceiptItem): SemanticBadgeKind {
-  if (item.status === "running") return "running";
-  if (item.kind === "read" || item.kind === "searched" || item.kind === "edited") {
-    return "ready";
-  }
-  if (item.exitCode === 0 || (item.exitCode === undefined && item.status === "passed")) {
-    return "passed";
-  }
-  if ((typeof item.exitCode === "number" && item.exitCode !== 0) || item.status === "failed") {
-    return "failed";
-  }
-  return "ready";
-}
-
-function StepReceiptRow({ item }: { item: StepReceiptItem }): React.JSX.Element {
-  const [expanded, setExpanded] = useState(false);
-  const badgeKind = resolveStepBadgeKind(item);
-
-  return (
-    <div
-      data-testid={`step-receipt-${item.id}`}
-      className="rounded-sm border border-border bg-surface text-xs"
-    >
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((prev) => !prev)}
-        className="flex min-h-row w-full flex-wrap items-center justify-between gap-2 px-2.5 py-1 text-start hover:bg-surface-elevated"
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <span aria-hidden="true" className="font-mono text-[10px] text-fg-dim">
-            {expanded ? "▾" : "▸"}
-          </span>
-          <span className="font-medium text-fg">{item.title}</span>
-          <code dir="ltr" className="unicode-bidi-isolate truncate font-mono text-fg-muted">
-            {item.target}
-          </code>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {typeof item.exitCode === "number" ? (
-            <span className="font-mono tabular-nums text-fg-dim">{`exit ${item.exitCode}`}</span>
-          ) : null}
-          {typeof item.recordSeq === "number" ? (
-            <span className="font-mono tabular-nums text-fg-dim">{`#${item.recordSeq}`}</span>
-          ) : null}
-          <SemanticBadge kind={badgeKind} />
-        </div>
-      </button>
-      {expanded ? (
-        <div className="border-t border-border bg-code p-2.5 font-mono text-code text-fg-muted">
-          <pre className="whitespace-pre-wrap break-words">
-            {item.output ?? item.detail ?? "No output captured for this step."}
-          </pre>
-        </div>
-      ) : null}
-    </div>
-  );
 }
 
 export interface TasksWorkspaceProps {
@@ -545,7 +488,12 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     onSendPrompt?.(trimmed);
     setMessages((prev) => [
       ...prev,
-      { id: `msg-${++seqRef.current}`, role: "user", content: trimmed },
+      {
+        id: `msg-${++seqRef.current}`,
+        role: "user",
+        content: trimmed,
+        timestamp: new Date().toISOString(),
+      },
     ]);
     updateComposerValue("");
 
@@ -586,6 +534,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
               id: `msg-${++seqRef.current}`,
               role: "agent",
               content: `Governed run started (${taskId}). Plan has ${state.plan.length} steps — keyword-planned, not model-driven. Step tools below; mutating tools gate for approval.`,
+              timestamp: new Date().toISOString(),
             },
           ]);
         }
@@ -720,6 +669,54 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   const activeShortcutProposalId = undecidedProposals.some((p) => p.id === focusedPendingId)
     ? focusedPendingId
     : firstPendingId;
+
+  // §3-4 receipt-joined timeline: for live runs the canonical layout merges
+  // conversation, plan, gate events, and tool receipts chronologically.
+  const timelineEntries = useMemo(
+    () =>
+      liveRun
+        ? buildTaskTimeline({
+            state: liveRun.state,
+            messages,
+            pendingApproval: livePending,
+            pendingProposal: liveProposals[0] ?? null,
+            extraProposals: proposals,
+          })
+        : [],
+    [liveRun, messages, livePending, liveProposals, proposals],
+  );
+
+  const renderProposalCard = useCallback(
+    (proposal: P10ApprovalProposal) => {
+      const effectiveReceipt =
+        receipts?.[proposal.id] ?? decidedReceipts[proposal.id] ?? null;
+      return (
+        <P10ApprovalCard
+          key={proposal.id}
+          proposal={proposal}
+          receipt={effectiveReceipt}
+          headingRef={proposal.id === firstPendingId ? setFirstHeadingRef : undefined}
+          enableKeyboardShortcuts={proposal.id === activeShortcutProposalId}
+          onFocusCapture={
+            !effectiveReceipt ? () => setFocusedPendingId(proposal.id) : undefined
+          }
+          onSubmitDecision={(payload) => handleProposalDecision(proposal, payload)}
+          onRetryPreview={onRetryPreview}
+          onCreateScopedRule={onCreateScopedRule}
+        />
+      );
+    },
+    [
+      receipts,
+      decidedReceipts,
+      firstPendingId,
+      activeShortcutProposalId,
+      setFirstHeadingRef,
+      handleProposalDecision,
+      onRetryPreview,
+      onCreateScopedRule,
+    ],
+  );
 
   return (
     <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-canvas text-fg md:flex-row">
@@ -900,7 +897,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
             </div>
           ) : null}
 
-          {livePlanSteps.length > 0 ? (
+          {!liveRun && livePlanSteps.length > 0 ? (
             <div className="mb-3 rounded-sm border border-border-strong bg-surface">
               <button
                 type="button"
@@ -937,10 +934,10 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
             </div>
           ) : null}
 
-          {liveReceipts.length > 0 ? (
+          {!liveRun && liveReceipts.length > 0 ? (
             <div className="mb-3 space-y-1.5">
               <h2 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
-                {liveRun ? "Live execution events" : "Execution receipts"}
+                Execution receipts
               </h2>
               {liveReceipts.map((item) => (
                 <StepReceiptRow key={item.id} item={item} />
@@ -948,6 +945,13 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
             </div>
           ) : null}
 
+          {liveRun ? (
+            <TaskTimeline
+              entries={timelineEntries}
+              pendingApprovalCount={undecidedProposals.length}
+              renderApprovalCard={renderProposalCard}
+            />
+          ) : (
           <div className="flex-1 space-y-3">
             <h2 className="sr-only">Conversation and human approvals</h2>
             {messages.map((msg) => (
@@ -966,26 +970,9 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
               </div>
             ))}
 
-            {effectiveProposals.map((proposal) => {
-              const effectiveReceipt =
-                receipts?.[proposal.id] ?? decidedReceipts[proposal.id] ?? null;
-              return (
-                <P10ApprovalCard
-                  key={proposal.id}
-                  proposal={proposal}
-                  receipt={effectiveReceipt}
-                  headingRef={proposal.id === firstPendingId ? setFirstHeadingRef : undefined}
-                  enableKeyboardShortcuts={proposal.id === activeShortcutProposalId}
-                  onFocusCapture={
-                    !effectiveReceipt ? () => setFocusedPendingId(proposal.id) : undefined
-                  }
-                  onSubmitDecision={(payload) => handleProposalDecision(proposal, payload)}
-                  onRetryPreview={onRetryPreview}
-                  onCreateScopedRule={onCreateScopedRule}
-                />
-              );
-            })}
+            {effectiveProposals.map((proposal) => renderProposalCard(proposal))}
           </div>
+          )}
 
           {isCompanion ? (
             <p className="border-t border-border px-2 py-2 text-[11px] text-fg-dim">

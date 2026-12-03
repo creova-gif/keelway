@@ -113,7 +113,7 @@ describe("TasksWorkspace live agent run lane", () => {
     const stepCall = calls.find((c) => c.url.includes("/v1/agent/step/"));
     expect((stepCall!.body as Record<string, unknown>).tool_name).toBe("read_file");
     await waitFor(() => {
-      expect(screen.getByText("Live execution events")).toBeInTheDocument();
+      expect(screen.getByRole("list", { name: "Session timeline" })).toBeInTheDocument();
       expect(screen.getByText(/read_file succeeded/)).toBeInTheDocument();
     });
     expect(await axe(container)).toHaveNoViolations();
