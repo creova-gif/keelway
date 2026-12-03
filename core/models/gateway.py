@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from typing import Any, AsyncIterator, Dict, List, Optional, Tuple, Union
 
 from core.api.schemas import CompletionRequestSchema, CompletionResponseSchema, Provider, MessageSchema
@@ -31,6 +32,13 @@ from core.security.firewall import SecurityGateway
 from core.security.airgap import AirGapEnforcer
 from core.security.style import StyleEngine
 from core.models.cost_ledger import cost_ledger
+from core.models.outcome_telemetry import (
+    DEMOTION_SUCCESS_RATE,
+    MIN_SAMPLES_FOR_ROUTING,
+    OutcomeTelemetry,
+    default_outcome_telemetry,
+    task_class_for,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +62,11 @@ class ModelGateway:
         adapters: Optional[Dict[Provider, Union[ModelAdapter, BaseModelProvider]]] = None,
         security_gateway: Optional[SecurityGateway] = None,
         air_gap_enforcer: Optional[AirGapEnforcer] = None,
+        outcome_telemetry: Optional[OutcomeTelemetry] = None,
     ):
+        # Outcome telemetry is opt-in (KEELWAY_OUTCOME_TELEMETRY=1 on the default
+        # singleton); when disabled, routing is byte-identical to static policy.
+        self._outcomes = default_outcome_telemetry if outcome_telemetry is None else outcome_telemetry
         if adapters is not None:
             self.adapters = adapters
         else:
@@ -130,7 +142,8 @@ class ModelGateway:
         else:
             order, reason = local + cloud, "local-first: $0.00 inference"
 
-        # Explicit model preference or requested provider preference
+        # Explicit model preference or requested provider preference — an explicit
+        # choice always wins over learned outcome signals.
         pref = explicit_provider or request.preferred_provider
         if pref in order:
             order.remove(pref)
@@ -139,8 +152,75 @@ class ModelGateway:
         elif pref and pref not in order and request.privacy_level != "private" and pref in self.adapters:
             order.insert(0, pref)
             reason = f"explicit {pref.value} ({req_model})"
+        elif self._outcomes is not None:
+            order, reason = self._apply_outcome_signal(order, reason, request)
 
         return order, reason
+
+    def _apply_outcome_signal(self, order: List[Provider], reason: str, request: Any) -> Tuple[List[Provider], str]:
+        """Outcome-aware routing (KEEL-MOAT-001 M2): demote providers whose observed
+        success rate in this task class is poor, and annotate the reason with the
+        top candidate's recorded outcomes. Deterministic for a given telemetry
+        state; a no-op until MIN_SAMPLES_FOR_ROUTING attempts exist."""
+        task_class = task_class_for(request)
+        stats = {p: self._outcomes.provider_stats(p, task_class) for p in order}  # type: ignore[union-attr]
+
+        def _demotable(p: Provider) -> bool:
+            s = stats[p]
+            return (
+                s["attempts"] >= MIN_SAMPLES_FOR_ROUTING
+                and (s["success_rate"] or 0.0) < DEMOTION_SUCCESS_RATE
+            )
+
+        healthy = any(
+            s["attempts"] >= MIN_SAMPLES_FOR_ROUTING and (s["success_rate"] or 0.0) >= DEMOTION_SUCCESS_RATE
+            for s in stats.values()
+        )
+        demoted = [p for p in order if healthy and _demotable(p)]
+        if demoted:
+            order = [p for p in order if p not in demoted] + demoted
+            reason = f"{reason}; outcomes demoted {', '.join(p.value for p in demoted)}"
+
+        if order:
+            top = stats.get(order[0])
+            if top and top["attempts"]:
+                reason = (
+                    f"{reason}; observed {order[0].value}: "
+                    f"{top['successes']}/{top['attempts']} ok, "
+                    f"p50={top['latency_p50_ms']}ms"
+                )
+        return order, reason
+
+    def _record_outcome(
+        self,
+        provider: Provider,
+        model: str,
+        request: Any,
+        success: bool,
+        latency_ms: float,
+        cost_usd: float = 0.0,
+        error_class: Optional[str] = None,
+        usage: Optional[Dict[str, int]] = None,
+    ) -> None:
+        """Append one routing outcome to local telemetry; never raises, never egresses."""
+        tel = self._outcomes
+        if tel is None:
+            return
+        usage = usage or {}
+        try:
+            tel.record(
+                provider=provider,
+                model=model,
+                task_class=task_class_for(request),
+                success=success,
+                latency_ms=latency_ms,
+                cost_usd=cost_usd,
+                error_class=error_class,
+                prompt_tokens=usage.get("prompt_tokens", 0),
+                completion_tokens=usage.get("completion_tokens", 0),
+            )
+        except Exception as exc:
+            logger.warning(f"Failed to record routing outcome: {exc}")
 
     def resolve_provider_order(self, request: Any) -> List[Provider]:
         return self.explain_route(request)[0]
@@ -181,6 +261,7 @@ class ModelGateway:
             if adapter is None or not await self._provider_ready(provider, adapter, sanitized_request):
                 continue
 
+            t0 = time.monotonic()
             try:
                 logger.info(f"Routing request to provider: {provider.value}")
                 if isinstance(adapter, BaseModelProvider):
@@ -190,6 +271,7 @@ class ModelGateway:
                 else:
                     response = await adapter.complete(sanitized_request)
 
+                elapsed_ms = (time.monotonic() - t0) * 1000
                 # De-slop output text
                 clean_content, slop_found = StyleEngine.de_slop(response.content)
                 if slop_found:
@@ -209,8 +291,17 @@ class ModelGateway:
                 except Exception as rec_err:
                     logger.warning(f"Failed to record in cost ledger: {rec_err}")
 
+                self._record_outcome(
+                    provider, response.model, sanitized_request, True, elapsed_ms,
+                    cost_usd=response.cost_usd or 0.0, usage=response.usage,
+                )
                 return response.model_copy(update={"content": clean_content, "routing_reason": reason})
             except Exception as e:
+                self._record_outcome(
+                    provider, getattr(sanitized_request, "model", None) or "unknown",
+                    sanitized_request, False, (time.monotonic() - t0) * 1000,
+                    error_class=type(e).__name__,
+                )
                 logger.warning(f"Provider {provider.value} failed: {e}. Attempting fallback...")
                 last_error = e
                 if auth_error is None and isinstance(e, ProviderAuthenticationError):
@@ -249,6 +340,7 @@ class ModelGateway:
             if adapter is None or not await self._provider_ready(provider, adapter, sanitized_request):
                 continue
 
+            t0 = time.monotonic()
             try:
                 if isinstance(adapter, BaseModelProvider):
                     resp = await adapter.complete(sanitized_request)
@@ -288,8 +380,18 @@ class ModelGateway:
                 except Exception as rec_err:
                     logger.warning(f"Failed to record in cost ledger: {rec_err}")
 
+                self._record_outcome(
+                    provider, resp.model, sanitized_request, True,
+                    (time.monotonic() - t0) * 1000,
+                    cost_usd=resp.cost_usd or 0.0, usage=resp.usage,
+                )
                 return resp.model_copy(update={"content": clean_content, "routing_reason": reason})
             except Exception as e:
+                self._record_outcome(
+                    provider, getattr(sanitized_request, "model", None) or "unknown",
+                    sanitized_request, False, (time.monotonic() - t0) * 1000,
+                    error_class=type(e).__name__,
+                )
                 logger.warning(f"Provider {provider.value} failed: {e}. Attempting fallback...")
                 last_error = e
                 if auth_error is None and isinstance(e, ProviderAuthenticationError):
