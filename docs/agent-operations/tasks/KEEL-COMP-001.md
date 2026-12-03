@@ -1,0 +1,233 @@
+# KEEL-COMP-001 — Global Competitive Superiority & Unified Platform Program
+
+> **Status**: PROGRAM DEFINED — execution not started
+> **Owner directive**: 2026-12-02 (attached "Global Competitive Superiority Program" brief, post-AgentRun review)
+> **Relationship to KEEL-MOAT-001**: complementary. The moat program builds the
+> defensible execution infrastructure; this program productizes it across the
+> unified ecosystem (Core / Desktop / KeelwayCloud / CLI / SDK / Marketplace /
+> Mobile-foundation) and proves advantage against named competitors.
+
+## 1. Executive mandate
+
+Transform Keelway into a globally competitive, production-ready agent
+infrastructure ecosystem — "the operating environment for intelligent agents" —
+competitive with and differentiated beyond AgentRun, Cursor, Antigravity,
+Conductor, Factory, Devin, Codex, and the broader agent-infrastructure field.
+
+This is not feature accumulation, mockups, or unsupported marketing claims.
+Every claimed capability must be verified against real code and tests
+(AGENTS.md §2 epistemic honesty). Benchmark claims require reproducible
+evidence; unfavorable results are reported, not hidden.
+
+## 2. Product architecture (target)
+
+| Product | Purpose | Priority |
+|---|---|---|
+| Keelway Core | Shared runtime, orchestration, governance, routing, memory, verification | Immediate |
+| Keelway Desktop | Downloadable local-first workstation (macOS/Win/Linux) | Immediate |
+| KeelwayCloud | Real browser SaaS — usable without desktop install | Immediate |
+| Keelway CLI | Developer automation / terminal workflows | Immediate |
+| Keelway API & SDK | Programmable infrastructure (Python + TypeScript first) | High |
+| Keelway Marketplace | Agents, skills, tools, workflows, templates, connectors | High |
+| Keelway Mobile | Remote supervision/approvals companion (foundation now, app later) | Future |
+
+Non-negotiables:
+- Desktop fully useful without a cloud account.
+- KeelwayCloud a genuinely usable web app without requiring desktop install.
+- One shared agent infrastructure layer; products are interfaces, not silos.
+- Explicit boundaries between local, remote, and private data.
+
+## 3. Positioning (proposed, unvalidated)
+
+"One platform. Any agent. Your infrastructure." — "Any agent" only usable
+publicly with a supported-integrations qualification. Alternatives noted:
+"Your agents. Your infrastructure. Your intelligence."
+
+## 4. Competitive intelligence program
+
+- **Primary**: AgentRun (agentrun.ai, docs, GitHub Parcha-ai/agentrun — Apache 2.0;
+  study architecture, do not copy; respect licensing).
+- **AI-native dev**: Cursor, Antigravity, Conductor, Factory, Devin, Codex,
+  Claude Code, OpenCode, Zed, Warp, Capy.
+- **Agent infra/orchestration**: LangChain/LangSmith, CrewAI, Agno, Mastra,
+  OpenAI Agents SDK, Temporal, Prefect, Trigger.dev, Inngest, Docker.
+- **No-code/business automation**: n8n, Dify, Flowise, Langflow, Activepieces,
+  Retool, Make, Zapier.
+- **Design/infra references**: Linear, Geist, Raycast, Railway, Grafana,
+  Langfuse, 1Password, Infisical, Tailscale.
+
+Deliverable: competitive-intelligence repository/doc set with source URLs,
+publication dates, versions, screenshots, measured benchmarks, limitations,
+evidence confidence. Capability matrix classifies each cell as: verified
+advantage / parity / disadvantage / implemented-unverified / missing /
+not-relevant / insufficient-evidence.
+
+**Key finding already recorded in directive**: local execution + parallel
+agents alone are NOT a moat (Cursor cloud agents, Conductor parallel sessions,
+Factory web/mobile, Codex remote, Antigravity remote). Differentiation must
+come from sovereignty, portability, governance, verifiable execution, and
+cross-harness orchestration.
+
+## 5. Competitive scorecard (proposed weights, adjustable after research)
+
+| Dimension | Weight |
+|---|---|
+| Agent execution quality | 20% |
+| Reliability & durability | 15% |
+| Security & sovereignty | 15% |
+| UI/UX & accessibility | 15% |
+| Interoperability & portability | 10% |
+| Cost efficiency | 10% |
+| Cross-platform experience | 5% |
+| Developer ecosystem | 5% |
+| Onboarding & usability | 5% |
+
+Security and functional integrity remain mandatory release gates regardless
+of aggregate score.
+
+## 6. Workstreams (from directive §7–§31, condensed)
+
+- **WS-A Repository reality audit** — inventory all Keelway repos/apps/services;
+  implemented vs simulated vs missing; security posture; deployment blockers.
+- **WS-B Harness adapter spec** — provider-neutral interface (capability
+  discovery, session init, task submission, streaming, tools, permissions,
+  cancellation, recovery, artifacts, usage, errors) for Claude Code, Codex,
+  Cursor Agent, OpenCode, Pi, Factory Droid, Antigravity, Gemini CLI, Copilot,
+  + Keelway native harness. Authorized integrations only — no cookie reuse.
+- **WS-C Model routing & compute independence** — separate model/harness/compute
+  selection; compute-provider interface (local procs, containers, sandboxed,
+  self-hosted workers, remote dev machines, managed cloud, enterprise infra);
+  no fabricated compute nodes.
+- **WS-D Durable execution** — persistent model separating definition /
+  revision / task / workflow / run / attempt / event / tool invocation /
+  artifact / approval / checkpoint; restart+resume, idempotency, replay.
+- **WS-E Governed agent learning** — outcome eval → reusable skill extraction
+  → versioned artifacts → eval-gated promotion → rollback; agents cannot
+  weaken their own policies.
+- **WS-F Multi-agent orchestration** — parallel/sequential/supervisor-worker,
+  DAGs, worktree isolation, budget allocation, loop guards.
+- **WS-G Desktop flagship** — approved Paper design system, black-and-gold
+  identity, real installers per advertised OS.
+- **WS-H KeelwayCloud flagship** — real auth/orgs/workspaces/cloud execution/
+  command center/admin/billing; not a wrapper or waitlist.
+- **WS-I Local↔cloud connectivity** — opt-in outbound pairing, device
+  registration/revocable creds, scoped remote authorization, audit; no
+  inbound firewall requirements; local-only mode independent.
+- **WS-J Sync architecture** — deliberate per-entity sync policies, conflict
+  detection, source-of-truth ownership; never sync credentials indiscriminately.
+- **WS-K Universal agent builder** — no-code / low-code / developer modes
+  compiling to one executable platform definition.
+- **WS-L Horizontal workflows** — research, business ops, support, docs,
+  compliance, data analysis, marketing, finance — few fully-implemented
+  measurable workflows, not advertised hypotheticals.
+- **WS-M Governance unification** — one policy engine across desktop/cloud/
+  CLI/SDK/mobile; P-10, receipts, audit ledger, least privilege, separation
+  of duties, tamper-evidence, evidence export, revocation.
+- **WS-N Security program** — full threat model; auth token handling in local
+  URLs (replace query-string credentials); SSRF/CSRF/path-traversal/secret
+  leakage/prompt-injection/supply-chain review; no unverified compliance claims.
+- **WS-O Marketplace & templates ecosystem** — see §8.
+- **WS-P CLI/API/SDK parity** — real commands for the full lifecycle; versioned
+  OpenAPI; typed Python+TS clients; working quickstarts; documented commands
+  must actually execute.
+- **WS-Q Design system v3** — shared versioned tokens across all surfaces;
+  WCAG 2.2 AA; no generic-AI-dashboard aesthetic.
+- **WS-R Zero-demo audit** — every production screen: real backend, authz,
+  persistence, loading/empty/error/recovery states, tests, evidence. Simulated
+  capabilities stay isolated and labeled.
+- **WS-S Commercial architecture** — real checkout/subscriptions/metering/
+  entitlements/invoices/caps; sandbox-tested payments; local-first core never
+  paywalled into uselessness.
+- **WS-T Evaluation laboratory** — permanent benchmark framework, comparable
+  workloads, separated model/harness/platform/infra/UI quality attribution,
+  published methodology, honest failure reporting.
+- **WS-U Mobile foundation** — shared APIs/events/auth/design tokens now;
+  responsive cloud web first; native decision deferred.
+
+## 7. Execution phases (directive §32)
+
+- **Phase 0 — Reality audit** (overlaps KEEL-MOAT-001 M0; extends repo-wide).
+- **Phase 1 — Platform foundation** — shared contracts, agent definitions,
+  event system, governance boundaries, design foundations; fix critical bugs,
+  remove fake production behavior.
+- **Phase 2 — Desktop flagship**.
+- **Phase 3 — KeelwayCloud flagship**.
+- **Phase 4 — Connected ecosystem** — pairing, remote access, sync.
+- **Phase 5 — Competitive advantages** — durability, governed learning,
+  cost optimization, multi-harness, orchestration (this is where the moat
+  program's M-series lands as evidence).
+- **Phase 6 — Commercial ecosystem** — integrations, SDKs, marketplace,
+  docs, enterprise readiness.
+- **Phase 7 — Mobile companion**.
+
+## 8. Marketplace, templates & integrations (owner addition, 2026-12-02)
+
+Owner directive addition: **add templates usable on the webapp as well as the
+marketplace, plus integrations**.
+
+Concrete requirements:
+- A **template catalog** of ready-to-use agent/workflow/skill definitions that
+  work both in the local marketplace surface AND the KeelwayCloud webapp —
+  i.e., platform-neutral package definitions (KEEL-MOAT-001 M5 bundle format
+  is the natural carrier).
+- Templates must be real, runnable definitions — not mock listings — and pass
+  the existing marketplace pre-publish security validator.
+- Integration surface: MCP servers/tools, model providers, compute providers,
+  and harness adapters per WS-B/WS-C specs.
+- Sequencing: bundle round-trip (M5) → template packaging format → seed
+  template catalog → marketplace/webapp surfacing → integration registry.
+
+## 9. Mandatory deliverables (directive §33)
+
+PLATFORM_MASTER_PLAN, COMPETITIVE_INTELLIGENCE, AGENTRUN_DEEP_DIVE,
+COMPETITIVE_CAPABILITY_MATRIX, UNIFIED_PLATFORM_ARCHITECTURE,
+DESKTOP_ARCHITECTURE, KEELWAYCLOUD_ARCHITECTURE, MOBILE_COMPANION_ROADMAP,
+LOCAL_CLOUD_CONNECTIVITY, DATA_SYNCHRONIZATION_SPEC, HARNESS_ADAPTER_SPEC,
+MODEL_ROUTER_SPEC, COMPUTE_PROVIDER_SPEC, DURABLE_EXECUTION_SPEC,
+AGENT_LEARNING_SPEC, MULTI_AGENT_ORCHESTRATION_SPEC, GOVERNANCE_ARCHITECTURE,
+THREAT_MODEL, SECURITY_VERIFICATION, DESIGN_SYSTEM_IMPLEMENTATION,
+FUNCTIONALITY_TRACEABILITY_MATRIX, ZERO_DEMO_AUDIT, EVALUATION_FRAMEWORK,
+BENCHMARK_RESULTS, INTELLECTUAL_PROPERTY_REGISTER, COMMERCIAL_MODEL,
+BILLING_IMPLEMENTATION, MARKETPLACE_ARCHITECTURE, API_AND_SDK_REFERENCE,
+DEPLOYMENT_RUNBOOK, DISASTER_RECOVERY_PLAN, RELEASE_READINESS.
+
+Integrate into existing `docs/` structure; avoid duplicate documentation.
+
+## 10. Release gates (directive §34)
+
+Product / Desktop (real installers per OS) / Cloud (real browser executions) /
+Connectivity / Design / Accessibility (WCAG 2.2 AA) / Security / Commercial
+(real checkout+billing+entitlements) / Reliability / Documentation /
+Competitive (reproducible advantage evidence on selected dimensions). Where a
+competitor remains superior, state the gap and remediation roadmap — never
+claim overall superiority without evidence.
+
+## 11. Proposed engineering targets (directive §30, to validate against baseline)
+
+Zero unauthorized restricted actions in security regression suite; zero
+unresolved critical release-blocking vulns; no simulated production execution;
+P95 interactive UI <200ms (defined local interactions); cloud availability
+objective 99.9% (measured); ≥99% recovery on defined interruption scenarios;
+median time-to-first-cloud-task <5min excl. provisioning; median desktop
+onboarding <5min; measurable cost-per-successful-outcome improvement on
+repeated workflows.
+
+## 12. Rules
+
+- No capability claimed IMPLEMENTED until verified against real code + tests.
+- Local-first is architectural; nothing introduces mandatory cloud dependence.
+- License-clean: study AgentRun (Apache 2.0) and all competitors lawfully;
+  no unauthorized session-cookie reuse, scraping, or ToS-violating access.
+- Never fabricate implementation, security assurances, benchmarks, or release
+  readiness. Report failures and unfavorable results.
+- When blocked by credentials/infrastructure/provider limits, document the
+  exact blocker and continue independent work.
+
+## 13. Sequencing vs KEEL-MOAT-001
+
+Moat program (M0–M6) remains the infrastructure-evidence track and finishes
+first: M5 bundle round-trip → M6 research agenda. This program's Phase 0/1
+audit work can reuse the M0 sovereignty audit; Phase 5 competitive advantages
+consume moat evidence (replay proof, outcome telemetry, eval suite, resource
+governance, emergency stop). Template/marketplace work (§8) begins after M5
+defines the portable bundle format.
