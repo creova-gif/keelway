@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LabsOrbit } from "@/components/labs/labs-orbit";
+import { LabsConstellation } from "@/components/labs/labs-constellation";
 import { LabsMark } from "@/components/labs/labs-mark";
 import { Reveal } from "@/components/motion/reveal";
 
@@ -46,7 +46,7 @@ export default function LabsPage() {
           aria-hidden="true"
           className="pointer-events-none absolute -right-40 -top-40 hidden h-[560px] w-[560px] lg:block"
         >
-          <LabsOrbit className="labs-float h-full w-full" />
+          <LabsConstellation className="labs-float h-full w-full" />
         </div>
         <div className="relative max-w-2xl">
           <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em] text-accent">
