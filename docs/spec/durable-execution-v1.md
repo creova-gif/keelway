@@ -1,0 +1,50 @@
+# Durable Execution Spec v1 (`keelway.durable-exec/v1`)
+
+KEEL-COMP-001 WS-D. This document specifies how Keelway's durable-execution
+entity model maps onto committed code, and where the honest gaps are.
+
+The machine-readable document is emitted by
+`core/orchestration/durable_spec.py::durable_execution_spec()` and served at
+`GET /v1/platform/durable/spec`. Every entity and capability is scored
+`supported` / `partial` / `unsupported` against real code only —
+`supported` requires committed persistence *and* a working recovery path.
+
+## Entity model
+
+| Entity | Status | Substrate |
+|---|---|---|
+| definition | supported | `core/agents/manifest.py` — versioned, signable `AgentManifest` |
+| revision | partial | manifest `version` + `manifest_digest`; **no revision history store** |
+| task | supported | `task_id` → `.keelway/sessions/<task_id>.json` snapshot |
+| workflow | partial | `FlowScheduler` + fixed workflow runners; no user-defined durable DAG |
+| run | supported | `AutonomousAgentLoop` session state (goal/plan/status) |
+| attempt | **unsupported** | no attempt/retry entity exists |
+| event | supported | flight-recorder tape, hash-chained, SHA-256 verified |
+| tool_invocation | supported | `tool:<name>` tape events (args + result); replayable subset only |
+| artifact | partial | tape spans + workspace FS; **no artifact registry** |
+| approval | supported | pending-approval fingerprint matched against tape (fail-closed) |
+| checkpoint | partial | `/v1/checkpoints` git-stash + `EnvSnapshot`; not bound into resume path |
+
+## Cross-cutting capabilities
+
+| Capability | Status | Notes |
+|---|---|---|
+| restart_resume | supported | explicit audited `POST /v1/agent/resume/{task_id}`; never auto-resumes |
+| idempotency | partial | billing dedup + idempotent migrations only; task creation has no idempotency key |
+| replay | partial | `tape_replay.py` — integrity-gated, workspace-pure tools only |
+| tamper_evidence | supported | hash-chained tape + audit chain; `verify_integrity` refuses bad tapes |
+| cross_process_durability | partial | per-workspace filesystem state; no replication or remote handoff |
+| multi_tenant_isolation | partial | tenant governance + workspace scoping; no tenant-keyed durable store |
+
+## Honest gaps (prioritized)
+
+1. **attempt** — no first-class attempt/retry entity; a resume continues the
+   same loop rather than recording a new attempt.
+2. **idempotency on task creation** — a retried `POST /v1/agent/tasks`
+   creates a second run; no `Idempotency-Key` support.
+3. **artifact registry** — outputs are files + tape spans, not content-addressed
+   durable artifacts with retention.
+4. **checkpoint binding** — workspace checkpoints exist but are not wired into
+   the session resume path.
+5. **cross-process/multi-node durability** — state is single-host filesystem;
+   no replication or worker handoff.

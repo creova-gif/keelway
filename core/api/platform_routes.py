@@ -282,6 +282,20 @@ async def get_compute_spec(
     return build_compute_spec(probe=probe)
 
 
+@router.get("/durable/spec")
+async def get_durable_spec(
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Durable execution spec (KEEL-COMP-001 WS-D): honest mapping of the
+    mandated entity model (definition, revision, task, workflow, run,
+    attempt, event, tool_invocation, artifact, approval, checkpoint) and
+    cross-cutting capabilities (restart/resume, idempotency, replay,
+    tamper evidence, cross-process durability, tenant isolation) onto
+    committed code."""
+    from core.orchestration.durable_spec import durable_execution_spec
+    return durable_execution_spec()
+
+
 @router.get("/marketplace/packages")
 async def list_marketplace_packages(
     kind: Optional[str] = Query(default=None),
