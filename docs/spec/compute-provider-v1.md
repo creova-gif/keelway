@@ -1,0 +1,63 @@
+# Compute Provider Specification — `keelway.compute-spec/v1`
+
+KEEL-COMP-001 WS-C. Provider-neutral capability contract and selection
+interface for every compute backend Keelway can run agent work on —
+exposed at `GET /v1/platform/compute/spec`, built by
+`core.platform.compute_spec.build_compute_spec`, with deterministic
+capability-based selection via `select_compute_provider`.
+
+## Scope
+
+| provider_id | display_name | status |
+|---|---|---|
+| `docker_runner` | Docker Runner | implemented |
+| `seatbelt_sandbox` | macOS Seatbelt Sandbox | implemented |
+| `bubblewrap_sandbox` | Linux Bubblewrap Sandbox | implemented |
+| `local_process` | Local Process (env-scrubbed, unsandboxed) | implemented |
+| `self_hosted_worker` | Self-Hosted Worker | not_implemented |
+| `remote_dev_machine` | Remote Dev Machine | not_implemented |
+| `managed_cloud` | Managed Cloud Compute | not_implemented |
+| `enterprise_infra` | Enterprise Infrastructure | not_implemented |
+
+## Capability dimensions
+
+`capability_probe`, `provisioning`, `isolation`, `network_policy`,
+`resource_limits`, `persistence`, `remote_execution`, `health_checks`,
+`usage_metering`. Statuses: `supported` (committed code), `partial`,
+`unsupported`, `not_implemented` — every cell carries `evidence`.
+
+## Key facts the spec exposes
+
+- **`docker_runner` is the only full environment provider**: provisioning
+  (`create`/`destroy`/`list`), container isolation, `network` policy
+  (default `none` — no egress), cgroup limits, and snapshot/restore.
+- **Seatbelt/Bubblewrap are wrap-executors**, not environments: strong
+  per-command isolation and rlimits, but no provisioning or persistence.
+- **`local_process` is honestly unsandboxed** — env-scrubbed launch only
+  (`core.security.env_scrub`); `isolation`, `network_policy`,
+  `resource_limits` all `unsupported`. Selection prefers it last.
+- **Nothing remote exists yet** — `remote_execution` is `unsupported`
+  on every implemented provider; self-hosted workers, remote dev
+  machines, managed cloud, and enterprise infra are `not_implemented`.
+- **`usage_metering` is `unsupported` everywhere** — no per-provider
+  resource accounting is recorded today.
+
+## Selection contract
+
+`select_compute_provider(requirements, kind="exec"|"environment")`
+returns the first provider in deterministic preference order
+(docker → bubblewrap → seatbelt → local) satisfying all `supported`
+requirements. `kind="environment"` additionally requires
+provisioning+persistence (docker_runner only). Returns `None` when
+nothing qualifies — it never fabricates a node and never selects a
+planned provider. Availability is machine-dependent: probe before use.
+
+## WS-C follow-ups this spec exposes
+
+- Wire `select_compute_provider` into agent task dispatch so model /
+  harness / compute selection is truly independent (currently sandbox
+  choice is ad hoc at call sites).
+- `network_policy` on seatbelt/bubblewrap is `partial` — expose
+  explicit allow/deny knobs.
+- `usage_metering` needs a per-environment resource accounting path
+  (docker stats / rusage) before managed-cloud economics are honest.

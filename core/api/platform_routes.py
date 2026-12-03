@@ -268,6 +268,20 @@ async def get_integration_catalog(
     return build_integration_catalog(detect_harnesses=detect, probe_compute=probe)
 
 
+@router.get("/compute/spec")
+async def get_compute_spec(
+    probe: bool = Query(default=False),
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Compute provider capability spec (KEEL-COMP-001 WS-C): honest
+    per-dimension matrix for docker_runner, seatbelt/bubblewrap sandboxes,
+    and local_process, plus planned providers (self-hosted workers,
+    remote dev machines, managed cloud, enterprise infra).
+    ``probe=true`` attaches live availability checks."""
+    from core.platform.compute_spec import build_compute_spec
+    return build_compute_spec(probe=probe)
+
+
 @router.get("/marketplace/packages")
 async def list_marketplace_packages(
     kind: Optional[str] = Query(default=None),
