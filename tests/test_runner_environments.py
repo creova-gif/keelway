@@ -73,16 +73,19 @@ def test_create_argv_contract(backend, tmp_path):
 
 
 def test_exec_wraps_timeout_and_captures(backend):
-    captured = {}
+    captured = []
 
     def fake_subprocess_run(cmd, **kw):
-        captured["cmd"] = cmd
+        captured.append(cmd)
+        if cmd[:2] == ["docker", "stats"]:
+            # usage metering snapshot — return an unparseable/empty result
+            return _completed(cmd, 1, "", "no stats")
         return _completed(cmd, 0, "hello\n", "")
 
     with patch("subprocess.run", side_effect=fake_subprocess_run):
         res = backend.exec("keelway-env-x", ["echo", "hi"], timeout=5)
 
-    cmd = captured["cmd"]
+    cmd = next(c for c in captured if c[:2] == ["docker", "exec"])
     assert cmd[:2] == ["docker", "exec"]
     inner = cmd[cmd.index("keelway-env-x") + 1:]
     assert inner[:3] == ["timeout", "-s", "KILL"]

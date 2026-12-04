@@ -60,7 +60,7 @@ _PROVIDER_MATRIX: Dict[str, Dict[str, Any]] = {
         "persistence": ("supported", "snapshot/restore via docker commit + RunnerEnvironment records"),
         "remote_execution": ("unsupported", "local docker daemon only; no remote node protocol"),
         "health_checks": ("supported", "available() probes `docker info`"),
-        "usage_metering": ("unsupported", "no per-env CPU/memory metering recorded"),
+        "usage_metering": ("partial", "docker stats snapshot per exec -> .keelway/usage/exec-usage.jsonl (core/platform/usage_meter.py); instantaneous, not billing-grade"),
     },
     "seatbelt_sandbox": {
         "capability_probe": ("supported", "SeatbeltBackend.available() (macOS only)"),
@@ -71,7 +71,7 @@ _PROVIDER_MATRIX: Dict[str, Dict[str, Any]] = {
         "persistence": ("unsupported", "ephemeral per-invocation sandbox"),
         "remote_execution": ("unsupported", "local process execution only"),
         "health_checks": ("supported", "available() + Sandbox.diagnose()"),
-        "usage_metering": ("unsupported", "no resource usage accounting"),
+        "usage_metering": ("partial", "rusage children CPU/wall deltas per exec -> usage log (core/platform/usage_meter.py); ru_maxrss is largest-child peak"),
     },
     "bubblewrap_sandbox": {
         "capability_probe": ("supported", "BubblewrapBackend.available() (Linux only)"),
@@ -82,7 +82,7 @@ _PROVIDER_MATRIX: Dict[str, Dict[str, Any]] = {
         "persistence": ("unsupported", "ephemeral per-invocation sandbox"),
         "remote_execution": ("unsupported", "local process execution only"),
         "health_checks": ("supported", "available() + diagnostic_reason()"),
-        "usage_metering": ("unsupported", "no resource usage accounting"),
+        "usage_metering": ("partial", "rusage children CPU/wall deltas per exec -> usage log (core/platform/usage_meter.py); ru_maxrss is largest-child peak"),
     },
     "local_process": {
         "capability_probe": ("supported", "core.agents.external.runner.run_agent_process + scrub_env"),
@@ -93,7 +93,7 @@ _PROVIDER_MATRIX: Dict[str, Dict[str, Any]] = {
         "persistence": ("unsupported", "ephemeral process only"),
         "remote_execution": ("unsupported", "local process execution only"),
         "health_checks": ("supported", "AgentRunResult returncode/error surface (core.agents.external.runner)"),
-        "usage_metering": ("unsupported", "no resource usage accounting"),
+        "usage_metering": ("partial", "rusage children CPU/wall deltas per agent run -> usage log (core/platform/usage_meter.py)"),
     },
 }
 

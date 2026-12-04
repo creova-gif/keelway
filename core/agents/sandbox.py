@@ -39,6 +39,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from core.platform import usage_meter
+
 ENV_KEEP = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TZ", "VIRTUAL_ENV")
 # Resource governance (KEEL-MOAT-001 M1b): per-command POSIX rlimits applied in the
 # sandboxed child before exec. Explicit constructor args win over env vars; a
@@ -78,13 +80,17 @@ class SandboxResult:
     timed_out: bool
     duration_ms: float
     backend: str
+    usage: Optional[Dict[str, Any]] = None
 
     def to_tool_result(self, command: str) -> Dict[str, object]:
-        return {
+        result: Dict[str, object] = {
             "command": command, "exit_code": self.exit_code, "stdout": self.stdout[-10000:],
             "stderr": self.stderr[-10000:], "duration_ms": round(self.duration_ms, 2),
             "timed_out": self.timed_out, "sandbox": self.backend,
         }
+        if self.usage:
+            result["usage"] = self.usage
+        return result
 
 
 def _sbpl_path(path: Path) -> str:
@@ -567,6 +573,7 @@ class Sandbox:
                 raise SandboxUnavailable(f"unsupported sandbox backend: {self.backend_name}")
 
             start = time.perf_counter()
+            meter_begin = usage_meter.usage_begin()
             proc = subprocess.Popen(
                 wrapped_cmd, cwd=str(self.workspace), env=env, shell=False,
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
@@ -587,8 +594,12 @@ class Sandbox:
                 self.backend_name == BubblewrapBackend.name and code == 1 and f"bwrap: execvp {argv[0]}:" in (err or "")
             ):
                 code, err = 127, f"command not found or not executable inside the sandbox: {argv[0]}"
-            return SandboxResult(code, (out or "")[-max_output:], (err or "")[-max_output:], timed_out, (time.perf_counter() - start) * 1000.0, self.backend_name)
+            usage = usage_meter.usage_end(meter_begin)
+            usage_meter.record_exec_usage(
+                self.compute_provider_id or self.backend_name, self.backend_name, usage)
+            return SandboxResult(code, (out or "")[-max_output:], (err or "")[-max_output:], timed_out, (time.perf_counter() - start) * 1000.0, self.backend_name, usage)
         except FileNotFoundError as exc:
+            usage_meter.record_exec_usage(self.compute_provider_id or self.backend_name, self.backend_name, usage_meter.usage_end(meter_begin))
             return SandboxResult(127, "", f"command not found or not readable inside the sandbox: {exc.filename}", False, 0.0, self.backend_name)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)

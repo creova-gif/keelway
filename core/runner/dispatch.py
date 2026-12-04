@@ -50,7 +50,7 @@ class DockerEnvironmentRunner:
             timeout=min(int(timeout), 120),
         )
         d = res.to_dict()
-        return {
+        result: Dict[str, Any] = {
             "command": command,
             "exit_code": d["exit_code"],
             "stdout": d["stdout"],
@@ -62,6 +62,9 @@ class DockerEnvironmentRunner:
             "image": self.env.image,
             "network": self.env.network,
         }
+        if d.get("usage"):
+            result["usage"] = d["usage"]
+        return result
 
     def close(self) -> None:
         try:

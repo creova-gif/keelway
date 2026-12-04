@@ -39,8 +39,16 @@ capability-based selection via `select_compute_provider`.
 - **Nothing remote exists yet** — `remote_execution` is `unsupported`
   on every implemented provider; self-hosted workers, remote dev
   machines, managed cloud, and enterprise infra are `not_implemented`.
-- **`usage_metering` is `unsupported` everywhere** — no per-provider
-  resource accounting is recorded today.
+- **`usage_metering` is `partial` everywhere implemented** —
+  `core/platform/usage_meter.py` records per-exec samples to
+  `.keelway/usage/exec-usage.jsonl`: rusage child CPU/wall deltas for
+  wrap-exec providers (`seatbelt_sandbox`, `bubblewrap_sandbox`,
+  `local_process` via `run_agent_process`) and instantaneous
+  `docker stats` snapshots for `docker_runner` execs. Surfaced in tool
+  results as `usage` and aggregated at `GET /v1/platform/compute/usage`.
+  It is best-effort observability, not billing-grade accounting
+  (`ru_maxrss` is the largest child's peak; docker stats is a point-in-
+  time sample, not per-exec attribution).
 
 ## Selection contract
 
@@ -67,7 +75,13 @@ provider satisfying provisioning+persistence today. It adapts
 (`(command, timeout) -> tool result`), runs commands as
 `sh -c` inside the `--network none` container with timeout capped at
 120s, tags results `sandbox="docker_runner"` + `env_id`, and fails
-closed `(None, reason)` when no provider qualifies.
+closed `(None, reason)` when no provider qualifies. `resolve_agent_command_runner`
+is the unified dispatch point (`KEELWAY_AGENT_COMPUTE=sandbox|environment|auto`,
+default `sandbox`) wired into guard/chat/route call sites.
+
+**Usage metering**: `Sandbox.run`, `DockerRunnerBackend.exec`, and
+`run_agent_process` all record usage samples (see `usage_metering`
+above); `GET /v1/platform/compute/usage` aggregates the log.
 
 ## WS-C follow-ups this spec exposes
 
@@ -76,5 +90,8 @@ closed `(None, reason)` when no provider qualifies.
   choice is ad hoc at call sites).
 - `network_policy` on seatbelt/bubblewrap is `partial` — expose
   explicit allow/deny knobs.
-- `usage_metering` needs a per-environment resource accounting path
-  (docker stats / rusage) before managed-cloud economics are honest.
+- `usage_metering` is `partial` — samples are recorded and aggregated,
+  but docker stats is container-wide point-in-time (not per-exec) and
+  rusage `ru_maxrss` is cumulative-max, not per-process. Billing-grade
+  per-exec accounting needs cgroup `cpu.stat`/`memory.peak` reads or a
+  stats sidecar before managed-cloud economics are honest.

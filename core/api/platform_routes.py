@@ -282,6 +282,19 @@ async def get_compute_spec(
     return build_compute_spec(probe=probe)
 
 
+@router.get("/compute/usage")
+async def get_compute_usage(
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Aggregated per-exec usage samples recorded by compute providers
+    (KEEL-COMP-001 WS-C): wall/CPU time from rusage deltas for wrap-exec
+    providers, instantaneous docker stats for container environments.
+    Samples live in ``.keelway/usage/exec-usage.jsonl``; this endpoint is
+    best-effort observability, not billing-grade accounting."""
+    from core.platform.usage_meter import usage_summary
+    return usage_summary()
+
+
 @router.get("/durable/spec")
 async def get_durable_spec(
     _: Principal = Depends(current_principal),

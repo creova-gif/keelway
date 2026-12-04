@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional
 
 from core.agents.external.base import AgentHostAdapter, LaunchSpec
+from core.platform import usage_meter
 from core.security.redact import redact_text
 
 DEFAULT_TIMEOUT_S = 120.0
@@ -59,6 +60,7 @@ class AgentRunResult:
     stdout_lines: int = 0
     stderr_lines: int = 0
     truncated: bool = False
+    usage: Optional[Dict[str, Any]] = None
 
     def preview(self, stream: str = "stdout", tail: int = 20) -> List[str]:
         lines = [e.line for e in self.events if e.stream == stream]
@@ -83,6 +85,7 @@ class AgentRunResult:
             "truncated": self.truncated,
             "dlp_redactions": redactions,
             "output_preview": scrubbed,
+            "usage": self.usage,
         }
 
 
@@ -148,6 +151,7 @@ def run_agent_process(
     for t in readers:
         t.start()
 
+    meter_begin = usage_meter.usage_begin()
     t0 = time.monotonic()
     timed_out = False
     try:
@@ -163,11 +167,13 @@ def run_agent_process(
             t.join(timeout=2)
 
     duration_ms = (time.monotonic() - t0) * 1000.0
+    usage = usage_meter.usage_end(meter_begin)
+    usage_meter.record_exec_usage("local_process", adapter.agent_id, usage)
     result = AgentRunResult(
         agent_id=adapter.agent_id, argv=argv, exit_code=exit_code,
         timed_out=timed_out, duration_ms=duration_ms, events=events,
         stdout_lines=counters["stdout"], stderr_lines=counters["stderr"],
-        truncated=bool(state["truncated"]),
+        truncated=bool(state["truncated"]), usage=usage,
     )
     if on_event is not None:
         for ev in events:
