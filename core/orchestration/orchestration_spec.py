@@ -63,10 +63,10 @@ _CAPABILITY_MAP: Dict[str, Dict[str, Any]] = {
         "notes": "Two real DAG substrates: in-memory team plans and durable signed workflow definitions.",
     },
     "worktree_isolation": {
-        "status": "partial",
-        "substrate": "ephemeral_worktrees",
-        "evidence": "core/orchestration/worktree.py:EphemeralWorktreeManager; core/api/routes.py:/v1/worktrees endpoints",
-        "notes": "Isolated git worktrees exist per task, but MultiAgentCoordinator does not bind nodes to worktrees and durable-DAG nodes share the task workspace — parallel nodes can collide on files.",
+        "status": "supported",
+        "substrate": "dag_node_worktree_binding",
+        "evidence": "core/orchestration/dag.py: node isolation='worktree' in immutable definitions; core/api/routes.py: _launch_dag_node provisions a git worktree+branch per node, scopes the agent's WorkspaceFilesystem and command runner to it, releases the checkout at terminal state (branch retained); resume restores the scope via snapshot workspace_root",
+        "notes": "Durable-DAG nodes can opt into isolated git worktrees so parallel nodes cannot collide; durable state (tapes/sessions/attempts) stays central since those paths are cwd-relative. Requires a git workspace (fails closed otherwise). Team-plan (MultiAgentCoordinator) nodes are NOT worktree-bound, and there is no automated merge-back of node branches.",
     },
     "context_handoff": {
         "status": "partial",

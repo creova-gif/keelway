@@ -1,6 +1,11 @@
 """KEEL-COMP-001 WS-D: durable user-defined workflow DAGs."""
 
+from pathlib import Path
+
+import asyncio
+
 import pytest
+import subprocess
 from fastapi.testclient import TestClient
 
 from core.main import app
@@ -189,7 +194,7 @@ def test_budget_validation(tmp_path, monkeypatch):
 def test_budget_forwarded_to_node_launch(client, monkeypatch):
     captured = {}
 
-    async def fake_execute(payload, principal):
+    async def fake_execute(payload, principal, workspace_fs=None):
         captured.update(payload)
 
     monkeypatch.setattr(routes, "_execute_agent_run", fake_execute)
@@ -218,7 +223,7 @@ def test_max_concurrency_validation(tmp_path, monkeypatch):
 def test_max_concurrency_bounds_and_refills(client, monkeypatch):
     launched = []
 
-    async def fake_execute(payload, principal):
+    async def fake_execute(payload, principal, workspace_fs=None):
         launched.append(payload["task_id"])
 
     monkeypatch.setattr(routes, "_execute_agent_run", fake_execute)
@@ -235,7 +240,6 @@ def test_max_concurrency_bounds_and_refills(client, monkeypatch):
     assert len(launched) == 1
 
     # Free the slot: complete the running node's agent task, then re-advance.
-    import asyncio
     running_id = next(nid for nid, n in run["nodes"].items() if n["status"] == "running")
     task_id = run["nodes"][running_id]["task_id"]
     run = dag.load_run(run["run_id"])
@@ -247,3 +251,64 @@ def test_max_concurrency_bounds_and_refills(client, monkeypatch):
     run = dag.load_run(run["run_id"])
     assert len(launched) == 2
     assert sum(1 for n in run["nodes"].values() if n["status"] == "running") == 1
+
+
+# ---------- worktree isolation (KEEL-COMP-001 WS-F) ----------
+
+def _git_init_workspace(tmp_path):
+    def g(*args):
+        subprocess.run(["git", *args], cwd=tmp_path, check=True, capture_output=True)
+
+    g("init", "-q")
+    g("config", "user.email", "test@example.com")
+    g("config", "user.name", "Test")
+    g("add", "-A")
+    g("commit", "-qm", "init")
+
+
+def test_isolation_validation(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    ok = dag.validate_definition(definition(nodes=[{"id": "a", "goal": "g", "isolation": "worktree"}]))
+    assert ok["nodes"][0]["isolation"] == "worktree"
+    with pytest.raises(dag.DagError, match="isolation"):
+        dag.validate_definition(definition(nodes=[{"id": "a", "goal": "g", "isolation": "vm"}]))
+
+
+def test_worktree_isolation_binds_and_releases(client, monkeypatch, tmp_path):
+    _git_init_workspace(tmp_path)
+    captured = {}
+
+    async def fake_execute(payload, principal, workspace_fs=None):
+        captured["workspace_fs"] = workspace_fs
+
+    monkeypatch.setattr(routes, "_execute_agent_run", fake_execute)
+    assert client.post("/v1/workflows/dag", json=definition(nodes=[
+        {"id": "iso", "goal": "isolated work", "isolation": "worktree"},
+    ])).status_code == 200
+
+    res = client.post("/v1/workflows/dag/review-pipeline/run", json={})
+    assert res.status_code == 200
+    run = res.json()["run"]
+    node = run["nodes"]["iso"]
+    assert node["isolation"] == "worktree"
+    assert node["branch"].startswith("keelway/task-")
+    assert node["worktree_path"].startswith(".keelway/worktrees/")
+
+    wt_dir = tmp_path / node["worktree_path"]
+    assert wt_dir.is_dir()
+    # The agent's filesystem is scoped to the worktree, not the main workspace.
+    assert captured["workspace_fs"] is not None
+    assert Path(captured["workspace_fs"].root) == wt_dir.resolve()
+    assert captured["workspace_fs"].resolve_safe_path("f.txt").is_relative_to(wt_dir.resolve())
+
+    # Node completion releases the checkout but keeps the branch.
+    asyncio.run(routes._advance_dags_for_task(node["task_id"], "completed"))
+    run = dag.load_run(run["run_id"])
+    assert run["nodes"]["iso"]["status"] == "completed"
+    assert run["nodes"]["iso"]["worktree_removed"] is True
+    assert not wt_dir.exists()
+    branches = subprocess.run(
+        ["git", "branch", "--list", "keelway/task-*"], cwd=tmp_path,
+        check=True, capture_output=True, text=True,
+    ).stdout
+    assert node["branch"] in branches

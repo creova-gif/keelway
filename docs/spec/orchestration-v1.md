@@ -27,7 +27,7 @@ that every DAG node agent run inherits.
 | parallel_execution | supported | durable-DAG nodes are real concurrent agent sessions bounded by definition-level `max_concurrency`, refilled on every publish/reconcile/cancel; single-host asyncio, no batching/priorities |
 | supervisor_worker | partial | fixed role topology + security-review gate; no dynamic supervisor spawning arbitrary workers |
 | dag_definition | supported | `TeamExecutionPlan` custom DAGs + `workflow-dag/v1` durable definitions |
-| worktree_isolation | partial | worktrees exist per task but are not bound to team nodes or DAG nodes — parallel nodes share the workspace |
+| worktree_isolation | supported | DAG nodes opt into `isolation: "worktree"` → dedicated git worktree+branch per node, agent fs + command runner scoped to it, checkout released at terminal (branch kept), resume restores scope; requires git workspace; team-plan nodes unbound |
 | context_handoff | partial | in-process dep-output inheritance for team nodes; durable nodes hand off via artifacts/sessions only |
 | budget_allocation | supported | per-node `budget.max_tool_calls` in immutable DAG definitions → forwarded to each node's agent run → enforced by the loop guard; token/cost/wall-clock budgets still unallocated |
 | loop_guards | supported | acyclic DAGs (≤32 nodes) + per-task `max_tool_calls` cap enforced at the tool funnel and restored on resume + approval gates; the cap counts invocations, not semantic repetition |
@@ -41,8 +41,9 @@ that every DAG node agent run inherits.
 - **Parallel execution (remaining dimension)** — `max_concurrency`
   shipped for durable DAGs; batching, priority queues, and
   distributed workers remain future work.
-- **Worktree binding** — attach `EphemeralWorktreeManager` sessions to
-  team nodes / DAG nodes so parallel agents cannot collide.
+- **Worktree binding (remaining dimension)** — durable-DAG nodes can
+  opt into `isolation: "worktree"`; `TeamExecutionPlan` nodes and
+  automated branch merge-back remain unbound.
 - **Budget allocation (remaining dimension)** — per-node
   `budget.max_tool_calls` shipped; token/cost/wall-clock caps wired to
   the WS-C usage meter and model cost ledger are still missing.

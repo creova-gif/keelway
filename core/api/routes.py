@@ -1793,8 +1793,22 @@ async def _launch_dag_node(run: Dict[str, Any], definition: Dict[str, Any], node
     budget = node.get("budget") or {}
     if budget.get("max_tool_calls") is not None:
         payload["max_tool_calls"] = budget["max_tool_calls"]
+
+    node_fs: Optional[WorkspaceFilesystem] = None
+    if node.get("isolation") == "worktree":
+        # KEEL-COMP-001 WS-F: isolate the node's file tools in a dedicated
+        # git worktree+branch. Durable state (tapes/sessions/attempts) stays
+        # in the server workspace — those paths are cwd-relative. Fails
+        # closed when the workspace is not a git repository.
+        wt = await asyncio.to_thread(_workspace_fs.create_worktree, task_id)
+        node_fs = WorkspaceFilesystem(root_dir=str(_workspace_fs.root / wt["path"]))
+        run["nodes"][node["id"]].update(
+            {"isolation": "worktree", "branch": wt["branch"], "worktree_path": wt["path"]}
+        )
+        dag.save_run(run)
+
     try:
-        await _execute_agent_run(payload, _dag_principal(run))
+        await _execute_agent_run(payload, _dag_principal(run), workspace_fs=node_fs)
     except Exception as exc:
         detail = getattr(exc, "detail", None) or str(exc)
         run["nodes"][node["id"]].update(
@@ -1802,12 +1816,27 @@ async def _launch_dag_node(run: Dict[str, Any], definition: Dict[str, Any], node
             detail=f"node launch failed: {str(detail)[:200]}",
             ended_at=time.time(),
         )
+        if node_fs is not None:
+            _release_dag_node_worktree(run["nodes"][node["id"]], task_id=task_id)
         dag.blocked_dependents(run, definition)
         dag.save_run(run)
         _logger.warning("DAG node %s/%s launch failed: %s", run["run_id"], node["id"], detail)
         return
     dag.mark_node_launched(run, node["id"], task_id, budget=node.get("budget"))
     dag.save_run(run)
+
+
+def _release_dag_node_worktree(node_state: Dict[str, Any], task_id: Optional[str] = None) -> None:
+    """Remove a finished node's worktree checkout; the keelway/task-* branch
+    is retained for review/merge. Best-effort — never blocks run state."""
+    task_id = task_id or node_state.get("task_id")
+    if not task_id or not node_state.get("worktree_path"):
+        return
+    try:
+        _workspace_fs.remove_worktree(task_id=task_id)
+        node_state["worktree_removed"] = True
+    except Exception as exc:
+        _logger.warning("DAG node worktree cleanup failed for %s: %s", task_id, exc)
 
 
 async def _launch_ready_dag_nodes(run: Dict[str, Any], definition: Dict[str, Any]) -> None:
@@ -1841,6 +1870,8 @@ async def _advance_dags_for_task(task_id: str, lifecycle: str) -> None:
         return
     changed = dag.sync_node_from_lifecycle(run, task_id, lifecycle)
     if changed is not None:
+        if lifecycle in ("completed", "failed", "cancelled"):
+            _release_dag_node_worktree(run["nodes"][changed])
         if lifecycle in ("failed", "cancelled"):
             dag.blocked_dependents(run, definition)
         final = dag.resolve_run_status(run)
@@ -2026,14 +2057,21 @@ async def _idempotent_run_response(task_id: str) -> Dict[str, Any]:
     return resp
 
 
-async def _execute_agent_run(payload: dict, principal: Principal) -> Dict[str, Any]:
+async def _execute_agent_run(payload: dict, principal: Principal,
+                             workspace_fs: Optional[WorkspaceFilesystem] = None) -> Dict[str, Any]:
     """Shared agent-loop launch path for /v1/agent/run and space-scoped runs (KEEL-COL-005).
 
     ``payload["idempotency_key"]`` (KEEL-COMP-001 WS-D): a retry with the same
     key and identical payload replays the existing run instead of creating a
     second loop; the same key with a different payload fails closed with 409.
+
+    ``workspace_fs`` (KEEL-COMP-001 WS-F): optional filesystem scope for the
+    agent's file tools — durable state (tapes, sessions, attempts) stays in the
+    server workspace regardless, since those paths are cwd-relative.
     """
     from core.api import idempotency
+
+    ws = workspace_fs or _workspace_fs
 
     idem_key: Optional[str] = None
     idem_fp: Optional[str] = None
@@ -2098,7 +2136,7 @@ async def _execute_agent_run(payload: dict, principal: Principal) -> Dict[str, A
     agent = None
     if manifest is not None:
         try:  # off the event loop: the sandbox self-test starts processes
-            agent = await asyncio.to_thread(loop_from_manifest, manifest, task_id, _workspace_fs, True, ApprovalRuleStore(_workspace_fs.root))
+            agent = await asyncio.to_thread(loop_from_manifest, manifest, task_id, ws, True, ApprovalRuleStore(_workspace_fs.root))
         except ManifestNotRunnable as exc:
             await record_audit(principal, "agent_run_manifest", f"{task_id} {manifest.name}@{manifest.version} not runnable: {exc}", False)
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -2125,7 +2163,7 @@ async def _execute_agent_run(payload: dict, principal: Principal) -> Dict[str, A
 
         agent = AutonomousAgentLoop(
             task_id=task_id,
-            workspace_fs=_workspace_fs,
+            workspace_fs=ws,
             policy=policy,
             record_flight=True,
             approval_rules=ApprovalRuleStore(_workspace_fs.root),
@@ -2137,7 +2175,7 @@ async def _execute_agent_run(payload: dict, principal: Principal) -> Dict[str, A
             prompt_version=payload.get("prompt_version") if isinstance(payload.get("prompt_version"), str) else None,
         )
         # Commands run only inside a verified sandbox; without one, run_command stays unavailable.
-        agent.command_runner, _ = await asyncio.to_thread(resolve_agent_command_runner, _workspace_fs.root)
+        agent.command_runner, _ = await asyncio.to_thread(resolve_agent_command_runner, ws.root)
     if max_tool_calls is not None:
         agent.max_tool_calls = max_tool_calls
     agent.initialize_plan(goal=goal, steps=steps)
@@ -2359,11 +2397,25 @@ async def resume_agent_task(
     resume_opts = snap.get("resume") or {}
     manifest_block = snap.get("manifest") or {}
 
+    # Restore the agent's filesystem scope (KEEL-COMP-001 WS-F): snapshots
+    # record workspace_root so a worktree-isolated run resumes inside its
+    # worktree. Missing/deleted roots fall back to the main workspace.
+    resume_ws = _workspace_fs
+    snap_ws_root = snap_state.get("workspace_root")
+    if isinstance(snap_ws_root, str) and snap_ws_root:
+        cand = Path(snap_ws_root)
+        try:
+            cand.resolve().relative_to(_workspace_fs.root)
+        except (ValueError, OSError):
+            cand = None
+        if cand is not None and cand.is_dir():
+            resume_ws = WorkspaceFilesystem(root_dir=str(cand))
+
     agent: Optional[AutonomousAgentLoop] = None
     if manifest_block.get("manifest_json") is not None:
         manifest, manifest_signed = await _checked_manifest(manifest_block["manifest_json"], principal, task_id)
         try:
-            agent = await asyncio.to_thread(loop_from_manifest, manifest, task_id, _workspace_fs, True, ApprovalRuleStore(_workspace_fs.root))
+            agent = await asyncio.to_thread(loop_from_manifest, manifest, task_id, resume_ws, True, ApprovalRuleStore(_workspace_fs.root))
         except ManifestNotRunnable as exc:
             await record_audit(principal, "agent_task_resume", f"{task_id} not runnable: {exc}", False)
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -2390,7 +2442,7 @@ async def resume_agent_task(
 
         agent = AutonomousAgentLoop(
             task_id=task_id,
-            workspace_fs=_workspace_fs,
+            workspace_fs=resume_ws,
             policy=policy,
             flight_recorder=agent_sessions.recorder_from_tape(task_id),
             approval_rules=ApprovalRuleStore(_workspace_fs.root),
@@ -2401,7 +2453,7 @@ async def resume_agent_task(
             model_id=resume_opts.get("model_id") if isinstance(resume_opts.get("model_id"), str) else None,
             prompt_version=resume_opts.get("prompt_version") if isinstance(resume_opts.get("prompt_version"), str) else None,
         )
-        agent.command_runner, _ = await asyncio.to_thread(resolve_agent_command_runner, _workspace_fs.root)
+        agent.command_runner, _ = await asyncio.to_thread(resolve_agent_command_runner, resume_ws.root)
 
     agent.goal = str(snap_state.get("goal") or "")
     agent.plan = [

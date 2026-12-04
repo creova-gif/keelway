@@ -121,6 +121,11 @@ def validate_definition(raw: Dict[str, Any]) -> Dict[str, Any]:
                 raise DagError(f"node {nid!r} budget.max_tool_calls must be a positive integer")
             if mtc is not None:
                 node["budget"] = {"max_tool_calls": mtc}
+        isolation = n.get("isolation")
+        if isolation is not None:
+            if isolation != "worktree":
+                raise DagError(f"node {nid!r} isolation must be 'worktree' when set")
+            node["isolation"] = "worktree"
         nodes.append(node)
 
     ids = {n["id"] for n in nodes}

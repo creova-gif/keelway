@@ -747,6 +747,7 @@ class AutonomousAgentLoop:
             "pending_approval": self.pending_approval,
             "tool_calls_executed": self.tool_calls_executed,
             "max_tool_calls": self.max_tool_calls,
+            "workspace_root": str(self.fs.root),
             "events_count": len(self.events),
             "recent_events": self.events[-10:],
             "manifest": self.guard.summary() if self.guard is not None else None,
