@@ -26,9 +26,7 @@ export function LabsHeader() {
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5 sm:px-8">
         <Link href="/labs" className="flex items-center gap-2.5 text-fg" aria-label="Sorvex Labs home">
           <LabsMark />
-          <span className="text-[15px] font-[640] tracking-tight">
-            Sorvex <span className="font-normal text-fg-muted">Labs</span>
-          </span>
+          <span className="text-[15px] font-[640] tracking-tight">Sorvex Labs</span>
         </Link>
         <nav className="hidden items-center gap-7 md:flex" aria-label="Sorvex Labs">
           {NAV.map((item) => (

@@ -1,0 +1,86 @@
+# KEEL-WEB-066 — 2×2 grid mark rebrand (Keelway brass + Sorvex steel)
+
+- **Status**: READY_FOR_REVIEW
+- **Agent**: Devin
+- **Date**: 2026-12-04
+- **Branch**: `feature/keel-web-066-grid-mark-rebrand`
+
+## Objective
+
+Retire the K′ prime mark (Keelway) and vertex mark (Sorvex Labs) in favor of
+the AgentIR-style 2×2 grid of rounded squares, keeping each brand's palette:
+Keelway brass `#C9A45C` + ink, Sorvex steel `#6F87A3` + ink.
+
+Mark geometry (canonical): `viewBox 0 0 28 28`, four 11×11 `rx=2.5` rects at
+x/y ∈ {1.5, 15}; diagonal squares = accent, off-diagonal = `#1C1F24` with
+`#33383E` hairline. Variants: primary (dark canvas), inverted (`#A8854A` /
+`#09090B` keelway, `#4A5F78` / `#09090B` sorvex), mono (`currentColor` /
+single-fill), app icon (rounded tile + scaled grid).
+
+## Changes
+
+### Brand source assets (`docs/design/assets/brand/`)
+- Rewrote all keelway + sorvex SVGs: `mark`, `mark-inverted`, `mark-mono`,
+  `wordmark`, `wordmark-inverted`, `app-icon` (6 per brand).
+- Regenerated all committed PNGs (`png/*-16…1024`) via
+  `web-next/scripts/render-brand-exports.mjs` (new, committed).
+- New `exports/` tree (98 files): logo pack (SVG+PNG 512/1024 per variant),
+  social sizes (LinkedIn banner 1128×191, IG post/story/avatar, X post),
+  promo posts, 5 carousel samples per brand.
+
+### App surfaces
+- `dev-app/src/components/ui/BrandMark.tsx` — grid mark component;
+  `dev-app/src/styles/tokens.css` — added `--mark-neutral` /
+  `--mark-neutral-stroke` in all 4 theme blocks (`make tokens-sync` run,
+  `web-next/src/styles/tokens.css` refreshed).
+- `web-next/src/components/site/mark.tsx`,
+  `web-next/src/components/labs/labs-mark.tsx` (Sorvex steel variant),
+  `web-next/public/favicon.svg`, `web-next/public/og-image.jpg`.
+- `web-console/index.html` header mark; `core/studio/index.html` favicon
+  data-URI + 2 inline SVGs.
+- `desktop/src-tauri/icons/icon.{png,ico,icns}` + all PNG sizes regenerated
+  (ICO 7 PNG frames, ICNS ic07 chunks verified).
+- `core/studio/assets/studio.css` rebuilt with pinned tailwindcss@3.4.17
+  (verified byte-fresh vs input; see Risks for the local npx caveat).
+
+### Paper design file `01M7T488WTKN3AQNQ2K9DB40TN`
+("Keelway — Brand Kit & Homepage", applied in-design, AgentIR file
+`01M8Z5D67VTMGF3165992C5KHR` as style reference)
+- ~40 mark instances replaced file-wide: all K′ text glyphs and prime-mark
+  SVGs → gold grid; all Sorvex vertex SVGs + `∨` nav glyphs → steel grid
+  (two-tone, mono, and inverted variants matched per context).
+- Stale copy updated: 02.1 Logo System rules (clear-space, min-size,
+  incorrect-usage), Sorvex identity/architecture captions, Identity V2
+  canonical-geometry spec.
+
+## Verification
+
+- All brand SVGs parse (`xml.dom.minidom`); PNG renders pixel-checked —
+  keelway max channel ≈ `#C9A45C`, sorvex ≈ `#6F87A3`; app-icon corners
+  transparent.
+- `dev-app` `tsc --noEmit` — see session output.
+- `studio.css` freshness verified by rebuilding with tailwindcss@3.4.17
+  outside the repo and `cmp` — identical.
+- Paper: post-edit tree summaries confirm zero remaining K′/vertex path
+  SVGs and zero `K′`/`prime` text nodes file-wide.
+
+## Known risks / follow-ups
+
+- `make studio-css` / `studio-css-check` invokes `npx -y tailwindcss@3.4.17`
+  from the repo root, which hangs in this environment (npm walks up to
+  `mysterious-brahmagupta/node_modules`). Worked around by running the same
+  pinned version from a clean temp dir; output verified identical. CI should
+  be unaffected, but the Makefile has no fallback if npx misbehaves locally.
+- `~/keelway/website/` (separate static marketing site, teal `#2DD4BF`
+  identity) still carries the old teal K mark — NOT migrated; needs a
+  palette decision (full re-theme to brass vs. interim mark swap) before
+  touching it. `docs/handoff/assets/brand-direction-v0.2.html` is a dated
+  historical artifact, intentionally left.
+- `keelway-mcp-gateway`, `mobile/`, `extensions/`, `sdk/` — swept, no
+  embedded old marks found.
+- Paper p-P-0 "Screens V2" navs use intentional wireframe placeholders.
+
+## Next recommended action
+
+Review the Paper file pages 04/05/24/28 visually, then decide whether to
+re-theme `~/keelway/website/` to the brass grid identity.

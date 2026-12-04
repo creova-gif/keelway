@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0B0F14">
   <title>Keelway Studio</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Crect width=%2248%22 height=%2248%22 rx=%2211%22 fill=%22%232DD4BF%22/%3E%3Cpath d=%22M10 17h28M24 17v17l-6 6%22 stroke=%22%230B0F14%22 stroke-width=%224.5%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22 fill=%22none%22/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22%3E%3Crect width=%2248%22 height=%2248%22 rx=%2211%22 fill=%22%2308090A%22/%3E%3Cg transform=%22translate(8 8) scale(1.142857)%22%3E%3Crect x=%221.5%22 y=%221.5%22 width=%2211%22 height=%2211%22 rx=%222.5%22 fill=%22%23C9A45C%22/%3E%3Crect x=%2215%22 y=%221.5%22 width=%2211%22 height=%2211%22 rx=%222.5%22 fill=%22%231C1F24%22 stroke=%22%2333383E%22/%3E%3Crect x=%221.5%22 y=%2215%22 width=%2211%22 height=%2211%22 rx=%222.5%22 fill=%22%231C1F24%22 stroke=%22%2333383E%22/%3E%3Crect x=%2215%22 y=%2215%22 width=%2211%22 height=%2211%22 rx=%222.5%22 fill=%22%23C9A45C%22/%3E%3C/g%3E%3C/svg%3E">
   <link rel="preload" href="/studio/assets/fonts/inter-latin-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/studio/assets/studio.css">
   <link rel="stylesheet" href="/studio/assets/monaco/vs/editor/editor.main.css">
@@ -163,7 +163,7 @@
 
   <header class="h-12 shrink-0 flex items-center justify-between gap-3 px-3 bg-ide-activity border-b border-ide-border">
     <div class="flex items-center gap-2.5 min-w-0">
-      <svg class="w-7 h-7 shrink-0" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" style="fill:rgb(var(--accent))"/><path d="M10 17h28" style="stroke:rgb(var(--on-accent))" stroke-width="4.5" stroke-linecap="round"/><path d="M24 17v17l-6 6" style="stroke:rgb(var(--on-accent))" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <svg class="w-7 h-7 shrink-0" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#08090A"/><g transform="translate(8 8) scale(1.142857)"><rect x="1.5" y="1.5" width="11" height="11" rx="2.5" fill="#C9A45C"/><rect x="15" y="1.5" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="1.5" y="15" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="15" y="15" width="11" height="11" rx="2.5" fill="#C9A45C"/></g></svg>
       <h1 class="text-[15px] font-semibold tracking-tight whitespace-nowrap">Keelway <span class="hidden sm:inline text-ide-muted font-normal">Studio</span></h1>
       <span class="hidden md:inline text-ide-faint" aria-hidden="true">/</span>
       <span id="ws-name" class="hidden md:inline font-mono text-xs text-ide-muted truncate max-w-[12rem]">workspace</span>
@@ -1754,7 +1754,7 @@
 
   <div id="signin" class="fixed inset-0 z-50 hidden items-center justify-center p-4 aurora bg-ide-bg" role="dialog" aria-modal="true" aria-labelledby="signin-title">
     <form id="signin-form" class="w-[min(26rem,100%)] rounded-2xl border border-ide-border bg-ide-sidebar/90 p-6 space-y-4 shadow-2xl enter">
-      <svg class="w-10 h-10" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" style="fill:rgb(var(--accent))"/><path d="M10 17h28" style="stroke:rgb(var(--on-accent))" stroke-width="4.5" stroke-linecap="round"/><path d="M24 17v17l-6 6" style="stroke:rgb(var(--on-accent))" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+      <svg class="w-10 h-10" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#08090A"/><g transform="translate(8 8) scale(1.142857)"><rect x="1.5" y="1.5" width="11" height="11" rx="2.5" fill="#C9A45C"/><rect x="15" y="1.5" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="1.5" y="15" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="15" y="15" width="11" height="11" rx="2.5" fill="#C9A45C"/></g></svg>
       <div><h2 id="signin-title" class="text-lg font-semibold" data-i18n="signInTitle">Sign in to Keelway</h2><p class="text-xs text-ide-muted" data-i18n="signInBody">Open the link printed by keelway dev, or paste a token from keelway token create.</p></div>
       <div><label for="signin-token" class="label" data-i18n="apiToken">API token</label><input id="signin-token" type="password" required autocomplete="off" spellcheck="false" class="input w-full font-mono" placeholder="keelway_…"></div>
       <p id="signin-error" class="hidden text-xs text-danger" role="alert"></p>

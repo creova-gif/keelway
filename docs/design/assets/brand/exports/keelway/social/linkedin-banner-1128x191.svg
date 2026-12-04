@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1128" height="191" viewBox="0 0 1128 191">
+  <rect width="1128" height="191" fill="#08090A"/>
+  <rect x="0" y="189" width="1128" height="2" fill="#C9A45C" opacity="0.85"/>
+  <g transform="translate(31 55.5) scale(2.857142857142857)"><rect x="1.5" y="1.5" width="11" height="11" rx="2.5" fill="#C9A45C"/><rect x="15" y="1.5" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="1.5" y="15" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="15" y="15" width="11" height="11" rx="2.5" fill="#C9A45C"/></g>
+  <text x="145" y="118.42" font-family="Inter, system-ui, sans-serif" font-size="65" font-weight="700" letter-spacing="-0.02em" fill="#F4F5F5">Keelway</text>
+  <text x="1097" y="126.06" text-anchor="end" font-family="Inter, system-ui, sans-serif" font-size="32" font-weight="500" letter-spacing="0.14em" fill="#8A919C">SOVEREIGN AGENT INFRASTRUCTURE</text>
+</svg>
