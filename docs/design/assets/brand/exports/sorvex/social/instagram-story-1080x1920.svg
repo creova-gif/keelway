@@ -3,10 +3,8 @@
   <rect x="97" y="97" width="886" height="1" fill="rgba(255,255,255,0.08)"/>
   <text x="97" y="164" font-family="Inter, system-ui, sans-serif" font-size="32" font-weight="600" letter-spacing="0.18em" fill="#6F87A3">SORVEX</text>
   <g transform="translate(97 719.9) scale(6.178571428571429)"><rect x="1.5" y="1.5" width="11" height="11" rx="2.5" fill="#6F87A3"/><rect x="15" y="1.5" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="1.5" y="15" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="15" y="15" width="11" height="11" rx="2.5" fill="#6F87A3"/></g>
-  <text x="97" y="962.1" font-family="Inter, system-ui, sans-serif" font-size="92" font-weight="700" letter-spacing="-0.02em" fill="#F4F5F5">The research
-company behind
-Keelway.</text>
-  <text x="97" y="1274.9" font-family="Inter, system-ui, sans-serif" font-size="35" font-weight="400" fill="#8A919C">Small, sovereign, domain-adapted models — evaluated, gated, proven in code</text>
+  <text x="97" y="962.1" text-anchor="start" font-family="Inter, system-ui, sans-serif" font-size="92" font-weight="700" letter-spacing="-0.02em" fill="#F4F5F5">The research</text><text x="97" y="1057.78" text-anchor="start" font-family="Inter, system-ui, sans-serif" font-size="92" font-weight="700" letter-spacing="-0.02em" fill="#F4F5F5">company behind</text><text x="97" y="1153.46" text-anchor="start" font-family="Inter, system-ui, sans-serif" font-size="92" font-weight="700" letter-spacing="-0.02em" fill="#F4F5F5">Keelway.</text>
+  <text x="97" y="1295.14" font-family="Inter, system-ui, sans-serif" font-size="35" font-weight="400" fill="#8A919C">Small, sovereign, domain-adapted models — evaluated, gated, proven in code</text>
   <rect x="97" y="1650" width="886" height="1" fill="rgba(255,255,255,0.08)"/>
   <text x="97" y="1756" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" letter-spacing="0.14em" fill="#8A919C">KEELWAY IS WHAT IT BUILDS</text>
 </svg>

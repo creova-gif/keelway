@@ -3,9 +3,8 @@
   <rect x="97" y="97" width="886" height="1" fill="rgba(255,255,255,0.08)"/>
   <text x="97" y="164" font-family="Inter, system-ui, sans-serif" font-size="32" font-weight="600" letter-spacing="0.18em" fill="#C9A45C">KEELWAY</text>
   <g transform="translate(97 719.9) scale(6.178571428571429)"><rect x="1.5" y="1.5" width="11" height="11" rx="2.5" fill="#C9A45C"/><rect x="15" y="1.5" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="1.5" y="15" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="15" y="15" width="11" height="11" rx="2.5" fill="#C9A45C"/></g>
-  <text x="97" y="962.1" font-family="Inter, system-ui, sans-serif" font-size="92" font-weight="700" letter-spacing="-0.02em" fill="#F4F5F5">Your agents.
-Your infrastructure.</text>
-  <text x="97" y="1274.9" font-family="Inter, system-ui, sans-serif" font-size="35" font-weight="400" fill="#8A919C">Local inference · governed cloud routing · signed receipts · Apache-2.0 open core</text>
+  <text x="97" y="962.1" text-anchor="start" font-family="Inter, system-ui, sans-serif" font-size="92" font-weight="700" letter-spacing="-0.02em" fill="#F4F5F5">Your agents.</text><text x="97" y="1057.78" text-anchor="start" font-family="Inter, system-ui, sans-serif" font-size="92" font-weight="600" letter-spacing="-0.02em" fill="#F4F5F5">Your infrastructure.</text>
+  <text x="97" y="1199.46" font-family="Inter, system-ui, sans-serif" font-size="35" font-weight="400" fill="#8A919C">Local inference · governed cloud routing · signed receipts · Apache-2.0 open core</text>
   <rect x="97" y="1650" width="886" height="1" fill="rgba(255,255,255,0.08)"/>
   <text x="97" y="1756" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="600" letter-spacing="0.14em" fill="#8A919C">KEELWAY.DEV — GITHUB.COM/CREOVA-GIF/KEELWAY</text>
 </svg>

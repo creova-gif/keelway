@@ -173,13 +173,26 @@ function bannerSVG(brand, w, h) {
   const ty = (h - markSize) / 2;
   const tx = pad;
   const wordX = tx + markSize + Math.round(h * 0.18);
+  const availW = w - wordX - pad;
+  // Name and tagline stack vertically so they can never collide.
+  const nameSize = Math.min(
+    Math.round(h * 0.34),
+    Math.floor(availW / (brand.name.length * 0.62)),
+  );
+  const tagline = brand.key === "keelway" ? "SOVEREIGN AGENT INFRASTRUCTURE" : "RESEARCH · SOVEREIGN MODELS · PROOF";
+  const tagSize = Math.min(
+    Math.round(h * 0.1),
+    Math.floor(availW / (tagline.length * 0.78)),
+  );
+  const nameY = h * 0.55;
+  const tagY = nameY + tagSize * 1.7;
   const inner = markRects({ accent: brand.accent, neutral: NEUTRAL_DARK });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
   <rect width="${w}" height="${h}" fill="${brand.canvas}"/>
   <rect x="0" y="${h - 2}" width="${w}" height="2" fill="${brand.accent}" opacity="0.85"/>
   <g transform="translate(${tx} ${ty}) scale(${scale})">${inner}</g>
-  <text x="${wordX}" y="${h * 0.62}" font-family="Inter, system-ui, sans-serif" font-size="${Math.round(h * 0.34)}" font-weight="700" letter-spacing="-0.02em" fill="${brand.ink}">${esc(brand.name)}</text>
-  <text x="${w - pad}" y="${h * 0.66}" text-anchor="end" font-family="Inter, system-ui, sans-serif" font-size="${Math.round(h * 0.17)}" font-weight="500" letter-spacing="0.14em" fill="${brand.muted}">${esc(brand.key === "keelway" ? "SOVEREIGN AGENT INFRASTRUCTURE" : "RESEARCH · SOVEREIGN MODELS · PROOF")}</text>
+  <text x="${wordX}" y="${nameY}" font-family="Inter, system-ui, sans-serif" font-size="${nameSize}" font-weight="700" letter-spacing="-0.02em" fill="${brand.ink}">${esc(brand.name)}</text>
+  <text x="${wordX}" y="${tagY}" font-family="Inter, system-ui, sans-serif" font-size="${tagSize}" font-weight="500" letter-spacing="0.14em" fill="${brand.muted}">${esc(tagline)}</text>
 </svg>`;
 }
 
@@ -188,8 +201,10 @@ function postSVG(brand, w, h) {
   const eyebrowY = pad + Math.round(h * 0.05);
   const headSize = Math.round(Math.min(w * 0.075, h * 0.11));
   const bodySize = Math.round(Math.min(w * 0.024, h * 0.032));
+  const head = brand.key === "keelway" ? "Your agents.\nYour infrastructure." : "The research\ncompany behind\nKeelway.";
+  const headLines = head.split("\n").length;
   const headTop = h * 0.3;
-  const bodyTop = headTop + headSize * 2.4;
+  const bodyTop = headTop + headLines * headSize * 1.04 + headSize * 0.4;
   const lockY = h - pad - Math.round(h * 0.05);
   const markPx = Math.round(h * 0.07);
   const scale = markPx / 28;
@@ -200,7 +215,7 @@ function postSVG(brand, w, h) {
   <rect width="${w}" height="${h}" fill="${brand.canvas}"/>
   ${wm}
   <text x="${pad}" y="${eyebrowY}" font-family="Inter, system-ui, sans-serif" font-size="${Math.round(bodySize * 0.85)}" font-weight="600" letter-spacing="0.18em" fill="${brand.accent}">${esc(brand.key.toUpperCase())}</text>
-  ${headline("Your agents.\nYour infrastructure.", pad, headTop, headSize, brand.ink)}
+  ${headline(head, pad, headTop, headSize, brand.ink)}
   <text x="${pad}" y="${bodyTop}" font-family="Inter, system-ui, sans-serif" font-size="${bodySize}" font-weight="400" fill="${brand.muted}">${esc(brand.key === "keelway" ? "Local inference, governed cloud routing, and a signed receipt for every action." : "The research company behind Keelway — small, sovereign, domain-adapted models, proven in code.")}</text>
   <rect x="${pad}" y="${lockY - markPx - 8}" width="${w - pad * 2}" height="1" fill="${brand.rule}"/>
   <g transform="translate(${pad} ${lockY - markPx}) scale(${scale})">${inner}</g>
@@ -217,13 +232,17 @@ function storySVG(brand, w, h) {
   const scale = markPx / 28;
   const inner = markRects({ accent: brand.accent, neutral: NEUTRAL_DARK });
   const cy = h * 0.42;
+  const head = brand.key === "keelway" ? "Your agents.\nYour infrastructure." : "The research\ncompany behind\nKeelway.";
+  const headLines = head.split("\n").length;
+  const headTop = cy + markPx * 0.9;
+  const bodyY = headTop + headLines * headSize * 1.04 + headSize * 0.5;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
   <rect width="${w}" height="${h}" fill="${brand.canvas}"/>
   <rect x="${pad}" y="${pad}" width="${w - pad * 2}" height="1" fill="${brand.rule}"/>
   <text x="${pad}" y="${pad + Math.round(h * 0.035)}" font-family="Inter, system-ui, sans-serif" font-size="${Math.round(bodySize * 0.9)}" font-weight="600" letter-spacing="0.18em" fill="${brand.accent}">${esc(brand.key.toUpperCase())}</text>
   <g transform="translate(${pad} ${cy - markPx / 2}) scale(${scale})">${inner}</g>
-  <text x="${pad}" y="${cy + markPx * 0.9}" font-family="Inter, system-ui, sans-serif" font-size="${headSize}" font-weight="700" letter-spacing="-0.02em" fill="${brand.ink}">${esc(brand.key === "keelway" ? "Your agents.\nYour infrastructure." : "The research\ncompany behind\nKeelway.")}</text>
-  <text x="${pad}" y="${cy + markPx * 0.9 + headSize * 3.4}" font-family="Inter, system-ui, sans-serif" font-size="${bodySize}" font-weight="400" fill="${brand.muted}">${esc(brand.key === "keelway" ? "Local inference · governed cloud routing · signed receipts · Apache-2.0 open core" : "Small, sovereign, domain-adapted models — evaluated, gated, proven in code")}</text>
+  ${headline(head, pad, headTop, headSize, brand.ink)}
+  <text x="${pad}" y="${bodyY}" font-family="Inter, system-ui, sans-serif" font-size="${bodySize}" font-weight="400" fill="${brand.muted}">${esc(brand.key === "keelway" ? "Local inference · governed cloud routing · signed receipts · Apache-2.0 open core" : "Small, sovereign, domain-adapted models — evaluated, gated, proven in code")}</text>
   <rect x="${pad}" y="${h - pad - Math.round(h * 0.09)}" width="${w - pad * 2}" height="1" fill="${brand.rule}"/>
   <text x="${pad}" y="${h - pad - Math.round(h * 0.035)}" font-family="Inter, system-ui, sans-serif" font-size="${Math.round(bodySize * 0.85)}" font-weight="600" letter-spacing="0.14em" fill="${brand.muted}">${esc(brand.key === "keelway" ? "KEELWAY.DEV — GITHUB.COM/CREOVA-GIF/KEELWAY" : "KEELWAY IS WHAT IT BUILDS")}</text>
 </svg>`;
