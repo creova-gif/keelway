@@ -222,6 +222,66 @@ def _make_platform_mock_router() -> Tuple[httpx.MockTransport, List[Dict[str, An
                 )
             return httpx.Response(201, json={"id": parsed["id"], "status": "registered"})
 
+        if method == "GET" and path == "/v1/platform/integrations/catalog":
+            return httpx.Response(
+                200,
+                json={
+                    "schema": "keelway.integration-catalog/v1",
+                    "integration_count": 2,
+                    "by_kind": {"harness_adapter": 1, "mcp_integration": 1},
+                    "integrations": [
+                        {"kind": "harness_adapter", "id": "claude_code", "name": "Claude Code", "status": "implemented"},
+                        {"kind": "mcp_integration", "id": "keelway-core-mcp", "name": "Keelway Core Workspace MCP", "status": "implemented"},
+                    ],
+                },
+            )
+
+        if method == "GET" and path == "/v1/agent/builder/templates/catalog":
+            return httpx.Response(
+                200,
+                json={
+                    "schema": "keelway.template-catalog/v1",
+                    "template_count": 1,
+                    "all_security_verified": True,
+                    "templates": [
+                        {
+                            "template_id": "test-fixer",
+                            "name": "Test Fixer",
+                            "bundle_schema": "keelway.agent-bundle/v1",
+                            "security": {"passed": True, "risk_grade": "A"},
+                        }
+                    ],
+                },
+            )
+
+        if method == "POST" and path == "/v1/agent/builder/templates/export":
+            return httpx.Response(
+                200,
+                json={
+                    "status": "exported",
+                    "output_dir": parsed.get("output_dir", "marketplace/template-catalog"),
+                    "catalog_file": "marketplace/template-catalog/catalog.json",
+                    "template_count": 6,
+                    "all_security_verified": True,
+                    "catalog": {"schema": "keelway.template-catalog/v1", "template_count": 6, "all_security_verified": True, "templates": []},
+                },
+            )
+
+        if method == "POST" and path == "/v1/agent/builder/templates/install":
+            if not parsed.get("template_id") and not parsed.get("package_id"):
+                return httpx.Response(400, json={"detail": "Either 'template_id' or 'package_id' must be provided."})
+            return httpx.Response(
+                200,
+                json={
+                    "status": "installed",
+                    "template_id": parsed.get("template_id") or "test-fixer",
+                    "package_id": parsed.get("package_id"),
+                    "target_dir": parsed.get("target_dir", "agents/test-fixer"),
+                    "signature": "VERIFIED_ED25519",
+                    "files_written": ["test-fixer.agent.json"],
+                },
+            )
+
         return httpx.Response(404, json={"detail": f"Unhandled {method} {path}"})
 
     return httpx.MockTransport(handler), recorded
@@ -296,6 +356,26 @@ def test_sync_platform_client_full_surface():
         reg = client.platform.register_extension({"id": "jira-sync", "extension_type": "webhook"})
         assert reg["status"] == "registered"
 
+        integrations = client.platform.list_integrations(detect=True, probe=True)
+        assert integrations["schema"] == "keelway.integration-catalog/v1"
+        assert integrations["integration_count"] == 2
+        assert recorded[-1]["params"] == {"detect": "true", "probe": "true"}
+
+        tpl_cat = client.get_agent_template_catalog()
+        assert tpl_cat["all_security_verified"] is True
+        assert tpl_cat["templates"][0]["template_id"] == "test-fixer"
+
+        exported = client.export_agent_templates(output_dir="dist/catalog", author="sdk-test")
+        assert exported["status"] == "exported"
+        assert exported["template_count"] == 6
+
+        installed = client.install_agent_template(template_id="test-fixer", target_dir="agents/tf", name="my-fixer")
+        assert installed["status"] == "installed"
+        assert installed["signature"] == "VERIFIED_ED25519"
+
+        by_pkg = client.install_agent_template(package_id="keelway-template-doc-writer")
+        assert by_pkg["status"] == "installed"
+
 
 @pytest.mark.asyncio
 async def test_async_platform_client_and_error_mapping():
@@ -324,6 +404,18 @@ async def test_async_platform_client_and_error_mapping():
         assert (await client.platform.compile_blueprint("Inventory tracker"))["prd"]["id"] == "PRD-200"
         assert (await client.platform.list_extensions())["total"] == 1
         assert (await client.platform.register_extension({"id": "ext-async", "extension_type": "skill"}))["status"] == "registered"
+
+        integrations = await client.platform.list_integrations()
+        assert integrations["schema"] == "keelway.integration-catalog/v1"
+
+        tpl_cat = await client.get_agent_template_catalog()
+        assert tpl_cat["all_security_verified"] is True
+
+        exported = await client.export_agent_templates()
+        assert exported["status"] == "exported"
+
+        installed = await client.install_agent_template(package_id="keelway-template-doc-writer")
+        assert installed["signature"] == "VERIFIED_ED25519"
 
         # 422 Marketplace security rejection -> PolicyViolationError with structured findings intact
         with pytest.raises(PolicyViolationError) as exc_info:

@@ -255,6 +255,73 @@ async def check_model_license(
     )
 
 
+@router.get("/integrations/catalog")
+async def get_integration_catalog(
+    detect: bool = Query(default=False),
+    probe: bool = Query(default=False),
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Unified integration catalog: harness adapters, model providers,
+    compute backends, and MCP bridges (KEEL-COMP-001 §8). Live host
+    detection / compute probes are opt-in query flags."""
+    from core.platform.integration_registry import build_integration_catalog
+    return build_integration_catalog(detect_harnesses=detect, probe_compute=probe)
+
+
+@router.get("/compute/spec")
+async def get_compute_spec(
+    probe: bool = Query(default=False),
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Compute provider capability spec (KEEL-COMP-001 WS-C): honest
+    per-dimension matrix for docker_runner, seatbelt/bubblewrap sandboxes,
+    and local_process, plus planned providers (self-hosted workers,
+    remote dev machines, managed cloud, enterprise infra).
+    ``probe=true`` attaches live availability checks."""
+    from core.platform.compute_spec import build_compute_spec
+    return build_compute_spec(probe=probe)
+
+
+@router.get("/compute/usage")
+async def get_compute_usage(
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Aggregated per-exec usage samples recorded by compute providers
+    (KEEL-COMP-001 WS-C): wall/CPU time from rusage deltas for wrap-exec
+    providers, instantaneous docker stats for container environments.
+    Samples live in ``.keelway/usage/exec-usage.jsonl``; this endpoint is
+    best-effort observability, not billing-grade accounting."""
+    from core.platform.usage_meter import usage_summary
+    return usage_summary()
+
+
+@router.get("/orchestration/spec")
+async def get_orchestration_spec(
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Multi-agent orchestration capability spec (KEEL-COMP-001 WS-F):
+    honest scoring of execution patterns (sequential/parallel/
+    supervisor-worker), DAG definition, worktree isolation, context
+    handoff, budget allocation, loop guards, durability, cancellation,
+    observability, and scheduling against committed code."""
+    from core.orchestration.orchestration_spec import orchestration_spec
+    return orchestration_spec()
+
+
+@router.get("/durable/spec")
+async def get_durable_spec(
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Durable execution spec (KEEL-COMP-001 WS-D): honest mapping of the
+    mandated entity model (definition, revision, task, workflow, run,
+    attempt, event, tool_invocation, artifact, approval, checkpoint) and
+    cross-cutting capabilities (restart/resume, idempotency, replay,
+    tamper evidence, cross-process durability, tenant isolation) onto
+    committed code."""
+    from core.orchestration.durable_spec import durable_execution_spec
+    return durable_execution_spec()
+
+
 @router.get("/marketplace/packages")
 async def list_marketplace_packages(
     kind: Optional[str] = Query(default=None),

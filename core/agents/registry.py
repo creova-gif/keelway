@@ -66,6 +66,43 @@ async def list_registered_manifests(
     return list(result.scalars().all())
 
 
+async def list_manifest_revisions(
+    db: AsyncSession,
+    name: str,
+) -> List[Dict[str, Any]]:
+    """All registered revisions of one manifest name, oldest first (KEEL-COMP-001 WS-D).
+
+    Each entry carries the record fields plus ``digest_changed`` (content
+    differs from the previous revision) and ``is_latest`` markers. Returns an
+    empty list when the name was never registered.
+    """
+    query = (
+        select(AgentManifestRecord)
+        .where(AgentManifestRecord.name == name)
+        .order_by(AgentManifestRecord.created_at.asc(), AgentManifestRecord.version.asc())
+    )
+    result = await db.execute(query)
+    records = list(result.scalars().all())
+    revisions: List[Dict[str, Any]] = []
+    prev_digest: Optional[str] = None
+    for i, r in enumerate(records):
+        revisions.append({
+            "id": r.id,
+            "name": r.name,
+            "version": r.version,
+            "owner": r.owner,
+            "description": r.description,
+            "digest": r.digest,
+            "enabled": r.enabled,
+            "digest_changed": prev_digest is not None and r.digest != prev_digest,
+            "is_latest": i == len(records) - 1,
+            "created_at": r.created_at.isoformat() if r.created_at else None,
+            "updated_at": r.updated_at.isoformat() if r.updated_at else None,
+        })
+        prev_digest = r.digest
+    return revisions
+
+
 async def get_registered_manifest(
     db: AsyncSession,
     name: str,

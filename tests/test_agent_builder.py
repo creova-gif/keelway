@@ -136,3 +136,57 @@ def test_api_agent_builder_routes(test_client, tmp_path):
     assert s_data["status"] == "created"
     assert s_data["receipt"]["tests_passed"] is True
     assert (tmp_path / "agents" / "auto_reviewer" / "auto-reviewer.agent.json").exists()
+
+
+def test_api_template_catalog_and_export(test_client, tmp_path):
+    # GET /v1/agent/builder/templates/catalog — seed catalog, security-screened
+    c_res = test_client.get("/v1/agent/builder/templates/catalog")
+    assert c_res.status_code == 200
+    c_data = c_res.json()
+    assert c_data["schema"] == "keelway.template-catalog/v1"
+    assert c_data["all_security_verified"] is True
+    assert c_data["template_count"] >= 6
+    assert {t["template_id"] for t in c_data["templates"]} >= {"test-fixer", "code-reviewer"}
+
+    # POST /v1/agent/builder/templates/export — signed bundles + catalog.json
+    e_res = test_client.post(
+        "/v1/agent/builder/templates/export",
+        json={"output_dir": "marketplace/template-catalog"},
+    )
+    assert e_res.status_code == 200
+    e_data = e_res.json()
+    assert e_data["status"] == "exported"
+    assert e_data["all_security_verified"] is True
+    out_dir = tmp_path / "marketplace" / "template-catalog"
+    assert (out_dir / "catalog.json").exists()
+    assert (out_dir / "test-fixer.tar.gz").exists()
+    assert (out_dir / "code-reviewer.tar.gz").exists()
+
+
+def test_api_template_install_via_marketplace_package(test_client, tmp_path):
+    # Install by marketplace package_id — resolves template_ref, exports a
+    # signed bundle, verifies it, and unpacks runnable agent files.
+    i_res = test_client.post(
+        "/v1/agent/builder/templates/install",
+        json={"package_id": "keelway-template-feature-scaffolder"},
+    )
+    assert i_res.status_code == 200
+    i_data = i_res.json()
+    assert i_data["status"] == "installed"
+    assert i_data["template_id"] == "feature-scaffolder"
+    assert i_data["signature"] == "VERIFIED_ED25519"
+    agent_dir = tmp_path / "agents" / "feature-scaffolder"
+    assert (agent_dir / "feature-scaffolder.agent.json").exists()
+    assert (agent_dir / "README.md").exists()
+
+    # Unknown package -> 404; non-template package -> 400.
+    missing = test_client.post(
+        "/v1/agent/builder/templates/install",
+        json={"package_id": "keelway-template-nope"},
+    )
+    assert missing.status_code == 404
+    bad_kind = test_client.post(
+        "/v1/agent/builder/templates/install",
+        json={"package_id": "kflow-ci-healer-dag"},
+    )
+    assert bad_kind.status_code == 400

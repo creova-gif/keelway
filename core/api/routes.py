@@ -3,6 +3,7 @@ FastAPI Routes for Keelway Core.
 """
 
 import asyncio
+import hashlib
 import json
 import logging
 import re
@@ -1635,10 +1636,10 @@ async def codebase_definition(symbol: str) -> Dict[str, Any]:
 # =====================================================================
 
 from core.orchestration.agent_loop import AgentLoopStatus, AutonomousAgentLoop, AutonomyPolicy, PlanStep
-from core.orchestration import agent_sessions, session_shares
+from core.orchestration import agent_sessions, artifacts, attempts, dag, retry_policy, session_shares
 from core.agents import manifest as agent_manifest
 from core.agents.guard import ManifestNotRunnable, loop_from_manifest, not_enforced, preflight
-from core.agents.sandbox import verified_command_runner
+from core.runner.dispatch import resolve_agent_command_runner
 from core.security.approval_rules import ApprovalRuleError, ApprovalRuleStore, is_expired, validate_scope
 
 _active_agent_loops: Dict[str, AutonomousAgentLoop] = {}
@@ -1655,6 +1656,26 @@ async def _publish_agent(agent: AutonomousAgentLoop) -> Dict[str, Any]:
         agent_sessions.save_session(agent)
     except Exception as e:
         _logger.warning("Agent session snapshot failed for %s: %s", agent.task_id, type(e).__name__)
+    try:
+        artifacts.sync_artifacts(agent.task_id, Path(agent.fs.root))
+    except Exception as e:
+        _logger.warning("Agent artifact sync failed for %s: %s", agent.task_id, type(e).__name__)
+    lifecycle = _agent_run_lifecycle(state)
+    if lifecycle in ("completed", "failed", "cancelled"):
+        try:
+            attempts.finish_open_attempt(agent.task_id, outcome=lifecycle)
+        except Exception as e:
+            _logger.warning("Agent attempt finalize failed for %s: %s", agent.task_id, type(e).__name__)
+    if lifecycle == "failed":
+        try:
+            _maybe_schedule_auto_retry(agent.task_id)
+        except Exception as e:
+            _logger.warning("Auto-retry scheduling failed for %s: %s", agent.task_id, type(e).__name__)
+    if lifecycle in ("completed", "failed", "cancelled"):
+        try:
+            await _advance_dags_for_task(agent.task_id, lifecycle)
+        except Exception as e:
+            _logger.warning("DAG advancement failed for %s: %s", agent.task_id, type(e).__name__)
     await ws_manager.broadcast({
         "type": "agent_loop_updated",
         "task_id": agent.task_id,
@@ -1663,6 +1684,299 @@ async def _publish_agent(agent: AutonomousAgentLoop) -> Dict[str, Any]:
     })
     _record_space_run_events(agent, state)
     return state
+
+
+_RETRY_SYSTEM_PRINCIPAL = Principal(actor="system:retry-policy", role=Role.ENGINEER)
+
+
+def _maybe_schedule_auto_retry(task_id: str) -> None:
+    """Schedule a policy-gated auto-retry after a failed publish (KEEL-COMP-001 WS-D).
+
+    Off by default: requires ``enabled`` + ``auto_retry`` on the task's retry
+    policy and a passing ``can_retry`` check. The retry itself goes through the
+    audited resume path as a new attempt.
+    """
+    policy = retry_policy.get_policy(task_id)
+    if not (policy.get("enabled") and policy.get("auto_retry")):
+        return
+    ok, reason = retry_policy.can_retry(task_id)
+    if not ok:
+        _logger.info("Auto-retry skipped for %s: %s", task_id, reason)
+        return
+    delay = float(policy.get("backoff_seconds") or 0)
+    asyncio.create_task(_auto_retry(task_id, delay))
+
+
+async def _auto_retry(task_id: str, delay: float) -> None:
+    if delay > 0:
+        await asyncio.sleep(delay)
+    try:
+        ok, reason = retry_policy.can_retry(task_id)
+        if not ok:
+            _logger.info("Auto-retry aborted for %s: %s", task_id, reason)
+            return
+        await resume_agent_task(task_id, {"retry": True}, _RETRY_SYSTEM_PRINCIPAL)
+        await record_audit(_RETRY_SYSTEM_PRINCIPAL, "agent_task_auto_retry", task_id, True)
+    except Exception as e:
+        _logger.warning("Auto-retry failed for %s: %s", task_id, type(e).__name__)
+
+
+def _payload_idempotency(payload: Optional[Dict[str, Any]]) -> "tuple[Optional[str], Optional[str], Optional[Dict[str, Any]]]":
+    """Shared idempotency preamble for agent mutation endpoints (KEEL-COMP-001 WS-D).
+
+    Returns ``(key, fingerprint, prior_record)``. Raises 400 on an invalid key
+    and 409 when the key was already used with a different payload. When
+    ``prior_record`` is not None the caller must replay its stored response.
+    """
+    from core.api import idempotency
+    raw = payload.get("idempotency_key") if isinstance(payload, dict) else None
+    if raw is None:
+        return None, None, None
+    try:
+        key = idempotency.normalize_key(raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    fp = idempotency.request_fingerprint(payload)
+    prior = idempotency.lookup(key)
+    if prior is not None and prior.get("fingerprint") != fp:
+        raise HTTPException(
+            status_code=409,
+            detail="Idempotency key was already used with a different payload.",
+        )
+    return key, fp, prior
+
+
+def _idempotent_replay(prior: Dict[str, Any], task_id: str) -> Dict[str, Any]:
+    """Rebuild a stored endpoint response, refreshing agent_state when the
+    loop is still live so replays never return a stale snapshot."""
+    out = dict((prior.get("response") or {}))
+    agent = _active_agent_loops.get(task_id)
+    if agent is not None:
+        out["agent_state"] = agent.get_state()
+    out["idempotent_replay"] = True
+    return out
+
+
+def _record_idempotent(key: Optional[str], task_id: str, fp: Optional[str], response: Dict[str, Any]) -> None:
+    if key is None or fp is None:
+        return
+    try:
+        from core.api import idempotency
+        idempotency.record(key, task_id, fp, response=response)
+    except Exception as e:
+        _logger.warning("Idempotency record failed for %s: %s", task_id, type(e).__name__)
+
+
+# ---------------------------------------------------------------------
+# Durable workflow DAGs (KEEL-COMP-001 WS-D)
+# ---------------------------------------------------------------------
+
+
+def _dag_principal(run: Dict[str, Any]) -> Principal:
+    """Reconstruct the run creator's principal for node launches."""
+    creator = run.get("created_by") or {}
+    try:
+        role = Role(str(creator.get("role") or Role.ENGINEER.value))
+    except ValueError:
+        role = Role.ENGINEER
+    return Principal(actor=str(creator.get("actor") or "local_engineer"), role=role)
+
+
+def _dag_dep_context(run: Dict[str, Any], node: Dict[str, Any], max_chars: int = 4000) -> str:
+    """Completed-dependency outputs injected as launch context for a DAG node
+    (KEEL-COMP-001 WS-F). Sources each dep's session snapshot plan
+    observations — bounded so a chatty upstream cannot blow up the goal."""
+    lines: List[str] = []
+    budget = max_chars
+    for dep_id in node.get("depends_on") or []:
+        st = (run.get("nodes") or {}).get(dep_id) or {}
+        if st.get("status") != "completed" or not st.get("task_id"):
+            continue
+        snap = agent_sessions.load_session(str(st["task_id"]))
+        state = (snap or {}).get("state") or {}
+        parts = []
+        for step in state.get("plan") or []:
+            obs = step.get("observation")
+            if step.get("status") == "completed" and obs:
+                parts.append(f"- {step.get('description', '')}: {str(obs)[:500]}")
+        body = "\n".join(parts) if parts else "(completed; no step observations recorded)"
+        entry = f"[{dep_id} / {st['task_id']}]\n{body}"
+        if len(entry) > budget:
+            entry = entry[: max(budget, 0)] + "…"
+        lines.append(entry)
+        budget -= len(entry)
+        if budget <= 0:
+            break
+    return "\n\n".join(lines)
+
+
+async def _launch_dag_node(run: Dict[str, Any], definition: Dict[str, Any], node: Dict[str, Any]) -> None:
+    """Launch one ready DAG node as a real agent run via the shared executor."""
+    task_id = dag.node_task_id(run["run_id"], node["id"])
+    payload: Dict[str, Any] = {"task_id": task_id, "goal": node["goal"]}
+    if node.get("steps"):
+        payload["steps"] = node["steps"]
+    if node.get("policy"):
+        payload["policy"] = node["policy"]
+    budget = node.get("budget") or {}
+    if budget.get("max_tool_calls") is not None:
+        payload["max_tool_calls"] = budget["max_tool_calls"]
+
+    # Context handoff (WS-F): completed deps' step observations are injected
+    # into the dependent's goal so downstream nodes see upstream results.
+    dep_context = _dag_dep_context(run, node)
+    if dep_context:
+        payload["goal"] = f"{node['goal']}\n\nUpstream node results:\n{dep_context}"
+        run["nodes"][node["id"]]["context_handoff_from"] = [
+            d for d in (node.get("depends_on") or [])
+            if ((run.get("nodes") or {}).get(d) or {}).get("status") == "completed"
+        ]
+
+    node_fs: Optional[WorkspaceFilesystem] = None
+    if node.get("isolation") == "worktree":
+        # KEEL-COMP-001 WS-F: isolate the node's file tools in a dedicated
+        # git worktree+branch. Durable state (tapes/sessions/attempts) stays
+        # in the server workspace — those paths are cwd-relative. Fails
+        # closed when the workspace is not a git repository.
+        wt = await asyncio.to_thread(_workspace_fs.create_worktree, task_id)
+        node_fs = WorkspaceFilesystem(root_dir=str(_workspace_fs.root / wt["path"]))
+        run["nodes"][node["id"]].update(
+            {"isolation": "worktree", "branch": wt["branch"], "worktree_path": wt["path"]}
+        )
+        dag.save_run(run)
+
+    try:
+        await _execute_agent_run(payload, _dag_principal(run), workspace_fs=node_fs)
+    except Exception as exc:
+        detail = getattr(exc, "detail", None) or str(exc)
+        run["nodes"][node["id"]].update(
+            status="failed",
+            detail=f"node launch failed: {str(detail)[:200]}",
+            ended_at=time.time(),
+        )
+        if node_fs is not None:
+            _release_dag_node_worktree(run["nodes"][node["id"]], task_id=task_id)
+        dag.blocked_dependents(run, definition)
+        dag.save_run(run)
+        _logger.warning("DAG node %s/%s launch failed: %s", run["run_id"], node["id"], detail)
+        return
+    dag.mark_node_launched(run, node["id"], task_id, budget=node.get("budget"))
+    dag.save_run(run)
+
+
+def _release_dag_node_worktree(node_state: Dict[str, Any], task_id: Optional[str] = None) -> None:
+    """Remove a finished node's worktree checkout; the keelway/task-* branch
+    is retained for review/merge. Best-effort — never blocks run state."""
+    task_id = task_id or node_state.get("task_id")
+    if not task_id or not node_state.get("worktree_path"):
+        return
+    try:
+        _workspace_fs.remove_worktree(task_id=task_id)
+        node_state["worktree_removed"] = True
+    except Exception as exc:
+        _logger.warning("DAG node worktree cleanup failed for %s: %s", task_id, exc)
+
+
+async def _launch_ready_dag_nodes(run: Dict[str, Any], definition: Dict[str, Any]) -> None:
+    """Launch ready nodes, bounded by the run's max_concurrency (if set).
+
+    Slots free up as nodes reach a terminal state; advancement re-runs this
+    on every agent publish, reconcile, and cancel, so pending nodes launch
+    as capacity becomes available — no separate scheduler needed."""
+    max_conc = run.get("max_concurrency")
+    for node in dag.ready_nodes(run, definition):
+        if max_conc is not None:
+            active = sum(
+                1 for st in (run.get("nodes") or {}).values() if st.get("status") == "running"
+            )
+            if active >= max_conc:
+                break
+        await _launch_dag_node(run, definition, node)
+
+
+async def _advance_dags_for_task(task_id: str, lifecycle: str) -> None:
+    """Sync the DAG node bound to ``task_id`` and launch newly-ready nodes."""
+    run_id = dag.find_run_for_task(task_id)
+    if run_id is None:
+        return
+    run = dag.load_run(run_id)
+    if run is None or run.get("status") in dag.RUN_TERMINAL:
+        return
+    definition = dag.get_definition(run["definition"]["name"], run["definition"]["version"])
+    if definition is None:
+        _logger.warning("DAG run %s references missing definition %s@%s", run_id, run["definition"]["name"], run["definition"]["version"])
+        return
+    changed = dag.sync_node_from_lifecycle(run, task_id, lifecycle)
+    if changed is not None:
+        if lifecycle in ("completed", "failed", "cancelled"):
+            _release_dag_node_worktree(run["nodes"][changed])
+        if lifecycle in ("failed", "cancelled"):
+            dag.blocked_dependents(run, definition)
+        final = dag.resolve_run_status(run)
+        if final is not None:
+            run["status"] = final
+            dag.save_run(run)
+            await record_audit(_RETRY_SYSTEM_PRINCIPAL, "workflow_run_finished", run_id, True)
+            return
+        dag.save_run(run)
+    await _launch_ready_dag_nodes(run, definition)
+
+
+def _dag_node_lifecycle(task_id: str) -> Tuple[Optional[str], bool]:
+    """(lifecycle, is_live) for an agent task from memory or its snapshot."""
+    agent = _active_agent_loops.get(task_id)
+    if agent is not None:
+        return _agent_run_lifecycle(agent.get_state()), True
+    try:
+        snap = agent_sessions.load_session(task_id)
+    except Exception:
+        snap = None
+    if snap is None:
+        return None, False
+    return _agent_run_lifecycle(snap.get("state") or {}), False
+
+
+async def _reconcile_dag_run(run_id: str, principal: Principal) -> Dict[str, Any]:
+    """Sync node states from agent tasks (live or snapshot), then launch ready nodes."""
+    run = dag.load_run(run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail=f"Workflow run '{run_id}' not found.")
+    if run.get("status") in dag.RUN_TERMINAL:
+        return run
+    definition = dag.get_definition(run["definition"]["name"], run["definition"]["version"])
+    if definition is None:
+        raise HTTPException(status_code=500, detail="Workflow definition missing for run.")
+
+    changed = False
+    for nid, st in (run.get("nodes") or {}).items():
+        if st.get("status") != "running" or not st.get("task_id"):
+            continue
+        lifecycle, is_live = _dag_node_lifecycle(str(st["task_id"]))
+        if lifecycle in dag.NODE_LIFECYCLE:
+            mapped = dag.NODE_LIFECYCLE[lifecycle]
+            st["status"] = mapped
+            st["ended_at"] = time.time()
+            st["detail"] = f"agent task {st['task_id']} ended {lifecycle}"
+            changed = True
+        elif not is_live and lifecycle is None:
+            st["status"] = "failed"
+            st["ended_at"] = time.time()
+            st["detail"] = "agent task lost (no live loop or session snapshot)"
+            changed = True
+        elif not is_live:
+            st["detail"] = f"agent task {st['task_id']} interrupted; resume it to continue the run"
+            changed = True
+    if changed:
+        dag.blocked_dependents(run, definition)
+        final = dag.resolve_run_status(run)
+        if final is not None:
+            run["status"] = final
+            dag.save_run(run)
+            await record_audit(principal, "workflow_run_finished", run_id, True)
+            return run
+        dag.save_run(run)
+    await _launch_ready_dag_nodes(run, definition)
+    return dag.load_run(run_id) or run
 
 
 # Last derived lifecycle emitted per agent task id, so space timelines don't spam on every publish.
@@ -1763,9 +2077,64 @@ async def run_agent_task(payload: dict, principal: Principal = Depends(current_p
     return await _execute_agent_run(payload, principal)
 
 
-async def _execute_agent_run(payload: dict, principal: Principal) -> Dict[str, Any]:
-    """Shared agent-loop launch path for /v1/agent/run and space-scoped runs (KEEL-COL-005)."""
-    task_id = payload.get("task_id") or f"task_{time.time_ns()}"
+async def _idempotent_run_response(task_id: str) -> Dict[str, Any]:
+    """Replay response for a keyed retry: live state, else the persisted snapshot."""
+    agent = _active_agent_loops.get(task_id)
+    state: Optional[Dict[str, Any]] = agent.get_state() if agent is not None else None
+    if state is None:
+        try:
+            snap = agent_sessions.load_session(task_id)
+        except Exception:
+            snap = None
+        state = (snap or {}).get("state")
+    resp: Dict[str, Any] = {"task_id": task_id, "idempotent_replay": True}
+    if state is not None:
+        resp["state"] = state
+    else:
+        resp["status"] = "ended"
+    return resp
+
+
+async def _execute_agent_run(payload: dict, principal: Principal,
+                             workspace_fs: Optional[WorkspaceFilesystem] = None) -> Dict[str, Any]:
+    """Shared agent-loop launch path for /v1/agent/run and space-scoped runs (KEEL-COL-005).
+
+    ``payload["idempotency_key"]`` (KEEL-COMP-001 WS-D): a retry with the same
+    key and identical payload replays the existing run instead of creating a
+    second loop; the same key with a different payload fails closed with 409.
+
+    ``workspace_fs`` (KEEL-COMP-001 WS-F): optional filesystem scope for the
+    agent's file tools — durable state (tapes, sessions, attempts) stays in the
+    server workspace regardless, since those paths are cwd-relative.
+    """
+    from core.api import idempotency
+
+    ws = workspace_fs or _workspace_fs
+
+    idem_key: Optional[str] = None
+    idem_fp: Optional[str] = None
+    if payload.get("idempotency_key") is not None:
+        try:
+            idem_key = idempotency.normalize_key(payload.get("idempotency_key"))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if idem_key is not None:
+            idem_fp = idempotency.request_fingerprint(payload)
+            prior = idempotency.lookup(idem_key)
+            if prior is not None:
+                if prior.get("fingerprint") != idem_fp:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Idempotency key was already used with a different payload.",
+                    )
+                return await _idempotent_run_response(str(prior["task_id"]))
+
+    if payload.get("task_id"):
+        task_id = payload["task_id"]
+    elif idem_key is not None:
+        task_id = idempotency.derive_task_id(idem_key, principal.actor)
+    else:
+        task_id = f"task_{time.time_ns()}"
     _tape_path(task_id)
     goal = payload.get("goal", "Inspect codebase and prepare solution")
     steps = payload.get("steps") or AutonomousAgentLoop.formulate_plan(goal)
@@ -1796,10 +2165,16 @@ async def _execute_agent_run(payload: dict, principal: Principal) -> Dict[str, A
                 detail="The 'autonomous' policy skips approvals and requires 'approve_tier3' (admin or owner).",
             )
 
+    max_tool_calls = payload.get("max_tool_calls")
+    if max_tool_calls is not None and (
+        not isinstance(max_tool_calls, int) or isinstance(max_tool_calls, bool) or max_tool_calls < 1
+    ):
+        raise HTTPException(status_code=400, detail="'max_tool_calls' must be a positive integer.")
+
     agent = None
     if manifest is not None:
         try:  # off the event loop: the sandbox self-test starts processes
-            agent = await asyncio.to_thread(loop_from_manifest, manifest, task_id, _workspace_fs, True, ApprovalRuleStore(_workspace_fs.root))
+            agent = await asyncio.to_thread(loop_from_manifest, manifest, task_id, ws, True, ApprovalRuleStore(_workspace_fs.root))
         except ManifestNotRunnable as exc:
             await record_audit(principal, "agent_run_manifest", f"{task_id} {manifest.name}@{manifest.version} not runnable: {exc}", False)
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1826,7 +2201,7 @@ async def _execute_agent_run(payload: dict, principal: Principal) -> Dict[str, A
 
         agent = AutonomousAgentLoop(
             task_id=task_id,
-            workspace_fs=_workspace_fs,
+            workspace_fs=ws,
             policy=policy,
             record_flight=True,
             approval_rules=ApprovalRuleStore(_workspace_fs.root),
@@ -1838,9 +2213,17 @@ async def _execute_agent_run(payload: dict, principal: Principal) -> Dict[str, A
             prompt_version=payload.get("prompt_version") if isinstance(payload.get("prompt_version"), str) else None,
         )
         # Commands run only inside a verified sandbox; without one, run_command stays unavailable.
-        agent.command_runner, _ = await asyncio.to_thread(verified_command_runner, _workspace_fs.root)
+        agent.command_runner, _ = await asyncio.to_thread(resolve_agent_command_runner, ws.root)
+    if max_tool_calls is not None:
+        agent.max_tool_calls = max_tool_calls
     agent.initialize_plan(goal=goal, steps=steps)
     _active_agent_loops[task_id] = agent
+    if idem_key is not None and idem_fp is not None:
+        idempotency.record(idem_key, task_id, idem_fp)
+    try:
+        attempts.begin_attempt(task_id, trigger="initial", actor_id=principal.actor)
+    except Exception as e:
+        _logger.warning("Agent attempt record failed for %s: %s", task_id, type(e).__name__)
 
     response: Dict[str, Any] = {
         "task_id": task_id,
@@ -1916,13 +2299,98 @@ async def get_agent_status(task_id: str) -> Dict[str, Any]:
     return state
 
 
+@router.get("/v1/agent/attempts/{task_id}", dependencies=[Depends(current_principal)], tags=["Autonomous Agent Loop"])
+async def list_agent_attempts(task_id: str) -> Dict[str, Any]:
+    """Durable per-attempt history for an agent task (KEEL-COMP-001 WS-D):
+    each initial run and explicit resume is recorded as a
+    ``keelway.agent-attempt/v1`` record under ``.keelway/attempts/``."""
+    try:
+        records = attempts.list_attempts(task_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if not records:
+        raise HTTPException(status_code=404, detail=f"No attempt records for task '{task_id}'.")
+    return {"task_id": task_id, "attempts": records}
+
+
+@router.get("/v1/agent/artifacts/{task_id}", dependencies=[Depends(current_principal)], tags=["Autonomous Agent Loop"])
+async def list_agent_artifacts(task_id: str) -> Dict[str, Any]:
+    """Durable artifact registry for an agent task (KEEL-COMP-001 WS-D):
+    content-addressed records derived from the flight tape's file-mutating
+    tool events (write_file/edit_file), synced on every publish."""
+    try:
+        records = artifacts.list_artifacts(task_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"task_id": task_id, "artifacts": records}
+
+
+@router.get("/v1/agent/retry-policy/{task_id}", dependencies=[Depends(current_principal)], tags=["Autonomous Agent Loop"])
+async def get_agent_retry_policy(task_id: str) -> Dict[str, Any]:
+    """Effective retry policy + current eligibility for a task (KEEL-COMP-001 WS-D)."""
+    try:
+        policy = retry_policy.get_policy(task_id)
+        can, reason = retry_policy.can_retry(task_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {
+        "task_id": task_id,
+        "policy": policy,
+        "can_retry": can,
+        "reason": reason,
+        "attempts_used": retry_policy.attempts_used(task_id),
+        "last_outcome": retry_policy.last_outcome(task_id),
+    }
+
+
+@router.put("/v1/agent/retry-policy/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
+async def set_agent_retry_policy(task_id: str, payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Set/merge the opt-in retry policy for a task. Off by default; retries
+    always flow through the audited resume path as new attempts."""
+    try:
+        policy = retry_policy.set_policy(
+            task_id,
+            enabled=payload.get("enabled"),
+            max_attempts=payload.get("max_attempts"),
+            backoff_seconds=payload.get("backoff_seconds"),
+            retry_on=payload.get("retry_on"),
+            auto_retry=payload.get("auto_retry"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await record_audit(principal, "agent_retry_policy_set", task_id, True)
+    return {"task_id": task_id, "policy": policy}
+
+
+@router.post("/v1/agent/retry/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
+async def retry_agent_task(task_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Policy-gated retry of a failed run: validates the retry policy, then
+    resumes the persisted session (failed snapshots are resumable only via
+    this path) as a new recorded attempt."""
+    can, reason = retry_policy.can_retry(task_id)
+    if not can:
+        raise HTTPException(status_code=409, detail=f"Retry not permitted for task '{task_id}': {reason}.")
+    result = await resume_agent_task(task_id, {"retry": True}, principal)
+    await record_audit(principal, "agent_task_retry", task_id, True)
+    return {"retried": True, **result}
+
+
 @router.post("/v1/agent/resume/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
-async def resume_agent_task(task_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+async def resume_agent_task(
+    task_id: str,
+    payload: Optional[Dict[str, Any]] = None,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
     """Rebuild a persisted agent session after a restart and re-register it as live.
 
     Resume is explicit and audited — loops never auto-resume. A pending approval is
     restored only when its fingerprint still matches the flight tape's last approval
     request; anything else fails closed rather than approving an unproven call.
+
+    Optional body (KEEL-COMP-001 WS-D checkpoint binding): ``checkpoint_id``
+    restores that workspace checkpoint before the loop is rebuilt;
+    ``restore_checkpoint: true`` restores the newest checkpoint linked to
+    this task_id. Restoration is explicit — never implicit.
     """
     try:
         snap = agent_sessions.load_session(task_id)
@@ -1932,20 +2400,60 @@ async def resume_agent_task(task_id: str, principal: Principal = Depends(current
         raise HTTPException(status_code=404, detail=f"No persisted agent session for task '{task_id}'.")
     if task_id in _active_agent_loops:
         raise HTTPException(status_code=409, detail=f"Agent task {task_id} is already live.")
+    retry_of_failed = False
     if agent_sessions.is_terminal(snap):
-        raise HTTPException(status_code=409, detail=f"Agent task {task_id} already ended; start a new run.")
-    if not agent_sessions.is_resumable(snap):
+        snap_status = ((snap.get("state") or {}).get("status") or "").lower()
+        retry_requested = bool(payload and payload.get("retry"))
+        if not (retry_requested and snap_status == "failed"):
+            raise HTTPException(status_code=409, detail=f"Agent task {task_id} already ended; start a new run.")
+        can, reason = retry_policy.can_retry(task_id)
+        if not can:
+            raise HTTPException(status_code=409, detail=f"Retry not permitted for task '{task_id}': {reason}.")
+        retry_of_failed = True
+    # A policy-approved retry of a failed run resumes from its terminal
+    # snapshot; is_resumable() only applies to non-terminal sessions.
+    if not retry_of_failed and not agent_sessions.is_resumable(snap):
         raise HTTPException(status_code=409, detail=f"Agent session for task '{task_id}' cannot be resumed.")
+
+    checkpoint_id: Optional[str] = None
+    if payload:
+        checkpoint_id = payload.get("checkpoint_id")
+        if payload.get("restore_checkpoint") and not checkpoint_id:
+            latest = _workspace_fs.latest_checkpoint_for_task(task_id)
+            if latest is None:
+                raise HTTPException(status_code=400, detail=f"No checkpoint linked to task '{task_id}'.")
+            checkpoint_id = latest["id"]
+    checkpoint_result: Optional[Dict[str, Any]] = None
+    if checkpoint_id:
+        try:
+            checkpoint_result = _workspace_fs.restore_checkpoint(str(checkpoint_id))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        await record_audit(principal, "checkpoint_restore_on_resume", f"{task_id}:{checkpoint_id}", True)
 
     snap_state = snap.get("state") or {}
     resume_opts = snap.get("resume") or {}
     manifest_block = snap.get("manifest") or {}
 
+    # Restore the agent's filesystem scope (KEEL-COMP-001 WS-F): snapshots
+    # record workspace_root so a worktree-isolated run resumes inside its
+    # worktree. Missing/deleted roots fall back to the main workspace.
+    resume_ws = _workspace_fs
+    snap_ws_root = snap_state.get("workspace_root")
+    if isinstance(snap_ws_root, str) and snap_ws_root:
+        cand = Path(snap_ws_root)
+        try:
+            cand.resolve().relative_to(_workspace_fs.root)
+        except (ValueError, OSError):
+            cand = None
+        if cand is not None and cand.is_dir():
+            resume_ws = WorkspaceFilesystem(root_dir=str(cand))
+
     agent: Optional[AutonomousAgentLoop] = None
     if manifest_block.get("manifest_json") is not None:
         manifest, manifest_signed = await _checked_manifest(manifest_block["manifest_json"], principal, task_id)
         try:
-            agent = await asyncio.to_thread(loop_from_manifest, manifest, task_id, _workspace_fs, True, ApprovalRuleStore(_workspace_fs.root))
+            agent = await asyncio.to_thread(loop_from_manifest, manifest, task_id, resume_ws, True, ApprovalRuleStore(_workspace_fs.root))
         except ManifestNotRunnable as exc:
             await record_audit(principal, "agent_task_resume", f"{task_id} not runnable: {exc}", False)
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1972,7 +2480,7 @@ async def resume_agent_task(task_id: str, principal: Principal = Depends(current
 
         agent = AutonomousAgentLoop(
             task_id=task_id,
-            workspace_fs=_workspace_fs,
+            workspace_fs=resume_ws,
             policy=policy,
             flight_recorder=agent_sessions.recorder_from_tape(task_id),
             approval_rules=ApprovalRuleStore(_workspace_fs.root),
@@ -1983,7 +2491,7 @@ async def resume_agent_task(task_id: str, principal: Principal = Depends(current
             model_id=resume_opts.get("model_id") if isinstance(resume_opts.get("model_id"), str) else None,
             prompt_version=resume_opts.get("prompt_version") if isinstance(resume_opts.get("prompt_version"), str) else None,
         )
-        agent.command_runner, _ = await asyncio.to_thread(verified_command_runner, _workspace_fs.root)
+        agent.command_runner, _ = await asyncio.to_thread(resolve_agent_command_runner, resume_ws.root)
 
     agent.goal = str(snap_state.get("goal") or "")
     agent.plan = [
@@ -1995,6 +2503,17 @@ async def resume_agent_task(task_id: str, principal: Principal = Depends(current
         )
         for idx, s in enumerate(snap_state.get("plan") or [])
     ]
+
+    # Restore the loop guard across restarts: the executed-call counter and the
+    # effective cap both live in the snapshot so a resumed run cannot exceed its
+    # original budget (or silently lose it).
+    try:
+        agent.tool_calls_executed = max(0, int(snap_state.get("tool_calls_executed") or 0))
+    except (TypeError, ValueError):
+        agent.tool_calls_executed = 0
+    snap_mtc = snap_state.get("max_tool_calls")
+    if isinstance(snap_mtc, int) and not isinstance(snap_mtc, bool) and snap_mtc >= 1:
+        agent.max_tool_calls = snap_mtc
 
     orig_status = str(snap_state.get("status") or "")
     pending = snap_state.get("pending_approval")
@@ -2023,17 +2542,23 @@ async def resume_agent_task(task_id: str, principal: Principal = Depends(current
         "resumed_from_status": orig_status,
         "pending_restored": pending_restored,
         "resumed_by": principal.actor,
+        "checkpoint_id": checkpoint_id,
     })
 
     if task_id in _active_agent_loops:
         raise HTTPException(status_code=409, detail=f"Agent task {task_id} was resumed concurrently.")
     _active_agent_loops[task_id] = agent
+    try:
+        attempts.begin_attempt(task_id, trigger="resume", actor_id=principal.actor)
+    except Exception as e:
+        _logger.warning("Agent attempt record failed for %s: %s", task_id, type(e).__name__)
     await record_audit(principal, "agent_task_resume", task_id, True)
     state = await _publish_agent(agent)
     return {
         "task_id": task_id,
         "resumed_from": orig_status,
         "pending_restored": pending_restored,
+        "checkpoint_restored": checkpoint_result,
         "agent_state": state,
     }
 
@@ -2316,6 +2841,41 @@ async def step_agent_tool(task_id: str, payload: dict, principal: Principal = De
         raise HTTPException(status_code=400, detail="Missing 'tool_name' in request payload.")
 
     agent = _active_agent_loops[task_id]
+
+    # Idempotency (KEEL-COMP-001 WS-D): explicit idempotency_key wins; a
+    # caller-supplied step_id doubles as the key so retried step POSTs replay
+    # instead of re-executing mutating tools. The step_id is hashed so the
+    # derived key always satisfies the key charset regardless of step_id.
+    from core.api import idempotency
+    raw_idem = payload.get("idempotency_key")
+    if raw_idem is None and step_id:
+        digest = hashlib.sha256(f"{task_id}:{step_id}".encode("utf-8")).hexdigest()[:32]
+        raw_idem = f"agent-step:{digest}"
+    idem: Optional[str] = None
+    idem_fp: Optional[str] = None
+    if raw_idem is not None:
+        try:
+            idem = idempotency.normalize_key(raw_idem)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        idem_fp = idempotency.request_fingerprint(
+            {"tool_name": tool_name, "arguments": arguments, "step_id": step_id}
+        )
+        prior = idempotency.lookup(idem)
+        if prior is not None:
+            if prior.get("fingerprint") != idem_fp:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Idempotency key was already used with a different step payload.",
+                )
+            stored = prior.get("response") or {}
+            return {
+                "task_id": task_id,
+                "step_result": stored.get("step_result") or {"status": "idempotent_replay"},
+                "agent_state": agent.get_state(),
+                "idempotent_replay": True,
+            }
+
     if agent.policy == AutonomyPolicy.AUTONOMOUS:
         allowed = principal.can(Permission.APPROVE_TIER3)
         await record_audit(principal, Permission.APPROVE_TIER3.value, f"agent step autonomous {task_id}", allowed)
@@ -2326,6 +2886,8 @@ async def step_agent_tool(task_id: str, payload: dict, principal: Principal = De
             )
     try:
         res = await agent.execute_tool(tool_name=tool_name, arguments=arguments, step_id=step_id)
+        if idem is not None and idem_fp is not None:
+            idempotency.record(idem, task_id, idem_fp, response={"step_result": res})
         if isinstance(res, dict) and res.get("status") == "denied_by_manifest" and agent.guard is not None:
             await record_audit(principal, "manifest_denied", f"{task_id} {tool_name}: {res.get('code')} [{agent.guard.manifest_digest[:19]}]", False)
         state = await _publish_agent(agent)
@@ -2351,6 +2913,9 @@ async def approve_agent_action(task_id: str, payload: dict, principal: Principal
             detail="Explicit boolean 'approved' is required (true or false). Omitting it is not an approval.",
         )
     approved = payload["approved"]
+    idem_key, idem_fp, idem_prior = _payload_idempotency(payload)
+    if idem_prior is not None:
+        return _idempotent_replay(idem_prior, task_id)
     if task_id not in _active_agent_loops:
         raise HTTPException(status_code=404, detail=f"Agent loop for task '{task_id}' not found.")
     agent = _active_agent_loops[task_id]
@@ -2381,33 +2946,43 @@ async def approve_agent_action(task_id: str, payload: dict, principal: Principal
     from core.api.messaging_routes import relay
     relay.forget_task(task_id)
     res = await agent.approve_pending(approved=approved)
-    return {
+    result = {
         "task_id": task_id,
         "approval_result": res,
         "rule": rule.to_dict() if rule else None,
         "agent_state": await _publish_agent(agent),
     }
+    _record_idempotent(idem_key, task_id, idem_fp, result)
+    return result
 
 
 @router.post("/v1/agent/cancel/{task_id}", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Autonomous Agent Loop"])
-async def cancel_agent_task(task_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+async def cancel_agent_task(task_id: str, payload: Optional[dict] = None, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
     """Cancel an active agent task and terminate any running child subprocesses."""
+    idem_key, idem_fp, idem_prior = _payload_idempotency(payload)
+    if idem_prior is not None:
+        return _idempotent_replay(idem_prior, task_id)
     if task_id not in _active_agent_loops:
         raise HTTPException(status_code=404, detail=f"Agent loop for task '{task_id}' not found.")
     agent = _active_agent_loops[task_id]
     cancel_res = agent.cancel()
     await record_audit(principal, "agent_task_cancel", task_id, True)
     state = await _publish_agent(agent)
-    return {
+    result = {
         "task_id": task_id,
         "result": cancel_res,
         "agent_state": state,
     }
+    _record_idempotent(idem_key, task_id, idem_fp, result)
+    return result
 
 
 @router.post("/v1/agent/quorum-approve/{task_id}", dependencies=[Depends(require(Permission.APPROVE_TIER3))], tags=["Autonomous Agent Loop"])
 async def quorum_approve_agent_action(task_id: str, payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
     """Enterprise two-human quorum approval: submit role signature (Security Lead or Platform Owner)."""
+    idem_key, idem_fp, idem_prior = _payload_idempotency(payload)
+    if idem_prior is not None:
+        return _idempotent_replay(idem_prior, task_id)
     if task_id not in _active_agent_loops:
         raise HTTPException(status_code=404, detail=f"Agent loop for task '{task_id}' not found.")
     agent = _active_agent_loops[task_id]
@@ -2419,11 +2994,104 @@ async def quorum_approve_agent_action(task_id: str, payload: dict, principal: Pr
     if res.get("status") == "error":
         raise HTTPException(status_code=400, detail=res.get("message", "Quorum approval error"))
     await record_audit(principal, "agent_quorum_approval", f"{task_id}:{role}:{principal_id}", True)
-    return {
+    result = {
         "task_id": task_id,
         "quorum_result": res,
         "agent_state": await _publish_agent(agent),
     }
+    _record_idempotent(idem_key, task_id, idem_fp, result)
+    return result
+
+
+# ---------------------------------------------------------------------
+# Durable workflow DAG endpoints (KEEL-COMP-001 WS-D)
+# ---------------------------------------------------------------------
+
+
+@router.post("/v1/workflows/dag", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Durable Workflows"])
+async def create_workflow_dag(payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Create an immutable ``keelway.workflow-dag/v1`` definition (name@version)."""
+    try:
+        definition = dag.put_definition(payload)
+    except dag.DagError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await record_audit(principal, "workflow_dag_create", f"{definition['name']}@{definition['version']}", True)
+    return {"definition": definition}
+
+
+@router.get("/v1/workflows/dag", dependencies=[Depends(current_principal)], tags=["Durable Workflows"])
+async def list_workflow_dags() -> Dict[str, Any]:
+    """List all workflow DAG definitions."""
+    return {"definitions": dag.list_definitions()}
+
+
+@router.get("/v1/workflows/dag/runs", dependencies=[Depends(current_principal)], tags=["Durable Workflows"])
+async def list_workflow_dag_runs() -> Dict[str, Any]:
+    """List durable workflow runs (newest first)."""
+    return {"runs": dag.list_runs()}
+
+
+@router.get("/v1/workflows/dag/runs/{run_id}", dependencies=[Depends(current_principal)], tags=["Durable Workflows"])
+async def get_workflow_dag_run(run_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Run detail; reconciles node states against live/snapshotted agent tasks first."""
+    run = await _reconcile_dag_run(run_id, principal)
+    definition = dag.get_definition(run["definition"]["name"], run["definition"]["version"])
+    return {"run": run, "definition": definition}
+
+
+@router.post("/v1/workflows/dag/runs/{run_id}/reconcile", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Durable Workflows"])
+async def reconcile_workflow_dag_run(run_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Explicit reconcile: sync node states and launch newly-ready nodes."""
+    run = await _reconcile_dag_run(run_id, principal)
+    return {"run": run}
+
+
+@router.post("/v1/workflows/dag/runs/{run_id}/cancel", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Durable Workflows"])
+async def cancel_workflow_dag_run(run_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Cancel a run: cancel live node agent tasks, skip pending nodes."""
+    run = dag.load_run(run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail=f"Workflow run '{run_id}' not found.")
+    if run.get("status") in dag.RUN_TERMINAL:
+        return {"run": run, "already_terminal": True}
+    definition = dag.get_definition(run["definition"]["name"], run["definition"]["version"])
+    for st in (run.get("nodes") or {}).values():
+        if st.get("status") == "running" and st.get("task_id") and str(st["task_id"]) in _active_agent_loops:
+            try:
+                await cancel_agent_task(str(st["task_id"]), None, principal)
+            except Exception as e:
+                _logger.warning("DAG node cancel failed for %s: %s", st["task_id"], type(e).__name__)
+    for nid, st in (run.get("nodes") or {}).items():
+        if st.get("status") in ("pending", "running"):
+            st["status"] = "cancelled" if st.get("task_id") else "skipped"
+            st["detail"] = "workflow run cancelled"
+            st["ended_at"] = time.time()
+    run["status"] = "cancelled"
+    dag.save_run(run)
+    await record_audit(principal, "workflow_run_cancel", run_id, True)
+    return {"run": run}
+
+
+@router.get("/v1/workflows/dag/{name}", dependencies=[Depends(current_principal)], tags=["Durable Workflows"])
+async def get_workflow_dag(name: str, version: Optional[str] = None) -> Dict[str, Any]:
+    """Get a workflow DAG definition (latest version unless ``?version=``)."""
+    definition = dag.get_definition(name, version)
+    if definition is None:
+        raise HTTPException(status_code=404, detail=f"Workflow DAG '{name}' not found.")
+    return {"definition": definition}
+
+
+@router.post("/v1/workflows/dag/{name}/run", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Durable Workflows"])
+async def run_workflow_dag(name: str, payload: Optional[dict] = None, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Start a durable run of a workflow DAG; launches all root nodes as agent runs."""
+    version = (payload or {}).get("version")
+    definition = dag.get_definition(name, version)
+    if definition is None:
+        raise HTTPException(status_code=404, detail=f"Workflow DAG '{name}' not found.")
+    run = dag.create_run(definition, {"actor": principal.actor, "role": getattr(principal.role, "value", str(principal.role))})
+    await record_audit(principal, "workflow_run_start", f"{name}@{definition['version']} -> {run['run_id']}", True)
+    await _launch_ready_dag_nodes(run, definition)
+    return {"run": dag.load_run(run["run_id"]) or run, "definition": definition}
 
 
 @router.post("/v1/terminal/exec", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], response_model=None, tags=["Workspace Filesystem"])
@@ -2505,6 +3173,19 @@ async def register_agent_manifest(payload: dict, principal: Principal = Depends(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.get("/v1/agents/registry/{name}/revisions", dependencies=[Depends(current_principal)], tags=["Agent Manifest Registry"])
+async def list_manifest_revisions_route(name: str, db: AsyncSession = Depends(get_db)) -> Dict[str, Any]:
+    """Revision history for one manifest name (KEEL-COMP-001 WS-D): every
+    registered name@version record oldest-first with digest-change and
+    is_latest markers. Declared before /{name}/{version} so 'revisions' is
+    not swallowed as a version."""
+    from core.agents.registry import list_manifest_revisions
+    revisions = await list_manifest_revisions(db, name)
+    if not revisions:
+        raise HTTPException(status_code=404, detail=f"No registered revisions for manifest '{name}'.")
+    return {"name": name, "revisions": revisions}
+
+
 @router.get("/v1/agents/registry/{name}/{version}", dependencies=[Depends(current_principal)], tags=["Agent Manifest Registry"])
 async def get_registry_manifest(name: str, version: str, db: AsyncSession = Depends(get_db)) -> Dict[str, Any]:
     """Get the full manifest definition by name and version."""
@@ -2551,6 +3232,123 @@ async def list_agent_templates() -> Dict[str, Any]:
     """List built-in agent templates for scaffolding AI agents."""
     from core.agents.builder import AgentBuilder
     return {"templates": AgentBuilder.list_templates()}
+
+
+@router.get("/v1/agent/builder/templates/catalog", dependencies=[Depends(current_principal)], tags=["Agent Builder"])
+async def get_template_catalog() -> Dict[str, Any]:
+    """Return the seed template catalog: every built-in template as a real,
+    runnable agent definition, pre-screened by the marketplace security
+    scanner (KEEL-COMP-001 marketplace/webapp surfacing)."""
+    from core.agents.template_catalog import build_template_catalog
+    return build_template_catalog()
+
+
+@router.post("/v1/agent/builder/templates/export", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Agent Builder"])
+async def export_template_catalog_endpoint(payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Export all built-in templates as signed portable spec bundles plus a
+    pinned catalog.json into a workspace directory for marketplace/webapp
+    distribution. Requires a configured first-party signing key."""
+    from core.agents.spec_bundle import SpecBundleError
+    from core.agents.template_catalog import CATALOG_FILENAME, export_template_catalog
+
+    out_subpath = payload.get("output_dir", "marketplace/template-catalog")
+    try:
+        output_dir = _workspace_fs.resolve_safe_path(out_subpath)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid output directory: {exc}") from exc
+
+    try:
+        catalog = export_template_catalog(
+            output_dir,
+            author=payload.get("author") or principal.actor,
+        )
+    except SpecBundleError as exc:
+        await record_audit(principal, "template_catalog_export", out_subpath, False)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        await record_audit(principal, "template_catalog_export", out_subpath, False)
+        raise HTTPException(status_code=500, detail=f"Template catalog export failed: {exc}") from exc
+
+    try:
+        rel_dir = str(output_dir.relative_to(_workspace_fs.root))
+    except ValueError:
+        rel_dir = out_subpath
+    await record_audit(principal, "template_catalog_export", f"{out_subpath} ({catalog['template_count']} templates)", True)
+    return {
+        "status": "exported",
+        "output_dir": rel_dir,
+        "catalog_file": f"{rel_dir}/{CATALOG_FILENAME}",
+        "template_count": catalog["template_count"],
+        "all_security_verified": catalog["all_security_verified"],
+        "catalog": catalog,
+    }
+
+
+@router.post("/v1/agent/builder/templates/install", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Agent Builder"])
+async def install_agent_template(payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """One-motion template install: export the built-in template as a signed
+    portable bundle, verify it (Ed25519 + digests), and unpack it into a
+    workspace directory. Accepts ``template_id`` or a marketplace
+    ``package_id`` (``keelway-template-*``)."""
+    from core.agents.spec_bundle import SpecBundleError
+    from core.agents.template_bundles import install_template_agent
+    from core.platform.marketplace import marketplace_registry
+
+    template_id = str(payload.get("template_id") or "").strip()
+    package_id = str(payload.get("package_id") or "").strip()
+    if package_id and not template_id:
+        pkg = marketplace_registry.get_package(package_id)
+        if pkg is None:
+            raise HTTPException(status_code=404, detail=f"Marketplace package '{package_id}' not found.")
+        template_id = str((pkg.get("template_ref") or {}).get("template_id") or "").strip()
+        if not template_id:
+            raise HTTPException(status_code=400, detail=f"Package '{package_id}' is not an agent template listing.")
+    if not template_id:
+        raise HTTPException(status_code=400, detail="Either 'template_id' or 'package_id' must be provided.")
+
+    target_subpath = payload.get("target_dir") or f"agents/{template_id}"
+    try:
+        dest_dir = _workspace_fs.resolve_safe_path(target_subpath)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Invalid target directory: {exc}") from exc
+
+    try:
+        result = install_template_agent(
+            template_id,
+            dest_dir,
+            agent_name=payload.get("name") or template_id,
+            author=payload.get("author") or principal.actor,
+            overrides=payload.get("overrides"),
+        )
+    except SpecBundleError as exc:
+        await record_audit(principal, "agent_template_install", f"{package_id or template_id} -> {target_subpath}", False)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        await record_audit(principal, "agent_template_install", f"{package_id or template_id} -> {target_subpath}", False)
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    await record_audit(principal, "agent_template_install", f"{package_id or template_id} -> {target_subpath}", True)
+    return {
+        "status": "installed",
+        "template_id": template_id,
+        "package_id": package_id or None,
+        "target_dir": target_subpath,
+        "signature": result.get("signature"),
+        "signer_key_id": result.get("signer_key_id"),
+        "files_written": result.get("files_written"),
+        "agent_name": result.get("agent_name"),
+        "agent_version": result.get("agent_version"),
+    }
+
+
+@router.get("/v1/agent/harness/spec", dependencies=[Depends(current_principal)], tags=["Agent Builder"])
+async def get_harness_spec(detect: bool = False) -> Dict[str, Any]:
+    """Return the ``keelway.harness-spec/v1`` capability document: an
+    honest per-dimension capability matrix for the Keelway native harness,
+    every registered external adapter, and mandated-but-unimplemented hosts
+    (KEEL-COMP-001 WS-B). ``detect=true`` attaches live binary probes."""
+    from core.agents.external.harness_spec import build_harness_spec
+    return build_harness_spec(detect=detect)
 
 
 @router.post("/v1/agent/builder/scaffold", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Agent Builder"])
@@ -3148,6 +3946,83 @@ async def execute_team_workflow(
         raise HTTPException(status_code=400, detail=str(ve)) from ve
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Multi-agent execution failure: {exc}") from exc
+
+
+@router.get("/v1/orchestration/team/plans", tags=["Multi-Agent Orchestration"])
+async def list_team_plans_endpoint(
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """List persisted multi-agent team plans (newest first)."""
+    from core.orchestration.multi_agent import list_team_plans
+    return {"plans": list_team_plans()}
+
+
+@router.get("/v1/orchestration/team/plans/{team_id}", tags=["Multi-Agent Orchestration"])
+async def get_team_plan(
+    team_id: str,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Retrieve a persisted team plan with per-node states and outputs."""
+    from core.orchestration.multi_agent import load_team_plan
+    try:
+        plan = load_team_plan(team_id)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    if plan is None:
+        raise HTTPException(status_code=404, detail=f"Team plan '{team_id}' not found")
+    return plan.to_dict()
+
+
+class TeamResumeRequest(BaseModel):
+    auto_approve: bool = Field(default=True, description="Whether to auto-approve non-critical steps")
+
+
+@router.post("/v1/orchestration/team/resume/{team_id}", tags=["Multi-Agent Orchestration"])
+async def resume_team_workflow_endpoint(
+    team_id: str,
+    request: Optional[TeamResumeRequest] = None,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Resume a persisted team plan interrupted by a restart.
+
+    Nodes stuck ``running`` are marked failed (never silently re-run) and
+    their dependents blocked; ``pending`` nodes with satisfied dependencies
+    execute normally under a fresh flight tape.
+    """
+    from core.orchestration.multi_agent import MultiAgentCoordinator
+    coordinator = MultiAgentCoordinator(workspace_fs=_workspace_fs)
+    try:
+        result = await coordinator.resume_team_workflow(
+            team_id, auto_approve=(request.auto_approve if request else True),
+        )
+        return result.to_dict()
+    except ValueError as ve:
+        detail = str(ve)
+        status = 404 if "No persisted team plan" in detail else 400
+        raise HTTPException(status_code=status, detail=detail) from ve
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Team workflow resume failure: {exc}") from exc
+
+
+@router.post("/v1/orchestration/team/cancel/{team_id}", tags=["Multi-Agent Orchestration"])
+async def cancel_team_workflow_endpoint(
+    team_id: str,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Cancel a team workflow.
+
+    For an actively executing plan the flag is honoured between node
+    dispatches (the in-flight node completes honestly). For a persisted but
+    inactive plan, stale ``running`` nodes are failed and unfinished nodes
+    skipped so it can never resume into execution.
+    """
+    from core.orchestration.multi_agent import cancel_team_plan
+    try:
+        return cancel_team_plan(team_id)
+    except ValueError as ve:
+        detail = str(ve)
+        status = 404 if "No persisted team plan" in detail else 400
+        raise HTTPException(status_code=status, detail=detail) from ve
 
 
 # ==============================================================================
@@ -4596,7 +5471,10 @@ async def remove_agent_worktree(task_id: str, force: bool = False, principal: Pr
 async def create_checkpoint(payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
     """Snapshots working-tree state without modifying it."""
     try:
-        res = _workspace_fs.create_checkpoint(label=payload.get("label", ""))
+        res = _workspace_fs.create_checkpoint(
+            label=payload.get("label", ""),
+            task_id=str(payload.get("task_id") or ""),
+        )
         await record_audit(principal, "checkpoint_create", res["id"], True)
         return res
     except ValueError as e:

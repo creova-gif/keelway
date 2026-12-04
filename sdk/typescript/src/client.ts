@@ -29,6 +29,11 @@ import type {
   ModelListResponse,
   AgentRegistryListResponse,
   AgentRegistryToggleResponse,
+  AgentTemplateCatalogResponse,
+  ExportAgentTemplatesRequest,
+  ExportAgentTemplatesResponse,
+  InstallAgentTemplateRequest,
+  InstallAgentTemplateResponse,
   KStackExecuteRequest,
   ModelsListParams,
   OpenCoreAdaptersResponse,
@@ -299,6 +304,15 @@ export class KeelwayClient {
       enabled: boolean,
       options?: RequestOptions,
     ) => Promise<AgentRegistryToggleResponse>;
+    templateCatalog: (options?: RequestOptions) => Promise<AgentTemplateCatalogResponse>;
+    exportTemplates: (
+      req?: ExportAgentTemplatesRequest,
+      options?: RequestOptions,
+    ) => Promise<ExportAgentTemplatesResponse>;
+    installTemplate: (
+      req: InstallAgentTemplateRequest,
+      options?: RequestOptions,
+    ) => Promise<InstallAgentTemplateResponse>;
   };
 
   public readonly platform: PlatformNamespace;
@@ -585,6 +599,24 @@ export class KeelwayClient {
           "POST",
           `/v1/agents/registry/${encodeURIComponent(name)}/${encodeURIComponent(version)}/toggle`,
           { body: { enabled }, options: opts },
+        ),
+      templateCatalog: (opts) =>
+        this.requestJson<AgentTemplateCatalogResponse>(
+          "GET",
+          "/v1/agent/builder/templates/catalog",
+          { options: opts },
+        ),
+      exportTemplates: (req, opts) =>
+        this.requestJson<ExportAgentTemplatesResponse>(
+          "POST",
+          "/v1/agent/builder/templates/export",
+          { body: { ...(req ?? {}) }, options: opts },
+        ),
+      installTemplate: (req, opts) =>
+        this.requestJson<InstallAgentTemplateResponse>(
+          "POST",
+          "/v1/agent/builder/templates/install",
+          { body: { ...req }, options: opts },
         ),
     };
 

@@ -288,6 +288,44 @@ class AsyncKeelwayClient:
             "POST", f"/v1/agents/registry/{name}/{version}/toggle", json={"enabled": enabled}
         )
 
+    async def get_agent_template_catalog(self) -> Dict[str, Any]:
+        """Security-screened seed catalog of built-in agent builder templates (KEEL-COMP-001 §8)."""
+        return await self._req("GET", "/v1/agent/builder/templates/catalog")
+
+    async def export_agent_templates(
+        self, output_dir: Optional[str] = None, author: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Export built-in templates as signed portable bundles plus catalog.json."""
+        body: Dict[str, Any] = {}
+        if output_dir is not None:
+            body["output_dir"] = output_dir
+        if author is not None:
+            body["author"] = author
+        return await self._req("POST", "/v1/agent/builder/templates/export", json=body)
+
+    async def install_agent_template(
+        self,
+        template_id: Optional[str] = None,
+        package_id: Optional[str] = None,
+        target_dir: Optional[str] = None,
+        name: Optional[str] = None,
+        author: Optional[str] = None,
+        overrides: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """One-motion install: signed bundle export + verified import. Accepts template_id or marketplace package_id."""
+        body: Dict[str, Any] = {}
+        for key, value in {
+            "template_id": template_id,
+            "package_id": package_id,
+            "target_dir": target_dir,
+            "name": name,
+            "author": author,
+            "overrides": overrides,
+        }.items():
+            if value is not None:
+                body[key] = value
+        return await self._req("POST", "/v1/agent/builder/templates/install", json=body)
+
     # --- Unified AI Platform v1: Models & Usage ---
     async def list_models(
         self,
@@ -660,6 +698,44 @@ class KeelwayClient:
         return self._req(
             "POST", f"/v1/agents/registry/{name}/{version}/toggle", json={"enabled": enabled}
         )
+
+    def get_agent_template_catalog(self) -> Dict[str, Any]:
+        """Security-screened seed catalog of built-in agent builder templates (KEEL-COMP-001 §8)."""
+        return self._req("GET", "/v1/agent/builder/templates/catalog")
+
+    def export_agent_templates(
+        self, output_dir: Optional[str] = None, author: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Export built-in templates as signed portable bundles plus catalog.json."""
+        body: Dict[str, Any] = {}
+        if output_dir is not None:
+            body["output_dir"] = output_dir
+        if author is not None:
+            body["author"] = author
+        return self._req("POST", "/v1/agent/builder/templates/export", json=body)
+
+    def install_agent_template(
+        self,
+        template_id: Optional[str] = None,
+        package_id: Optional[str] = None,
+        target_dir: Optional[str] = None,
+        name: Optional[str] = None,
+        author: Optional[str] = None,
+        overrides: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """One-motion install: signed bundle export + verified import. Accepts template_id or marketplace package_id."""
+        body: Dict[str, Any] = {}
+        for key, value in {
+            "template_id": template_id,
+            "package_id": package_id,
+            "target_dir": target_dir,
+            "name": name,
+            "author": author,
+            "overrides": overrides,
+        }.items():
+            if value is not None:
+                body[key] = value
+        return self._req("POST", "/v1/agent/builder/templates/install", json=body)
 
     # --- Unified AI Platform v1: Models & Usage ---
     def list_models(

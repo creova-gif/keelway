@@ -535,6 +535,71 @@ export interface AgentRegistryToggleResponse {
   [key: string]: unknown;
 }
 
+// --- KEEL-COMP-001 §8: Agent Builder Template Bundles ---
+
+export interface AgentTemplateSecurityScan {
+  passed: boolean;
+  risk_grade?: string;
+  findings?: unknown[];
+  [key: string]: unknown;
+}
+
+export interface AgentTemplateCatalogEntry {
+  template_id: string;
+  name?: string;
+  description?: string;
+  autonomy?: string;
+  max_budget_usd?: number | null;
+  bundle_schema?: string;
+  security?: AgentTemplateSecurityScan;
+  [key: string]: unknown;
+}
+
+export interface AgentTemplateCatalogResponse {
+  schema: string;
+  template_count: number;
+  all_security_verified: boolean;
+  templates: AgentTemplateCatalogEntry[];
+  [key: string]: unknown;
+}
+
+export interface ExportAgentTemplatesRequest {
+  output_dir?: string;
+  author?: string;
+}
+
+export interface ExportAgentTemplatesResponse {
+  status: string;
+  output_dir: string;
+  catalog_file: string;
+  template_count: number;
+  all_security_verified: boolean;
+  catalog: AgentTemplateCatalogResponse;
+  [key: string]: unknown;
+}
+
+export interface InstallAgentTemplateRequest {
+  template_id?: string;
+  package_id?: string;
+  target_dir?: string;
+  name?: string;
+  author?: string;
+  overrides?: Record<string, unknown>;
+}
+
+export interface InstallAgentTemplateResponse {
+  status: string;
+  template_id: string;
+  package_id?: string | null;
+  target_dir: string;
+  signature?: string | null;
+  signer_key_id?: string | null;
+  files_written?: string[];
+  agent_name?: string;
+  agent_version?: string;
+  [key: string]: unknown;
+}
+
 export type * from "./platformMcpEval.js";
 export type * from "./platformKflow.js";
 export type * from "./platformEnterprise.js";

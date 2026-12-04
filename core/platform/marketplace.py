@@ -331,6 +331,15 @@ class MarketplaceRegistry:
             if seed["id"] not in self._packages:
                 self.publish_package(seed, _curated_seed=True)
 
+        # First-party agent-template listings derived from the built-in
+        # template catalog (KEEL-COMP-001 §8). Lazy import avoids a module
+        # cycle: this module is constructed during core.platform package init.
+        from core.agents.template_marketplace import template_marketplace_payloads
+
+        for tpl_payload in template_marketplace_payloads():
+            if tpl_payload["id"] not in self._packages:
+                self.publish_package(tpl_payload, _curated_seed=True)
+
         if self.store is not None:
             for row in self.store.list_all_installs():
                 pkg = self._packages.get(row["package_id"])
@@ -410,6 +419,9 @@ class MarketplaceRegistry:
 
         if payload.get("license_spdx") or payload.get("license"):
             record["license_spdx"] = str(payload.get("license_spdx") or payload.get("license"))
+
+        if isinstance(payload.get("template_ref"), dict):
+            record["template_ref"] = dict(payload["template_ref"])
 
         if payload.get("ed25519_signature") and payload.get("signer_key_id"):
             record["signer_key_id"] = str(payload["signer_key_id"])

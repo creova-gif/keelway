@@ -37,6 +37,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
+from core.platform import usage_meter
+
 _WORK_MOUNT = "/work"
 _ENV_PREFIX = "keelway-env-"
 _SNAP_PREFIX = "keelway-env-snap-"
@@ -132,15 +134,19 @@ class EnvExecResult:
     stderr: str
     timed_out: bool
     duration_ms: float
+    usage: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        result = {
             "exit_code": self.exit_code,
             "stdout": self.stdout[-10000:],
             "stderr": self.stderr[-10000:],
             "timed_out": self.timed_out,
             "duration_ms": round(self.duration_ms, 2),
         }
+        if self.usage:
+            result["usage"] = self.usage
+        return result
 
 
 @dataclass
@@ -321,12 +327,16 @@ class DockerRunnerBackend:
                 timeout=timeout + _TIMEOUT_BUFFER_S,
             )
             timed_out = res.returncode == 124 or res.returncode == 137
+            usage = usage_meter.docker_env_stats(env_id)
+            if usage:
+                usage_meter.record_exec_usage("docker_runner", env_id, usage)
             return EnvExecResult(
                 exit_code=res.returncode,
                 stdout=(res.stdout or "")[-max_output:],
                 stderr=(res.stderr or "")[-max_output:],
                 timed_out=timed_out,
                 duration_ms=(time.perf_counter() - start) * 1000.0,
+                usage=usage,
             )
         except subprocess.TimeoutExpired:
             try:

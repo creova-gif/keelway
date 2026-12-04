@@ -471,7 +471,7 @@ class InteractiveChatSession:
     ) -> Dict[str, Any]:
         """Builds a keyword plan. This mode does not call a model."""
         from core.orchestration.agent_loop import AutonomousAgentLoop, AutonomyPolicy
-        from core.agents.sandbox import verified_command_runner
+        from core.runner.dispatch import resolve_agent_command_runner
 
         try:
             task_id = f"task_{int(time.time())}"
@@ -481,8 +481,8 @@ class InteractiveChatSession:
                 policy=AutonomyPolicy.CONFIRM_MUTATION,
                 record_flight=True,
             )
-            # Verified sandbox execution runner; fails closed when no verified sandbox is present
-            agent.command_runner, _ = verified_command_runner(self.fs.root)
+            # Verified compute runner; fails closed when no verified provider is present
+            agent.command_runner, _ = resolve_agent_command_runner(self.fs.root)
             plan_steps = AutonomousAgentLoop.formulate_plan(user_message)
             agent.initialize_plan(goal=user_message, steps=plan_steps)
             self._last_agent = agent

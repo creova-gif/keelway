@@ -7,6 +7,7 @@ with native workspace tools, deterministic flight recording, and human-in-the-lo
 import difflib
 import hashlib
 import json
+import os
 import re
 import subprocess
 import time
@@ -82,6 +83,7 @@ class AutonomousAgentLoop:
         flight_recorder: Optional[FlightRecorder] = None,
         model_id: Optional[str] = None,
         prompt_version: Optional[str] = None,
+        max_tool_calls: Optional[int] = None,
     ):
         self.task_id = task_id
         self.fs = workspace_fs or WorkspaceFilesystem()
@@ -99,6 +101,8 @@ class AutonomousAgentLoop:
         self.approval_rules = approval_rules
         self.model_id = model_id
         self.prompt_version = prompt_version
+        self.max_tool_calls = self._resolve_max_tool_calls(max_tool_calls)
+        self.tool_calls_executed = 0
         self.command_runner: Optional[Any] = None  # (command, timeout) -> tool result; set when commands must run confined
         self.guard: Optional[Any] = None  # a core.agents.guard.ManifestGuard when running under an Agent Manifest
         self.active_proc: Optional[subprocess.Popen] = None
@@ -110,6 +114,24 @@ class AutonomousAgentLoop:
             self.flight_recorder = FlightRecorder(task_id=task_id) if record_flight else None
         self.tools: Dict[str, AgentTool] = {}
         self._register_default_tools()
+
+    @staticmethod
+    def _resolve_max_tool_calls(value: Optional[int]) -> Optional[int]:
+        """Explicit arg wins; otherwise KEELWAY_AGENT_MAX_TOOL_CALLS env var.
+        Unset means unbounded (prior behavior); invalid values fail closed."""
+        if value is None:
+            raw = os.environ.get("KEELWAY_AGENT_MAX_TOOL_CALLS", "").strip()
+            if not raw:
+                return None
+            try:
+                value = int(raw)
+            except ValueError as exc:
+                raise ValueError(
+                    f"KEELWAY_AGENT_MAX_TOOL_CALLS must be a positive integer, got {raw!r}"
+                ) from exc
+        if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+            raise ValueError("max_tool_calls must be a positive integer")
+        return value
 
     def _register_default_tools(self) -> None:
         """Registers the 6 foundational developer tools."""
@@ -567,6 +589,25 @@ class AutonomousAgentLoop:
 
     async def _run_approved_tool(self, tool: AgentTool, arguments: Dict[str, Any], step_id: Optional[str]) -> Dict[str, Any]:
         """Internal execution of an approved tool."""
+        # Loop guard (KEEL-COMP-001 WS-F): hard cap on executed tool calls per
+        # task, enforced at the single funnel every execution path converges on.
+        if self.max_tool_calls is not None and self.tool_calls_executed >= self.max_tool_calls:
+            self._record_event("loop_guard_tripped", {
+                "task_id": self.task_id, "tool_name": tool.name,
+                "arguments": arguments, "step_id": step_id,
+                "max_tool_calls": self.max_tool_calls,
+                "tool_calls_executed": self.tool_calls_executed,
+            })
+            if step_id:
+                self._update_step_status(step_id, "failed", f"Tool call limit reached ({self.max_tool_calls}).")
+            self.status = AgentLoopStatus.FAILED
+            return {
+                "status": "loop_guard_tripped",
+                "tool": tool.name,
+                "max_tool_calls": self.max_tool_calls,
+                "tool_calls_executed": self.tool_calls_executed,
+            }
+
         # Global emergency stop fails closed even for already-approved calls.
         if get_governance_controller().emergency_stop_engaged():
             self._record_event("emergency_stop_denied", {
@@ -583,6 +624,7 @@ class AutonomousAgentLoop:
         self._record_event("tool_call", {"tool": tool.name, "arguments": arguments, "step_id": step_id})
 
         start_time = time.perf_counter()
+        self.tool_calls_executed += 1
         try:
             result = await tool.handler(arguments)
             if self.guard is not None:
@@ -703,6 +745,9 @@ class AutonomousAgentLoop:
                 for s in self.plan
             ],
             "pending_approval": self.pending_approval,
+            "tool_calls_executed": self.tool_calls_executed,
+            "max_tool_calls": self.max_tool_calls,
+            "workspace_root": str(self.fs.root),
             "events_count": len(self.events),
             "recent_events": self.events[-10:],
             "manifest": self.guard.summary() if self.guard is not None else None,

@@ -199,6 +199,17 @@ class AsyncPlatformClient(AsyncPlatformRuntimeMixin):
         params: Optional[Dict[str, Any]] = {"tenant_id": tenant_id} if tenant_id is not None else None
         return await self._client._req("GET", "/v1/platform/marketplace/settlements", params=params)
 
+    async def list_integrations(self, detect: bool = False, probe: bool = False) -> Dict[str, Any]:
+        """Unified integration catalog: harness adapters, model providers, compute backends, MCP (KEEL-COMP-001 §8)."""
+        params: Dict[str, Any] = {}
+        if detect:
+            params["detect"] = "true"
+        if probe:
+            params["probe"] = "true"
+        return await self._client._req(
+            "GET", "/v1/platform/integrations/catalog", params=params or None
+        )
+
     async def list_agents(self, workspace_id: str = "default") -> Dict[str, Any]:
         return await self._client._req("GET", "/v1/platform/agents", params={"workspace_id": workspace_id})
 
@@ -371,6 +382,17 @@ class SyncPlatformClient(SyncPlatformRuntimeMixin):
     def list_marketplace_settlements(self, tenant_id: Optional[str] = None) -> Dict[str, Any]:
         params: Optional[Dict[str, Any]] = {"tenant_id": tenant_id} if tenant_id is not None else None
         return self._client._req("GET", "/v1/platform/marketplace/settlements", params=params)
+
+    def list_integrations(self, detect: bool = False, probe: bool = False) -> Dict[str, Any]:
+        """Unified integration catalog: harness adapters, model providers, compute backends, MCP (KEEL-COMP-001 §8)."""
+        params: Dict[str, Any] = {}
+        if detect:
+            params["detect"] = "true"
+        if probe:
+            params["probe"] = "true"
+        return self._client._req(
+            "GET", "/v1/platform/integrations/catalog", params=params or None
+        )
 
     def list_agents(self, workspace_id: str = "default") -> Dict[str, Any]:
         return self._client._req("GET", "/v1/platform/agents", params={"workspace_id": workspace_id})

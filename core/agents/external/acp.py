@@ -24,6 +24,46 @@ from typing import Any, Callable, Dict, List, Optional
 ACP_PROTOCOL_VERSION = 1
 _MAX_EVALUATED_CHARS = 262_144  # cap evaluated payload at 256 KiB
 
+# Canonical event types for normalized session/update notifications
+# (KEEL-COMP-001 WS-B). Unknown kinds pass through as "session_update".
+_SESSION_UPDATE_KINDS = {
+    "user_message_chunk": "message_chunk",
+    "agent_message_chunk": "message_chunk",
+    "agent_thought_chunk": "thought_chunk",
+    "tool_call": "tool_call",
+    "tool_call_update": "tool_call_update",
+    "plan": "plan",
+    "available_commands_update": "commands",
+    "current_mode_update": "mode",
+}
+
+
+def normalize_session_update(update: Dict[str, Any]) -> str:
+    """Map an ACP ``session/update`` payload to a canonical event type."""
+    kind = str(update.get("sessionUpdate") or update.get("session_update") or "")
+    return _SESSION_UPDATE_KINDS.get(kind, "session_update")
+
+
+def extract_usage(*sources: Any) -> Optional[Dict[str, Any]]:
+    """Pull a usage dict out of ACP prompt results / update payloads.
+
+    Agents may report usage under ``usage`` or ``_meta.usage`` with
+    token/cost fields. Returns the first non-empty mapping found, or
+    None — usage accounting stays honest: nothing is synthesized.
+    """
+    for src in sources:
+        if not isinstance(src, dict):
+            continue
+        containers = [src]
+        meta = src.get("_meta")
+        if isinstance(meta, dict):
+            containers.append(meta)
+        for container in containers:
+            usage = container.get("usage")
+            if isinstance(usage, dict) and usage:
+                return dict(usage)
+    return None
+
 
 @dataclass
 class AcpPermissionDecision:
@@ -45,6 +85,9 @@ class AcpSessionResult:
     stop_reason: Optional[str] = None
     events: List[Dict[str, Any]] = field(default_factory=list)
     permission_decisions: List[AcpPermissionDecision] = field(default_factory=list)
+    usage: Optional[Dict[str, Any]] = None
+    cancelled: bool = False
+    resumed: bool = False
     error: Optional[str] = None
 
 
@@ -85,6 +128,9 @@ class AcpClient:
         self.events: List[Dict[str, Any]] = []
         self.permission_decisions: List[AcpPermissionDecision] = []
         self._stop_reason: Optional[str] = None
+        self._last_prompt_result: Optional[Dict[str, Any]] = None
+        self.cancelled = False
+        self.agent_capabilities: Dict[str, Any] = {}
 
     # -- transport ------------------------------------------------------
 
@@ -141,7 +187,11 @@ class AcpClient:
             params = msg.get("params") or {}
             update = params.get("update") or {}
             kind = update.get("sessionUpdate") or update.get("session_update") or "unknown"
-            event = {"type": "session_update", "kind": kind, "update": update}
+            event = {"type": "session_update", "kind": kind,
+                     "canonical": normalize_session_update(update), "update": update}
+            usage = extract_usage(update)
+            if usage:
+                event["usage"] = usage
             self.events.append(event)
             if self.event_sink:
                 self.event_sink(event)
@@ -239,12 +289,16 @@ class AcpClient:
     # -- session lifecycle -----------------------------------------------
 
     def initialize(self) -> Dict[str, Any]:
-        return self._request("initialize", {
+        result = self._request("initialize", {
             "protocolVersion": ACP_PROTOCOL_VERSION,
             "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False},
                                    "terminal": False},
             "clientInfo": {"name": "keelway", "version": "1.1.0"},
         })
+        caps = result.get("agentCapabilities") or result.get("agent_capabilities") or {}
+        if isinstance(caps, dict):
+            self.agent_capabilities = caps
+        return result
 
     def session_new(self, cwd: Optional[str] = None) -> str:
         params: Dict[str, Any] = {"cwd": cwd or self.cwd or os.getcwd(), "mcpServers": []}
@@ -253,6 +307,23 @@ class AcpClient:
         if not sid:
             raise RuntimeError(f"ACP session/new returned no sessionId: {result}")
         self._session_id = str(sid)
+        return self._session_id
+
+    def session_load(self, session_id: str, cwd: Optional[str] = None) -> str:
+        """Resume a prior session via ``session/load`` (ACP).
+
+        Per ACP spec the agent replays ``session/update`` notifications
+        for the loaded history, then returns. Raises RuntimeError when
+        the agent does not advertise ``loadSession`` capability or the
+        method fails — callers decide whether to fall back to
+        ``session/new``.
+        """
+        if not self.agent_capabilities.get("loadSession"):
+            raise RuntimeError("ACP agent does not advertise loadSession capability")
+        params: Dict[str, Any] = {"sessionId": session_id, "cwd": cwd or self.cwd or os.getcwd(),
+                                  "mcpServers": []}
+        self._request("session/load", params)
+        self._session_id = str(session_id)
         return self._session_id
 
     def prompt(self, text: str) -> str:
@@ -265,24 +336,61 @@ class AcpClient:
                                "prompt": [{"type": "text", "text": text}]}})
         result = self._await_response(rid)
         self._stop_reason = str(result.get("stopReason") or result.get("stop_reason") or "")
+        self._last_prompt_result = result
         return self._stop_reason
 
-    def run_prompt(self, text: str, cwd: Optional[str] = None) -> AcpSessionResult:
-        """Full lifecycle: initialize → session/new → prompt."""
+    def cancel(self) -> None:
+        """Send ``session/cancel`` (ACP notification) then close the process.
+
+        Per ACP spec ``session/cancel`` is a notification — no response id.
+        Best-effort: transport errors during teardown are swallowed.
+        """
+        if self._proc is None or self._session_id is None:
+            return
+        try:
+            self._send({"jsonrpc": "2.0", "method": "session/cancel",
+                        "params": {"sessionId": self._session_id}})
+        except (OSError, BrokenPipeError, AssertionError):
+            pass
+        self.cancelled = True
+        self.close()
+
+    def run_prompt(self, text: str, cwd: Optional[str] = None,
+                   resume_session_id: Optional[str] = None) -> AcpSessionResult:
+        """Full lifecycle: initialize → session/new (or session/load) → prompt.
+
+        When ``resume_session_id`` is given, attempts ``session/load``;
+        falls back to ``session/new`` if the agent cannot resume, with
+        ``resumed=False`` recorded honestly on the result.
+        """
+        resumed = False
         try:
             self.start()
             self.initialize()
-            self.session_new(cwd=cwd)
+            if resume_session_id:
+                try:
+                    self.session_load(resume_session_id, cwd=cwd)
+                    resumed = True
+                except Exception:
+                    self.session_new(cwd=cwd)
+            else:
+                self.session_new(cwd=cwd)
             stop = self.prompt(text)
+            usage = extract_usage(self._last_prompt_result,
+                                  *[e.get("update") for e in self.events])
             return AcpSessionResult(agent_id=os.path.basename(self.argv[0]),
                                     returncode=self._proc.poll() if self._proc else None,
                                     stop_reason=stop, events=list(self.events),
-                                    permission_decisions=list(self.permission_decisions))
+                                    permission_decisions=list(self.permission_decisions),
+                                    usage=usage, cancelled=self.cancelled,
+                                    resumed=resumed)
         except Exception as exc:
             return AcpSessionResult(agent_id=os.path.basename(self.argv[0]),
                                     returncode=self._proc.poll() if self._proc else None,
                                     events=list(self.events),
                                     permission_decisions=list(self.permission_decisions),
+                                    usage=extract_usage(self._last_prompt_result),
+                                    cancelled=self.cancelled, resumed=resumed,
                                     error=str(exc)[:300])
         finally:
             self.close()
@@ -308,7 +416,8 @@ def run_acp_session(argv: List[str], prompt_text: str, *,
                     cwd: Optional[str] = None,
                     env: Optional[Dict[str, str]] = None,
                     event_sink: Optional[Callable[[Dict[str, Any]], None]] = None,
-                    rpc_timeout: float = 30.0) -> AcpSessionResult:
+                    rpc_timeout: float = 30.0,
+                    resume_session_id: Optional[str] = None) -> AcpSessionResult:
     """Spawn an ACP agent and run one governed prompt session.
 
     `permission_evaluator` receives (tool_name, command, ticket_id) and must
@@ -318,6 +427,6 @@ def run_acp_session(argv: List[str], prompt_text: str, *,
     client = AcpClient(argv, cwd=cwd, env=env,
                        permission_evaluator=permission_evaluator,
                        event_sink=event_sink, rpc_timeout=rpc_timeout)
-    result = client.run_prompt(prompt_text, cwd=cwd)
+    result = client.run_prompt(prompt_text, cwd=cwd, resume_session_id=resume_session_id)
     result.agent_id = agent_id
     return result

@@ -621,4 +621,25 @@ export interface PricingSimulationRequest {
     monthly_api_spend_usd?: number;
     run_swarm?: boolean;
 }
+export interface IntegrationCatalogEntry {
+    kind: "harness_adapter" | "model_provider" | "compute_provider" | "mcp_integration" | (string & {});
+    id: string;
+    name: string;
+    status: string;
+    capabilities?: Record<string, unknown>;
+    evidence?: string;
+    detection?: Record<string, unknown>;
+    [key: string]: unknown;
+}
+export interface IntegrationCatalogResponse {
+    schema: string;
+    integration_count: number;
+    by_kind: Record<string, number>;
+    integrations: IntegrationCatalogEntry[];
+    [key: string]: unknown;
+}
+export interface IntegrationCatalogParams {
+    detect?: boolean;
+    probe?: boolean;
+}
 //# sourceMappingURL=platform-types.d.ts.map
