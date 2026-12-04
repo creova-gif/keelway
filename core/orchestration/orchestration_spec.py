@@ -45,10 +45,10 @@ _CAPABILITY_MAP: Dict[str, Dict[str, Any]] = {
         "notes": "Both engines execute dependency-ordered; durable DAG launches a node only after all deps reach completed.",
     },
     "parallel_execution": {
-        "status": "partial",
-        "substrate": "durable_dag_concurrent_sessions",
-        "evidence": "core/orchestration/dag.py: nodes are independent agent sessions; core/orchestration/multi_agent.py awaits ready nodes sequentially",
-        "notes": "Durable-DAG nodes are separate agent tasks that can be live concurrently, but advancement is synchronous per publish and there is no concurrency limit, batching, or backpressure. MultiAgentCoordinator executes ready nodes one at a time.",
+        "status": "supported",
+        "substrate": "bounded_concurrent_dag_nodes",
+        "evidence": "core/api/routes.py: _launch_ready_dag_nodes launches ready nodes as real concurrent agent runs bounded by definition-level max_concurrency, refilled on every publish/reconcile/cancel; core/orchestration/dag.py: ready_nodes dep gating + immutable max_concurrency in definitions",
+        "notes": "Durable-DAG nodes run as genuinely concurrent agent sessions with a definition-level concurrency cap and dependency gating. Single-host in-process asyncio only — no distributed workers; advancement is synchronous per publish (a node finishing while the server is down waits for reconcile); no batching or priority queues. MultiAgentCoordinator team plans remain sequential.",
     },
     "supervisor_worker": {
         "status": "partial",

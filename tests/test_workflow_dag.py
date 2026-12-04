@@ -202,3 +202,48 @@ def test_budget_forwarded_to_node_launch(client, monkeypatch):
     node = res.json()["run"]["nodes"]["scan"]
     assert node["status"] == "running"
     assert node["budget"] == {"max_tool_calls": 3}
+
+
+# ---------- concurrency controls (KEEL-COMP-001 WS-F) ----------
+
+def test_max_concurrency_validation(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    ok = dag.validate_definition(definition(max_concurrency=2))
+    assert ok["max_concurrency"] == 2
+    for bad in (0, -1, "2", True, 1.5):
+        with pytest.raises(dag.DagError, match="max_concurrency"):
+            dag.validate_definition(definition(max_concurrency=bad))
+
+
+def test_max_concurrency_bounds_and_refills(client, monkeypatch):
+    launched = []
+
+    async def fake_execute(payload, principal):
+        launched.append(payload["task_id"])
+
+    monkeypatch.setattr(routes, "_execute_agent_run", fake_execute)
+    nodes = [{"id": f"n{i}", "goal": f"goal {i}"} for i in range(3)]
+    assert client.post("/v1/workflows/dag", json=definition(
+        name="par-dag", max_concurrency=1, nodes=nodes,
+    )).status_code == 200
+
+    res = client.post("/v1/workflows/dag/par-dag/run", json={})
+    assert res.status_code == 200
+    run = res.json()["run"]
+    assert run["max_concurrency"] == 1
+    assert sum(1 for n in run["nodes"].values() if n["status"] == "running") == 1
+    assert len(launched) == 1
+
+    # Free the slot: complete the running node's agent task, then re-advance.
+    import asyncio
+    running_id = next(nid for nid, n in run["nodes"].items() if n["status"] == "running")
+    task_id = run["nodes"][running_id]["task_id"]
+    run = dag.load_run(run["run_id"])
+    dag.sync_node_from_lifecycle(run, task_id, "completed")
+    dag.save_run(run)
+    definition_obj = dag.get_definition("par-dag")
+    asyncio.run(routes._launch_ready_dag_nodes(dag.load_run(run["run_id"]), definition_obj))
+
+    run = dag.load_run(run["run_id"])
+    assert len(launched) == 2
+    assert sum(1 for n in run["nodes"].values() if n["status"] == "running") == 1

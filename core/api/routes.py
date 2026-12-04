@@ -1811,7 +1811,19 @@ async def _launch_dag_node(run: Dict[str, Any], definition: Dict[str, Any], node
 
 
 async def _launch_ready_dag_nodes(run: Dict[str, Any], definition: Dict[str, Any]) -> None:
+    """Launch ready nodes, bounded by the run's max_concurrency (if set).
+
+    Slots free up as nodes reach a terminal state; advancement re-runs this
+    on every agent publish, reconcile, and cancel, so pending nodes launch
+    as capacity becomes available — no separate scheduler needed."""
+    max_conc = run.get("max_concurrency")
     for node in dag.ready_nodes(run, definition):
+        if max_conc is not None:
+            active = sum(
+                1 for st in (run.get("nodes") or {}).values() if st.get("status") == "running"
+            )
+            if active >= max_conc:
+                break
         await _launch_dag_node(run, definition, node)
 
 

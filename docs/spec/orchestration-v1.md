@@ -24,7 +24,7 @@ that every DAG node agent run inherits.
 | capability | status | honest note |
 |---|---|---|
 | sequential_execution | supported | topological order + dep gating in both engines |
-| parallel_execution | partial | durable-DAG nodes are independent sessions that can be concurrently live, but advancement is synchronous per publish; no concurrency limit/backpressure; coordinator is sequential |
+| parallel_execution | supported | durable-DAG nodes are real concurrent agent sessions bounded by definition-level `max_concurrency`, refilled on every publish/reconcile/cancel; single-host asyncio, no batching/priorities |
 | supervisor_worker | partial | fixed role topology + security-review gate; no dynamic supervisor spawning arbitrary workers |
 | dag_definition | supported | `TeamExecutionPlan` custom DAGs + `workflow-dag/v1` durable definitions |
 | worktree_isolation | partial | worktrees exist per task but are not bound to team nodes or DAG nodes — parallel nodes share the workspace |
@@ -38,8 +38,9 @@ that every DAG node agent run inherits.
 
 ## WS-F follow-ups this spec exposes
 
-- **Parallel execution controls** — concurrency limits, batching, and
-  backpressure for durable-DAG node launches.
+- **Parallel execution (remaining dimension)** — `max_concurrency`
+  shipped for durable DAGs; batching, priority queues, and
+  distributed workers remain future work.
 - **Worktree binding** — attach `EphemeralWorktreeManager` sessions to
   team nodes / DAG nodes so parallel agents cannot collide.
 - **Budget allocation (remaining dimension)** — per-node

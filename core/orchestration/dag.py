@@ -150,6 +150,12 @@ def validate_definition(raw: Dict[str, Any]) -> Dict[str, Any]:
     if visited != len(nodes):
         raise DagError("workflow DAG contains a cycle")
 
+    max_concurrency = raw.get("max_concurrency")
+    if max_concurrency is not None and (
+        not isinstance(max_concurrency, int) or isinstance(max_concurrency, bool) or max_concurrency < 1
+    ):
+        raise DagError("max_concurrency must be a positive integer")
+
     canonical = {
         "schema": DAG_SCHEMA,
         "name": name,
@@ -157,6 +163,8 @@ def validate_definition(raw: Dict[str, Any]) -> Dict[str, Any]:
         "description": str(raw.get("description") or "")[:500],
         "nodes": nodes,
     }
+    if max_concurrency is not None:
+        canonical["max_concurrency"] = max_concurrency
     canonical["digest"] = hashlib.sha256(
         json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
@@ -232,6 +240,7 @@ def _new_run(definition: Dict[str, Any], created_by: Dict[str, str]) -> Dict[str
         },
         "created_by": created_by,
         "status": "running",
+        "max_concurrency": definition.get("max_concurrency"),
         "nodes": nodes,
         "created_at": time.time(),
         "updated_at": time.time(),
