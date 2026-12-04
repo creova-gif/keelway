@@ -71,10 +71,10 @@ _ENTITY_MAP: Dict[str, Dict[str, Any]] = {
         "notes": "task_id keys a JSON session snapshot under .keelway/sessions plus a hash-chained flight tape under .keelway/recordings.",
     },
     "workflow": {
-        "status": "partial",
-        "substrate": "flow_scheduler_workflows",
-        "evidence": "core/orchestration/scheduler.py:FlowScheduler; core/orchestration/workflows/{engineering_brief,research_summary,sandboxed_test_analysis}.py",
-        "notes": "Fixed-template workflow runners plus an interval scheduler exist; no user-defined durable workflow DAG with per-step persistence.",
+        "status": "supported",
+        "substrate": "durable_dag_definitions_runs",
+        "evidence": "core/orchestration/dag.py:keelway.workflow-dag/v1 + keelway.workflow-run/v1 under .keelway/workflows|workflow-runs; POST /v1/workflows/dag, /{name}/run, /runs/{id}/reconcile; advancement hooked in _publish_agent",
+        "notes": "User-defined immutable DAGs of agent-run nodes with per-node durable status; deps gate launches, failures skip dependents. Single-host filesystem durability; interrupted nodes need manual agent-task resume (reconcile marks them honestly). Fixed-template runners + FlowScheduler remain alongside.",
     },
     "run": {
         "status": "supported",
@@ -86,7 +86,7 @@ _ENTITY_MAP: Dict[str, Dict[str, Any]] = {
         "status": "supported",
         "substrate": "agent_attempt_records",
         "evidence": "core/orchestration/attempts.py:begin_attempt/finish_open_attempt; GET /v1/agent/attempts/{task_id}",
-        "notes": "Each initial run and explicit resume opens a keelway.agent-attempt/v1 record under .keelway/attempts/, finalized on terminal lifecycle. No automatic retry policy — retries are explicit resumes.",
+        "notes": "Each initial run and explicit/policy-gated resume opens a keelway.agent-attempt/v1 record under .keelway/attempts/, finalized on terminal lifecycle. Opt-in retry policy (core/orchestration/retry_policy.py) can auto-resume failed runs in-process.",
     },
     "event": {
         "status": "supported",

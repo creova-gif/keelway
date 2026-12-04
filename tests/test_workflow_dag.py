@@ -1,0 +1,166 @@
+"""KEEL-COMP-001 WS-D: durable user-defined workflow DAGs."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from core.main import app
+from core.api import routes
+from core.orchestration import dag
+from core.storage.workspace_fs import WorkspaceFilesystem
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "app.py").write_text("print('hi')\n")
+    monkeypatch.setattr(routes, "_workspace_fs", WorkspaceFilesystem(root_dir=str(tmp_path)))
+    monkeypatch.setattr(routes, "_active_agent_loops", {})
+    with TestClient(app) as c:
+        yield c
+
+
+def definition(**overrides):
+    base = {
+        "name": "review-pipeline",
+        "version": "1.0.0",
+        "description": "scan then summarize",
+        "nodes": [
+            {"id": "scan", "goal": "scan the codebase", "policy": "confirm_mutation"},
+            {"id": "summarize", "goal": "write a summary", "depends_on": ["scan"]},
+        ],
+    }
+    base.update(overrides)
+    return base
+
+
+# ---------- definition validation (unit) ----------
+
+def test_validate_rejects_cycle(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    bad = definition(nodes=[
+        {"id": "a", "goal": "g", "depends_on": ["b"]},
+        {"id": "b", "goal": "g", "depends_on": ["a"]},
+    ])
+    with pytest.raises(dag.DagError, match="cycle"):
+        dag.validate_definition(bad)
+
+
+def test_validate_rejects_unknown_dep_and_dup(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(dag.DagError, match="unknown node"):
+        dag.validate_definition(definition(nodes=[{"id": "a", "goal": "g", "depends_on": ["nope"]}]))
+    with pytest.raises(dag.DagError, match="duplicate"):
+        dag.validate_definition(definition(nodes=[
+            {"id": "a", "goal": "g"}, {"id": "a", "goal": "g2"},
+        ]))
+
+
+def test_put_get_list_immutable(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    d = dag.put_definition(definition())
+    assert d["schema"] == dag.DAG_SCHEMA and d["digest"]
+    # Identical re-put is a no-op
+    assert dag.put_definition(definition())["digest"] == d["digest"]
+    # Different content under same name@version fails closed
+    with pytest.raises(dag.DagError, match="already exists"):
+        dag.put_definition(definition(description="changed"))
+    assert dag.get_definition("review-pipeline")["version"] == "1.0.0"
+    assert dag.get_definition("review-pipeline", "9.9.9") is None
+    assert dag.list_definitions()[0]["name"] == "review-pipeline"
+
+
+# ---------- run state machine (unit) ----------
+
+def _run_with(definition_dict):
+    run = dag._new_run(definition_dict, {"actor": "eng", "role": "engineer"})
+    return run
+
+
+def test_ready_and_blocked_propagation(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    d = dag.validate_definition(definition())
+    run = _run_with(d)
+    # Initially only 'scan' is ready
+    assert [n["id"] for n in dag.ready_nodes(run, d)] == ["scan"]
+    dag.mark_node_launched(run, "scan", "task_x")
+    # scan fails -> summarize skipped, run resolves failed
+    assert dag.sync_node_from_lifecycle(run, "task_x", "failed") == "scan"
+    assert dag.blocked_dependents(run, d) == ["summarize"]
+    assert dag.resolve_run_status(run) == "failed"
+
+
+def test_completed_chain_resolves_completed(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    d = dag.validate_definition(definition())
+    run = _run_with(d)
+    dag.mark_node_launched(run, "scan", "t1")
+    dag.sync_node_from_lifecycle(run, "t1", "completed")
+    assert [n["id"] for n in dag.ready_nodes(run, d)] == ["summarize"]
+    dag.mark_node_launched(run, "summarize", "t2")
+    dag.sync_node_from_lifecycle(run, "t2", "completed")
+    assert dag.resolve_run_status(run) == "completed"
+
+
+def test_node_task_id_safe(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    tid = dag.node_task_id("wfr_abc", "node/with space")
+    assert tid == "dag_wfr_abc_node_with_space"
+
+
+# ---------- API surface ----------
+
+def test_create_list_get_definition(client):
+    res = client.post("/v1/workflows/dag", json=definition())
+    assert res.status_code == 200
+    assert res.json()["definition"]["digest"]
+    assert client.get("/v1/workflows/dag").json()["definitions"][0]["name"] == "review-pipeline"
+    assert client.get("/v1/workflows/dag/review-pipeline").json()["definition"]["version"] == "1.0.0"
+    # cycle rejected at the API boundary
+    bad = client.post("/v1/workflows/dag", json=definition(
+        name="bad-dag",
+        nodes=[{"id": "a", "goal": "g", "depends_on": ["b"]}, {"id": "b", "goal": "g", "depends_on": ["a"]}],
+    ))
+    assert bad.status_code == 400
+
+
+def test_run_launches_root_and_advances_on_cancel(client):
+    assert client.post("/v1/workflows/dag", json=definition()).status_code == 200
+    res = client.post("/v1/workflows/dag/review-pipeline/run", json={})
+    assert res.status_code == 200
+    run = res.json()["run"]
+    assert run["status"] == "running"
+    assert run["nodes"]["scan"]["status"] == "running"
+    assert run["nodes"]["scan"]["task_id"].startswith("dag_")
+    assert run["nodes"]["summarize"]["status"] == "pending"
+    scan_task = run["nodes"]["scan"]["task_id"]
+
+    # Cancelling the node's agent task propagates: node cancelled -> dep skipped -> run cancelled.
+    assert client.post(f"/v1/agent/cancel/{scan_task}").status_code == 200
+    detail = client.get(f"/v1/workflows/dag/runs/{run['run_id']}").json()["run"]
+    assert detail["status"] == "cancelled"
+    assert detail["nodes"]["scan"]["status"] == "cancelled"
+    assert detail["nodes"]["summarize"]["status"] == "skipped"
+
+
+def test_run_cancel_endpoint(client):
+    assert client.post("/v1/workflows/dag", json=definition()).status_code == 200
+    run = client.post("/v1/workflows/dag/review-pipeline/run", json={}).json()["run"]
+    res = client.post(f"/v1/workflows/dag/runs/{run['run_id']}/cancel")
+    assert res.status_code == 200
+    assert res.json()["run"]["status"] == "cancelled"
+    # Idempotent: second cancel reports terminal
+    res2 = client.post(f"/v1/workflows/dag/runs/{run['run_id']}/cancel")
+    assert res2.json()["already_terminal"] is True
+
+
+def test_reconcile_marks_interrupted_nodes(client):
+    assert client.post("/v1/workflows/dag", json=definition()).status_code == 200
+    run = client.post("/v1/workflows/dag/review-pipeline/run", json={}).json()["run"]
+    # Simulate restart: loops gone, snapshots remain
+    routes._active_agent_loops.clear()
+    res = client.post(f"/v1/workflows/dag/runs/{run['run_id']}/reconcile")
+    assert res.status_code == 200
+    node = res.json()["run"]["nodes"]["scan"]
+    assert node["status"] == "running"
+    assert "interrupted" in (node["detail"] or "")

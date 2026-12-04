@@ -16,7 +16,7 @@ The machine-readable document is emitted by
 | definition | supported | `core/agents/manifest.py` — versioned, signable `AgentManifest` |
 | revision | supported | manifest registry — immutable `name@version` records with digests; `GET /v1/agents/registry/{name}/revisions`; rollback via pinned ref; **no semantic diff view** |
 | task | supported | `task_id` → `.keelway/sessions/<task_id>.json` snapshot |
-| workflow | partial | `FlowScheduler` + fixed workflow runners; no user-defined durable DAG |
+| workflow | supported | `core/orchestration/dag.py` — immutable `keelway.workflow-dag/v1` definitions + durable `keelway.workflow-run/v1` runs under `.keelway/workflows|workflow-runs`; nodes are real agent runs gated on deps; `POST /v1/workflows/dag`, `/{name}/run`, `/runs/{id}/reconcile`; **single-host durability, interrupted nodes need manual agent-task resume**; fixed-template runners + `FlowScheduler` remain |
 | run | supported | `AutonomousAgentLoop` session state (goal/plan/status) |
 | attempt | supported | `core/orchestration/attempts.py` — `keelway.agent-attempt/v1` records per run/resume; `GET /v1/agent/attempts/{task_id}`; opt-in retry policy via `core/orchestration/retry_policy.py` + `GET/PUT /v1/agent/retry-policy/{task_id}` + `POST /v1/agent/retry/{task_id}` |
 | event | supported | flight-recorder tape, hash-chained, SHA-256 verified |
@@ -51,6 +51,25 @@ The machine-readable document is emitted by
   direct callers; a `failed` snapshot is resumable *only* through this path.
 - `auto_retry` schedules an in-process retry after a `failed` publish;
   single-process only — see gap 4.
+
+## Durable workflow DAGs (`keelway.workflow-dag/v1` / `keelway.workflow-run/v1`)
+
+`core/orchestration/dag.py` provides user-defined durable DAGs:
+
+- `POST /v1/workflows/dag` — immutable `name@version` definition
+  (`{id, goal, steps?, policy?, depends_on[]}` per node; acyclic, ≤32 nodes).
+- `POST /v1/workflows/dag/{name}/run` — starts a run; every node with
+  satisfied deps launches as a real agent run (`dag_<run>_<node>` task_id)
+  through the shared `_execute_agent_run` path.
+- Advancement is durable: `_publish_agent` syncs the node bound to a
+  finished agent task, skips dependents of failed/cancelled nodes, launches
+  newly-ready nodes, and resolves the run status — all persisted under
+  `.keelway/workflow-runs/`.
+- `GET /v1/workflows/dag/runs/{run_id}` auto-reconciles; `POST .../reconcile`
+  is the explicit post-restart path (marks lost tasks failed, interrupted
+  snapshots honestly as needing manual agent-task resume).
+- `POST /v1/workflows/dag/runs/{run_id}/cancel` cancels live node tasks and
+  resolves the run.
 
 ## Honest gaps (prioritized)
 

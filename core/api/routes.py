@@ -1636,7 +1636,7 @@ async def codebase_definition(symbol: str) -> Dict[str, Any]:
 # =====================================================================
 
 from core.orchestration.agent_loop import AgentLoopStatus, AutonomousAgentLoop, AutonomyPolicy, PlanStep
-from core.orchestration import agent_sessions, artifacts, attempts, retry_policy, session_shares
+from core.orchestration import agent_sessions, artifacts, attempts, dag, retry_policy, session_shares
 from core.agents import manifest as agent_manifest
 from core.agents.guard import ManifestNotRunnable, loop_from_manifest, not_enforced, preflight
 from core.runner.dispatch import resolve_agent_command_runner
@@ -1671,6 +1671,11 @@ async def _publish_agent(agent: AutonomousAgentLoop) -> Dict[str, Any]:
             _maybe_schedule_auto_retry(agent.task_id)
         except Exception as e:
             _logger.warning("Auto-retry scheduling failed for %s: %s", agent.task_id, type(e).__name__)
+    if lifecycle in ("completed", "failed", "cancelled"):
+        try:
+            await _advance_dags_for_task(agent.task_id, lifecycle)
+        except Exception as e:
+            _logger.warning("DAG advancement failed for %s: %s", agent.task_id, type(e).__name__)
     await ws_manager.broadcast({
         "type": "agent_loop_updated",
         "task_id": agent.task_id,
@@ -1760,6 +1765,134 @@ def _record_idempotent(key: Optional[str], task_id: str, fp: Optional[str], resp
         idempotency.record(key, task_id, fp, response=response)
     except Exception as e:
         _logger.warning("Idempotency record failed for %s: %s", task_id, type(e).__name__)
+
+
+# ---------------------------------------------------------------------
+# Durable workflow DAGs (KEEL-COMP-001 WS-D)
+# ---------------------------------------------------------------------
+
+
+def _dag_principal(run: Dict[str, Any]) -> Principal:
+    """Reconstruct the run creator's principal for node launches."""
+    creator = run.get("created_by") or {}
+    try:
+        role = Role(str(creator.get("role") or Role.ENGINEER.value))
+    except ValueError:
+        role = Role.ENGINEER
+    return Principal(actor=str(creator.get("actor") or "local_engineer"), role=role)
+
+
+async def _launch_dag_node(run: Dict[str, Any], definition: Dict[str, Any], node: Dict[str, Any]) -> None:
+    """Launch one ready DAG node as a real agent run via the shared executor."""
+    task_id = dag.node_task_id(run["run_id"], node["id"])
+    payload: Dict[str, Any] = {"task_id": task_id, "goal": node["goal"]}
+    if node.get("steps"):
+        payload["steps"] = node["steps"]
+    if node.get("policy"):
+        payload["policy"] = node["policy"]
+    try:
+        await _execute_agent_run(payload, _dag_principal(run))
+    except Exception as exc:
+        detail = getattr(exc, "detail", None) or str(exc)
+        run["nodes"][node["id"]].update(
+            status="failed",
+            detail=f"node launch failed: {str(detail)[:200]}",
+            ended_at=time.time(),
+        )
+        dag.blocked_dependents(run, definition)
+        dag.save_run(run)
+        _logger.warning("DAG node %s/%s launch failed: %s", run["run_id"], node["id"], detail)
+        return
+    dag.mark_node_launched(run, node["id"], task_id)
+    dag.save_run(run)
+
+
+async def _launch_ready_dag_nodes(run: Dict[str, Any], definition: Dict[str, Any]) -> None:
+    for node in dag.ready_nodes(run, definition):
+        await _launch_dag_node(run, definition, node)
+
+
+async def _advance_dags_for_task(task_id: str, lifecycle: str) -> None:
+    """Sync the DAG node bound to ``task_id`` and launch newly-ready nodes."""
+    run_id = dag.find_run_for_task(task_id)
+    if run_id is None:
+        return
+    run = dag.load_run(run_id)
+    if run is None or run.get("status") in dag.RUN_TERMINAL:
+        return
+    definition = dag.get_definition(run["definition"]["name"], run["definition"]["version"])
+    if definition is None:
+        _logger.warning("DAG run %s references missing definition %s@%s", run_id, run["definition"]["name"], run["definition"]["version"])
+        return
+    changed = dag.sync_node_from_lifecycle(run, task_id, lifecycle)
+    if changed is not None:
+        if lifecycle in ("failed", "cancelled"):
+            dag.blocked_dependents(run, definition)
+        final = dag.resolve_run_status(run)
+        if final is not None:
+            run["status"] = final
+            dag.save_run(run)
+            await record_audit(_RETRY_SYSTEM_PRINCIPAL, "workflow_run_finished", run_id, True)
+            return
+        dag.save_run(run)
+    await _launch_ready_dag_nodes(run, definition)
+
+
+def _dag_node_lifecycle(task_id: str) -> Tuple[Optional[str], bool]:
+    """(lifecycle, is_live) for an agent task from memory or its snapshot."""
+    agent = _active_agent_loops.get(task_id)
+    if agent is not None:
+        return _agent_run_lifecycle(agent.get_state()), True
+    try:
+        snap = agent_sessions.load_session(task_id)
+    except Exception:
+        snap = None
+    if snap is None:
+        return None, False
+    return _agent_run_lifecycle(snap.get("state") or {}), False
+
+
+async def _reconcile_dag_run(run_id: str, principal: Principal) -> Dict[str, Any]:
+    """Sync node states from agent tasks (live or snapshot), then launch ready nodes."""
+    run = dag.load_run(run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail=f"Workflow run '{run_id}' not found.")
+    if run.get("status") in dag.RUN_TERMINAL:
+        return run
+    definition = dag.get_definition(run["definition"]["name"], run["definition"]["version"])
+    if definition is None:
+        raise HTTPException(status_code=500, detail="Workflow definition missing for run.")
+
+    changed = False
+    for nid, st in (run.get("nodes") or {}).items():
+        if st.get("status") != "running" or not st.get("task_id"):
+            continue
+        lifecycle, is_live = _dag_node_lifecycle(str(st["task_id"]))
+        if lifecycle in dag.NODE_LIFECYCLE:
+            mapped = dag.NODE_LIFECYCLE[lifecycle]
+            st["status"] = mapped
+            st["ended_at"] = time.time()
+            st["detail"] = f"agent task {st['task_id']} ended {lifecycle}"
+            changed = True
+        elif not is_live and lifecycle is None:
+            st["status"] = "failed"
+            st["ended_at"] = time.time()
+            st["detail"] = "agent task lost (no live loop or session snapshot)"
+            changed = True
+        elif not is_live:
+            st["detail"] = f"agent task {st['task_id']} interrupted; resume it to continue the run"
+            changed = True
+    if changed:
+        dag.blocked_dependents(run, definition)
+        final = dag.resolve_run_status(run)
+        if final is not None:
+            run["status"] = final
+            dag.save_run(run)
+            await record_audit(principal, "workflow_run_finished", run_id, True)
+            return run
+        dag.save_run(run)
+    await _launch_ready_dag_nodes(run, definition)
+    return dag.load_run(run_id) or run
 
 
 # Last derived lifecycle emitted per agent task id, so space timelines don't spam on every publish.
@@ -2744,6 +2877,97 @@ async def quorum_approve_agent_action(task_id: str, payload: dict, principal: Pr
     }
     _record_idempotent(idem_key, task_id, idem_fp, result)
     return result
+
+
+# ---------------------------------------------------------------------
+# Durable workflow DAG endpoints (KEEL-COMP-001 WS-D)
+# ---------------------------------------------------------------------
+
+
+@router.post("/v1/workflows/dag", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Durable Workflows"])
+async def create_workflow_dag(payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Create an immutable ``keelway.workflow-dag/v1`` definition (name@version)."""
+    try:
+        definition = dag.put_definition(payload)
+    except dag.DagError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await record_audit(principal, "workflow_dag_create", f"{definition['name']}@{definition['version']}", True)
+    return {"definition": definition}
+
+
+@router.get("/v1/workflows/dag", dependencies=[Depends(current_principal)], tags=["Durable Workflows"])
+async def list_workflow_dags() -> Dict[str, Any]:
+    """List all workflow DAG definitions."""
+    return {"definitions": dag.list_definitions()}
+
+
+@router.get("/v1/workflows/dag/runs", dependencies=[Depends(current_principal)], tags=["Durable Workflows"])
+async def list_workflow_dag_runs() -> Dict[str, Any]:
+    """List durable workflow runs (newest first)."""
+    return {"runs": dag.list_runs()}
+
+
+@router.get("/v1/workflows/dag/runs/{run_id}", dependencies=[Depends(current_principal)], tags=["Durable Workflows"])
+async def get_workflow_dag_run(run_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Run detail; reconciles node states against live/snapshotted agent tasks first."""
+    run = await _reconcile_dag_run(run_id, principal)
+    definition = dag.get_definition(run["definition"]["name"], run["definition"]["version"])
+    return {"run": run, "definition": definition}
+
+
+@router.post("/v1/workflows/dag/runs/{run_id}/reconcile", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Durable Workflows"])
+async def reconcile_workflow_dag_run(run_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Explicit reconcile: sync node states and launch newly-ready nodes."""
+    run = await _reconcile_dag_run(run_id, principal)
+    return {"run": run}
+
+
+@router.post("/v1/workflows/dag/runs/{run_id}/cancel", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Durable Workflows"])
+async def cancel_workflow_dag_run(run_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Cancel a run: cancel live node agent tasks, skip pending nodes."""
+    run = dag.load_run(run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail=f"Workflow run '{run_id}' not found.")
+    if run.get("status") in dag.RUN_TERMINAL:
+        return {"run": run, "already_terminal": True}
+    definition = dag.get_definition(run["definition"]["name"], run["definition"]["version"])
+    for st in (run.get("nodes") or {}).values():
+        if st.get("status") == "running" and st.get("task_id") and str(st["task_id"]) in _active_agent_loops:
+            try:
+                await cancel_agent_task(str(st["task_id"]), None, principal)
+            except Exception as e:
+                _logger.warning("DAG node cancel failed for %s: %s", st["task_id"], type(e).__name__)
+    for nid, st in (run.get("nodes") or {}).items():
+        if st.get("status") in ("pending", "running"):
+            st["status"] = "cancelled" if st.get("task_id") else "skipped"
+            st["detail"] = "workflow run cancelled"
+            st["ended_at"] = time.time()
+    run["status"] = "cancelled"
+    dag.save_run(run)
+    await record_audit(principal, "workflow_run_cancel", run_id, True)
+    return {"run": run}
+
+
+@router.get("/v1/workflows/dag/{name}", dependencies=[Depends(current_principal)], tags=["Durable Workflows"])
+async def get_workflow_dag(name: str, version: Optional[str] = None) -> Dict[str, Any]:
+    """Get a workflow DAG definition (latest version unless ``?version=``)."""
+    definition = dag.get_definition(name, version)
+    if definition is None:
+        raise HTTPException(status_code=404, detail=f"Workflow DAG '{name}' not found.")
+    return {"definition": definition}
+
+
+@router.post("/v1/workflows/dag/{name}/run", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Durable Workflows"])
+async def run_workflow_dag(name: str, payload: Optional[dict] = None, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Start a durable run of a workflow DAG; launches all root nodes as agent runs."""
+    version = (payload or {}).get("version")
+    definition = dag.get_definition(name, version)
+    if definition is None:
+        raise HTTPException(status_code=404, detail=f"Workflow DAG '{name}' not found.")
+    run = dag.create_run(definition, {"actor": principal.actor, "role": getattr(principal.role, "value", str(principal.role))})
+    await record_audit(principal, "workflow_run_start", f"{name}@{definition['version']} -> {run['run_id']}", True)
+    await _launch_ready_dag_nodes(run, definition)
+    return {"run": dag.load_run(run["run_id"]) or run, "definition": definition}
 
 
 @router.post("/v1/terminal/exec", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], response_model=None, tags=["Workspace Filesystem"])
