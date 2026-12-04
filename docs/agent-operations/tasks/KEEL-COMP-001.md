@@ -269,3 +269,45 @@ defines the portable bundle format.
   competitive domain, security posture, deployment blockers (incl. new
   signing-key provisioning gap), and verified deltas since M0 (emergency
   stop now implemented; template bundle round-trip real).
+- **2026-12-04 — WS-C/WS-D/WS-F capability programs shipped (same PR #427,
+  branch `feat/comp-001-template-bundles`)**: three honest spec-first
+  workstreams landed end-to-end.
+  - **WS-C compute independence** (`core/platform/compute_spec.py`,
+    `docs/spec/compute-provider-v1.md`): `keelway.compute-provider/v1`
+    matrix; `resolve_agent_command_runner()` dispatch honoring
+    `KEELWAY_AGENT_COMPUTE` (sandbox/environment/auto, fail-closed);
+    `DockerEnvironmentRunner` wired into agent dispatch; rusage +
+    `docker stats` usage metering (`core/platform/usage_meter.py`,
+    `GET /v1/platform/compute/usage`). Remaining: 4 planned remote
+    providers honestly `not_implemented`.
+  - **WS-D durable execution** (`core/orchestration/durable_spec.py`,
+    `docs/spec/durable-execution-v1.md`): `keelway.durable-exec/v1` —
+    all 11 mandated entities now `supported`: signed versioned
+    definitions, attempt records (`keelway.agent-attempt/v1` +
+    `GET /v1/agent/attempts/{task_id}`), hash-chained events/tool tape,
+    artifact registry from tape write/edit events
+    (`GET /v1/agent/artifacts/{task_id}`), checkpoint↔task binding with
+    resume-time restore, per-name manifest revision listing, idempotency
+    keys on every agent mutating endpoint, opt-in retry policy
+    (`GET/PUT /v1/agent/retry-policy/{task_id}`,
+    `POST /v1/agent/retry/{task_id}`, `{"retry": true}` resume),
+    step-level idempotency, and user-defined durable workflow DAGs
+    (`core/orchestration/dag.py`, `keelway.workflow-dag/v1` +
+    `keelway.workflow-run/v1` with launch/reconcile/cancel endpoints).
+    Honest remaining gaps: cross-process/multi-node durability,
+    tenant-keyed durable store, non-agent endpoint idempotency.
+  - **WS-F multi-agent orchestration** (`core/orchestration/
+    orchestration_spec.py`, `docs/spec/orchestration-v1.md`):
+    `keelway.orchestration-spec/v1` — 10 of 12 capabilities `supported`,
+    0 unsupported. Shipped: per-task `max_tool_calls` loop guard
+    (funnel-enforced, snapshot-persisted, resume-restored), per-node
+    `budget.max_tool_calls` in immutable DAG definitions, bounded
+    `max_concurrency` DAG launches, `isolation: "worktree"` node
+    worktrees with resume-safe fs scoping, bounded context handoff from
+    completed deps' session snapshots, and durable team plans
+    (`keelway.team-plan/v1` under `.keelway/team-plans/`, saved at every
+    node transition) with `POST /v1/orchestration/team/resume/{team_id}`
+    (stuck `running` → `failed`, never re-run; pending nodes continue
+    under a fresh `_resume<N>` tape) plus plan list/get endpoints.
+    Remaining partials: `supervisor_worker` (no dynamic spawning) and
+    `cancellation` (no team-plan cancel path).
