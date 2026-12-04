@@ -311,3 +311,10 @@ defines the portable bundle format.
     under a fresh `_resume<N>` tape) plus plan list/get endpoints.
     Remaining partials: `supervisor_worker` (no dynamic spawning) and
     `cancellation` (no team-plan cancel path).
+  - **WS-F increment 8 — team-plan cancellation** (`f516d42`):
+    `cancel_requested` flag + `_ACTIVE_TEAM_PLANS` registry;
+    `POST /v1/orchestration/team/cancel/{team_id}` honours cancel between
+    node dispatches (in-flight node completes honestly) and resolves
+    persisted inactive plans terminally. `orchestration_spec` now
+    **11 supported / 1 partial / 0 unsupported** — `supervisor_worker`
+    is the last remaining partial.
