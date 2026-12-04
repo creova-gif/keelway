@@ -295,6 +295,19 @@ async def get_compute_usage(
     return usage_summary()
 
 
+@router.get("/orchestration/spec")
+async def get_orchestration_spec(
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Multi-agent orchestration capability spec (KEEL-COMP-001 WS-F):
+    honest scoring of execution patterns (sequential/parallel/
+    supervisor-worker), DAG definition, worktree isolation, context
+    handoff, budget allocation, loop guards, durability, cancellation,
+    observability, and scheduling against committed code."""
+    from core.orchestration.orchestration_spec import orchestration_spec
+    return orchestration_spec()
+
+
 @router.get("/durable/spec")
 async def get_durable_spec(
     _: Principal = Depends(current_principal),

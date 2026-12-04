@@ -1,0 +1,53 @@
+# Multi-Agent Orchestration Specification — `keelway.orchestration-spec/v1`
+
+KEEL-COMP-001 WS-F. Honest capability contract for Keelway's multi-agent
+orchestration surface, exposed at `GET /v1/platform/orchestration/spec`
+and built by `core.orchestration.orchestration_spec.orchestration_spec`.
+
+## Scope
+
+Two real orchestration substrates exist today:
+
+| substrate | location | nature |
+|---|---|---|
+| Team workflow engine | `core/orchestration/multi_agent.py` | In-memory `TeamExecutionPlan` DAGs over 4 fixed roles (architect → coder → reviewer → verifier); deterministic role dispatch, sequential ready-node execution, flight-tape recorded |
+| Durable workflow DAG | `core/orchestration/dag.py` | `keelway.workflow-dag/v1` immutable `name@version` definitions; nodes are real agent runs via `_execute_agent_run` |
+
+Supporting machinery: `EphemeralWorktreeManager` (`worktree.py`,
+`/v1/worktrees` endpoints), `FlowScheduler` (`scheduler.py`),
+`AgentMeshDispatcher` (`mesh.py`), `FlightRecorder` tapes, and the WS-D
+durable entities (sessions, attempts, artifacts, approvals, checkpoints)
+that every DAG node agent run inherits.
+
+## Capability scores
+
+| capability | status | honest note |
+|---|---|---|
+| sequential_execution | supported | topological order + dep gating in both engines |
+| parallel_execution | partial | durable-DAG nodes are independent sessions that can be concurrently live, but advancement is synchronous per publish; no concurrency limit/backpressure; coordinator is sequential |
+| supervisor_worker | partial | fixed role topology + security-review gate; no dynamic supervisor spawning arbitrary workers |
+| dag_definition | supported | `TeamExecutionPlan` custom DAGs + `workflow-dag/v1` durable definitions |
+| worktree_isolation | partial | worktrees exist per task but are not bound to team nodes or DAG nodes — parallel nodes share the workspace |
+| context_handoff | partial | in-process dep-output inheritance for team nodes; durable nodes hand off via artifacts/sessions only |
+| budget_allocation | unsupported | no per-node/per-run token or cost budgets anywhere in orchestration |
+| loop_guards | partial | DAGs acyclic by construction (≤32 nodes); approval gates exist; no per-agent step cap found |
+| durability | partial | durable DAG runs + node tasks persist (single-host); `TeamExecutionPlan` is in-memory only |
+| cancellation | partial | `POST /v1/workflows/dag/runs/{id}/cancel` end-to-end; no team-plan cancel |
+| observability | supported | hash-chained flight tapes at team/node/tool granularity |
+| scheduling | supported | `FlowScheduler` interval schedules + on-demand DAG runs |
+
+## WS-F follow-ups this spec exposes
+
+- **Parallel execution controls** — concurrency limits, batching, and
+  backpressure for durable-DAG node launches.
+- **Worktree binding** — attach `EphemeralWorktreeManager` sessions to
+  team nodes / DAG nodes so parallel agents cannot collide.
+- **Budget allocation** — per-node token/cost caps wired to the WS-C
+  usage meter and model cost ledger; agents cannot exceed allocated
+  budgets.
+- **Supervisor-worker pattern** — a real supervisor role that spawns
+  worker agents dynamically (vs the fixed 4-role pipeline).
+- **Team-plan durability** — persist `TeamExecutionPlan` execution state
+  so team workflows survive restart like durable DAG runs do.
+- **Per-agent loop guards** — explicit max-step/max-token bounds in
+  `AutonomousAgentLoop`.

@@ -1,0 +1,65 @@
+"""Tests for the KEEL-COMP-001 WS-F orchestration spec."""
+
+from fastapi.testclient import TestClient
+
+from core.main import app
+from core.orchestration.orchestration_spec import (
+    ORCHESTRATION_CAPABILITIES,
+    orchestration_spec,
+    spec_statuses,
+)
+
+
+def test_schema_and_shape():
+    spec = orchestration_spec()
+    assert spec["schema"] == "keelway.orchestration-spec/v1"
+    assert len(spec["capabilities"]) == len(ORCHESTRATION_CAPABILITIES) == 12
+    for cap in spec["capabilities"]:
+        assert cap["status"] in spec_statuses()
+        assert cap["capability"]
+        assert cap["evidence"]
+        assert cap["substrate"]
+
+
+def test_honest_unsupported_budget():
+    spec = orchestration_spec()
+    budget = next(c for c in spec["capabilities"]
+                  if c["capability"] == "budget_allocation")
+    assert budget["status"] == "unsupported"
+    assert budget["substrate"] == "none"
+
+
+def test_core_orchestration_supported():
+    spec = orchestration_spec()
+    by_cap = {c["capability"]: c for c in spec["capabilities"]}
+    for name in ("sequential_execution", "dag_definition", "observability", "scheduling"):
+        assert by_cap[name]["status"] == "supported", name
+
+
+def test_partial_capabilities_are_honest():
+    spec = orchestration_spec()
+    by_cap = {c["capability"]: c for c in spec["capabilities"]}
+    for name in ("parallel_execution", "supervisor_worker", "worktree_isolation",
+                 "context_handoff", "loop_guards", "durability", "cancellation"):
+        assert by_cap[name]["status"] == "partial", name
+        # partial claims must still name a real substrate
+        assert by_cap[name]["substrate"] != "none"
+
+
+def test_summary_counts_match():
+    spec = orchestration_spec()
+    s = spec["summary"]
+    assert s["supported"] + s["partial"] + s["unsupported"] == s["total"] == 12
+
+
+def test_deterministic():
+    assert orchestration_spec() == orchestration_spec()
+
+
+def test_platform_endpoint():
+    with TestClient(app) as client:
+        resp = client.get("/v1/platform/orchestration/spec")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["schema"] == "keelway.orchestration-spec/v1"
+        assert len(body["capabilities"]) == 12

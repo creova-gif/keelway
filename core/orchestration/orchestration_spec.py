@@ -1,0 +1,142 @@
+"""KEEL-COMP-001 WS-F — multi-agent orchestration capability spec.
+
+Emits a deterministic ``keelway.orchestration-spec/v1`` document scoring
+Keelway's orchestration capabilities against committed code: execution
+patterns (sequential / parallel / supervisor-worker), DAG definition,
+worktree isolation, context handoff, budget allocation, loop guards,
+durability, cancellation, observability, and scheduling.
+
+Honesty contract: ``supported`` requires a committed, working mechanism;
+``partial`` means a real but incomplete path; ``unsupported`` means no
+code implements it. Every entry carries ``evidence`` pointers — nothing
+is scored on intention.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List
+
+ORCHESTRATION_SPEC_SCHEMA = "keelway.orchestration-spec/v1"
+
+# WS-F mandated orchestration capabilities.
+ORCHESTRATION_CAPABILITIES = (
+    "sequential_execution",
+    "parallel_execution",
+    "supervisor_worker",
+    "dag_definition",
+    "worktree_isolation",
+    "context_handoff",
+    "budget_allocation",
+    "loop_guards",
+    "durability",
+    "cancellation",
+    "observability",
+    "scheduling",
+)
+
+_STATUSES = ("supported", "partial", "unsupported")
+
+# capability -> (status, substrate, evidence, notes)
+_CAPABILITY_MAP: Dict[str, Dict[str, Any]] = {
+    "sequential_execution": {
+        "status": "supported",
+        "substrate": "team_plan_and_dag",
+        "evidence": "core/orchestration/multi_agent.py:TeamExecutionPlan.topological_order/get_ready_nodes; core/orchestration/dag.py dep gating",
+        "notes": "Both engines execute dependency-ordered; durable DAG launches a node only after all deps reach completed.",
+    },
+    "parallel_execution": {
+        "status": "partial",
+        "substrate": "durable_dag_concurrent_sessions",
+        "evidence": "core/orchestration/dag.py: nodes are independent agent sessions; core/orchestration/multi_agent.py awaits ready nodes sequentially",
+        "notes": "Durable-DAG nodes are separate agent tasks that can be live concurrently, but advancement is synchronous per publish and there is no concurrency limit, batching, or backpressure. MultiAgentCoordinator executes ready nodes one at a time.",
+    },
+    "supervisor_worker": {
+        "status": "partial",
+        "substrate": "fixed_role_topology",
+        "evidence": "core/orchestration/multi_agent.py:AgentRole (architect/coder/reviewer/verifier) + _dispatch_agent_role; core/orchestration/mesh.py:AgentMeshDispatcher",
+        "notes": "Fixed 4-role pipeline with security-review gate; mesh messaging exists. No supervisor that dynamically spawns/scales arbitrary worker agents.",
+    },
+    "dag_definition": {
+        "status": "supported",
+        "substrate": "team_plan_and_workflow_dag",
+        "evidence": "core/orchestration/multi_agent.py:TeamExecutionPlan (custom_subtasks, acyclic validation); core/orchestration/dag.py:keelway.workflow-dag/v1 (immutable name@version, ≤32 nodes)",
+        "notes": "Two real DAG substrates: in-memory team plans and durable signed workflow definitions.",
+    },
+    "worktree_isolation": {
+        "status": "partial",
+        "substrate": "ephemeral_worktrees",
+        "evidence": "core/orchestration/worktree.py:EphemeralWorktreeManager; core/api/routes.py:/v1/worktrees endpoints",
+        "notes": "Isolated git worktrees exist per task, but MultiAgentCoordinator does not bind nodes to worktrees and durable-DAG nodes share the task workspace — parallel nodes can collide on files.",
+    },
+    "context_handoff": {
+        "status": "partial",
+        "substrate": "dep_output_inheritance",
+        "evidence": "core/orchestration/multi_agent.py:_dispatch_agent_role inherited_context",
+        "notes": "Team nodes inherit upstream outputs in-process. Durable-DAG nodes are independent runs — handoff is via artifacts/sessions, not structured context passing.",
+    },
+    "budget_allocation": {
+        "status": "unsupported",
+        "substrate": "none",
+        "evidence": "no per-node/per-run token or cost budget in core/orchestration/*",
+        "notes": "Usage metering (WS-C) records samples but nothing caps or allocates budget across nodes; no token/cost accounting in the agent loop.",
+    },
+    "loop_guards": {
+        "status": "partial",
+        "substrate": "acyclic_dags_and_approval_gates",
+        "evidence": "core/orchestration/dag.py: acyclic ≤32-node validation; core/orchestration/agent_loop.py: ApprovalPolicy gates",
+        "notes": "Orchestration-level cycles impossible (DAGs validated acyclic); agent loop has approval gates but no explicit per-agent step/iteration cap was found.",
+    },
+    "durability": {
+        "status": "partial",
+        "substrate": "durable_workflow_runs",
+        "evidence": "core/orchestration/dag.py:keelway.workflow-run/v1 under .keelway/workflow-runs/; node agent tasks get sessions/tapes/attempts",
+        "notes": "Durable DAG runs and their node agent tasks persist across restarts (single-host). TeamExecutionPlan is in-memory only — team workflows do not survive restart.",
+    },
+    "cancellation": {
+        "status": "partial",
+        "substrate": "dag_run_cancel",
+        "evidence": "core/orchestration/dag.py + routes: POST /v1/workflows/dag/runs/{id}/cancel cancels live node tasks",
+        "notes": "Durable DAG runs cancellable end-to-end; per-agent cancel exists; TeamExecutionPlan has no cancel path.",
+    },
+    "observability": {
+        "status": "supported",
+        "substrate": "flight_recorder_and_tapes",
+        "evidence": "core/orchestration/flight_recorder.py; multi_agent records team_workflow/node events; durable nodes get full agent tapes/artifacts/attempts",
+        "notes": "Hash-chained tapes at team, node, and tool-invocation granularity.",
+    },
+    "scheduling": {
+        "status": "supported",
+        "substrate": "flow_scheduler",
+        "evidence": "core/orchestration/scheduler.py:FlowScheduler interval schedules, optional persistence",
+        "notes": "Interval-based flow scheduling with durable schedule records; durable DAG runs launch on demand.",
+    },
+}
+
+
+def orchestration_spec() -> Dict[str, Any]:
+    """Build the deterministic ``keelway.orchestration-spec/v1`` document."""
+    capabilities = []
+    for name in ORCHESTRATION_CAPABILITIES:
+        entry = _CAPABILITY_MAP[name]
+        capabilities.append({
+            "capability": name,
+            "status": entry["status"],
+            "substrate": entry["substrate"],
+            "evidence": entry["evidence"],
+            "notes": entry["notes"],
+        })
+    statuses = [c["status"] for c in capabilities]
+    return {
+        "schema": ORCHESTRATION_SPEC_SCHEMA,
+        "capabilities": capabilities,
+        "summary": {
+            "supported": statuses.count("supported"),
+            "partial": statuses.count("partial"),
+            "unsupported": statuses.count("unsupported"),
+            "total": len(capabilities),
+        },
+    }
+
+
+def spec_statuses() -> List[str]:
+    return list(_STATUSES)
