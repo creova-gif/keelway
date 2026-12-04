@@ -318,3 +318,13 @@ defines the portable bundle format.
     persisted inactive plans terminally. `orchestration_spec` now
     **11 supported / 1 partial / 0 unsupported** — `supervisor_worker`
     is the last remaining partial.
+  - **WS-F increment 9 — supervisor-worker dynamic spawning** (`5b37b07`):
+    `AgentRole.SUPERVISOR`/`WORKER`; supervisor nodes emit a `spawn_nodes`
+    spec materialized mid-execution by `_spawn_declared_workers` (validated:
+    unique ids, known roles, acyclic resolvable deps, 16/dispatch + 64/plan
+    caps, rollback on invalid). Spawned nodes inherit team-plan
+    durability/cancel/resume; spawn recorded on the flight tape.
+    `orchestration_spec` now **12 supported / 0 partial / 0 unsupported** —
+    WS-F functionally complete. Remaining WS-F dimensions are disclosed
+    limits (deterministic not LLM-planned decomposition, in-process
+    workers, no re-planning loop).
