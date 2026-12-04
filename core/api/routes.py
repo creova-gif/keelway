@@ -3948,6 +3948,62 @@ async def execute_team_workflow(
         raise HTTPException(status_code=500, detail=f"Multi-agent execution failure: {exc}") from exc
 
 
+@router.get("/v1/orchestration/team/plans", tags=["Multi-Agent Orchestration"])
+async def list_team_plans_endpoint(
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """List persisted multi-agent team plans (newest first)."""
+    from core.orchestration.multi_agent import list_team_plans
+    return {"plans": list_team_plans()}
+
+
+@router.get("/v1/orchestration/team/plans/{team_id}", tags=["Multi-Agent Orchestration"])
+async def get_team_plan(
+    team_id: str,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Retrieve a persisted team plan with per-node states and outputs."""
+    from core.orchestration.multi_agent import load_team_plan
+    try:
+        plan = load_team_plan(team_id)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve)) from ve
+    if plan is None:
+        raise HTTPException(status_code=404, detail=f"Team plan '{team_id}' not found")
+    return plan.to_dict()
+
+
+class TeamResumeRequest(BaseModel):
+    auto_approve: bool = Field(default=True, description="Whether to auto-approve non-critical steps")
+
+
+@router.post("/v1/orchestration/team/resume/{team_id}", tags=["Multi-Agent Orchestration"])
+async def resume_team_workflow_endpoint(
+    team_id: str,
+    request: Optional[TeamResumeRequest] = None,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Resume a persisted team plan interrupted by a restart.
+
+    Nodes stuck ``running`` are marked failed (never silently re-run) and
+    their dependents blocked; ``pending`` nodes with satisfied dependencies
+    execute normally under a fresh flight tape.
+    """
+    from core.orchestration.multi_agent import MultiAgentCoordinator
+    coordinator = MultiAgentCoordinator(workspace_fs=_workspace_fs)
+    try:
+        result = await coordinator.resume_team_workflow(
+            team_id, auto_approve=(request.auto_approve if request else True),
+        )
+        return result.to_dict()
+    except ValueError as ve:
+        detail = str(ve)
+        status = 404 if "No persisted team plan" in detail else 400
+        raise HTTPException(status_code=status, detail=detail) from ve
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Team workflow resume failure: {exc}") from exc
+
+
 # ==============================================================================
 # Prompt-to-App Guided Builder Endpoints
 # ==============================================================================

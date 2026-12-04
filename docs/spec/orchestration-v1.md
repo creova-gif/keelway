@@ -31,7 +31,7 @@ that every DAG node agent run inherits.
 | context_handoff | supported | team nodes inherit dep outputs in-process; durable-DAG dependents get bounded completed-dep step observations from session snapshots injected into their goal at launch (`context_handoff_from` stamped); free-text, not typed artifacts |
 | budget_allocation | supported | per-node `budget.max_tool_calls` in immutable DAG definitions → forwarded to each node's agent run → enforced by the loop guard; token/cost/wall-clock budgets still unallocated |
 | loop_guards | supported | acyclic DAGs (≤32 nodes) + per-task `max_tool_calls` cap enforced at the tool funnel and restored on resume + approval gates; the cap counts invocations, not semantic repetition |
-| durability | partial | durable DAG runs + node tasks persist (single-host); `TeamExecutionPlan` is in-memory only |
+| durability | supported | durable DAG runs (`workflow-run/v1`) + team plans (`team-plan/v1` snapshots at every node transition under `.keelway/team-plans/`); `POST /v1/orchestration/team/resume/{team_id}` reconciles interrupted nodes (stuck `running` → `failed`, never re-run) and continues pending work under a fresh `<team_id>_resume<N>` tape; single-host |
 | cancellation | partial | `POST /v1/workflows/dag/runs/{id}/cancel` end-to-end; no team-plan cancel |
 | observability | supported | hash-chained flight tapes at team/node/tool granularity |
 | scheduling | supported | `FlowScheduler` interval schedules + on-demand DAG runs |
@@ -49,5 +49,8 @@ that every DAG node agent run inherits.
   the WS-C usage meter and model cost ledger are still missing.
 - **Supervisor-worker pattern** — a real supervisor role that spawns
   worker agents dynamically (vs the fixed 4-role pipeline).
-- **Team-plan durability** — persist `TeamExecutionPlan` execution state
-  so team workflows survive restart like durable DAG runs do.
+- **Team-plan cancellation** — durable DAG runs cancel end-to-end;
+  `TeamExecutionPlan` still has no cancel path.
+- **Team-plan resume limits** — resume continues pending nodes but does
+  not retry failed/interrupted nodes (they stay `failed`); plans are
+  single-process, single-host.

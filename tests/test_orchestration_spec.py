@@ -41,17 +41,26 @@ def test_core_orchestration_supported():
     by_cap = {c["capability"]: c for c in spec["capabilities"]}
     for name in ("sequential_execution", "dag_definition", "observability", "scheduling",
                  "loop_guards", "budget_allocation", "parallel_execution", "worktree_isolation",
-                 "context_handoff"):
+                 "context_handoff", "durability"):
         assert by_cap[name]["status"] == "supported", name
 
 
 def test_partial_capabilities_are_honest():
     spec = orchestration_spec()
     by_cap = {c["capability"]: c for c in spec["capabilities"]}
-    for name in ("supervisor_worker", "durability", "cancellation"):
+    for name in ("supervisor_worker", "cancellation"):
         assert by_cap[name]["status"] == "partial", name
         # partial claims must still name a real substrate
         assert by_cap[name]["substrate"] != "none"
+
+
+def test_durability_supported_with_honest_resume_scope():
+    spec = orchestration_spec()
+    dur = next(c for c in spec["capabilities"] if c["capability"] == "durability")
+    assert dur["status"] == "supported"
+    assert "team-plans" in dur["evidence"]
+    # honest scoping: resume continues pending work, does not retry failed nodes
+    assert "not retry" in dur["notes"] or "never" in dur["notes"]
 
 
 def test_summary_counts_match():

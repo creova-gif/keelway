@@ -87,10 +87,10 @@ _CAPABILITY_MAP: Dict[str, Dict[str, Any]] = {
         "notes": "Orchestration-level cycles impossible (DAGs validated acyclic); every agent loop has a hard per-task tool-call cap (payload max_tool_calls or KEELWAY_AGENT_MAX_TOOL_CALLS) enforced at the single execution funnel and carried across restarts via snapshots. The cap counts tool invocations — it is not a semantic repetition detector.",
     },
     "durability": {
-        "status": "partial",
-        "substrate": "durable_workflow_runs",
-        "evidence": "core/orchestration/dag.py:keelway.workflow-run/v1 under .keelway/workflow-runs/; node agent tasks get sessions/tapes/attempts",
-        "notes": "Durable DAG runs and their node agent tasks persist across restarts (single-host). TeamExecutionPlan is in-memory only — team workflows do not survive restart.",
+        "status": "supported",
+        "substrate": "durable_workflow_runs_and_team_plans",
+        "evidence": "core/orchestration/dag.py:keelway.workflow-run/v1 under .keelway/workflow-runs/; core/orchestration/multi_agent.py:keelway.team-plan/v1 snapshots under .keelway/team-plans/ saved at every node transition; POST /v1/orchestration/team/resume/{team_id} reconciles interrupted nodes and continues pending work under a fresh tape",
+        "notes": "Both orchestration substrates survive restarts (single-host). Team-plan resume marks nodes stuck 'running' as failed (never silently re-run), cascade-blocks dependents, and executes pending nodes whose deps succeeded; each resume seals its own flight tape. Failed nodes are not retried — resume continues, it does not restart.",
     },
     "cancellation": {
         "status": "partial",
