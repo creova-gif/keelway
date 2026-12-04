@@ -93,10 +93,10 @@ _CAPABILITY_MAP: Dict[str, Dict[str, Any]] = {
         "notes": "Both orchestration substrates survive restarts (single-host). Team-plan resume marks nodes stuck 'running' as failed (never silently re-run), cascade-blocks dependents, and executes pending nodes whose deps succeeded; each resume seals its own flight tape. Failed nodes are not retried — resume continues, it does not restart.",
     },
     "cancellation": {
-        "status": "partial",
-        "substrate": "dag_run_cancel",
-        "evidence": "core/orchestration/dag.py + routes: POST /v1/workflows/dag/runs/{id}/cancel cancels live node tasks",
-        "notes": "Durable DAG runs cancellable end-to-end; per-agent cancel exists; TeamExecutionPlan has no cancel path.",
+        "status": "supported",
+        "substrate": "dag_run_cancel_and_team_plan_cancel",
+        "evidence": "core/orchestration/dag.py + routes: POST /v1/workflows/dag/runs/{id}/cancel cancels live node tasks; core/orchestration/multi_agent.py:cancel_team_plan + POST /v1/orchestration/team/cancel/{team_id} flags live plans via _ACTIVE_TEAM_PLANS or resolves persisted plans terminally",
+        "notes": "Both orchestration substrates cancellable. Team-plan cancel takes effect between node dispatches — an in-flight role dispatch runs to completion honestly; persisted inactive plans mark stale running nodes failed and unfinished nodes skipped. Single-process registry: cancel cannot reach executions on other hosts.",
     },
     "observability": {
         "status": "supported",

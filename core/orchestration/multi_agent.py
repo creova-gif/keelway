@@ -35,6 +35,10 @@ TEAM_PLANS_DIR = legacy_aware(Path(".keelway/team-plans"), Path(".kora/team-plan
 _TEAM_PLAN_SCHEMA = "keelway.team-plan/v1"
 _TEAM_ID_RE = re.compile(r"[A-Za-z0-9_.-]{1,128}")
 
+# Live executions registered by execute_team_workflow so cancel requests can
+# reach the in-memory plan object. Keyed by team_id; single-process only.
+_ACTIVE_TEAM_PLANS: Dict[str, "TeamExecutionPlan"] = {}
+
 
 def _team_plan_path(team_id: str) -> Path:
     if not _TEAM_ID_RE.fullmatch(team_id or ""):
@@ -107,6 +111,49 @@ def list_team_plans() -> List[Dict[str, Any]]:
     return summaries
 
 
+def cancel_team_plan(team_id: str) -> Dict[str, Any]:
+    """Request cancellation of a team workflow.
+
+    If the plan is actively executing in this process, ``cancel_requested``
+    is flagged on the live object — the loop honours it between node
+    dispatches (an in-flight node runs to completion honestly). If the plan
+    is only persisted (e.g. interrupted by a restart and not yet resumed),
+    stale ``running`` nodes are marked failed and unfinished nodes skipped
+    so the plan can never resume into execution. Raises ``ValueError`` for
+    unknown or already-completed plans.
+    """
+    plan = _ACTIVE_TEAM_PLANS.get(team_id)
+    if plan is not None:
+        plan.cancel_requested = True
+        save_team_plan(plan)
+        return {"team_id": team_id, "cancel_requested": True, "scope": "active"}
+
+    persisted = load_team_plan(team_id)
+    if persisted is None:
+        raise ValueError(f"No persisted team plan '{team_id}'")
+    if persisted.is_completed():
+        raise ValueError(f"Team plan '{team_id}' already completed; nothing to cancel")
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    for node in persisted.nodes.values():
+        if node.state == NodeState.RUNNING:
+            node.state = NodeState.FAILED
+            node.error = "Cancelled while marked running (no active execution)"
+            node.completed_at = now_iso
+        elif node.state in (NodeState.PENDING, NodeState.BLOCKED):
+            node.state = NodeState.SKIPPED
+            node.error = "Cancelled by operator"
+            node.completed_at = now_iso
+    persisted.cancel_requested = True
+    save_team_plan(persisted)
+    return {
+        "team_id": team_id,
+        "cancel_requested": True,
+        "scope": "persisted",
+        "plan": persisted.to_dict(),
+    }
+
+
 class AgentRole(str, Enum):
     ARCHITECT = "lead-architect"
     CODER = "coder-agent"
@@ -164,6 +211,7 @@ class TeamExecutionPlan:
     nodes: Dict[str, TeamTaskNode] = field(default_factory=dict)
     flight_tape_path: Optional[str] = None
     flight_tape_sha256: Optional[str] = None
+    cancel_requested: bool = False
 
     def add_node(self, node: TeamTaskNode) -> None:
         self.nodes[node.id] = node
@@ -224,6 +272,7 @@ class TeamExecutionPlan:
             "nodes": {nid: n.to_dict() for nid, n in self.nodes.items()},
             "flight_tape_path": self.flight_tape_path,
             "flight_tape_sha256": self.flight_tape_sha256,
+            "cancel_requested": self.cancel_requested,
         }
 
     @classmethod
@@ -234,6 +283,7 @@ class TeamExecutionPlan:
             created_at=data["created_at"],
             flight_tape_path=data.get("flight_tape_path"),
             flight_tape_sha256=data.get("flight_tape_sha256"),
+            cancel_requested=bool(data.get("cancel_requested", False)),
         )
         for nid, nd in (data.get("nodes") or {}).items():
             plan.nodes[nid] = TeamTaskNode.from_dict(nd)
@@ -384,6 +434,7 @@ class MultiAgentCoordinator:
         if persist:
             save_team_plan(plan)
 
+        _ACTIVE_TEAM_PLANS[plan.team_id] = plan
         executed_count = 0
         # On resume the plan may already carry terminal states; derive the
         # baseline status honestly instead of assuming a fresh "succeeded".
@@ -394,66 +445,82 @@ class MultiAgentCoordinator:
         else:
             overall_status = "succeeded"
 
-        while not plan.is_completed():
-            ready_nodes = plan.get_ready_nodes()
-            if not ready_nodes:
-                # If there are unfinished nodes but none are ready, we are blocked
-                unfinished = [n for n in plan.nodes.values() if n.state == NodeState.PENDING]
-                if unfinished:
-                    for u in unfinished:
-                        u.state = NodeState.BLOCKED
-                        u.error = "Dependencies failed or blocked"
-                    overall_status = "blocked"
-                break
+        try:
+            while not plan.is_completed():
+                if plan.cancel_requested:
+                    # Cancel takes effect between node dispatches: the
+                    # in-flight node finishes honestly, everything not yet
+                    # started is skipped.
+                    for pending in plan.nodes.values():
+                        if pending.state == NodeState.PENDING:
+                            pending.state = NodeState.SKIPPED
+                            pending.error = "Cancelled by operator"
+                            pending.completed_at = datetime.now(timezone.utc).isoformat()
+                    overall_status = "cancelled"
+                    break
+                ready_nodes = plan.get_ready_nodes()
+                if not ready_nodes:
+                    # If there are unfinished nodes but none are ready, we are blocked
+                    unfinished = [n for n in plan.nodes.values() if n.state == NodeState.PENDING]
+                    if unfinished:
+                        for u in unfinished:
+                            u.state = NodeState.BLOCKED
+                            u.error = "Dependencies failed or blocked"
+                        overall_status = "blocked"
+                    break
 
-            # Execute ready nodes
-            for node in ready_nodes:
-                node.state = NodeState.RUNNING
-                node.started_at = datetime.now(timezone.utc).isoformat()
-                if persist:
-                    save_team_plan(plan)
-                recorder.record_event(f"node_started:{node.role.value}", {
-                    "node_id": node.id,
-                    "title": node.title,
-                    "role": node.role.value,
-                    "inputs": node.inputs,
-                })
-
-                n_start = time.perf_counter()
-                try:
-                    outputs = await self._dispatch_agent_role(node, plan, recorder)
-                    node.outputs = outputs
-                    node.state = NodeState.SUCCEEDED
-                    node.duration_ms = round((time.perf_counter() - n_start) * 1000.0, 2)
-                    node.completed_at = datetime.now(timezone.utc).isoformat()
-                    executed_count += 1
-
-                    recorder.record_event(f"node_completed:{node.role.value}", {
-                        "node_id": node.id,
-                        "outputs": outputs,
-                        "duration_ms": node.duration_ms,
-                    })
-
-                except Exception as exc:
-                    node.state = NodeState.FAILED
-                    node.error = str(exc)
-                    node.duration_ms = round((time.perf_counter() - n_start) * 1000.0, 2)
-                    node.completed_at = datetime.now(timezone.utc).isoformat()
-                    executed_count += 1
-                    overall_status = "failed"
-
-                    recorder.record_event(f"node_failed:{node.role.value}", {
-                        "node_id": node.id,
-                        "error": str(exc),
-                        "duration_ms": node.duration_ms,
-                    })
-                    # On node failure, mark dependent nodes as BLOCKED
-                    self._cascade_block(plan, node.id)
+                # Execute ready nodes
+                for node in ready_nodes:
+                    if plan.cancel_requested:
+                        break
+                    node.state = NodeState.RUNNING
+                    node.started_at = datetime.now(timezone.utc).isoformat()
                     if persist:
                         save_team_plan(plan)
-                    break
-                if persist:
-                    save_team_plan(plan)
+                    recorder.record_event(f"node_started:{node.role.value}", {
+                        "node_id": node.id,
+                        "title": node.title,
+                        "role": node.role.value,
+                        "inputs": node.inputs,
+                    })
+
+                    n_start = time.perf_counter()
+                    try:
+                        outputs = await self._dispatch_agent_role(node, plan, recorder)
+                        node.outputs = outputs
+                        node.state = NodeState.SUCCEEDED
+                        node.duration_ms = round((time.perf_counter() - n_start) * 1000.0, 2)
+                        node.completed_at = datetime.now(timezone.utc).isoformat()
+                        executed_count += 1
+
+                        recorder.record_event(f"node_completed:{node.role.value}", {
+                            "node_id": node.id,
+                            "outputs": outputs,
+                            "duration_ms": node.duration_ms,
+                        })
+
+                    except Exception as exc:
+                        node.state = NodeState.FAILED
+                        node.error = str(exc)
+                        node.duration_ms = round((time.perf_counter() - n_start) * 1000.0, 2)
+                        node.completed_at = datetime.now(timezone.utc).isoformat()
+                        executed_count += 1
+                        overall_status = "failed"
+
+                        recorder.record_event(f"node_failed:{node.role.value}", {
+                            "node_id": node.id,
+                            "error": str(exc),
+                            "duration_ms": node.duration_ms,
+                        })
+                        # On node failure, mark dependent nodes as BLOCKED
+                        self._cascade_block(plan, node.id)
+                        if persist:
+                            save_team_plan(plan)
+                        break
+                    if persist:
+                        save_team_plan(plan)
+        finally:
+            _ACTIVE_TEAM_PLANS.pop(plan.team_id, None)
 
         if persist:
             # Persist the blocked/unfinished terminal picture too.

@@ -2,6 +2,7 @@
 Tests for durable team-plan persistence and restart resume (WS-F durability).
 """
 
+import asyncio
 import json
 
 import pytest
@@ -16,6 +17,7 @@ from core.orchestration.multi_agent import (
     TeamTaskNode,
     MultiAgentCoordinator,
     TEAM_PLANS_DIR,
+    cancel_team_plan,
     list_team_plans,
     load_team_plan,
     save_team_plan,
@@ -129,6 +131,138 @@ async def test_resume_rejects_missing_and_completed(tmp_path, monkeypatch):
 
     with pytest.raises(ValueError, match="already completed"):
         await coord.resume_team_workflow("team_done")
+
+
+@pytest.mark.asyncio
+async def test_cancel_active_team_plan_between_nodes(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    fs = WorkspaceFilesystem(root_dir=str(tmp_path))
+    coord = MultiAgentCoordinator(workspace_fs=fs)
+    plan = coord.plan_team_workflow(
+        "Cancel me",
+        custom_subtasks=[
+            {"id": "a", "role": "security-reviewer", "depends_on": []},
+            {"id": "b", "role": "security-reviewer", "depends_on": []},
+            {"id": "c", "role": "security-reviewer", "depends_on": []},
+        ],
+    )
+
+    dispatched = []
+
+    async def slow_dispatch(node, plan_arg, recorder):
+        dispatched.append(node.id)
+        await asyncio.sleep(0.2)
+        return {"ok": True}
+
+    coord._dispatch_agent_role = slow_dispatch
+
+    task = asyncio.create_task(coord.execute_team_workflow(plan))
+    for _ in range(200):
+        if plan.nodes["a"].state == NodeState.RUNNING:
+            break
+        await asyncio.sleep(0.01)
+    assert plan.nodes["a"].state == NodeState.RUNNING
+
+    out = cancel_team_plan(plan.team_id)
+    assert out["scope"] == "active"
+    assert out["cancel_requested"] is True
+
+    res = await task
+    assert res.status == "cancelled"
+    # The in-flight node finished honestly; the rest were skipped
+    assert plan.nodes["a"].state == NodeState.SUCCEEDED
+    assert plan.nodes["b"].state == NodeState.SKIPPED
+    assert plan.nodes["c"].state == NodeState.SKIPPED
+    assert "Cancelled by operator" in plan.nodes["b"].error
+    assert dispatched == ["a"]
+
+    # Persisted snapshot reflects the cancelled terminal state
+    loaded = load_team_plan(plan.team_id)
+    assert loaded is not None
+    assert loaded.cancel_requested is True
+    assert loaded.nodes["b"].state == NodeState.SKIPPED
+
+
+def test_cancel_persisted_inactive_plan(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    plan = TeamExecutionPlan(
+        team_id="team_cancel_p", goal="Cancel persisted", created_at="2026-01-01T00:00:00Z"
+    )
+    plan.add_node(TeamTaskNode(
+        id="x", title="X", role=AgentRole.REVIEWER, description="d", depends_on=[],
+    ))
+    plan.add_node(TeamTaskNode(
+        id="y", title="Y", role=AgentRole.CODER, description="d", depends_on=["x"],
+    ))
+    plan.add_node(TeamTaskNode(
+        id="z", title="Z", role=AgentRole.VERIFIER, description="d", depends_on=["y"],
+    ))
+    plan.nodes["x"].state = NodeState.SUCCEEDED
+    plan.nodes["y"].state = NodeState.RUNNING  # stale from a crash
+    plan.nodes["y"].started_at = "2026-01-01T00:02:00Z"
+    save_team_plan(plan)
+
+    out = cancel_team_plan("team_cancel_p")
+    assert out["scope"] == "persisted"
+
+    loaded = load_team_plan("team_cancel_p")
+    assert loaded is not None
+    assert loaded.cancel_requested is True
+    assert loaded.nodes["y"].state == NodeState.FAILED
+    assert "Cancelled while marked running" in loaded.nodes["y"].error
+    assert loaded.nodes["z"].state == NodeState.SKIPPED
+    assert loaded.nodes["z"].error == "Cancelled by operator"
+    # Plan is now fully terminal — it can never resume into execution
+    assert loaded.is_completed()
+
+
+def test_cancel_rejects_missing_and_completed(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(ValueError, match="No persisted team plan"):
+        cancel_team_plan("team_nope")
+
+    plan = TeamExecutionPlan(
+        team_id="team_cancel_done", goal="Done", created_at="2026-01-01T00:00:00Z"
+    )
+    plan.add_node(TeamTaskNode(
+        id="r1", title="R", role=AgentRole.REVIEWER, description="d", depends_on=[],
+    ))
+    plan.nodes["r1"].state = NodeState.SUCCEEDED
+    save_team_plan(plan)
+
+    with pytest.raises(ValueError, match="already completed"):
+        cancel_team_plan("team_cancel_done")
+
+
+@pytest.mark.asyncio
+async def test_api_team_cancel_endpoint(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(
+        routes, "_workspace_fs", WorkspaceFilesystem(root_dir=str(tmp_path))
+    )
+    plan = TeamExecutionPlan(
+        team_id="team_api_cancel", goal="API cancel", created_at="2026-01-01T00:00:00Z"
+    )
+    plan.add_node(TeamTaskNode(
+        id="p1", title="P", role=AgentRole.REVIEWER, description="d", depends_on=[],
+    ))
+    save_team_plan(plan)
+
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        r_missing = await client.post("/v1/orchestration/team/cancel/team_nope")
+        assert r_missing.status_code == 404
+
+        r_ok = await client.post("/v1/orchestration/team/cancel/team_api_cancel")
+        assert r_ok.status_code == 200
+        body = r_ok.json()
+        assert body["cancel_requested"] is True
+        assert body["scope"] == "persisted"
+        assert body["plan"]["nodes"]["p1"]["state"] == "skipped"
+
+        # Second cancel on a now-terminal plan is rejected
+        r_again = await client.post("/v1/orchestration/team/cancel/team_api_cancel")
+        assert r_again.status_code == 400
 
 
 def test_list_team_plans_summaries(tmp_path, monkeypatch):

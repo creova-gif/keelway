@@ -41,14 +41,14 @@ def test_core_orchestration_supported():
     by_cap = {c["capability"]: c for c in spec["capabilities"]}
     for name in ("sequential_execution", "dag_definition", "observability", "scheduling",
                  "loop_guards", "budget_allocation", "parallel_execution", "worktree_isolation",
-                 "context_handoff", "durability"):
+                 "context_handoff", "durability", "cancellation"):
         assert by_cap[name]["status"] == "supported", name
 
 
 def test_partial_capabilities_are_honest():
     spec = orchestration_spec()
     by_cap = {c["capability"]: c for c in spec["capabilities"]}
-    for name in ("supervisor_worker", "cancellation"):
+    for name in ("supervisor_worker",):
         assert by_cap[name]["status"] == "partial", name
         # partial claims must still name a real substrate
         assert by_cap[name]["substrate"] != "none"

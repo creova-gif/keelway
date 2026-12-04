@@ -4004,6 +4004,27 @@ async def resume_team_workflow_endpoint(
         raise HTTPException(status_code=500, detail=f"Team workflow resume failure: {exc}") from exc
 
 
+@router.post("/v1/orchestration/team/cancel/{team_id}", tags=["Multi-Agent Orchestration"])
+async def cancel_team_workflow_endpoint(
+    team_id: str,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Cancel a team workflow.
+
+    For an actively executing plan the flag is honoured between node
+    dispatches (the in-flight node completes honestly). For a persisted but
+    inactive plan, stale ``running`` nodes are failed and unfinished nodes
+    skipped so it can never resume into execution.
+    """
+    from core.orchestration.multi_agent import cancel_team_plan
+    try:
+        return cancel_team_plan(team_id)
+    except ValueError as ve:
+        detail = str(ve)
+        status = 404 if "No persisted team plan" in detail else 400
+        raise HTTPException(status_code=status, detail=detail) from ve
+
+
 # ==============================================================================
 # Prompt-to-App Guided Builder Endpoints
 # ==============================================================================

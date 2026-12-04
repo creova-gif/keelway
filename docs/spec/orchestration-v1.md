@@ -32,7 +32,7 @@ that every DAG node agent run inherits.
 | budget_allocation | supported | per-node `budget.max_tool_calls` in immutable DAG definitions → forwarded to each node's agent run → enforced by the loop guard; token/cost/wall-clock budgets still unallocated |
 | loop_guards | supported | acyclic DAGs (≤32 nodes) + per-task `max_tool_calls` cap enforced at the tool funnel and restored on resume + approval gates; the cap counts invocations, not semantic repetition |
 | durability | supported | durable DAG runs (`workflow-run/v1`) + team plans (`team-plan/v1` snapshots at every node transition under `.keelway/team-plans/`); `POST /v1/orchestration/team/resume/{team_id}` reconciles interrupted nodes (stuck `running` → `failed`, never re-run) and continues pending work under a fresh `<team_id>_resume<N>` tape; single-host |
-| cancellation | partial | `POST /v1/workflows/dag/runs/{id}/cancel` end-to-end; no team-plan cancel |
+| cancellation | supported | `POST /v1/workflows/dag/runs/{id}/cancel` end-to-end + `POST /v1/orchestration/team/cancel/{team_id}` (live plans flagged via in-process registry, honoured between node dispatches; persisted inactive plans resolved terminally); in-flight team node completes honestly, single-process |
 | observability | supported | hash-chained flight tapes at team/node/tool granularity |
 | scheduling | supported | `FlowScheduler` interval schedules + on-demand DAG runs |
 
@@ -49,8 +49,10 @@ that every DAG node agent run inherits.
   the WS-C usage meter and model cost ledger are still missing.
 - **Supervisor-worker pattern** — a real supervisor role that spawns
   worker agents dynamically (vs the fixed 4-role pipeline).
-- **Team-plan cancellation** — durable DAG runs cancel end-to-end;
-  `TeamExecutionPlan` still has no cancel path.
+- **Team-plan cancel granularity** — cancel is honoured between node
+  dispatches; an in-flight role dispatch (e.g. the verifier running the
+  test suite) completes before the plan stops. No mid-dispatch
+  interruption exists.
 - **Team-plan resume limits** — resume continues pending nodes but does
   not retry failed/interrupted nodes (they stay `failed`); plans are
   single-process, single-host.
