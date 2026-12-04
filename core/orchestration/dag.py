@@ -109,6 +109,18 @@ def validate_definition(raw: Dict[str, Any]) -> Dict[str, Any]:
             node["steps"] = steps
         if n.get("policy") is not None:
             node["policy"] = str(n["policy"])
+        budget = n.get("budget")
+        if budget is not None:
+            if not isinstance(budget, dict):
+                raise DagError(f"node {nid!r} budget must be an object")
+            unknown = set(budget) - {"max_tool_calls"}
+            if unknown:
+                raise DagError(f"node {nid!r} budget has unsupported keys: {sorted(unknown)}")
+            mtc = budget.get("max_tool_calls")
+            if mtc is not None and (not isinstance(mtc, int) or isinstance(mtc, bool) or mtc < 1):
+                raise DagError(f"node {nid!r} budget.max_tool_calls must be a positive integer")
+            if mtc is not None:
+                node["budget"] = {"max_tool_calls": mtc}
         nodes.append(node)
 
     ids = {n["id"] for n in nodes}
@@ -320,12 +332,15 @@ def resolve_run_status(run: Dict[str, Any]) -> Optional[str]:
     return "completed"
 
 
-def mark_node_launched(run: Dict[str, Any], node_id: str, task_id: str) -> None:
+def mark_node_launched(run: Dict[str, Any], node_id: str, task_id: str,
+                       budget: Optional[Dict[str, Any]] = None) -> None:
     st = run["nodes"][node_id]
     st["status"] = "running"
     st["task_id"] = task_id
     st["started_at"] = time.time()
     st["detail"] = None
+    if budget:
+        st["budget"] = dict(budget)
 
 
 def sync_node_from_lifecycle(run: Dict[str, Any], task_id: str, lifecycle: str) -> Optional[str]:

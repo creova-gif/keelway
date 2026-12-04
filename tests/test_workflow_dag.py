@@ -164,3 +164,41 @@ def test_reconcile_marks_interrupted_nodes(client):
     node = res.json()["run"]["nodes"]["scan"]
     assert node["status"] == "running"
     assert "interrupted" in (node["detail"] or "")
+
+
+# ---------- per-node budgets (KEEL-COMP-001 WS-F) ----------
+
+def test_budget_validation(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    ok = definition(nodes=[{"id": "a", "goal": "g", "budget": {"max_tool_calls": 5}}])
+    validated = dag.validate_definition(ok)
+    assert validated["nodes"][0]["budget"] == {"max_tool_calls": 5}
+
+    for bad_budget in (
+        "lots",
+        {"max_tool_calls": 0},
+        {"max_tool_calls": -2},
+        {"max_tool_calls": "5"},
+        {"max_tool_calls": True},
+        {"unknown_key": 1},
+    ):
+        with pytest.raises(dag.DagError):
+            dag.validate_definition(definition(nodes=[{"id": "a", "goal": "g", "budget": bad_budget}]))
+
+
+def test_budget_forwarded_to_node_launch(client, monkeypatch):
+    captured = {}
+
+    async def fake_execute(payload, principal):
+        captured.update(payload)
+
+    monkeypatch.setattr(routes, "_execute_agent_run", fake_execute)
+    assert client.post("/v1/workflows/dag", json=definition(nodes=[
+        {"id": "scan", "goal": "scan the codebase", "budget": {"max_tool_calls": 3}},
+    ])).status_code == 200
+    res = client.post("/v1/workflows/dag/review-pipeline/run", json={})
+    assert res.status_code == 200
+    assert captured["max_tool_calls"] == 3
+    node = res.json()["run"]["nodes"]["scan"]
+    assert node["status"] == "running"
+    assert node["budget"] == {"max_tool_calls": 3}

@@ -75,10 +75,10 @@ _CAPABILITY_MAP: Dict[str, Dict[str, Any]] = {
         "notes": "Team nodes inherit upstream outputs in-process. Durable-DAG nodes are independent runs — handoff is via artifacts/sessions, not structured context passing.",
     },
     "budget_allocation": {
-        "status": "unsupported",
-        "substrate": "none",
-        "evidence": "no per-node/per-run token or cost budget in core/orchestration/*",
-        "notes": "Usage metering (WS-C) records samples but nothing caps or allocates budget across nodes; no token/cost accounting in the agent loop.",
+        "status": "supported",
+        "substrate": "per_node_tool_call_budgets",
+        "evidence": "core/orchestration/dag.py: node-level budget.max_tool_calls validated into immutable definitions and stamped on run node state; core/api/routes.py: _launch_dag_node forwards it as the agent run's max_tool_calls; enforced by the agent loop guard",
+        "notes": "Durable-DAG nodes can each carry a tool-call budget allocated in the versioned definition and enforced fail-closed by the loop guard. Token, cost, and wall-clock budgets are NOT allocated — usage metering (WS-C) records samples but nothing caps spend.",
     },
     "loop_guards": {
         "status": "supported",

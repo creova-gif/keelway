@@ -29,7 +29,7 @@ that every DAG node agent run inherits.
 | dag_definition | supported | `TeamExecutionPlan` custom DAGs + `workflow-dag/v1` durable definitions |
 | worktree_isolation | partial | worktrees exist per task but are not bound to team nodes or DAG nodes — parallel nodes share the workspace |
 | context_handoff | partial | in-process dep-output inheritance for team nodes; durable nodes hand off via artifacts/sessions only |
-| budget_allocation | unsupported | no per-node/per-run token or cost budgets anywhere in orchestration |
+| budget_allocation | supported | per-node `budget.max_tool_calls` in immutable DAG definitions → forwarded to each node's agent run → enforced by the loop guard; token/cost/wall-clock budgets still unallocated |
 | loop_guards | supported | acyclic DAGs (≤32 nodes) + per-task `max_tool_calls` cap enforced at the tool funnel and restored on resume + approval gates; the cap counts invocations, not semantic repetition |
 | durability | partial | durable DAG runs + node tasks persist (single-host); `TeamExecutionPlan` is in-memory only |
 | cancellation | partial | `POST /v1/workflows/dag/runs/{id}/cancel` end-to-end; no team-plan cancel |
@@ -42,12 +42,10 @@ that every DAG node agent run inherits.
   backpressure for durable-DAG node launches.
 - **Worktree binding** — attach `EphemeralWorktreeManager` sessions to
   team nodes / DAG nodes so parallel agents cannot collide.
-- **Budget allocation** — per-node token/cost caps wired to the WS-C
-  usage meter and model cost ledger; agents cannot exceed allocated
-  budgets.
+- **Budget allocation (remaining dimension)** — per-node
+  `budget.max_tool_calls` shipped; token/cost/wall-clock caps wired to
+  the WS-C usage meter and model cost ledger are still missing.
 - **Supervisor-worker pattern** — a real supervisor role that spawns
   worker agents dynamically (vs the fixed 4-role pipeline).
 - **Team-plan durability** — persist `TeamExecutionPlan` execution state
   so team workflows survive restart like durable DAG runs do.
-- **Per-agent loop guards** — explicit max-step/max-token bounds in
-  `AutonomousAgentLoop`.

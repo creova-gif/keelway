@@ -1790,6 +1790,9 @@ async def _launch_dag_node(run: Dict[str, Any], definition: Dict[str, Any], node
         payload["steps"] = node["steps"]
     if node.get("policy"):
         payload["policy"] = node["policy"]
+    budget = node.get("budget") or {}
+    if budget.get("max_tool_calls") is not None:
+        payload["max_tool_calls"] = budget["max_tool_calls"]
     try:
         await _execute_agent_run(payload, _dag_principal(run))
     except Exception as exc:
@@ -1803,7 +1806,7 @@ async def _launch_dag_node(run: Dict[str, Any], definition: Dict[str, Any], node
         dag.save_run(run)
         _logger.warning("DAG node %s/%s launch failed: %s", run["run_id"], node["id"], detail)
         return
-    dag.mark_node_launched(run, node["id"], task_id)
+    dag.mark_node_launched(run, node["id"], task_id, budget=node.get("budget"))
     dag.save_run(run)
 
 

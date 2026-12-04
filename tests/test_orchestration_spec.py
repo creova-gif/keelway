@@ -21,12 +21,19 @@ def test_schema_and_shape():
         assert cap["substrate"]
 
 
-def test_honest_unsupported_budget():
+def test_budget_allocation_supported_with_honest_scope():
     spec = orchestration_spec()
     budget = next(c for c in spec["capabilities"]
                   if c["capability"] == "budget_allocation")
-    assert budget["status"] == "unsupported"
-    assert budget["substrate"] == "none"
+    assert budget["status"] == "supported"
+    # honest scoping: tool-call budgets only — token/cost budgets disclosed as missing
+    assert "max_tool_calls" in budget["evidence"]
+    assert "NOT" in budget["notes"] or "not" in budget["notes"].lower()
+
+
+def test_no_unsupported_capabilities_remain():
+    spec = orchestration_spec()
+    assert spec["summary"]["unsupported"] == 0
 
 
 def test_core_orchestration_supported():
