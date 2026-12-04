@@ -41,17 +41,19 @@ def test_core_orchestration_supported():
     by_cap = {c["capability"]: c for c in spec["capabilities"]}
     for name in ("sequential_execution", "dag_definition", "observability", "scheduling",
                  "loop_guards", "budget_allocation", "parallel_execution", "worktree_isolation",
-                 "context_handoff", "durability", "cancellation"):
+                 "context_handoff", "durability", "cancellation", "supervisor_worker"):
         assert by_cap[name]["status"] == "supported", name
 
 
-def test_partial_capabilities_are_honest():
+def test_supervisor_worker_supported_with_honest_scope():
     spec = orchestration_spec()
     by_cap = {c["capability"]: c for c in spec["capabilities"]}
-    for name in ("supervisor_worker",):
-        assert by_cap[name]["status"] == "partial", name
-        # partial claims must still name a real substrate
-        assert by_cap[name]["substrate"] != "none"
+    sup = by_cap["supervisor_worker"]
+    assert sup["status"] == "supported"
+    assert "_spawn_declared_workers" in sup["evidence"]
+    # honest scoping: deterministic spec-driven spawning, not LLM-planned
+    # decomposition or separate agent processes
+    assert "deterministic" in sup["notes"] or "spec-driven" in sup["notes"]
 
 
 def test_durability_supported_with_honest_resume_scope():

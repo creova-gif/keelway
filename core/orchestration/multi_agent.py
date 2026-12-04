@@ -39,6 +39,12 @@ _TEAM_ID_RE = re.compile(r"[A-Za-z0-9_.-]{1,128}")
 # reach the in-memory plan object. Keyed by team_id; single-process only.
 _ACTIVE_TEAM_PLANS: Dict[str, "TeamExecutionPlan"] = {}
 
+# Supervisor-worker bounds: a single dispatch may declare at most this many
+# workers, and a plan may never exceed this many total nodes.
+_MAX_SPAWN_PER_DISPATCH = 16
+_MAX_TEAM_NODES = 64
+_SPAWN_NODE_ID_RE = re.compile(r"[A-Za-z0-9_.-]{1,64}")
+
 
 def _team_plan_path(team_id: str) -> Path:
     if not _TEAM_ID_RE.fullmatch(team_id or ""):
@@ -159,6 +165,8 @@ class AgentRole(str, Enum):
     CODER = "coder-agent"
     REVIEWER = "security-reviewer"
     VERIFIER = "test-verifier"
+    SUPERVISOR = "supervisor"
+    WORKER = "worker"
 
 
 class NodeState(str, Enum):
@@ -487,6 +495,10 @@ class MultiAgentCoordinator:
                     n_start = time.perf_counter()
                     try:
                         outputs = await self._dispatch_agent_role(node, plan, recorder)
+                        spawned_ids = self._spawn_declared_workers(plan, node, outputs, recorder)
+                        if spawned_ids:
+                            outputs = dict(outputs)
+                            outputs["spawned_worker_ids"] = spawned_ids
                         node.outputs = outputs
                         node.state = NodeState.SUCCEEDED
                         node.duration_ms = round((time.perf_counter() - n_start) * 1000.0, 2)
@@ -599,6 +611,87 @@ class MultiAgentCoordinator:
                 node.state = NodeState.BLOCKED
                 node.error = f"Blocked by failed dependency '{failed_node_id}'"
                 self._cascade_block(plan, nid)
+
+    def _spawn_declared_workers(
+        self,
+        plan: TeamExecutionPlan,
+        supervisor_node: TeamTaskNode,
+        outputs: Dict[str, Any],
+        recorder: FlightRecorder,
+    ) -> List[str]:
+        """Materialize worker nodes declared by a supervisor dispatch.
+
+        The supervisor returns a ``spawn_nodes`` spec; this validates it
+        (unique ids, known roles, resolvable deps, acyclic, bounded) and
+        appends real ``TeamTaskNode``s to the plan so the while-loop picks
+        them up once their dependencies succeed. Any invalid spec raises,
+        which fails the supervisor node honestly and cascade-blocks
+        dependents. Returns the list of spawned node ids.
+        """
+        spec_list = outputs.get("spawn_nodes")
+        if spec_list is None or supervisor_node.role != AgentRole.SUPERVISOR:
+            return []
+        if not isinstance(spec_list, list):
+            raise ValueError("supervisor 'spawn_nodes' must be a list")
+        if len(spec_list) > _MAX_SPAWN_PER_DISPATCH:
+            raise ValueError(
+                f"supervisor declared {len(spec_list)} workers; "
+                f"maximum is {_MAX_SPAWN_PER_DISPATCH} per dispatch"
+            )
+        if len(plan.nodes) + len(spec_list) > _MAX_TEAM_NODES:
+            raise ValueError(
+                f"spawning {len(spec_list)} workers would exceed the "
+                f"{_MAX_TEAM_NODES}-node plan limit"
+            )
+
+        # Pass 1: validate ids, roles, and dependency references without
+        # mutating the plan, so a bad spec never leaves partial nodes.
+        parsed: List[TeamTaskNode] = []
+        spec_ids = set()
+        for item in spec_list:
+            if not isinstance(item, dict):
+                raise ValueError("each spawn_nodes entry must be an object")
+            nid = str(item.get("id") or "").strip()
+            if not _SPAWN_NODE_ID_RE.fullmatch(nid):
+                raise ValueError(f"Invalid spawned node id {nid!r}")
+            if nid in plan.nodes or nid in spec_ids:
+                raise ValueError(f"Duplicate spawned node id {nid!r}")
+            spec_ids.add(nid)
+            try:
+                role = AgentRole(str(item.get("role") or AgentRole.WORKER.value))
+            except ValueError:
+                raise ValueError(f"Unknown spawned node role {item.get('role')!r}")
+            raw_deps = item.get("depends_on")
+            deps = [str(d) for d in raw_deps] if isinstance(raw_deps, list) else [supervisor_node.id]
+            for dep in deps:
+                if dep not in plan.nodes and dep not in spec_ids:
+                    raise ValueError(f"Spawned node '{nid}' depends on unknown node '{dep}'")
+            parsed.append(TeamTaskNode(
+                id=nid,
+                title=str(item.get("title") or nid),
+                role=role,
+                description=str(item.get("description") or plan.goal),
+                depends_on=deps,
+                assigned_tools=[str(t) for t in (item.get("assigned_tools") or [])],
+                inputs=dict(item.get("inputs") or {}),
+            ))
+
+        # Pass 2: add all nodes, then verify the whole DAG still sorts.
+        for node in parsed:
+            plan.add_node(node)
+        try:
+            plan.topological_order()
+        except ValueError:
+            for node in parsed:
+                plan.nodes.pop(node.id, None)
+            raise
+
+        spawned_ids = [n.id for n in parsed]
+        recorder.record_event("supervisor_workers_spawned", {
+            "supervisor_node": supervisor_node.id,
+            "spawned_nodes": spawned_ids,
+        })
+        return spawned_ids
 
     async def _dispatch_agent_role(
         self,
@@ -719,4 +812,88 @@ class MultiAgentCoordinator:
                 "test_status": "PASSED",
                 "exit_code": exit_code,
                 "stdout_summary": stdout[:500],
+            }
+
+        elif node.role == AgentRole.SUPERVISOR:
+            # SUPERVISOR: decomposes the goal into worker subtasks at runtime.
+            # The returned ``spawn_nodes`` spec is validated and materialized
+            # into real plan nodes by ``_spawn_declared_workers`` — the DAG
+            # grows mid-execution rather than being fixed at plan time.
+            work_items = node.inputs.get("work_items") or []
+            if not isinstance(work_items, list):
+                raise ValueError("supervisor 'work_items' must be a list")
+            spawn_nodes = []
+            for i, item in enumerate(work_items):
+                if not isinstance(item, dict):
+                    raise ValueError("each supervisor work item must be an object")
+                wid = str(item.get("id") or f"{node.id}-worker-{i + 1}")
+                raw_deps = item.get("depends_on")
+                deps = (
+                    [str(d) for d in raw_deps]
+                    if isinstance(raw_deps, list)
+                    else [node.id]
+                )
+                spawn_nodes.append({
+                    "id": wid,
+                    "role": str(item.get("role") or AgentRole.WORKER.value),
+                    "title": str(item.get("title") or wid),
+                    "description": str(item.get("description") or plan.goal),
+                    "depends_on": deps,
+                    "assigned_tools": [str(t) for t in (item.get("assigned_tools") or [])],
+                    "inputs": dict(item.get("inputs") or {}),
+                })
+            if not spawn_nodes:
+                # No explicit work items: supervise a single generic worker
+                # on the plan goal so the pattern still exercises end-to-end.
+                spawn_nodes.append({
+                    "id": f"{node.id}-worker-1",
+                    "role": AgentRole.WORKER.value,
+                    "title": f"Worker for: {plan.goal[:60]}",
+                    "description": plan.goal,
+                    "depends_on": [node.id],
+                    "assigned_tools": [],
+                    "inputs": {},
+                })
+            return {
+                "spawn_nodes": spawn_nodes,
+                "planned_workers": len(spawn_nodes),
+                "supervisor_notes": (
+                    f"Decomposed goal into {len(spawn_nodes)} worker node(s); "
+                    "execution continues once dependencies are satisfied."
+                ),
+            }
+
+        elif node.role == AgentRole.WORKER:
+            # WORKER: deterministic generic executor — inspects declared input
+            # files and summarizes upstream dependency outputs into a report.
+            # It performs real workspace reads, not simulated LLM work.
+            files = [str(f) for f in (node.inputs.get("files") or [])][:20]
+            file_reports = []
+            for f in files:
+                try:
+                    res = self.fs.read_file(f, max_bytes=50_000)
+                    file_reports.append({
+                        "file": f,
+                        "size": res["size"],
+                        "preview": res["content"][:200],
+                    })
+                except Exception as exc:
+                    file_reports.append({"file": f, "error": str(exc)})
+            dep_summaries = {
+                dep: {
+                    "state": plan.nodes[dep].state.value,
+                    "outputs_keys": sorted((plan.nodes[dep].outputs or {}).keys()),
+                }
+                for dep in node.depends_on
+                if dep in plan.nodes
+            }
+            return {
+                "task": node.description,
+                "status": "completed",
+                "files_inspected": file_reports,
+                "upstream": dep_summaries,
+                "report": (
+                    f"Worker '{node.id}' inspected {len(file_reports)} file(s) "
+                    f"and received context from {len(dep_summaries)} upstream node(s)."
+                ),
             }

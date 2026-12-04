@@ -25,7 +25,7 @@ that every DAG node agent run inherits.
 |---|---|---|
 | sequential_execution | supported | topological order + dep gating in both engines |
 | parallel_execution | supported | durable-DAG nodes are real concurrent agent sessions bounded by definition-level `max_concurrency`, refilled on every publish/reconcile/cancel; single-host asyncio, no batching/priorities |
-| supervisor_worker | partial | fixed role topology + security-review gate; no dynamic supervisor spawning arbitrary workers |
+| supervisor_worker | supported | `supervisor` role decomposes its goal into `work_items` at runtime; `_spawn_declared_workers` validates (unique ids, known roles, resolvable acyclic deps, ≤16/dispatch, ≤64/plan) and materializes real plan nodes mid-execution; generic `worker` role executes deterministic file-inspection reports; spawned nodes inherit durability/cancellation. Decomposition is spec-driven, not LLM-planned; workers are in-process role dispatches, not separate agent processes |
 | dag_definition | supported | `TeamExecutionPlan` custom DAGs + `workflow-dag/v1` durable definitions |
 | worktree_isolation | supported | DAG nodes opt into `isolation: "worktree"` → dedicated git worktree+branch per node, agent fs + command runner scoped to it, checkout released at terminal (branch kept), resume restores scope; requires git workspace; team-plan nodes unbound |
 | context_handoff | supported | team nodes inherit dep outputs in-process; durable-DAG dependents get bounded completed-dep step observations from session snapshots injected into their goal at launch (`context_handoff_from` stamped); free-text, not typed artifacts |
@@ -47,8 +47,14 @@ that every DAG node agent run inherits.
 - **Budget allocation (remaining dimension)** — per-node
   `budget.max_tool_calls` shipped; token/cost/wall-clock caps wired to
   the WS-C usage meter and model cost ledger are still missing.
-- **Supervisor-worker pattern** — a real supervisor role that spawns
-  worker agents dynamically (vs the fixed 4-role pipeline).
+- **Supervisor-worker (remaining dimensions)** — dynamic spawning
+  shipped: a `supervisor` node emits a `spawn_nodes` spec that is
+  validated and materialized mid-execution (bounded: 16 workers per
+  dispatch, 64 nodes per plan). Remaining gaps: decomposition is
+  deterministic (`work_items` input, or a single default worker) rather
+  than LLM-planned; workers are in-process role dispatches sharing the
+  coordinator's workspace, not isolated agent processes; no
+  supervisor→worker feedback loop (a worker cannot request re-planning).
 - **Team-plan cancel granularity** — cancel is honoured between node
   dispatches; an in-flight role dispatch (e.g. the verifier running the
   test suite) completes before the plan stops. No mid-dispatch

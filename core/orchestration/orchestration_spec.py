@@ -51,10 +51,10 @@ _CAPABILITY_MAP: Dict[str, Dict[str, Any]] = {
         "notes": "Durable-DAG nodes run as genuinely concurrent agent sessions with a definition-level concurrency cap and dependency gating. Single-host in-process asyncio only — no distributed workers; advancement is synchronous per publish (a node finishing while the server is down waits for reconcile); no batching or priority queues. MultiAgentCoordinator team plans remain sequential.",
     },
     "supervisor_worker": {
-        "status": "partial",
-        "substrate": "fixed_role_topology",
-        "evidence": "core/orchestration/multi_agent.py:AgentRole (architect/coder/reviewer/verifier) + _dispatch_agent_role; core/orchestration/mesh.py:AgentMeshDispatcher",
-        "notes": "Fixed 4-role pipeline with security-review gate; mesh messaging exists. No supervisor that dynamically spawns/scales arbitrary worker agents.",
+        "status": "supported",
+        "substrate": "supervisor_spawn + worker_role",
+        "evidence": "core/orchestration/multi_agent.py:AgentRole.SUPERVISOR/WORKER, supervisor 'spawn_nodes' dispatch, _spawn_declared_workers (validated mid-execution DAG growth, caps: 16/dispatch, 64/plan)",
+        "notes": "A supervisor node decomposes its goal into worker subtasks at runtime and _spawn_declared_workers materializes them as real plan nodes (unique ids, known roles, resolvable acyclic deps, bounded). Workers execute via the same role-dispatch path as the fixed pipeline. Honest limits: decomposition is deterministic/spec-driven (work_items input or single default worker), not LLM-planned; workers are in-process role dispatches, not separate agent processes; spawned nodes inherit team-plan durability/cancellation.",
     },
     "dag_definition": {
         "status": "supported",
