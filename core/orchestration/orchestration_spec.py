@@ -69,10 +69,10 @@ _CAPABILITY_MAP: Dict[str, Dict[str, Any]] = {
         "notes": "Durable-DAG nodes can opt into isolated git worktrees so parallel nodes cannot collide; durable state (tapes/sessions/attempts) stays central since those paths are cwd-relative. Requires a git workspace (fails closed otherwise). Team-plan (MultiAgentCoordinator) nodes are NOT worktree-bound, and there is no automated merge-back of node branches.",
     },
     "context_handoff": {
-        "status": "partial",
-        "substrate": "dep_output_inheritance",
-        "evidence": "core/orchestration/multi_agent.py:_dispatch_agent_role inherited_context",
-        "notes": "Team nodes inherit upstream outputs in-process. Durable-DAG nodes are independent runs — handoff is via artifacts/sessions, not structured context passing.",
+        "status": "supported",
+        "substrate": "dep_output_inheritance_and_snapshot_handoff",
+        "evidence": "core/orchestration/multi_agent.py:_dispatch_agent_role inherited_context; core/api/routes.py: _dag_dep_context injects completed deps' session-snapshot plan observations into the dependent node's goal at launch, stamped as context_handoff_from on node state",
+        "notes": "Team nodes inherit upstream outputs in-process; durable-DAG dependents receive bounded (4KB) completed-dep step observations from durable session snapshots at launch. Handoff is free-text observations, not typed artifact passing — structured outputs still flow via the artifact registry.",
     },
     "budget_allocation": {
         "status": "supported",

@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import asyncio
+import json
 
 import pytest
 import subprocess
@@ -312,3 +313,64 @@ def test_worktree_isolation_binds_and_releases(client, monkeypatch, tmp_path):
         check=True, capture_output=True, text=True,
     ).stdout
     assert node["branch"] in branches
+
+
+# ---------- context handoff (KEEL-COMP-001 WS-F) ----------
+
+def _write_session_snapshot(task_id: str, plan):
+    from core.orchestration import agent_sessions
+    path = agent_sessions._session_path(task_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({
+        "version": 1,
+        "task_id": task_id,
+        "created_at": 0,
+        "updated_at": 0,
+        "state": {"task_id": task_id, "goal": "g", "status": "completed", "plan": plan},
+    }), encoding="utf-8")
+
+
+def test_dep_context_injected_into_dependent_goal(client, monkeypatch):
+    captured = {}
+
+    async def fake_execute(payload, principal, workspace_fs=None):
+        captured[payload["task_id"]] = payload
+
+    monkeypatch.setattr(routes, "_execute_agent_run", fake_execute)
+    assert client.post("/v1/workflows/dag", json=definition()).status_code == 200
+    run = client.post("/v1/workflows/dag/review-pipeline/run", json={}).json()["run"]
+    scan_task = run["nodes"]["scan"]["task_id"]
+
+    # Simulate scan completing with observable step output.
+    _write_session_snapshot(scan_task, [
+        {"id": "s1", "description": "scan files", "status": "completed",
+         "observation": "found 3 critical issues"},
+    ])
+    import asyncio
+    asyncio.run(routes._advance_dags_for_task(scan_task, "completed"))
+
+    # summarize launched with upstream context in its goal.
+    sum_task = dag.load_run(run["run_id"])["nodes"]["summarize"]["task_id"]
+    goal = captured[sum_task]["goal"]
+    assert "Upstream node results" in goal
+    assert "found 3 critical issues" in goal
+    assert "scan" in goal
+    node = dag.load_run(run["run_id"])["nodes"]["summarize"]
+    assert node["context_handoff_from"] == ["scan"]
+
+
+def test_dep_context_skips_incomplete_and_unfinished(client, monkeypatch):
+    captured = {}
+
+    async def fake_execute(payload, principal, workspace_fs=None):
+        captured[payload["task_id"]] = payload
+
+    monkeypatch.setattr(routes, "_execute_agent_run", fake_execute)
+    # Root has no deps -> no context injected.
+    assert client.post("/v1/workflows/dag", json=definition(nodes=[
+        {"id": "solo", "goal": "solo work"},
+    ])).status_code == 200
+    client.post("/v1/workflows/dag/review-pipeline/run", json={})
+    assert len(captured) == 1
+    for payload in captured.values():
+        assert "Upstream node results" not in payload["goal"]

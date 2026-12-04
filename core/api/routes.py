@@ -1782,6 +1782,34 @@ def _dag_principal(run: Dict[str, Any]) -> Principal:
     return Principal(actor=str(creator.get("actor") or "local_engineer"), role=role)
 
 
+def _dag_dep_context(run: Dict[str, Any], node: Dict[str, Any], max_chars: int = 4000) -> str:
+    """Completed-dependency outputs injected as launch context for a DAG node
+    (KEEL-COMP-001 WS-F). Sources each dep's session snapshot plan
+    observations — bounded so a chatty upstream cannot blow up the goal."""
+    lines: List[str] = []
+    budget = max_chars
+    for dep_id in node.get("depends_on") or []:
+        st = (run.get("nodes") or {}).get(dep_id) or {}
+        if st.get("status") != "completed" or not st.get("task_id"):
+            continue
+        snap = agent_sessions.load_session(str(st["task_id"]))
+        state = (snap or {}).get("state") or {}
+        parts = []
+        for step in state.get("plan") or []:
+            obs = step.get("observation")
+            if step.get("status") == "completed" and obs:
+                parts.append(f"- {step.get('description', '')}: {str(obs)[:500]}")
+        body = "\n".join(parts) if parts else "(completed; no step observations recorded)"
+        entry = f"[{dep_id} / {st['task_id']}]\n{body}"
+        if len(entry) > budget:
+            entry = entry[: max(budget, 0)] + "…"
+        lines.append(entry)
+        budget -= len(entry)
+        if budget <= 0:
+            break
+    return "\n\n".join(lines)
+
+
 async def _launch_dag_node(run: Dict[str, Any], definition: Dict[str, Any], node: Dict[str, Any]) -> None:
     """Launch one ready DAG node as a real agent run via the shared executor."""
     task_id = dag.node_task_id(run["run_id"], node["id"])
@@ -1793,6 +1821,16 @@ async def _launch_dag_node(run: Dict[str, Any], definition: Dict[str, Any], node
     budget = node.get("budget") or {}
     if budget.get("max_tool_calls") is not None:
         payload["max_tool_calls"] = budget["max_tool_calls"]
+
+    # Context handoff (WS-F): completed deps' step observations are injected
+    # into the dependent's goal so downstream nodes see upstream results.
+    dep_context = _dag_dep_context(run, node)
+    if dep_context:
+        payload["goal"] = f"{node['goal']}\n\nUpstream node results:\n{dep_context}"
+        run["nodes"][node["id"]]["context_handoff_from"] = [
+            d for d in (node.get("depends_on") or [])
+            if ((run.get("nodes") or {}).get(d) or {}).get("status") == "completed"
+        ]
 
     node_fs: Optional[WorkspaceFilesystem] = None
     if node.get("isolation") == "worktree":

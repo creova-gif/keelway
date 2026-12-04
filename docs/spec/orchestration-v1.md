@@ -28,7 +28,7 @@ that every DAG node agent run inherits.
 | supervisor_worker | partial | fixed role topology + security-review gate; no dynamic supervisor spawning arbitrary workers |
 | dag_definition | supported | `TeamExecutionPlan` custom DAGs + `workflow-dag/v1` durable definitions |
 | worktree_isolation | supported | DAG nodes opt into `isolation: "worktree"` → dedicated git worktree+branch per node, agent fs + command runner scoped to it, checkout released at terminal (branch kept), resume restores scope; requires git workspace; team-plan nodes unbound |
-| context_handoff | partial | in-process dep-output inheritance for team nodes; durable nodes hand off via artifacts/sessions only |
+| context_handoff | supported | team nodes inherit dep outputs in-process; durable-DAG dependents get bounded completed-dep step observations from session snapshots injected into their goal at launch (`context_handoff_from` stamped); free-text, not typed artifacts |
 | budget_allocation | supported | per-node `budget.max_tool_calls` in immutable DAG definitions → forwarded to each node's agent run → enforced by the loop guard; token/cost/wall-clock budgets still unallocated |
 | loop_guards | supported | acyclic DAGs (≤32 nodes) + per-task `max_tool_calls` cap enforced at the tool funnel and restored on resume + approval gates; the cap counts invocations, not semantic repetition |
 | durability | partial | durable DAG runs + node tasks persist (single-host); `TeamExecutionPlan` is in-memory only |
