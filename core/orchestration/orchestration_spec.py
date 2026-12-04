@@ -81,10 +81,10 @@ _CAPABILITY_MAP: Dict[str, Dict[str, Any]] = {
         "notes": "Usage metering (WS-C) records samples but nothing caps or allocates budget across nodes; no token/cost accounting in the agent loop.",
     },
     "loop_guards": {
-        "status": "partial",
-        "substrate": "acyclic_dags_and_approval_gates",
-        "evidence": "core/orchestration/dag.py: acyclic ≤32-node validation; core/orchestration/agent_loop.py: ApprovalPolicy gates",
-        "notes": "Orchestration-level cycles impossible (DAGs validated acyclic); agent loop has approval gates but no explicit per-agent step/iteration cap was found.",
+        "status": "supported",
+        "substrate": "acyclic_dags_tool_call_cap_and_approval_gates",
+        "evidence": "core/orchestration/dag.py: acyclic ≤32-node validation; core/orchestration/agent_loop.py: max_tool_calls cap enforced in _run_approved_tool, persisted via session snapshots, restored on resume; ApprovalPolicy gates",
+        "notes": "Orchestration-level cycles impossible (DAGs validated acyclic); every agent loop has a hard per-task tool-call cap (payload max_tool_calls or KEELWAY_AGENT_MAX_TOOL_CALLS) enforced at the single execution funnel and carried across restarts via snapshots. The cap counts tool invocations — it is not a semantic repetition detector.",
     },
     "durability": {
         "status": "partial",

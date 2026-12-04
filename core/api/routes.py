@@ -2074,6 +2074,12 @@ async def _execute_agent_run(payload: dict, principal: Principal) -> Dict[str, A
                 detail="The 'autonomous' policy skips approvals and requires 'approve_tier3' (admin or owner).",
             )
 
+    max_tool_calls = payload.get("max_tool_calls")
+    if max_tool_calls is not None and (
+        not isinstance(max_tool_calls, int) or isinstance(max_tool_calls, bool) or max_tool_calls < 1
+    ):
+        raise HTTPException(status_code=400, detail="'max_tool_calls' must be a positive integer.")
+
     agent = None
     if manifest is not None:
         try:  # off the event loop: the sandbox self-test starts processes
@@ -2117,6 +2123,8 @@ async def _execute_agent_run(payload: dict, principal: Principal) -> Dict[str, A
         )
         # Commands run only inside a verified sandbox; without one, run_command stays unavailable.
         agent.command_runner, _ = await asyncio.to_thread(resolve_agent_command_runner, _workspace_fs.root)
+    if max_tool_calls is not None:
+        agent.max_tool_calls = max_tool_calls
     agent.initialize_plan(goal=goal, steps=steps)
     _active_agent_loops[task_id] = agent
     if idem_key is not None and idem_fp is not None:
@@ -2390,6 +2398,17 @@ async def resume_agent_task(
         )
         for idx, s in enumerate(snap_state.get("plan") or [])
     ]
+
+    # Restore the loop guard across restarts: the executed-call counter and the
+    # effective cap both live in the snapshot so a resumed run cannot exceed its
+    # original budget (or silently lose it).
+    try:
+        agent.tool_calls_executed = max(0, int(snap_state.get("tool_calls_executed") or 0))
+    except (TypeError, ValueError):
+        agent.tool_calls_executed = 0
+    snap_mtc = snap_state.get("max_tool_calls")
+    if isinstance(snap_mtc, int) and not isinstance(snap_mtc, bool) and snap_mtc >= 1:
+        agent.max_tool_calls = snap_mtc
 
     orig_status = str(snap_state.get("status") or "")
     pending = snap_state.get("pending_approval")

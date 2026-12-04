@@ -30,7 +30,7 @@ that every DAG node agent run inherits.
 | worktree_isolation | partial | worktrees exist per task but are not bound to team nodes or DAG nodes — parallel nodes share the workspace |
 | context_handoff | partial | in-process dep-output inheritance for team nodes; durable nodes hand off via artifacts/sessions only |
 | budget_allocation | unsupported | no per-node/per-run token or cost budgets anywhere in orchestration |
-| loop_guards | partial | DAGs acyclic by construction (≤32 nodes); approval gates exist; no per-agent step cap found |
+| loop_guards | supported | acyclic DAGs (≤32 nodes) + per-task `max_tool_calls` cap enforced at the tool funnel and restored on resume + approval gates; the cap counts invocations, not semantic repetition |
 | durability | partial | durable DAG runs + node tasks persist (single-host); `TeamExecutionPlan` is in-memory only |
 | cancellation | partial | `POST /v1/workflows/dag/runs/{id}/cancel` end-to-end; no team-plan cancel |
 | observability | supported | hash-chained flight tapes at team/node/tool granularity |
