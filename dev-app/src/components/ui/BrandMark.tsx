@@ -11,9 +11,39 @@ export interface BrandMarkProps {
   "aria-label"?: string;
 }
 
-export const KEELWAY_K_STEM_PATH = "M7 5h9v38H7z" as const;
-export const KEELWAY_K_ARM_PATH = "M16 26 28 5h9L25.5 27 44 43H32L16 30z" as const;
-export const KEELWAY_DOT_SPEC = { cx: 42.5, cy: 9, r: 4.5 } as const;
+/* 2×2 rounded-square grid mark — accent pair on the TL/BR diagonal,
+   neutral pair on TR/BL. Geometry mirrors docs/design/assets/brand/*.svg
+   (28-unit grid shared with the Sorvex Labs mark). */
+const MARK_SQUARES = [
+  { x: 1.5, y: 1.5, accent: true },
+  { x: 15, y: 1.5, accent: false },
+  { x: 1.5, y: 15, accent: false },
+  { x: 15, y: 15, accent: true },
+] as const;
+
+function MarkSquares(): React.JSX.Element {
+  return (
+    <>
+      {MARK_SQUARES.map((s) =>
+        s.accent ? (
+          <rect key={`${s.x}-${s.y}`} x={s.x} y={s.y} width="11" height="11" rx="2.5" fill="var(--accent)" />
+        ) : (
+          <rect
+            key={`${s.x}-${s.y}`}
+            x={s.x}
+            y={s.y}
+            width="11"
+            height="11"
+            rx="2.5"
+            fill="var(--mark-neutral)"
+            stroke="var(--mark-neutral-stroke)"
+            strokeWidth="1"
+          />
+        ),
+      )}
+    </>
+  );
+}
 
 export function BrandMark({
   size = 20,
@@ -39,9 +69,9 @@ export function BrandMark({
             className="shrink-0"
           >
             <rect width="48" height="48" rx="11" fill="#09090b" />
-            <path d={KEELWAY_K_STEM_PATH} fill="#fafafa" />
-            <path d={KEELWAY_K_ARM_PATH} fill="#fafafa" />
-            <circle cx={KEELWAY_DOT_SPEC.cx} cy={KEELWAY_DOT_SPEC.cy} r={KEELWAY_DOT_SPEC.r} fill="#2dd4bf" />
+            <g transform="translate(8 8) scale(1.142857)">
+              <MarkSquares />
+            </g>
           </svg>
         );
       case "lockup":
@@ -50,15 +80,13 @@ export function BrandMark({
           <svg
             width={size}
             height={size}
-            viewBox="0 0 48 48"
+            viewBox="0 0 28 28"
             role={ariaLabel && !effectiveShowWordmark ? "img" : undefined}
             aria-label={ariaLabel && !effectiveShowWordmark ? ariaLabel : undefined}
             aria-hidden={ariaLabel && !effectiveShowWordmark ? undefined : "true"}
             className="shrink-0"
           >
-            <path d={KEELWAY_K_STEM_PATH} fill="currentColor" />
-            <path d={KEELWAY_K_ARM_PATH} fill="currentColor" />
-            <circle cx={KEELWAY_DOT_SPEC.cx} cy={KEELWAY_DOT_SPEC.cy} r={KEELWAY_DOT_SPEC.r} fill="var(--accent)" />
+            <MarkSquares />
           </svg>
         );
       default: {

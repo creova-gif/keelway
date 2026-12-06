@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 1080 1080">
+  <rect width="1080" height="1080" fill="#08090A"/>
+  <g opacity="0.05" transform="translate(480 500) scale(20)"><rect x="1.5" y="1.5" width="11" height="11" rx="2.5" fill="#6F87A3"/><rect x="15" y="1.5" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="1.5" y="15" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="15" y="15" width="11" height="11" rx="2.5" fill="#6F87A3"/></g>
+  <rect x="88" y="88" width="904" height="1" fill="rgba(255,255,255,0.08)"/>
+  <text x="88" y="132" font-family="Inter, system-ui, sans-serif" font-size="15" font-weight="600" letter-spacing="0.18em" fill="#6F87A3">SORVEX LABS — 01 / 04</text>
+  <text x="88" y="349.28000000000003" text-anchor="start" font-family="Inter, system-ui, sans-serif" font-size="76" font-weight="700" letter-spacing="-0.02em" fill="#F4F5F5">The research</text><text x="88" y="428.32000000000005" text-anchor="start" font-family="Inter, system-ui, sans-serif" font-size="76" font-weight="700" letter-spacing="-0.02em" fill="#F4F5F5">company</text>
+  <text x="88" y="563.36" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="400" fill="#8A919C">Sorvex Labs builds the instruments engineers trust.</text><text x="88" y="608.36" font-family="Inter, system-ui, sans-serif" font-size="30" font-weight="400" fill="#8A919C">Keelway is what it builds.</text>
+  <rect x="88" y="932" width="904" height="1" fill="rgba(255,255,255,0.08)"/>
+  <g transform="translate(88 888) scale(1.5714285714285714)"><rect x="1.5" y="1.5" width="11" height="11" rx="2.5" fill="#6F87A3"/><rect x="15" y="1.5" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="1.5" y="15" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="15" y="15" width="11" height="11" rx="2.5" fill="#6F87A3"/></g>
+  <text x="148" y="918.8" font-family="Inter, system-ui, sans-serif" font-size="24" font-weight="700" letter-spacing="-0.01em" fill="#F4F5F5">Sorvex Labs</text>
+</svg>

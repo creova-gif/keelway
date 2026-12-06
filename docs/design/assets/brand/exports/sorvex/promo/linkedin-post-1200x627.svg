@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="627" viewBox="0 0 1200 627">
+  <rect width="1200" height="627" fill="#08090A"/>
+  <g transform="translate(913.6 340.6)"><g opacity="0.05" transform="scale(9.428571428571429)"><rect x="1.5" y="1.5" width="11" height="11" rx="2.5" fill="#6F87A3"/><rect x="15" y="1.5" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="1.5" y="15" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="15" y="15" width="11" height="11" rx="2.5" fill="#6F87A3"/></g></g>
+  <text x="56" y="87" font-family="Inter, system-ui, sans-serif" font-size="17" font-weight="600" letter-spacing="0.18em" fill="#6F87A3">SORVEX</text>
+  <text x="56" y="188.1" text-anchor="start" font-family="Inter, system-ui, sans-serif" font-size="69" font-weight="700" letter-spacing="-0.02em" fill="#F4F5F5">The research</text><text x="56" y="259.86" text-anchor="start" font-family="Inter, system-ui, sans-serif" font-size="69" font-weight="700" letter-spacing="-0.02em" fill="#F4F5F5">company behind</text><text x="56" y="331.62" text-anchor="start" font-family="Inter, system-ui, sans-serif" font-size="69" font-weight="700" letter-spacing="-0.02em" fill="#F4F5F5">Keelway.</text>
+  <text x="56" y="430.98" font-family="Inter, system-ui, sans-serif" font-size="20" font-weight="400" fill="#8A919C">The research company behind Keelway — small, sovereign, domain-adapted models, proven in code.</text>
+  <rect x="56" y="488" width="1088" height="1" fill="rgba(255,255,255,0.08)"/>
+  <g transform="translate(56 496) scale(1.5714285714285714)"><rect x="1.5" y="1.5" width="11" height="11" rx="2.5" fill="#6F87A3"/><rect x="15" y="1.5" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="1.5" y="15" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E"/><rect x="15" y="15" width="11" height="11" rx="2.5" fill="#6F87A3"/></g>
+  <text x="114" y="527.68" font-family="Inter, system-ui, sans-serif" font-size="27" font-weight="700" letter-spacing="-0.01em" fill="#F4F5F5">Sorvex Labs</text>
+  <text x="1144" y="527.68" text-anchor="end" font-family="Inter, system-ui, sans-serif" font-size="22" font-weight="500" letter-spacing="0.12em" fill="#8A919C">SORVEX LABS</text>
+</svg>

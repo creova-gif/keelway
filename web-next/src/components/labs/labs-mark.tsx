@@ -1,36 +1,43 @@
 /**
- * Sorvex Labs mark — a research-network glyph: a hub node linked to
- * satellite nodes, drawn in the labs steel accent. Reads as distributed
- * systems / research infra, distinct from both the Keelway K′ product
- * mark and any atomic/orbital motif (28.5).
+ * Sorvex Labs mark — the shared 2×2 rounded-square grid, drawn on the
+ * 28-unit grid used by docs/design/assets/brand/*.svg. Accent pair on the
+ * TL/BR diagonal resolves to the labs steel accent via --accent; the
+ * neutral pair is theme-aware via --mark-neutral.
  */
+const MARK_SQUARES = [
+  { x: 1.5, y: 1.5, accent: true },
+  { x: 15, y: 1.5, accent: false },
+  { x: 1.5, y: 15, accent: false },
+  { x: 15, y: 15, accent: true },
+] as const;
+
 export function LabsMark({ size = 22 }: { size?: number }) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 24 24"
+      viewBox="0 0 28 28"
       fill="none"
       aria-hidden="true"
       className="shrink-0"
     >
-      {/* spokes */}
-      <g stroke="currentColor" strokeWidth="1" className="text-fg-muted" opacity="0.7">
-        <line x1="12" y1="12" x2="5.6" y2="5.8" />
-        <line x1="12" y1="12" x2="18.4" y2="6.2" />
-        <line x1="12" y1="12" x2="18.2" y2="18.4" />
-        <line x1="12" y1="12" x2="5.8" y2="18.2" />
-      </g>
-      {/* satellite nodes */}
-      <g fill="currentColor" className="text-fg-muted">
-        <circle cx="5.6" cy="5.8" r="1.5" />
-        <circle cx="18.4" cy="6.2" r="1.5" />
-        <circle cx="18.2" cy="18.4" r="1.5" />
-        <circle cx="5.8" cy="18.2" r="1.3" />
-      </g>
-      {/* hub */}
-      <circle cx="12" cy="12" r="2.6" fill="none" stroke="currentColor" strokeWidth="1" className="text-accent" opacity="0.55" />
-      <circle cx="12" cy="12" r="1.7" fill="currentColor" className="text-accent" />
+      {MARK_SQUARES.map((s) =>
+        s.accent ? (
+          <rect key={`${s.x}-${s.y}`} x={s.x} y={s.y} width="11" height="11" rx="2.5" fill="var(--accent)" />
+        ) : (
+          <rect
+            key={`${s.x}-${s.y}`}
+            x={s.x}
+            y={s.y}
+            width="11"
+            height="11"
+            rx="2.5"
+            fill="var(--mark-neutral)"
+            stroke="var(--mark-neutral-stroke)"
+            strokeWidth="1"
+          />
+        ),
+      )}
     </svg>
   );
 }

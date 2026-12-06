@@ -50,6 +50,11 @@
   --accent: #c9a45c;
   --accent-ink: #08090a;
   --accent-subtle: rgba(201, 164, 92, 0.12);
+
+  /* 2×2 grid mark — non-accent squares (KEELWAY/SORVEX shared mark system) */
+  --mark-neutral: #1c1f24;
+  --mark-neutral-stroke: #33383e;
+
   /* deprecated aliases — do not use in new code */
   --teal-accent: var(--accent);
   --teal-ink: var(--accent-ink);
@@ -130,6 +135,11 @@
   --accent: #a8854a;
   --accent-ink: #ffffff;
   --accent-subtle: rgba(168, 133, 74, 0.10);
+
+  /* 2×2 grid mark — non-accent squares */
+  --mark-neutral: #09090b;
+  --mark-neutral-stroke: transparent;
+
   /* deprecated aliases — do not use in new code */
   --teal-accent: var(--accent);
   --teal-ink: var(--accent-ink);
@@ -195,6 +205,10 @@
   --accent-ink: #000000;
   --accent-subtle: #241f12;
 
+  /* 2×2 grid mark — non-accent squares */
+  --mark-neutral: #141414;
+  --mark-neutral-stroke: #8a8f96;
+
   --status-ok: #7dd3a8;
   --status-ok-subtle: #12211a;
   --status-ok-ink: #000000;
@@ -237,6 +251,10 @@
   --accent: #8a6420;
   --accent-ink: #ffffff;
   --accent-subtle: #f3ead6;
+
+  /* 2×2 grid mark — non-accent squares */
+  --mark-neutral: #1f2937;
+  --mark-neutral-stroke: transparent;
 
   --status-ok: #1e6b45;
   --status-ok-subtle: #e2efe8;
