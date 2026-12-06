@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28">
+  <style>
+    .acc, .neu { transform-box: fill-box; transform-origin: center; animation: breathe 3.2s ease-in-out infinite; }
+    .neu { animation-delay: -1.6s; }
+    @keyframes breathe { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .55; transform: scale(.92); } }
+    @media (prefers-reduced-motion: reduce) { .acc, .neu { animation: none; } }
+  </style>
+  <rect class="acc" x="1.5" y="1.5" width="11" height="11" rx="2.5" fill="#6F87A3"/>
+    <rect class="neu" x="15" y="1.5" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E" stroke-width="0.75"/>
+    <rect class="neu" x="1.5" y="15" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E" stroke-width="0.75"/>
+    <rect class="acc" x="15" y="15" width="11" height="11" rx="2.5" fill="#6F87A3"/>
+</svg>

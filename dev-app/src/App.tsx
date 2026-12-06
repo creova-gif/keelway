@@ -30,6 +30,7 @@ import { applyRouteToUrl, routeDocumentTitle } from "@/lib/routing";
 import { installGlobalDiagnostics, recordDiagnostic } from "@/lib/diagnostics";
 import { publishAirGapState, subscribeCrossTabState } from "@/lib/crossTabSync";
 import { ShellErrorFallback, ViewErrorBoundary } from "@/components/shell/ViewErrorBoundary";
+import { BrandLoader } from "@/components/ui/BrandLoader";
 import { pushToast } from "@/lib/toasts";
 import type { NotificationTarget } from "@/lib/notifications";
 import {
@@ -78,11 +79,7 @@ function FaultThrower({ view }: { view: string }): never {
   throw new Error(`Injected render fault for view "${view}"`);
 }
 
-const lazyScreenFallback = (
-  <div className="flex h-full items-center justify-center font-mono text-[11px] uppercase tracking-[0.14em] text-fg-dim">
-    Loading
-  </div>
-);
+const lazyScreenFallback = <BrandLoader motion="assemble" />;
 
 export interface AppProps {
   initialSection?: RailSection;

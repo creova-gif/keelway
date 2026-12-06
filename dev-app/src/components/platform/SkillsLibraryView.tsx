@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { BrandLoader } from "@/components/ui/BrandLoader";
 import { FilterBar, FilterChips, SearchField } from "@/components/ui/FilterBar";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import {
@@ -172,9 +173,7 @@ export function SkillsLibraryView(): React.JSX.Element {
       </FilterBar>
 
       {!snapshot ? (
-        <p className="py-6 text-center font-mono text-xs text-fg-muted" role="status">
-          Loading skills catalog…
-        </p>
+        <BrandLoader motion="idle" size={24} label="Loading skills catalog…" className="py-10" />
       ) : filtered.length === 0 ? (
         <p className="py-6 text-center font-mono text-xs text-fg-muted">
           No skills match the current filters.

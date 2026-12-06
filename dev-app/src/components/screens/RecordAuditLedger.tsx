@@ -6,6 +6,7 @@ import {
   RecordOutcomeBadge,
   type RecordEntryInspectorProps,
 } from "@/components/screens/RecordEntryInspector";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar, FilterSelect, SearchField } from "@/components/ui/FilterBar";
@@ -530,7 +531,10 @@ export function RecordAuditLedger({
         <div className="min-h-0 flex-1 overflow-auto bg-canvas">
           {effectiveLoading ? (
             <div aria-busy="true" className="space-y-2 p-4">
-              <p className="font-mono text-xs text-fg-muted">Loading SHA-256 Record entries…</p>
+              <p className="flex items-center gap-2 font-mono text-xs text-fg-muted">
+                <BrandMark size={16} showWordmark={false} motion="idle" aria-label="Loading" />
+                Loading SHA-256 Record entries…
+              </p>
               {[0, 1, 2, 3].map((rowIdx) => (
                 <div key={rowIdx} className="h-table-row w-full rounded-xs border border-border bg-surface-elevated" />
               ))}
