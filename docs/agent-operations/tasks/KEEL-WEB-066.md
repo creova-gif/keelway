@@ -84,3 +84,20 @@ single-fill), app icon (rounded tile + scaled grid).
 
 Review the Paper file pages 04/05/24/28 visually, then decide whether to
 re-theme `~/keelway/website/` to the brass grid identity.
+
+## Addendum — logo wiring + motion kit (2026-12-06, Devin)
+
+- **Logos wired to product surfaces** (`be8090e2`): `mobile/app.json`
+  icon + iOS icon + Android adaptiveIcon + splash config with generated
+  1024px/1242×2688 PNGs; `web-next` PNG icon-192/512 + apple-icon.png +
+  manifest entries; `web-console` + `dev-app` inline-SVG favicons on the
+  brass grid mark. `core/studio` already carried the new mark.
+- **Motion kit implemented in product** (`84c9b481`): `BrandMark` gains
+  `motion="assemble"|"idle"` (CSS keyframes in `brand-motion.css`,
+  theme vars preserved, counter-phase idle, reduced-motion safe);
+  `BrandLoader` replaces plain "Loading" text in the lazy Suspense
+  fallback, skills catalog, and audit-ledger skeletons; `web-next`
+  serves canonical `/brand/motion/*.svg` and `app/loading.tsx` uses the
+  one-shot assemble variant.
+- Verified: dev-app `tsc --noEmit` clean, vitest 293/293 (42 files);
+  web-next `tsc --noEmit` clean.
