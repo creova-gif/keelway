@@ -101,3 +101,14 @@ re-theme `~/keelway/website/` to the brass grid identity.
   one-shot assemble variant.
 - Verified: dev-app `tsc --noEmit` clean, vitest 293/293 (42 files);
   web-next `tsc --noEmit` clean.
+
+## Addendum — runtime health panel (2026-12-06, Devin)
+
+- **25.18 Runtime health shipped** (`7dfaa97d`): new Settings →
+  "Runtime Health" sub-section (`SettingsHealthPanel`) — `/health`
+  runtime probe (unreachable reported honestly), system-doctor component
+  grid with per-check status/remediation, audit-chain verification card,
+  and a manual "Run diagnostics" runner. URL-addressable via
+  `&settings=health`; grouped under Governance & Security.
+- Traceability doc updated: 25.18 🟡 Partial → 🟢 Shipped.
+- Verified: dev-app vitest 298/298 (5 new tests incl. axe), tsc clean.
