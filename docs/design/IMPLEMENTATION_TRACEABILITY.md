@@ -69,7 +69,7 @@
 | 25.15 Schedules/triggers | 🟡 Partial (automation view) | Cron/webhook schedule list refinement |
 | 25.16 Cost monitoring | ✅ Cost ledger exists | Per-provider/model breakdown + savings counter refinement |
 | 25.17 Audit history | ✅ Audit/receipt chain exists | Actor/action filters + signed export new |
-| 25.18 Runtime health | 🟡 Partial | Component health grid + diagnostics runner new |
+| 25.18 Runtime health | 🟢 Shipped | Settings → Runtime Health panel: `/health` probe (unreachable reported honestly, never assumed healthy), system-doctor component grid with remediation, audit-chain verification, manual diagnostics runner |
 | 25.19 Settings | ✅ Settings view exists | ✅ KEEL-APP-112 — grouped nav + danger zone shipped; HC theme (APP-110) + density prefs live |
 | 25.20 Notifications | 🟢 Partial (KEEL-APP-114) | Notification center drawer shipped — persistent local feed (toasts + runtime health + API errors + approval growth), filters/read-state/deep-links, honest local-only label; OS-level desktop notifications still open |
 | 25.21 Help/docs | 🟢 Partial (KEEL-APP-116) | `OperatorHelpCenter` shipped — sectioned guide index + search + quick topics + real shortcut table + redacted diagnostic bundle; Diataxis studio preserved behind tab |

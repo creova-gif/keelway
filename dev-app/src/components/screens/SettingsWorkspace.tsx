@@ -16,10 +16,13 @@ import {
 } from "@/components/screens/settings/SettingsSystemPanels";
 import { SettingsBillingPanel } from "@/components/screens/settings/SettingsBillingPanel";
 import { SettingsDangerPanel } from "@/components/screens/settings/SettingsDangerPanel";
+import { SettingsHealthPanel } from "@/components/screens/settings/SettingsHealthPanel";
 import {
   explainRouting,
   fetchAgentManifests,
   fetchAirGapAudit,
+  fetchRuntimeHealth,
+  fetchSystemDoctor,
   fetchGovernancePersistence,
   fetchGovernancePolicy,
   fetchOpenCoreWeights,
@@ -31,6 +34,7 @@ import {
   toggleAgentManifest,
   toggleAirGap,
   updateGovernancePolicy,
+  verifyAuditChain,
   verifyScopedKey,
 } from "@/lib/api";
 import type {
@@ -107,6 +111,9 @@ export interface SettingsWorkspaceProps {
   toggleAirGapFn?: typeof toggleAirGap;
   fetchAirGapAuditFn?: typeof fetchAirGapAudit;
   onOpenRecordAudit?: () => void;
+  fetchRuntimeHealthFn?: typeof fetchRuntimeHealth;
+  fetchDoctorFn?: typeof fetchSystemDoctor;
+  verifyChainFn?: typeof verifyAuditChain;
   subscriptionTier?: SubscriptionTierId;
   onChangeSubscriptionTier?: (tier: SubscriptionTierId) => void;
   runBenchmarkFn?: typeof runLabsBenchmark;
@@ -153,6 +160,9 @@ export function SettingsWorkspace({
   toggleAirGapFn,
   fetchAirGapAuditFn,
   onOpenRecordAudit,
+  fetchRuntimeHealthFn,
+  fetchDoctorFn,
+  verifyChainFn,
     subscriptionTier = "pro",
     onChangeSubscriptionTier,
   runBenchmarkFn,
@@ -457,6 +467,12 @@ export function SettingsWorkspace({
             />
           ) : currentSubSection === "keyboard" ? (
             <SettingsKeyboardPanel />
+          ) : currentSubSection === "health" ? (
+            <SettingsHealthPanel
+              fetchRuntimeHealthFn={fetchRuntimeHealthFn}
+              fetchDoctorFn={fetchDoctorFn}
+              verifyChainFn={verifyChainFn}
+            />
           ) : currentSubSection === "danger" ? (
             <SettingsDangerPanel
               scopedRules={controlledScopedRules}

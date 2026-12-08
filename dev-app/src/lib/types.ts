@@ -43,6 +43,7 @@ export type SettingsSubSection =
   | "billing"
   | "general"
   | "keyboard"
+  | "health"
   | "danger";
 
 export type ThemeMode = "dark" | "light" | "system";
