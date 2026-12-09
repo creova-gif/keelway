@@ -14,6 +14,11 @@ fi
 TMP_LOCK="$(mktemp -t keelway-lock.XXXXXX)"
 trap 'rm -f "${TMP_LOCK}"' EXIT
 
+# Use the committed pins as preferences, just like a normal regeneration.
+# A freshly published version is not a manifest change. The resolver still
+# updates pins that no longer satisfy the manifest, and the diff reports them.
+cp requirements.lock "${TMP_LOCK}"
+
 # --universal makes the resolution interpreter-independent, so this check
 # produces identical output on every CI leg (3.11/3.14, Linux/macOS).
 uv pip compile pyproject.toml --extra dev --extra postgres --generate-hashes --universal -o "${TMP_LOCK}"
