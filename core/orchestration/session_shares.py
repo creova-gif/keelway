@@ -144,7 +144,7 @@ def is_valid(share: Dict[str, Any]) -> bool:
         return False
     expires_at = share.get("expires_at")
     try:
-        return float(expires_at) > _now()
+        return expires_at is not None and float(expires_at) > _now()
     except (TypeError, ValueError):
         return False
 
