@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
 from core.agents import manifest as agent_manifest
-from core.platform.signing import Ed25519ManifestSigner, canonical_manifest_bytes
+from core.platform.signing import Ed25519ManifestSigner
 
 SPEC_BUNDLE_SCHEMA = "keelway.agent-bundle/v1"
 SPEC_MEMBER = "agent.spec.json"

@@ -2,7 +2,6 @@
 
 import base64
 import io
-import json
 import tarfile
 import tempfile
 from pathlib import Path
@@ -11,7 +10,6 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from core.agents import manifest as agent_manifest
 from core.agents.spec_bundle import SpecBundleError, export_spec_bundle, import_spec_bundle
 from core.platform.signing import Ed25519ManifestSigner
 
