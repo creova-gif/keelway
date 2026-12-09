@@ -16,7 +16,6 @@ import pytest
 
 from core.api.schemas import MessageSchema, Provider
 from core.models.outcome_telemetry import (
-    DEMOTION_SUCCESS_RATE,
     MIN_SAMPLES_FOR_ROUTING,
     OutcomeTelemetry,
     task_class_for,
