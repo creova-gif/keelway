@@ -4187,6 +4187,8 @@ async def list_kspace_runs(
         if not agent_task_id:
             continue
         agent = _active_agent_loops.get(agent_task_id)
+        state: Optional[Dict[str, Any]]
+        live: bool
         if agent is not None:
             state, live = agent.get_state(), True
         else:
