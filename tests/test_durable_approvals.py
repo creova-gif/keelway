@@ -9,12 +9,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from core.api import messaging_routes, routes
-from core.api.approval_relay import ApprovalRelay, RelayConfig
+from core.api.approval_relay import RelayConfig
 from core.kspaces import kspaces_manager
 from core.kspaces.models import SpaceRole
 from core.main import app
 from core.models.gateway import gateway
-from core.orchestration import session_shares
 
 
 class FakeTelegram:
@@ -196,7 +195,6 @@ def test_handoff_reissues_bound_nonce(env):
     assert not (root / "h.txt").exists()
 
     new_nonce = fake.nonce()
-    relay = messaging_routes.relay
     import asyncio as _aio
     out = _aio.run(messaging_routes.apply_remote_decision(new_nonce, True, "telegram:contrib1"))
     assert "handed to" in out
