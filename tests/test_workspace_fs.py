@@ -70,7 +70,6 @@ class TestWorkspaceFilesystem(unittest.TestCase):
     def test_file_tree_skips_non_regular_entries(self):
         """Sockets/fifos/broken symlinks must not crash the tree scan (HTTP 500 regression)."""
         import socket
-        import stat
 
         sock_path = self.temp_dir / "agent.sock"
         srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
