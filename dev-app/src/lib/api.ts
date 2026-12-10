@@ -660,6 +660,50 @@ export async function fetchKflowDags(): Promise<KflowRun[]> {
   );
 }
 
+export interface KflowDagCreateInput {
+  flowId: string;
+  goal: string;
+  maxFanout: number;
+  nodes: Array<{
+    nodeId: string;
+    name: string;
+    assignedRole: string;
+    tool: string;
+    dependencies: string[];
+  }>;
+}
+
+/**
+ * `POST /v1/kflow/dag` — register a durable workflow DAG. Throws
+ * `ApiRequestError` on validation/409 responses — the caller surfaces the
+ * server detail honestly rather than guessing.
+ */
+export async function createKflowDag(input: KflowDagCreateInput): Promise<KflowRun> {
+  return requestSameOriginDecoded(
+    "/v1/kflow/dag",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        flow_id: input.flowId,
+        goal: input.goal,
+        max_fanout: input.maxFanout,
+        nodes: input.nodes.map((n) => ({
+          node_id: n.nodeId,
+          name: n.name,
+          assigned_role: n.assignedRole,
+          tool: n.tool,
+          inputs: {},
+          dependencies: n.dependencies,
+        })),
+      }),
+    },
+    decodeKflowRun,
+    () => {
+      throw new ApiRequestError("/v1/kflow/dag", 0, "network", "DAG creation unavailable");
+    },
+  );
+}
+
 /**
  * `GET /v1/audit/anchor` — latest signed head anchor receipt. Returns null
  * when the runtime is unreachable or has not anchored yet; callers must

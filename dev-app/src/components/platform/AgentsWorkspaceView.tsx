@@ -5,6 +5,7 @@ import { LiveExecutionDrawer } from "@/components/platform/LiveExecutionDrawer";
 import { McpInspectorPanel } from "@/components/platform/McpInspectorPanel";
 import { OrchestrationMap } from "@/components/platform/OrchestrationMap";
 import { LiveRunsRollup } from "@/components/platform/LiveRunsRollup";
+import { WorkflowCanvasPanel } from "@/components/platform/WorkflowCanvasPanel";
 import { SkillsLibraryView } from "@/components/platform/SkillsLibraryView";
 import { ShadowCacheAndDistillationPanel } from "@/components/platform/ShadowCacheAndDistillationPanel";
 import { StepDebuggerAndBridgePanel } from "@/components/platform/StepDebuggerAndBridgePanel";
@@ -116,7 +117,7 @@ export function AgentsWorkspaceView({
   const [scaffoldBusy, setScaffoldBusy] = useState(false);
   const [wizardStep, setWizardStep] = useState(0);
   const [searchFilter, setSearchFilter] = useState("");
-  const [agentsPane, setAgentsPane] = useState<"catalog" | "map" | "skills">("catalog");
+  const [agentsPane, setAgentsPane] = useState<"catalog" | "map" | "skills" | "canvas">("catalog");
 
   const [supervisedAgentId, setSupervisedAgentId] = useState<string | null>(null);
   const [internalProfiledAgentId, setInternalProfiledAgentId] = useState<string | null>(null);
@@ -332,7 +333,7 @@ export function AgentsWorkspaceView({
       </div>
 
       <div role="group" aria-label="Agents workspace pane" className="flex gap-1">
-        {(["catalog", "map", "skills"] as const).map((pane) => (
+        {(["catalog", "map", "skills", "canvas"] as const).map((pane) => (
           <button
             key={pane}
             type="button"
@@ -344,13 +345,15 @@ export function AgentsWorkspaceView({
                 : "border-border-control bg-canvas text-fg-muted hover:bg-surface-elevated"
             }`}
           >
-            {pane === "catalog" ? "Agent catalog" : pane === "map" ? "Orchestration map" : "Skills library"}
+            {pane === "catalog" ? "Agent catalog" : pane === "map" ? "Orchestration map" : pane === "canvas" ? "Workflow canvas" : "Skills library"}
           </button>
         ))}
       </div>
 
       {agentsPane === "skills" ? (
         <SkillsLibraryView />
+      ) : agentsPane === "canvas" ? (
+        <WorkflowCanvasPanel />
       ) : agentsPane === "map" ? (
         <>
           <OrchestrationMap
