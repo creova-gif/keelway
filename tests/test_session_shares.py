@@ -37,6 +37,18 @@ def data_frames(lines):
     return [json.loads(line[5:]) for line in lines if line.startswith("data:")]
 
 
+def stream_deadline(start: float, timeout_sec: float = 30.0) -> None:
+    """Fail fast instead of hanging the job when an SSE frame never arrives.
+
+    ``iter_lines`` blocks inside ``next()``; the observe endpoint emits ``: ping``
+    keepalives every ~0.5s so each iteration returns promptly and this check
+    runs often enough to bound the wait. Without it a missed broadcast hangs
+    until the CI job timeout (observed: ~40min cancelled run).
+    """
+    if time.monotonic() - start > timeout_sec:
+        pytest.fail(f"timed out after {timeout_sec:.0f}s waiting for SSE frame")
+
+
 def test_share_lifecycle_create_list_revoke(client, tmp_path):
     assert run(client).status_code == 200
 
@@ -114,7 +126,9 @@ def test_observe_stream_shares_only_scoped_task_events(client):
         assert resp.status_code == 200
         it = resp.iter_lines()
         lines = []
+        stream_start = time.monotonic()
         for line in it:
+            stream_deadline(stream_start)
             lines.append(line)
             frames = data_frames(lines)
             # handshake + baseline agent_loop_updated for the shared task
@@ -138,6 +152,7 @@ def test_observe_stream_shares_only_scoped_task_events(client):
         })
         deadline_frames = []
         for line in it:
+            stream_deadline(stream_start)
             if not line.startswith("data:"):
                 continue
             frame = json.loads(line[5:])
@@ -173,9 +188,11 @@ def test_observe_stream_ends_on_revoke(client):
     with client.stream("GET", f"/v1/agent/observe/t1?share={token}") as resp:
         assert resp.status_code == 200
         it = resp.iter_lines()
+        stream_start = time.monotonic()
         # Drain handshake + baseline.
         seen = 0
         for line in it:
+            stream_deadline(stream_start)
             if line.startswith("data:"):
                 seen += 1
             if seen >= 2:
@@ -183,6 +200,7 @@ def test_observe_stream_ends_on_revoke(client):
         client.delete(f"/v1/agent/sessions/t1/shares/{share_id}")
         revoked = False
         for line in it:
+            stream_deadline(stream_start)
             if line.startswith("data:") and "session_share_revoked" in line:
                 revoked = True
                 break
@@ -197,7 +215,9 @@ def test_observe_persisted_session_after_restart(client):
     with client.stream("GET", f"/v1/agent/observe/t1?share={token}") as resp:
         assert resp.status_code == 200
         frames = []
+        stream_start = time.monotonic()
         for line in resp.iter_lines():
+            stream_deadline(stream_start)
             if line.startswith("data:"):
                 frames.extend(data_frames([line]))
             if len(frames) >= 2:
