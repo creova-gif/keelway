@@ -64,7 +64,7 @@
 | 25.10 Logs & traces | 🟡 Partial (receipt views) | Unified receipt-joined log table new |
 | 25.11 Agent registry | 🟢 Grants/egress/tier shipped | Agent cards join `/v1/agents/manifests` by name: `grants:N tools` (title lists names), `egress:allowed|denied|undeclared` from `networkAllowed`, `tier:T{maxTier}` (fallback `requiresP10`→T3/T2); fetch failure reports undeclared, never healthy. Per-agent cost column remains open — usage metering is exec-level, not per-agent |
 | 25.12 Workflow editor | ❌ Missing | Node canvas + accessible list equivalent (§12 risk) |
-| 25.13 Tools & MCP | 🟡 Partial | MCP server table + per-tool grants new |
+| 25.13 Tools & MCP | 🟢 Shipped | `McpInspectorPanel` server table (transport/protocol/status, SSRF-guarded register/remove) + live tool tester + **tool-grants table**: per-tool server, mutating/read-only class badge, param count, and honest grant label (`invoke`/`invoke · receipt`/`role-gated` by RBAC) |
 | 25.14 Skills library | 🟢 Partial (KEEL-APP-113) | `SkillsLibraryView` in Agents workspace skills pane: 22-skill bundled catalog + live `/v1/kstack/skills` decode w/ honest source label, search + role filters, expandable typed contracts; custom-skill authoring still open |
 | 25.15 Schedules/triggers | 🟡 Partial (automation view) | Cron/webhook schedule list refinement |
 | 25.16 Cost monitoring | ✅ Cost ledger exists | Per-provider/model breakdown + savings counter refinement |

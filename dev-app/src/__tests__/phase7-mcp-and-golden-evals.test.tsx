@@ -26,7 +26,7 @@ describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () 
     const mcpSection = (await screen.findByRole("region", {
       name: /Model Context Protocol server and tool inspector/i,
     }));
-    expect(within(mcpSection).getByText("keelway-core-mcp")).toBeInTheDocument();
+    expect(within(mcpSection).getAllByText("keelway-core-mcp").length).toBeGreaterThan(0);
     expect(within(mcpSection).getAllByText(/protocol: 2025-06-18/i).length).toBeGreaterThan(0);
 
     // 1. Block cloud metadata SSRF http://169.254.169.254/sse
