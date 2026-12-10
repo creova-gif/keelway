@@ -17,7 +17,7 @@
 @media (max-width: 860px) { .docs-layout { grid-template-columns: 1fr; } .docs-sidebar { display: none; } }
 .docs-sidebar { position: sticky; top: 88px; height: calc(100vh - 120px); overflow-y: auto; padding-right: 16px; border-right: 1px solid var(--line); }
 .docs-nav a { display: block; font-size: 14px; color: var(--muted); text-decoration: none; padding: 6px 0; transition: color 0.15s; }
-.docs-nav a:hover, .docs-nav a.active { color: var(--teal); font-weight: 500; }
+.docs-nav a:hover, .docs-nav a.active { color: var(--accent); font-weight: 500; }
 .docs-content section { padding: 32px 0; border-top: 1px solid var(--line); }
 .docs-content section:first-child { padding-top: 0; border-top: none; }
 .docs-content h2 { font-size: 24px; margin: 0 0 12px; }
@@ -31,13 +31,13 @@
 <header class="top">
   <div class="wrap">
     <a class="brand" href="index.html" aria-label="Keelway home">
-      <svg width="30" height="30" viewBox="0 0 48 48" aria-hidden="true"><path d="M7 5h9v38H7z" fill="#E6EDF3"/><path d="M16 26 28 5h9L25.5 27 44 43H32L16 30z" fill="#E6EDF3"/><circle cx="42.5" cy="9" r="4.5" fill="#2DD4BF"/></svg>
+      <svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect x="1.5" y="1.5" width="11" height="11" rx="2.5" fill="#C9A45C"/><rect x="15" y="1.5" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E" stroke-width="0.75"/><rect x="1.5" y="15" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E" stroke-width="0.75"/><rect x="15" y="15" width="11" height="11" rx="2.5" fill="#C9A45C"/></svg>
       <span>Keelway</span>
     </a>
     <nav class="links" aria-label="Primary">
       <a href="index.html#features">Features</a>
       <a href="index.html#workflow">Workflow</a>
-      <a href="docs.html" style="color: var(--teal); font-weight: 600;">Docs</a>
+      <a href="docs.html" style="color: var(--accent); font-weight: 600;">Docs</a>
       <a href="api.html">API</a>
     </nav>
     <a class="btn primary" href="index.html#quickstart">Quickstart</a>
@@ -90,7 +90,7 @@ $ make serve</pre>
 
     <section id="roadmap">
       <h2>What's still in progress</h2>
-      <p>Keelway is early. Team workspaces, hosted sync, and customer-owned VPC runners are in active development — see <a href="index.html#early-access" style="color: var(--teal);">Early Access</a> if you want to be looped in as those ship.</p>
+      <p>Keelway is early. Team workspaces, hosted sync, and customer-owned VPC runners are in active development — see <a href="index.html#early-access" style="color: var(--accent);">Early Access</a> if you want to be looped in as those ship.</p>
     </section>
   </article>
 </main>

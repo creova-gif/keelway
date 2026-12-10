@@ -26,7 +26,7 @@
 <header class="top">
   <div class="wrap">
     <a class="brand" href="#" aria-label="Keelway home">
-      <svg width="30" height="30" viewBox="0 0 48 48" aria-hidden="true"><path d="M7 5h9v38H7z" fill="#E6EDF3"/><path d="M16 26 28 5h9L25.5 27 44 43H32L16 30z" fill="#E6EDF3"/><circle cx="42.5" cy="9" r="4.5" fill="#2DD4BF"/></svg>
+      <svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true"><rect x="1.5" y="1.5" width="11" height="11" rx="2.5" fill="#C9A45C"/><rect x="15" y="1.5" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E" stroke-width="0.75"/><rect x="1.5" y="15" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E" stroke-width="0.75"/><rect x="15" y="15" width="11" height="11" rx="2.5" fill="#C9A45C"/></svg>
       <span>Keelway</span>
     </a>
     <nav class="links" aria-label="Primary">
@@ -109,7 +109,7 @@
         </div>
 
         <div id="step-content-plan" class="stepper-content mono">
-          <span class="pill teal">Step 1: Plan</span> <span class="pill muted">Agent: coder-agent</span>
+          <span class="pill accent">Step 1: Plan</span> <span class="pill muted">Agent: coder-agent</span>
           <pre style="margin: 12px 0 0; color: var(--muted);">[+] Goal: Fix 10% discount calculation bug in pricing.py and prove with tests
 [+] Formulated 3 execution steps:
     1. read_file("pricing.py") -> extract discount calculation
@@ -126,8 +126,8 @@
         </div>
 
         <div id="step-content-patch" class="stepper-content mono" style="display: none;">
-          <span class="pill teal">Step 3: Atomic Patch Applied</span> <span class="pill muted">Git Working Tree</span>
-          <pre style="margin: 12px 0 0;"><span style="color: var(--teal);">diff --git a/pricing.py b/pricing.py
+          <span class="pill accent">Step 3: Atomic Patch Applied</span> <span class="pill muted">Git Working Tree</span>
+          <pre style="margin: 12px 0 0;"><span style="color: var(--accent);">diff --git a/pricing.py b/pricing.py
 @@ -3,7 +3,7 @@
  def apply_discount(price_cents: int, percent: int) -> int:
 -    return price_cents - percent
@@ -135,8 +135,8 @@
         </div>
 
         <div id="step-content-verify" class="stepper-content mono" style="display: none;">
-          <span class="pill teal">Step 4: Test Suite Execution</span> <span class="pill muted">Project Adapter: unittest</span>
-          <pre style="margin: 12px 0 0; color: var(--muted);"><span style="color: var(--teal);">$ python3 -m unittest -q test_pricing.py</span>
+          <span class="pill accent">Step 4: Test Suite Execution</span> <span class="pill muted">Project Adapter: unittest</span>
+          <pre style="margin: 12px 0 0; color: var(--muted);"><span style="color: var(--accent);">$ python3 -m unittest -q test_pricing.py</span>
 ----------------------------------------------------------------------
 Ran 3 tests in 0.032s
 
@@ -144,7 +144,7 @@ OK</pre>
         </div>
 
         <div id="step-content-tape" class="stepper-content mono" style="display: none;">
-          <span class="pill teal">Step 5: Record Sealed</span> <span class="pill muted">Deterministic Ledger</span>
+          <span class="pill accent">Step 5: Record Sealed</span> <span class="pill muted">Deterministic Ledger</span>
           <pre style="margin: 12px 0 0; color: var(--muted);">[+] Recording appended to the local hash-chained log
 [+] Verify independently: GET /v1/audit/verify</pre>
         </div>
@@ -200,7 +200,7 @@ OK</pre>
             <label for="consent" class="form-hint" style="margin: 0;">Submitting records your email and selected interest for the Keelway team to follow up.</label>
           </div>
           <button type="submit" class="btn primary" id="access-submit" style="width: 100%; justify-content: center; margin-top: 12px;">Submit Request</button>
-          <div id="form-feedback" class="pill teal" style="display: none; text-align: center; margin-top: 14px; padding: 10px;"></div>
+          <div id="form-feedback" class="pill accent" style="display: none; text-align: center; margin-top: 14px; padding: 10px;"></div>
         </form>
         <script>
         (function () {
@@ -214,7 +214,7 @@ OK</pre>
             const interest = document.getElementById('interest').value;
             btn.disabled = true;
             btn.textContent = 'Submitting…';
-            feedback.className = 'pill teal';
+            feedback.className = 'pill accent';
             try {
               const res = await fetch('/api/early-access', {
                 method: 'POST',
@@ -245,7 +245,7 @@ OK</pre>
 
 <footer>
   <div class="wrap">
-    <span>&copy; 2026 Keelway. <a href="brand.html" style="color: var(--teal); margin-left: 8px;">Brand Kit</a></span>
+    <span>&copy; 2026 Keelway. <a href="brand.html" style="color: var(--accent); margin-left: 8px;">Brand Kit</a></span>
     <span>local-first · open core · Apache-2.0</span>
   </div>
 </footer>
