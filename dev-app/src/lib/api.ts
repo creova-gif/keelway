@@ -1,6 +1,6 @@
 import { recordDiagnostic } from "@/lib/diagnostics";
 import type {
-  AgentManifestItem, AgentRegistryRecord, ApprovalRuleItem, ApprovalRulesListResponse, AuditMerkleProof, ChainVerificationState, CodeSymbolItem,
+  AgentManifestItem, AgentRegistryRecord, ApprovalRuleItem, ApprovalRulesListResponse, AuditHeadAnchor, AuditMerkleProof, ChainVerificationState, CodeSymbolItem,
   DoctorCheckItem, EgressBarMode, EgressTelemetryState, FileDiffHunk,
   GitCommitProposal, GitCommitResult, GovernancePersistenceInfo,
   ManifestInspectResult, MintedScopedApiKeyResult, OpenCoreWeightItem,
@@ -462,6 +462,61 @@ export async function fetchRuntimeHealth(): Promise<RuntimeHealthInfo | null> {
       environment: typeof raw.environment === "string" ? raw.environment : "",
       databaseConnected: raw.database_connected === true,
     };
+  } catch {
+    return null;
+  }
+}
+
+function decodeAuditHeadAnchor(raw: unknown): AuditHeadAnchor | null {
+  if (!isRecord(raw)) return null;
+  const headHash = asString(raw.head_hash, "");
+  const signature = asString(raw.signature, "");
+  if (!headHash || !signature) return null;
+  return {
+    schema: asString(raw.schema, "keelway.head_anchor/v1"),
+    anchoredAt: asString(raw.anchored_at, ""),
+    entriesCount: asNumber(raw.entries_count, 0),
+    headHash,
+    signature,
+    gitNoteAnchored: raw.git_note_anchored === true ? true : undefined,
+  };
+}
+
+/**
+ * `GET /v1/audit/anchor` — latest signed head anchor receipt. Returns null
+ * when the runtime is unreachable or has not anchored yet; callers must
+ * treat null as "no signed anchor available", never as verified.
+ */
+export async function fetchAuditHeadAnchor(): Promise<AuditHeadAnchor | null> {
+  try {
+    return await requestSameOriginDecoded(
+      "/v1/audit/anchor",
+      { method: "GET" },
+      decodeAuditHeadAnchor,
+      () => null,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `POST /v1/audit/anchor` — mint a fresh signed head anchor bound to the
+ * current ledger head (HMAC-SHA256 over head:count:timestamp, plus an
+ * optional git note). Returns null on failure so exports can proceed
+ * honestly unsigned rather than fabricate a signature.
+ */
+export async function createAuditHeadAnchor(): Promise<AuditHeadAnchor | null> {
+  if (shouldUseOfflineFallbackInTest()) {
+    return null;
+  }
+  try {
+    return await requestSameOriginDecoded(
+      "/v1/audit/anchor",
+      { method: "POST" },
+      decodeAuditHeadAnchor,
+      () => null,
+    );
   } catch {
     return null;
   }

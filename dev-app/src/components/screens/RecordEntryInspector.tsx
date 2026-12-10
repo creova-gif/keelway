@@ -16,6 +16,12 @@ export interface ExportBundleReceipt {
   csvRows: number;
   hasPythonVerifier: boolean;
   chainStatus: "verified" | "broken";
+  anchor?: {
+    headHash: string;
+    signature: string;
+    anchoredAt: string;
+    entriesCount: number;
+  } | null;
 }
 
 export function RecordChainCallouts({
@@ -113,6 +119,11 @@ export function RecordChainCallouts({
             </div>
             <div className="font-mono text-[11px] tabular-nums text-fg-muted">
               {`JSONL (${exportReceipt.jsonlLines} lines) + CSV (${exportReceipt.csvRows} rows) + standalone Python SHA-256 verifier · chain=${exportReceipt.chainStatus} · ${exportReceipt.generatedAt}`}
+            </div>
+            <div className="font-mono text-[11px] tabular-nums text-fg-muted" data-testid="export-anchor-line">
+              {exportReceipt.anchor
+                ? `signed head anchor · head ${exportReceipt.anchor.headHash.slice(0, 12)}… · ${exportReceipt.anchor.entriesCount} entries · sig ${exportReceipt.anchor.signature.slice(0, 12)}…`
+                : "unsigned export — runtime did not return a signed head anchor"}
             </div>
           </div>
           <Button size="sm" variant="ghost" onClick={onDismissExportReceipt}>

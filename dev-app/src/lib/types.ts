@@ -318,6 +318,15 @@ export interface ChainVerificationState {
   verifiedAt?: string;
 }
 
+export interface AuditHeadAnchor {
+  schema: string;
+  anchoredAt: string;
+  entriesCount: number;
+  headHash: string;
+  signature: string;
+  gitNoteAnchored?: boolean;
+}
+
 export interface AuditMerkleProof {
   seq: number;
   leafHash: string;

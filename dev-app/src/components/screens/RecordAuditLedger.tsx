@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar, FilterSelect, SearchField } from "@/components/ui/FilterBar";
 import {
+  createAuditHeadAnchor,
   exportAuditBundle,
   fetchAuditEntries,
   fetchAuditMerkleProof,
@@ -41,6 +42,7 @@ export interface RecordAuditLedgerProps {
   verifyChainFn?: typeof verifyAuditChain;
   fetchMerkleProofFn?: typeof fetchAuditMerkleProof;
   exportBundleFn?: typeof exportAuditBundle;
+  anchorFn?: typeof createAuditHeadAnchor;
 }
 
 const ACTOR_OPTIONS: ReadonlyArray<{ value: "all" | RecordActorKind; label: string }> = [
@@ -114,6 +116,7 @@ export function RecordAuditLedger({
   verifyChainFn = verifyAuditChain,
   fetchMerkleProofFn = fetchAuditMerkleProof,
   exportBundleFn = exportAuditBundle,
+  anchorFn = createAuditHeadAnchor,
 }: RecordAuditLedgerProps): React.JSX.Element {
   const [entries, setEntries] = useState<RecordLedgerEntry[]>(() => initialEntries ?? []);
   const [isLoading, setIsLoading] = useState<boolean>(
@@ -171,6 +174,8 @@ export function RecordAuditLedger({
   verifyChainRef.current = verifyChainFn;
   const exportBundleRef = useRef(exportBundleFn);
   exportBundleRef.current = exportBundleFn;
+  const anchorRef = useRef(anchorFn);
+  anchorRef.current = anchorFn;
   const onSelectSeqRef = useRef(onSelectSeq);
   onSelectSeqRef.current = onSelectSeq;
   const onChainStateChangeRef = useRef(onChainStateChange);
@@ -399,6 +404,7 @@ export function RecordAuditLedger({
     setIsExporting(true);
     try {
       const bundle = await exportBundleRef.current();
+      const anchor = await anchorRef.current().catch(() => null);
       setLoadError(null);
       const jsonlLines = bundle.jsonl.split(/\r?\n/).filter((l) => l.trim().length > 0).length;
       const csvRows = Math.max(
@@ -412,10 +418,18 @@ export function RecordAuditLedger({
         csvRows,
         hasPythonVerifier: bundle.verifierScript.trim().length > 0,
         chainStatus: bundle.chainStatus,
+        anchor: anchor
+          ? {
+              headHash: anchor.headHash,
+              signature: anchor.signature,
+              anchoredAt: anchor.anchoredAt,
+              entriesCount: anchor.entriesCount,
+            }
+          : null,
       });
       triggerSafeBrowserDownload(
         `keelway-record-bundle-${bundle.chainStatus}.json`,
-        JSON.stringify(bundle, null, 2),
+        JSON.stringify({ ...bundle, anchor }, null, 2),
       );
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Unable to export forensic audit bundle.");

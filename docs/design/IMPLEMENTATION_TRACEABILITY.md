@@ -68,7 +68,7 @@
 | 25.14 Skills library | 🟢 Partial (KEEL-APP-113) | `SkillsLibraryView` in Agents workspace skills pane: 22-skill bundled catalog + live `/v1/kstack/skills` decode w/ honest source label, search + role filters, expandable typed contracts; custom-skill authoring still open |
 | 25.15 Schedules/triggers | 🟡 Partial (automation view) | Cron/webhook schedule list refinement |
 | 25.16 Cost monitoring | ✅ Cost ledger exists | Per-provider/model breakdown + savings counter refinement |
-| 25.17 Audit history | ✅ Audit/receipt chain exists | Actor/action filters + signed export new |
+| 25.17 Audit history | 🟢 Shipped | Filter bar (search + actor/action/target/model/outcome/date) + forensic bundle export (JSONL+CSV+verifier) now carries a fresh signed head anchor (`POST /v1/audit/anchor`, HMAC-SHA256); unsigned exports are labeled honestly |
 | 25.18 Runtime health | 🟢 Shipped | Settings → Runtime Health panel: `/health` probe (unreachable reported honestly, never assumed healthy), system-doctor component grid with remediation, audit-chain verification, manual diagnostics runner |
 | 25.19 Settings | ✅ Settings view exists | ✅ KEEL-APP-112 — grouped nav + danger zone shipped; HC theme (APP-110) + density prefs live |
 | 25.20 Notifications | 🟢 Partial (KEEL-APP-114) | Notification center drawer shipped — persistent local feed (toasts + runtime health + API errors + approval growth), filters/read-state/deep-links, honest local-only label; OS-level desktop notifications still open |
