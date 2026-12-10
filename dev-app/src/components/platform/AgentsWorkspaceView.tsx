@@ -17,7 +17,8 @@ import type {
   MultiAgentTeamItem,
 } from "@/lib/platformData";
 import type { RbacRoleId } from "@/lib/platformRuntimeApi";
-import type { AgentRegistryRecord } from "@/lib/types";
+import { fetchAgentManifests } from "@/lib/api";
+import type { AgentManifestItem, AgentRegistryRecord } from "@/lib/types";
 import {
   buildAgentSpec, fetchAgentBuilderTemplates, scaffoldAgentSpec, slugifyAgentName,
   type AgentBuilderTemplate, type AgentScaffoldOutcome,
@@ -28,6 +29,7 @@ export interface AgentsWorkspaceViewProps {
   agents: LifecycleAgentItem[];
   agentRegistry?: Map<string, AgentRegistryRecord> | null;
   onToggleRegistryEntry?: (name: string, version: string, enabled: boolean) => Promise<boolean>;
+  fetchManifestsFn?: typeof fetchAgentManifests;
   teams: MultiAgentTeamItem[];
   onCreateCustomAgent: (agent: LifecycleAgentItem) => void;
   onDispatchTeam: (teamId: string) => void;
@@ -53,6 +55,7 @@ export function AgentsWorkspaceView({
   agents,
   agentRegistry = null,
   onToggleRegistryEntry,
+  fetchManifestsFn = fetchAgentManifests,
   teams,
   onCreateCustomAgent,
   onDispatchTeam,
@@ -65,6 +68,25 @@ export function AgentsWorkspaceView({
 }: AgentsWorkspaceViewProps): React.JSX.Element {
   const [localAgents, setLocalAgents] = useState<LifecycleAgentItem[]>(agents);
   const [pendingToggleId, setPendingToggleId] = useState<string | null>(null);
+  const [manifests, setManifests] = useState<Map<string, AgentManifestItem> | null>(null);
+  const manifestsRef = React.useRef(fetchManifestsFn);
+  manifestsRef.current = fetchManifestsFn;
+
+  useEffect(() => {
+    let cancelled = false;
+    manifestsRef
+      .current()
+      .then((items) => {
+        if (cancelled) return;
+        setManifests(new Map(items.map((m) => [m.name, m])));
+      })
+      .catch(() => {
+        if (!cancelled) setManifests(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const canToggleRegistry = activeRbacRole === "owner" || activeRbacRole === "admin";
   const [localTeams, setLocalTeams] = useState<MultiAgentTeamItem[]>(teams);
   const [customName, setCustomName] = useState("");
@@ -353,6 +375,9 @@ export function AgentsWorkspaceView({
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {filteredAgents.map((agent) => {
             const reg = agentRegistry?.get(agent.id) ?? agentRegistry?.get(agent.name) ?? null;
+            const manifest = manifests?.get(agent.name) ?? null;
+            const grantTools = manifest?.tools?.length ? manifest.tools : agent.tools;
+            const autonomyTier = manifest?.maxTier ?? (agent.requiresP10 ? 3 : 2);
             const registryVeto = agentRegistry !== null && reg !== null && !reg.enabled;
             const liveDetail = agent.manifestDigest
               ? `digest ${agent.manifestDigest.replace(/^sha256:/, "").slice(0, 8)}`
@@ -395,6 +420,27 @@ export function AgentsWorkspaceView({
                     {`${agent.stage} · prompt:${agent.promptVersion} · ${agent.tools.map((tool) => String(tool)).join(", ")}`}
                   </p>
                 ) : null}
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 font-mono text-[10px] text-fg-dim">
+                  <span title={grantTools.join(", ")}>
+                    {`grants:${grantTools.length} tool${grantTools.length === 1 ? "" : "s"}`}
+                  </span>
+                  <span
+                    className={
+                      manifest === null
+                        ? "text-fg-dim"
+                        : manifest.networkAllowed
+                          ? "text-warning"
+                          : "text-ok"
+                    }
+                  >
+                    {manifest === null
+                      ? "egress:undeclared"
+                      : manifest.networkAllowed
+                        ? "egress:allowed"
+                        : "egress:denied"}
+                  </span>
+                  <span>{`tier:T${autonomyTier}`}</span>
+                </p>
               </div>
 
               <div className="space-y-2 border-t border-border pt-2">

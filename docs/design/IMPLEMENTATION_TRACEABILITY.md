@@ -62,7 +62,7 @@
 | 25.8/25.25 Orchestration + command center | 🟢 Map shipped (KEEL-APP-111) | `OrchestrationMap` in Agents workspace map pane: stage-column nodes, team-handoff edges w/ tool envelope + P-10 flags, attention roll-up, accessible edge list; live-run overlay + command-center roll-up still open |
 | 25.9 Approval queue | 🟢 Shipped | `ApprovalQueueView` aggregates all pending P-10 gates with Tier 3/Tier 2 risk chips (shape + text, never color alone), tier-first sorting, scoped-rule creation, and task deep-links |
 | 25.10 Logs & traces | 🟡 Partial (receipt views) | Unified receipt-joined log table new |
-| 25.11 Agent registry | ✅ Agents view exists | Add grants/egress/cost columns from policy engine |
+| 25.11 Agent registry | 🟢 Grants/egress/tier shipped | Agent cards join `/v1/agents/manifests` by name: `grants:N tools` (title lists names), `egress:allowed|denied|undeclared` from `networkAllowed`, `tier:T{maxTier}` (fallback `requiresP10`→T3/T2); fetch failure reports undeclared, never healthy. Per-agent cost column remains open — usage metering is exec-level, not per-agent |
 | 25.12 Workflow editor | ❌ Missing | Node canvas + accessible list equivalent (§12 risk) |
 | 25.13 Tools & MCP | 🟡 Partial | MCP server table + per-tool grants new |
 | 25.14 Skills library | 🟢 Partial (KEEL-APP-113) | `SkillsLibraryView` in Agents workspace skills pane: 22-skill bundled catalog + live `/v1/kstack/skills` decode w/ honest source label, search + role filters, expandable typed contracts; custom-skill authoring still open |
