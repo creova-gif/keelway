@@ -8,13 +8,20 @@ spend metering, persistence telemetry, and SHA-256 hash-chained audit verificati
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ValidationError
 
+from core.security.approval_rules import ApprovalRuleStore
 from core.security.auth import Principal, current_principal
+from core.storage.workspace_fs import WorkspaceFilesystem
+from core.security.policy_engine import (
+    UnifiedPolicyDecision,
+    UnifiedPolicyEngine,
+    registered_actions,
+)
 from core.security.tenant_governance import (
     DataResidencyZone,
     GovernanceAuditEntry,
@@ -33,6 +40,24 @@ from core.security.tenant_governance import (
 def get_governance_engine() -> TenantGovernanceEngine:
     """Dependency returning the active governance controller (overridable in isolated tests)."""
     return get_governance_controller()
+
+
+# Approval-rule store bound to the current workspace root; tests may
+# inject an isolated store via set_approval_rules_store.
+_approval_rules_store: ApprovalRuleStore = ApprovalRuleStore(WorkspaceFilesystem().root)
+
+
+def set_approval_rules_store(store: ApprovalRuleStore) -> None:
+    """Bind the standing-approval store used by the unified engine (tests)."""
+    global _approval_rules_store
+    _approval_rules_store = store
+
+
+def get_policy_engine(
+    engine: TenantGovernanceEngine = Depends(get_governance_engine),
+) -> UnifiedPolicyEngine:
+    """Dependency composing the unified policy engine over live stores."""
+    return UnifiedPolicyEngine(engine, approval_rules=_approval_rules_store)
 
 
 router = APIRouter(
@@ -81,6 +106,31 @@ class GovernanceEvaluateRequest(BaseModel):
     estimated_tokens: int = Field(default=0, ge=0)
     prompt_preview: Optional[str] = None
     forbid_open_weight: bool = False
+
+
+class PolicyAuthorizeRequest(BaseModel):
+    """Advisory authorization query evaluated by the unified policy engine.
+
+    ``key_scopes`` models the scopes a scoped API key would hold — it is
+    an evaluation input, never a grant. No credential is created or
+    stored by this endpoint.
+    """
+
+    action: str = Field(..., min_length=1, max_length=128)
+    tenant_id: Optional[str] = Field(default=None, max_length=128)
+    key_scopes: Optional[List[str]] = None
+    tool_name: Optional[str] = Field(default=None, max_length=128)
+    tool_arguments: Optional[Dict[str, Any]] = None
+    model: Optional[str] = Field(default=None, max_length=255)
+    provider: Optional[str] = Field(default=None, max_length=128)
+    category: Optional[str] = Field(default=None, max_length=128)
+    estimated_cost_usd: float = Field(default=0.0, ge=0.0)
+    prompt_version: Optional[str] = Field(default=None, max_length=255)
+
+
+class PolicyActionsResponse(BaseModel):
+    actions: List[str]
+    total: int
 
 
 class SpendRecordRequest(BaseModel):
@@ -294,6 +344,44 @@ async def release_emergency_stop(
     return EmergencyStopStatusResponse(
         **engine.release_emergency_stop(reason=req.reason, actor=principal.actor)
     )
+
+
+@router.get("/actions", response_model=PolicyActionsResponse)
+async def list_governed_actions(
+    _: Principal = Depends(current_principal),
+) -> PolicyActionsResponse:
+    """Actions the unified policy engine can evaluate (WS-M discovery surface)."""
+    actions = registered_actions()
+    return PolicyActionsResponse(actions=actions, total=len(actions))
+
+
+@router.post("/authorize", response_model=UnifiedPolicyDecision)
+async def authorize_action(
+    req: PolicyAuthorizeRequest,
+    principal: Principal = Depends(current_principal),
+    policy: UnifiedPolicyEngine = Depends(get_policy_engine),
+) -> UnifiedPolicyDecision:
+    """Unified authorization query (KEEL-COMP-001 WS-M).
+
+    Composes action registration, RBAC, scoped-key scope, standing
+    approvals, and governed pre-flight into one decision and lands it on
+    the hash-chained governance audit ledger. Advisory only — nothing is
+    granted or persisted besides the audit entry.
+    """
+    decision = policy.authorize(
+        principal,
+        req.action,
+        tenant_id=req.tenant_id,
+        key_scopes=req.key_scopes,
+        tool_name=req.tool_name,
+        tool_arguments=req.tool_arguments,
+        model=req.model,
+        provider=req.provider,
+        category=req.category,
+        estimated_cost_usd=req.estimated_cost_usd,
+        prompt_version=req.prompt_version,
+    )
+    return decision
 
 
 @router.get("/audit", response_model=GovernanceAuditResponse)

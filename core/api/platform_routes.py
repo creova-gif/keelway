@@ -308,6 +308,18 @@ async def get_orchestration_spec(
     return orchestration_spec()
 
 
+@router.get("/governance/spec")
+async def get_governance_spec(
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Governance unification capability spec (KEEL-COMP-001 WS-M):
+    honest scoring of the unified policy engine, P-10 gates, receipts,
+    audit ledger, least privilege, separation of duties, tamper
+    evidence, evidence export, revocation, and cross-surface parity."""
+    from core.security.governance_spec import governance_spec
+    return governance_spec()
+
+
 @router.get("/durable/spec")
 async def get_durable_spec(
     _: Principal = Depends(current_principal),
