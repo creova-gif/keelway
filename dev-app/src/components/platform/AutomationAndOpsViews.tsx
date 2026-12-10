@@ -7,6 +7,7 @@ import { KSpacesCrdtAndKflowPanel } from "@/components/platform/KSpacesCrdtAndKf
 import { LangGraphMigratorPanel } from "@/components/platform/LangGraphMigratorPanel";
 import { LiveExecutionDrawer } from "@/components/platform/LiveExecutionDrawer";
 import { QuotaAndPricingSimulatorPanel } from "@/components/platform/QuotaAndPricingSimulatorPanel";
+import { SchedulesPanel } from "@/components/platform/SchedulesPanel";
 import { SiemAndObservabilityPanel } from "@/components/platform/SiemAndObservabilityPanel";
 import { Button } from "@/components/ui/Button";
 import { CalloutBanner } from "@/components/ui/CalloutBanner";
@@ -154,6 +155,8 @@ export function AutomationWorkspaceView({
       <KSpacesCrdtAndKflowPanel workspaceId={workspaceId} activeRbacRole={activeRbacRole} activeWorkflow={activeWorkflow} />
 
       <LangGraphMigratorPanel workspaceId={workspaceId} activeRbacRole={activeRbacRole} />
+
+      <SchedulesPanel activeRbacRole={activeRbacRole} />
 
       <form onSubmit={handleAddWorkflow} aria-label="Create automation workflow" className="flex flex-wrap items-end gap-2.5 rounded-md border border-border-strong bg-surface p-3">
         <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-xs text-fg-muted">
