@@ -124,3 +124,31 @@ re-theme `~/keelway/website/` to the brass grid identity.
   been switched externally); cherry-picked to this branch and the
   mirror branch restored — no work lost.
 - Verified: files-record-settings 13/13, dev-app tsc clean.
+
+## Addendum — traceability gap closure (2026-12-09, Devin)
+
+Closed every remaining implementable row in
+`docs/design/IMPLEMENTATION_TRACEABILITY.md`; only two rows stay open
+by design (component tokens: convention established, per-component vars
+rolled in as components are touched; W5 pricing: frozen pending founder
+approval).
+
+- **Artboard 25.x gaps shipped** (each previously committed): 25.4
+  onboarding 4-step flow, 25.5 agent-creation wizard with grant review,
+  25.8 `LiveRunsRollup` command-center roll-up, 25.10 traces↔receipts
+  unified log table, 25.11 grants/egress/tier chips on agent cards,
+  25.12 workflow canvas → `POST /v1/kflow/dag`, 25.13 per-tool MCP grant
+  table, 25.14 skill authoring endpoints + `SkillAuthorPanel`, 25.15
+  live schedules panel, 25.16 per-provider cost ledger, 25.17 signed
+  export anchor, 25.18 runtime health grid, 25.20 OS notifications,
+  25.22 error recovery surfaces, 25.23 Tauri updater dialog + signature
+  badge, 25.24 pairing fingerprint + grant chips.
+- **Shell V2** (`111467fd`): `PlatformWorkspaceBar` absorbed into new
+  `PlatformSidebarHeader`; journey bar demoted to golden-thread views;
+  `DevAppShell` gains `sidebarHeader` slot.
+- **Unified status bar**: connectivity footer + vault chip
+  (`5d710ea0`), `--z-*` layering tokens (`cd7daa6a`), CLI grouped help
+  + 12-view banner (`f2e17f8f`), Bosun mini on real `/v1/agent/runs` +
+  live-run count (`ac40572c`).
+- Verified: dev-app vitest 344/344 (54 files), tsc clean; backend
+  pytest green on all touched suites.
