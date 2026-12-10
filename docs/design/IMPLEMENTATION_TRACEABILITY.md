@@ -27,7 +27,7 @@
 | Primitive colors | `dev-app/src/styles/tokens.css`, `web-next/src/styles/tokens.css` (generated via `make tokens-sync`) | ✅ Partial — maritime palette live; needs HC theme + `--z-*` scale + density vars | Add `data-theme="high-contrast"` palette, `--z-*` tokens, density scale |
 | Typography | Inter Variable + JetBrains Mono already bundled | ✅ | Configurable text-scaling hook (`font-size` on root) |
 | Semantic tokens | `tokens.css` semantic layer | ✅ | Audit each semantic alias against DS2 §3 |
-| Component tokens | per-component CSS vars | ❌ Missing | Introduce as components are touched (no big-bang) |
+| Component tokens | per-component CSS vars | 🟡 Convention established | `--z-*` layering scale + `tokens.css` semantic vars in place; per-component vars introduced as components are touched (no big-bang, per DS2) |
 
 ### App shell (APP_SHELL_V2.md → code)
 
