@@ -75,7 +75,7 @@
 | 25.21 Help/docs | 🟢 Partial (KEEL-APP-116) | `OperatorHelpCenter` shipped — sectioned guide index + search + quick topics + real shortcut table + redacted diagnostic bundle; Diataxis studio preserved behind tab |
 | 25.22 Error recovery | 🟡 Partial honest states | Consolidate offline/degraded/recovery cards |
 | 25.23 Desktop update | 🟡 Tauri updater exists | Branded dialog + signature badge refinement |
-| 25.24 Marketplace/account | 🟢 Partial (KEEL-APP-115) | Marketplace catalog + honest install/publish flows + Account · optional pairing rail (real `/v1/auth/*` tokens, single-use codes, revocation); grant-chip model and device-fingerprint ceremony still open |
+| 25.24 Marketplace/account | 🟢 Shipped | Marketplace catalog + honest install/publish flows + Account · optional pairing rail; grant chips per paired device mirror `ROLE_PERMISSIONS`; device-fingerprint ceremony: `whoami.runtime_fingerprint` (sha256 of workspace root) shown on desktop pairing panel and stored/displayed by the mobile companion for operator comparison |
 
 ### Website (W1–W5 → `web-next/`)
 

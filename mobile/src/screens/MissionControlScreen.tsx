@@ -147,6 +147,9 @@ export default function MissionControlScreen({ conn, lang, setLang, onDisconnect
         <View>
           <Text style={styles.brand}>Keelway</Text>
           <Text style={styles.host}>{conn.baseUrl.replace(/^https?:\/\//, '')}</Text>
+          {conn.runtimeFingerprint ? (
+            <Text style={styles.host} testID="runtime-fingerprint">{`fp ${conn.runtimeFingerprint}`}</Text>
+          ) : null}
         </View>
         {status && (
           <TouchableOpacity

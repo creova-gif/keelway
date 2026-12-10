@@ -6,6 +6,7 @@
 export interface Connection {
   baseUrl: string; // e.g. http://192.168.1.20:7420
   token: string;
+  runtimeFingerprint?: string; // whoami.runtime_fingerprint — verify it matches the desktop pairing panel
 }
 
 export interface PendingApproval {
@@ -37,6 +38,7 @@ export interface WhoAmI {
   actor: string;
   role: string;
   permissions: string[];
+  runtime_fingerprint?: string;
 }
 
 export interface PhoneReceipt {

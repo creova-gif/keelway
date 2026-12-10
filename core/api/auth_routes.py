@@ -2,7 +2,9 @@
 Token management and audit log API.
 """
 
+import hashlib
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Dict, List, Optional, cast
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -73,6 +75,16 @@ class AuditEventResponse(BaseModel):
     model_config = {"from_attributes": True}
 
 
+def _runtime_fingerprint() -> str:
+    """Stable per-install identifier for the pairing ceremony.
+
+    sha256 of the resolved workspace root, truncated for display. Both sides of a
+    pairing (desktop panel and paired phone) read the same value from whoami so the
+    operator can confirm the phone is talking to *this* runtime.
+    """
+    return hashlib.sha256(str(Path.cwd().resolve()).encode("utf-8")).hexdigest()[:16]
+
+
 @router.get("/v1/auth/whoami")
 async def whoami(principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
     return {
@@ -80,6 +92,7 @@ async def whoami(principal: Principal = Depends(current_principal)) -> Dict[str,
         "role": principal.role.value,
         "permissions": principal.permissions,
         "auth_required": settings.auth_required,
+        "runtime_fingerprint": _runtime_fingerprint(),
     }
 
 

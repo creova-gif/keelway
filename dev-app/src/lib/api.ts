@@ -1112,6 +1112,20 @@ function decodePairingCode(raw: unknown): PhonePairingCode | null {
   };
 }
 
+/** Runtime identity fingerprint for the pairing ceremony (whoami). */
+export async function fetchRuntimeFingerprint(): Promise<string | null> {
+  try {
+    return await requestSameOriginDecoded(
+      "/v1/auth/whoami",
+      { method: "GET" },
+      (raw) => (isRecord(raw) && typeof raw.runtime_fingerprint === "string" ? raw.runtime_fingerprint : null),
+      () => null,
+    );
+  } catch {
+    return null;
+  }
+}
+
 /** All API tokens incl. role:"phone" paired devices. Requires MANAGE_KEYS. */
 export async function fetchAuthTokens(): Promise<AuthTokenRecord[] | null> {
   try {
