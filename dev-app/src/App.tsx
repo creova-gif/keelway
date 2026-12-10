@@ -1172,10 +1172,17 @@ export function App({
           setOnboardingOpen(next);
         }}
         defaultWorkspacePath={workspacePath}
-        onComplete={({ workspacePath: chosenPath, branch }) => {
+        onComplete={({ workspacePath: chosenPath, branch, firstTask }) => {
           markOnboarded();
           setWorkspacePath(chosenPath);
           if (branch) setWorkspaceBranch(branch);
+          if (firstTask) {
+            setComposerValue(firstTask);
+            setTaskDetailOpen(false);
+            setTasksPane("queue");
+            handleSelectSection("tasks");
+            setTimeout(() => composerTextareaRef.current?.focus(), 60);
+          }
         }}
         onOpenSettingsLater={() => {
           setOnboardingOpen(false);

@@ -7,10 +7,15 @@ import { COMPANION_LABEL, type CompanionState } from "@/lib/companion";
 import { fetchSystemDoctor, openWorkspace } from "@/lib/api";
 import type { DoctorCheckItem } from "@/lib/types";
 
+export type OnboardingRoutingPolicy = "local_first" | "local_only" | "cloud_only";
+
 export interface OnboardingCompletionPayload {
   workspacePath: string;
   branch?: string;
   doctorChecks: DoctorCheckItem[];
+  routingPolicy: OnboardingRoutingPolicy;
+  defaultModel: string;
+  firstTask?: string;
 }
 
 export interface OnboardingModalProps {
@@ -18,11 +23,30 @@ export interface OnboardingModalProps {
   onOpenChange?: (open: boolean) => void;
   onComplete: (payload: OnboardingCompletionPayload) => void;
   onOpenSettingsLater?: () => void;
-  initialStep?: 1 | 2;
+  initialStep?: 1 | 2 | 3 | 4;
   defaultWorkspacePath?: string;
   openWorkspaceFn?: typeof openWorkspace;
   fetchDoctorFn?: typeof fetchSystemDoctor;
 }
+
+const STEP_TITLES: Record<number, { title: string; desc: string }> = {
+  1: {
+    title: "Welcome to Keelway — Verify Runtime",
+    desc: "Step 1 of 4 · Review sovereign defaults and verify the local runtime, OS sandbox, and audit ledger.",
+  },
+  2: {
+    title: "Model Provider & Routing",
+    desc: "Step 2 of 4 · Choose the default model and how requests route between local and cloud providers.",
+  },
+  3: {
+    title: "Bind a Workspace",
+    desc: "Step 3 of 4 · Point Keelway at the local directory the agent may inspect and modify.",
+  },
+  4: {
+    title: "First Task",
+    desc: "Step 4 of 4 · Optionally seed the first task objective — it lands in the task composer, nothing runs yet.",
+  },
+};
 
 export function OnboardingModal({
   open,
@@ -34,7 +58,7 @@ export function OnboardingModal({
   openWorkspaceFn = openWorkspace,
   fetchDoctorFn = fetchSystemDoctor,
 }: OnboardingModalProps): React.JSX.Element {
-  const [step, setStep] = useState<1 | 2>(initialStep);
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(initialStep);
   const [workspacePath, setWorkspacePath] = useState(defaultWorkspacePath);
   const [openedWorkspaceInfo, setOpenedWorkspaceInfo] = useState<{
     path: string;
@@ -46,12 +70,16 @@ export function OnboardingModal({
   const [doctorError, setDoctorError] = useState<string | null>(null);
   const [workspaceLoading, setWorkspaceLoading] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+  const [routingPolicy, setRoutingPolicy] = useState<OnboardingRoutingPolicy>("local_first");
+  const [defaultModel, setDefaultModel] = useState("keelway-reasoning:14b");
+  const [firstTask, setFirstTask] = useState("");
 
   const hasAutoLoadedDoctorRef = useRef(false);
   const wasOpenRef = useRef(open);
   const baseId = useId();
   const descId = `${baseId}-onboarding-desc`;
   const wsInputId = `${baseId}-workspace-path`;
+  const taskInputId = `${baseId}-first-task`;
 
   useEffect(() => {
     if (!open) {
@@ -79,7 +107,7 @@ export function OnboardingModal({
   }, [fetchDoctorFn]);
 
   useEffect(() => {
-    if (!open || step !== 2 || hasAutoLoadedDoctorRef.current) {
+    if (!open || step !== 1 || hasAutoLoadedDoctorRef.current) {
       return;
     }
     let cancelled = false;
@@ -140,13 +168,16 @@ export function OnboardingModal({
       workspacePath: workspacePath.trim() || defaultWorkspacePath,
       branch: openedWorkspaceInfo?.branch,
       doctorChecks,
+      routingPolicy,
+      defaultModel,
+      firstTask: firstTask.trim() || undefined,
     });
     onOpenChange?.(false);
   };
 
   // Bosun reflects the onboarding workflow itself — never agent execution.
   const companionState: CompanionState =
-    step === 1
+    step !== 1
       ? "idle"
       : doctorLoading
         ? "context_loading"
@@ -171,6 +202,9 @@ export function OnboardingModal({
     );
   };
 
+  const goBack = () => setStep((s) => (Math.max(1, s - 1) as 1 | 2 | 3 | 4));
+  const goNext = () => setStep((s) => (Math.min(4, s + 1) as 1 | 2 | 3 | 4));
+
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -185,14 +219,10 @@ export function OnboardingModal({
               <Bosun state={companionState} variant="compact" className="shrink-0" />
               <div>
                 <Dialog.Title className="text-sm font-semibold text-fg">
-                  {step === 1
-                    ? "Welcome to Keelway — Honest Sovereign Defaults"
-                    : "Workspace & Local System Readiness"}
+                  {STEP_TITLES[step]!.title}
                 </Dialog.Title>
                 <Dialog.Description id={descId} className="mt-0.5 text-xs text-fg-muted">
-                  {step === 1
-                    ? "Step 1 of 2 · Review how models, human approvals, and network boundaries start on this machine."
-                    : "Step 2 of 2 · Bind a local workspace directory and verify OS sandbox, OpenCore runtime, and audit ledger."}
+                  {STEP_TITLES[step]!.desc}
                 </Dialog.Description>
                 <div className="mt-0.5 text-[10px] text-fg-dim" data-testid="onboarding-bosun-state">
                   Bosun · {COMPANION_LABEL[companionState]}
@@ -200,11 +230,11 @@ export function OnboardingModal({
               </div>
             </div>
             <span className="shrink-0 font-mono text-[11px] tabular-nums text-fg-dim">
-              {`Step ${step} / 2`}
+              {`Step ${step} / 4`}
             </span>
           </div>
 
-          {/* Step 1: 3 Transparent Sovereign Default Cards (Wireframe 12) */}
+          {/* Step 1: Sovereign defaults + runtime verification (doctor) */}
           {step === 1 ? (
             <div className="space-y-3 p-5">
               {/* Card 1: Local Model */}
@@ -255,6 +285,52 @@ export function OnboardingModal({
                 </p>
               </div>
 
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
+                    System Doctor (/v1/system/doctor)
+                  </h3>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={doctorLoading}
+                    onClick={runDoctor}
+                  >
+                    Re-run doctor
+                  </Button>
+                </div>
+                {doctorError ? (
+                  <p role="alert" className="text-xs text-danger">
+                    {doctorError}
+                  </p>
+                ) : null}
+
+                <ul className="max-h-44 divide-y divide-border overflow-y-auto rounded-md border border-border-strong bg-canvas/70">
+                  {doctorChecks.map((check) => (
+                    <li key={check.id} className="space-y-1 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-fg">
+                          {check.label}
+                        </span>
+                        {renderDoctorBadge(check.status)}
+                      </div>
+                      <p className="text-xs text-fg-muted">{check.detail}</p>
+                      {(check.status === "warning" || check.status === "failed") &&
+                      check.remediation ? (
+                        <p className="rounded-xs border border-warning/40 bg-warning-subtle px-2.5 py-1.5 font-mono text-[11px] text-fg">
+                          {check.remediation}
+                        </p>
+                      ) : null}
+                    </li>
+                  ))}
+                  {doctorChecks.length === 0 && !doctorLoading ? (
+                    <li className="p-3 text-xs text-fg-muted">
+                      No diagnostic checks reported yet.
+                    </li>
+                  ) : null}
+                </ul>
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                 <div className="flex items-center gap-1">
                   <Button
@@ -280,12 +356,76 @@ export function OnboardingModal({
                   variant="primary"
                   onClick={() => setStep(2)}
                 >
-                  Continue to workspace check
+                  Continue to provider
                 </Button>
               </div>
             </div>
-          ) : (
-            /* Step 2: Workspace Selector & /v1/system/doctor Checks */
+          ) : null}
+
+          {/* Step 2: Provider & routing */}
+          {step === 2 ? (
+            <div className="space-y-4 p-5">
+              <label className="flex flex-col gap-1 text-xs text-fg-muted">
+                <span className="font-semibold text-fg">Default model</span>
+                <select
+                  aria-label="Onboarding default model"
+                  value={defaultModel}
+                  onChange={(e) => setDefaultModel(e.target.value)}
+                  className="min-h-ctrl-md rounded-sm border border-border-control bg-canvas px-2.5 py-1.5 font-mono text-xs text-fg"
+                >
+                  <option value="keelway-core:7b">keelway-core:7b (Local alias)</option>
+                  <option value="keelway-reasoning:14b">keelway-reasoning:14b (Local alias)</option>
+                  <option value="keelway-nano:1.5b">keelway-nano:1.5b (Simulated)</option>
+                </select>
+              </label>
+              {defaultModel === "keelway-nano:1.5b" ? (
+                <SemanticBadge kind="simulated" labelOverride="Simulated weights" />
+              ) : (
+                <SemanticBadge kind="live" labelOverride="Local runtime alias" />
+              )}
+
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-semibold text-fg">Routing policy</legend>
+                {(
+                  [
+                    ["local_first", "Local first", "Prefer local models; cloud may be used as fallback."],
+                    ["local_only", "Local only", "Air-gapped — no cloud egress, ever."],
+                    ["cloud_only", "Cloud only", "Route everything to configured cloud providers."],
+                  ] as const
+                ).map(([value, label, hint]) => (
+                  <label
+                    key={value}
+                    className="flex items-start gap-2 rounded-md border border-border bg-canvas/70 p-2.5 text-xs"
+                  >
+                    <input
+                      type="radio"
+                      name="onboarding-routing"
+                      value={value}
+                      checked={routingPolicy === value}
+                      onChange={() => setRoutingPolicy(value)}
+                      className="mt-0.5"
+                    />
+                    <span>
+                      <span className="font-semibold text-fg">{label}</span>
+                      <span className="block text-fg-muted">{hint}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <Button size="md" variant="ghost" onClick={goBack}>
+                  Back
+                </Button>
+                <Button size="md" variant="primary" onClick={() => setStep(3)}>
+                  Continue to workspace
+                </Button>
+              </div>
+            </div>
+          ) : null}
+
+          {/* Step 3: Workspace binding */}
+          {step === 3 ? (
             <div className="space-y-4 p-5">
               <div className="space-y-1.5">
                 <label
@@ -332,59 +472,53 @@ export function OnboardingModal({
                 ) : null}
               </div>
 
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
-                    System Doctor (/v1/system/doctor)
-                  </h3>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    loading={doctorLoading}
-                    onClick={runDoctor}
-                  >
-                    Re-run doctor
-                  </Button>
-                </div>
-                {doctorError ? (
-                  <p role="alert" className="text-xs text-danger">
-                    {doctorError}
-                  </p>
-                ) : null}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <Button size="md" variant="ghost" onClick={goBack}>
+                  Back
+                </Button>
+                <Button size="md" variant="primary" onClick={() => setStep(4)}>
+                  Continue to first task
+                </Button>
+              </div>
+            </div>
+          ) : null}
 
-                <ul className="divide-y divide-border rounded-md border border-border-strong bg-canvas/70">
-                  {doctorChecks.map((check) => (
-                    <li key={check.id} className="space-y-1 p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-semibold text-fg">
-                          {check.label}
-                        </span>
-                        {renderDoctorBadge(check.status)}
-                      </div>
-                      <p className="text-xs text-fg-muted">{check.detail}</p>
-                      {(check.status === "warning" || check.status === "failed") &&
-                      check.remediation ? (
-                        <p className="rounded-xs border border-warning/40 bg-warning-subtle px-2.5 py-1.5 font-mono text-[11px] text-fg">
-                          {check.remediation}
-                        </p>
-                      ) : null}
-                    </li>
-                  ))}
-                  {doctorChecks.length === 0 && !doctorLoading ? (
-                    <li className="p-3 text-xs text-fg-muted">
-                      No diagnostic checks reported yet.
-                    </li>
-                  ) : null}
-                </ul>
+          {/* Step 4: First task objective (optional) */}
+          {step === 4 ? (
+            <div className="space-y-4 p-5">
+              <div className="space-y-1.5">
+                <label htmlFor={taskInputId} className="block text-xs font-semibold text-fg">
+                  First task objective <span className="font-normal text-fg-muted">(optional)</span>
+                </label>
+                <textarea
+                  id={taskInputId}
+                  rows={3}
+                  value={firstTask}
+                  onChange={(e) => setFirstTask(e.target.value)}
+                  placeholder="e.g. Audit the migration runner for race conditions"
+                  className="w-full rounded-sm border border-border-control bg-canvas px-3 py-2 text-xs text-fg focus:outline-none"
+                />
+                <p className="text-xs text-fg-muted">
+                  Placed in the task composer for review — the agent does not start until
+                  you dispatch it.
+                </p>
               </div>
 
+              <ul className="divide-y divide-border rounded-md border border-border-strong bg-canvas/70 font-mono text-[11px] text-fg-muted">
+                <li className="p-2.5">model: {defaultModel}</li>
+                <li className="p-2.5">routing: {routingPolicy}</li>
+                <li className="p-2.5">
+                  workspace: {openedWorkspaceInfo?.path ?? workspacePath.trim() ?? "—"}
+                </li>
+                <li className="p-2.5">
+                  doctor: {doctorChecks.length} checks ·{" "}
+                  {doctorChecks.filter((c) => c.status === "failed").length} failed
+                </li>
+              </ul>
+
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-                <Button
-                  size="md"
-                  variant="ghost"
-                  onClick={() => setStep(1)}
-                >
-                  Back to defaults
+                <Button size="md" variant="ghost" onClick={goBack}>
+                  Back
                 </Button>
                 <Button
                   size="md"
@@ -395,7 +529,7 @@ export function OnboardingModal({
                 </Button>
               </div>
             </div>
-          )}
+          ) : null}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

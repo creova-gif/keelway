@@ -588,7 +588,7 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
             <div>Composed workspace</div>
             <button type="button" onClick={() => setPaletteOpen(true)}>Open controlled palette</button>
             <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} files={[{ path: "docs/my guide.md", name: "my guide.md", type: "file" }]} />
-            <OnboardingModal open={onboardingOpen} initialStep={2} onComplete={() => {}} />
+            <OnboardingModal open={onboardingOpen} initialStep={1} onComplete={() => {}} />
           </DevAppShell>
         </React.StrictMode>
       );

@@ -55,7 +55,7 @@
 
 | Screen (artboard) | Live today? | Implementation notes |
 |---|---|---|
-| 25.4 First launch/onboarding | 🟡 `OnboardingModal` exists (Bosun wired) | Extend to 4-step flow: runtime verify → provider → workspace → first task |
+| 25.4 First launch/onboarding | 🟢 Shipped | `OnboardingModal` is now the spec'd 4-step flow: 1 Verify runtime (sovereign-defaults cards + auto-run `/v1/system/doctor` checks w/ remediation) → 2 Provider (default model w/ live-vs-simulated badge + local_first/local_only/cloud_only routing) → 3 Workspace (path input + open-workspace verification) → 4 First task (optional objective + review summary of all choices). Payload carries routingPolicy/defaultModel/firstTask; App seeds the task composer + navigates to Tasks when a first task is given. Back navigation + reopen-reset preserved, Bosun reflects doctor state on step 1 |
 | 25.5 Agent creation wizard | 🟢 Shipped | `AgentsWorkspaceView` create section is now a 4-step wizard (accessible step nav with `aria-current`, Back/Next): 1 Identity (template/name/role/instructions) → 2 Model & runtime (model w/ live-vs-simulated badge, routing, deploy target) → 3 Tools & bounds (tool scopes, budget cap, max steps, eval command, P-10) → 4 Review grants (readable grant table: agent, model/runtime, tool-grant chips, autonomy tier, run bounds + AgentSpec preview) before save; progression gated on name+role, backward jumps preserve state |
 | 25.6 Model/provider config | ✅ Providers exist in settings | Re-skin cards with egress-posture badges; routing policy panel new |
 | 25.7 Agent sessions | 🟢 Shipped | Chat session rail shows per-session agent/model linkage + `chain ✓` receipt-coverage label (honestly absent when the runtime reports neither); TaskQueueView carries the same metadata |
