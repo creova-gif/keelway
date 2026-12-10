@@ -328,3 +328,30 @@ defines the portable bundle format.
     WS-F functionally complete. Remaining WS-F dimensions are disclosed
     limits (deterministic not LLM-planned decomposition, in-process
     workers, no re-planning loop).
+
+- **2026-12-09 — WS-M governance unification shipped (same PR #427,
+  `4542dada`)**:
+  - **Unified policy engine** (`core/security/policy_engine.py`):
+    `UnifiedPolicyEngine.authorize()` composes the four parallel
+    enforcement systems into one auditable decision — action registry
+    (fail-closed on unknown actions), RBAC role→permission, scoped-key
+    scope gate, standing-approval match (`requires_approval` when a
+    P-10-scopable tool lacks a grant), and governed pre-flight via
+    `TenantGovernanceEngine.evaluate_request` (residency/rate-limit/
+    spend/emergency-stop). Every decision appends `policy.authorize.*`
+    to the shared hash-chained governance audit ledger.
+  - **API surface**: `POST /v1/governance/authorize` (advisory — the
+    endpoint decides, it never grants) + `GET /v1/governance/actions`
+    for SDK discoverability. Reachable by every HTTP surface;
+    engine importable in-process for CLI over identical stores.
+  - **Capability spec**: `core/security/governance_spec.py` emits
+    `keelway.governance-spec/v1` — 10 capabilities scored with
+    evidence: **10 supported / 0 partial / 0 unsupported**, exposed at
+    `GET /v1/platform/governance/spec`.
+  - Honest scope: not every enforcement call-site is yet routed
+    through the composed engine (bypassing call-sites still consult
+    the same underlying stores — same tables, no divergent engine).
+    Legacy `keelway.policy.engine` remains the per-call tool gate;
+    documented distinction in the module docstring.
+  - Verified: `tests/test_unified_policy_engine.py` 9 passed;
+    governance regression 43 passed; ruff + mypy clean on new modules.
