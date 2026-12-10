@@ -95,6 +95,7 @@ class KStackRegistry:
         self.storage_dir = storage_dir or Path(".keelway/kstack")
         self._skills: Dict[str, SkillDefinition] = {}
         self._load_builtins()
+        self._load_imported()
 
     def _load_builtins(self) -> None:
         if not BUILTIN_SKILLS_DIR.exists():
@@ -109,6 +110,20 @@ class KStackRegistry:
                         self._skills[skill.name] = skill
                     except Exception:
                         pass
+
+    def _load_imported(self) -> None:
+        """Reload skills persisted under storage_dir/imported so authored
+        skills survive restarts with their recorded source_uri."""
+        imported_dir = self.storage_dir / "imported"
+        if not imported_dir.exists():
+            return
+        for skill_file in sorted(imported_dir.glob("*.md")):
+            try:
+                content = skill_file.read_text(encoding="utf-8")
+                skill = parse_skill_markdown(content, source_uri=str(skill_file))
+                self._skills[skill.name] = skill
+            except Exception:
+                pass
 
     def list_skills(self, include_revoked: bool = False) -> List[SkillDefinition]:
         with self._lock:
@@ -173,6 +188,35 @@ class KStackRegistry:
                 dest.write_text(content, encoding="utf-8")
             except Exception:
                 pass
+        return skill
+
+    def author_skill(self, content: str, pin: bool = True) -> SkillDefinition:
+        """Validate + register a skill from posted SKILL.md source.
+
+        Same validation and persistence path as import_skill(), but takes the
+        markdown directly so the authoring endpoint doesn't need a temp file.
+        """
+        is_valid, errors = self.validate_skill(content)
+        if not is_valid:
+            raise ValueError(f"Skill validation failed: {'; '.join(errors)}")
+
+        skill = parse_skill_markdown(content)
+        skill.pinned = pin
+
+        persisted_path: Optional[Path] = None
+        with self._lock:
+            self._skills[skill.name] = skill
+            if self.storage_dir:
+                try:
+                    dest = self.storage_dir / "imported" / f"{skill.name.replace('/', '_')}.md"
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    dest.write_text(content, encoding="utf-8")
+                    persisted_path = dest
+                except Exception:
+                    pass
+        if persisted_path is not None:
+            skill.source_uri = str(persisted_path.resolve())
+            skill.digest_sha256 = skill.calculate_digest()
         return skill
 
     def pin_skill(self, name: str, pinned: bool = True) -> bool:
@@ -251,7 +295,15 @@ class KStackRegistry:
         errors: List[str] = []
         manifest_skills = {item["name"]: item for item in data.get("skills", [])}
 
-        for skill in self.list_skills(include_revoked=False):
+        # The signed manifest covers the builtin catalog only; operator-authored
+        # skills imported under storage_dir are pinned by their recorded digest
+        # and provenance, not listed in the builtin manifest.
+        builtin_skills = [
+            s
+            for s in self.list_skills(include_revoked=False)
+            if str(BUILTIN_SKILLS_DIR) in s.source_uri
+        ]
+        for skill in builtin_skills:
             if skill.name not in manifest_skills:
                 errors.append(f"Skill '{skill.name}' is missing from manifest.json")
                 continue

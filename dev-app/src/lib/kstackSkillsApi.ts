@@ -85,6 +85,77 @@ function bundledCatalog(): KstackSkillsSnapshot {
   };
 }
 
+export interface KstackSkillValidation {
+  valid: boolean;
+  errors: string[];
+  skill: KstackSkillItem | null;
+}
+
+function authHeaders(): Headers {
+  const headers = new Headers({
+    Accept: "application/json",
+    "Content-Type": "application/json",
+  });
+  const token = getStudioToken();
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+    headers.set("X-Studio-Token", token);
+    headers.set("X-Keelway-Token", token);
+  }
+  return headers;
+}
+
+async function postKstackJson(path: string, body: unknown): Promise<{ status: number; data: unknown }> {
+  const res = await fetch(buildKstackUrl(path), {
+    method: "POST",
+    credentials: "same-origin",
+    headers: authHeaders(),
+    body: JSON.stringify(body),
+  });
+  const data: unknown = await res.json().catch(() => null);
+  return { status: res.status, data };
+}
+
+function validationErrorMessage(data: unknown, fallback: string): string {
+  if (isRecord(data) && typeof data.detail === "string" && data.detail) return data.detail;
+  return fallback;
+}
+
+/** Dry-run a SKILL.md source against the registry validator. */
+export async function validateKstackSkill(content: string): Promise<KstackSkillValidation> {
+  try {
+    const { status, data } = await postKstackJson("/v1/kstack/skills/validate", { content });
+    if (status !== 200 || !isRecord(data)) {
+      return { valid: false, errors: ["Skill validation endpoint unavailable"], skill: null };
+    }
+    return {
+      valid: data.valid === true,
+      errors: Array.isArray(data.errors) ? data.errors.map(String) : [],
+      skill: isRecord(data.skill) ? decodeRegistrySkill(data.skill) : null,
+    };
+  } catch {
+    return { valid: false, errors: ["Skill validation request failed"], skill: null };
+  }
+}
+
+export type AuthorKstackSkillResult =
+  | { ok: true; skill: KstackSkillItem }
+  | { ok: false; error: string };
+
+/** Validate + register a custom SKILL.md into the registry (audited). */
+export async function authorKstackSkill(content: string): Promise<AuthorKstackSkillResult> {
+  try {
+    const { status, data } = await postKstackJson("/v1/kstack/skills/author", { content });
+    if (status === 200 && isRecord(data)) {
+      const skill = decodeRegistrySkill(data);
+      if (skill) return { ok: true, skill };
+    }
+    return { ok: false, error: validationErrorMessage(data, `Skill authoring rejected (HTTP ${status})`) };
+  } catch {
+    return { ok: false, error: "Skill authoring request failed" };
+  }
+}
+
 export async function fetchKstackSkills(
   includeRevoked = false,
 ): Promise<KstackSkillsSnapshot> {

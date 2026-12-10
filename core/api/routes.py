@@ -3638,6 +3638,57 @@ async def inspect_kstack_skill(
         raise HTTPException(status_code=404, detail=str(e)) from e
 
 
+class KStackSkillSourceRequest(BaseModel):
+    content: str = Field(..., max_length=200_000)
+
+
+@router.post("/v1/kstack/skills/validate", tags=["KStack"])
+async def validate_kstack_skill_source(
+    request: KStackSkillSourceRequest,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Dry-run SKILL.md validation — parses frontmatter, checks name/role/
+    instructions, and returns the decoded contract without registering."""
+    from core.kstack import kstack_registry
+    from core.kstack.registry import parse_skill_markdown
+    is_valid, errors = kstack_registry.validate_skill(request.content)
+    parsed: Optional[Dict[str, Any]] = None
+    if is_valid:
+        try:
+            parsed = parse_skill_markdown(request.content).to_dict()
+        except Exception:
+            parsed = None
+    return {"valid": is_valid, "errors": errors, "skill": parsed}
+
+
+@router.post(
+    "/v1/kstack/skills/author",
+    dependencies=[Depends(require(Permission.EXECUTE_AGENT))],
+    tags=["KStack"],
+)
+async def author_kstack_skill(
+    request: KStackSkillSourceRequest,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Validate and register a custom SKILL.md into the KStack registry.
+
+    Persisted under .keelway/kstack/imported/ so authored skills survive
+    restarts. Registration is fail-closed: invalid source returns 422 with
+    the validation errors."""
+    from core.kstack import kstack_registry
+    try:
+        skill = kstack_registry.author_skill(request.content)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    await record_audit(
+        principal,
+        "kstack_skill_authored",
+        f"{skill.name}@{skill.version} sha256:{skill.digest_sha256}",
+        True,
+    )
+    return skill.to_dict()
+
+
 class KStackExecuteRequest(BaseModel):
     name: str
     inputs: Dict[str, Any] = Field(default_factory=dict)
