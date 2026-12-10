@@ -3,6 +3,10 @@ import {
   clearNotifications,
   markAllNotificationsRead,
   markNotificationRead,
+  osNotificationApiState,
+  osNotificationsEnabled,
+  requestOsNotificationPermission,
+  setOsNotificationsEnabled,
   useNotifications,
   type NotificationItem,
   type NotificationKind,
@@ -86,6 +90,9 @@ export function NotificationCenterDrawer({
 }: NotificationCenterDrawerProps): React.JSX.Element {
   const notifications = useNotifications();
   const [filter, setFilter] = useState<FilterId>("all");
+  const [osOn, setOsOn] = useState(osNotificationsEnabled);
+  const [osApi, setOsApi] = useState(osNotificationApiState);
+  const [osBusy, setOsBusy] = useState(false);
   const closeRef = useRef<HTMLButtonElement | null>(null);
 
   const unreadCount = useMemo(
@@ -109,6 +116,39 @@ export function NotificationCenterDrawer({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const osDisabled = osApi === "unsupported" || osApi === "denied";
+  const osLabel = osApi === "unsupported" ? "OS —" : osApi === "denied" ? "OS blocked" : osOn ? "OS on" : "OS off";
+  const osTitle =
+    osApi === "unsupported"
+      ? "OS notifications are not supported in this environment"
+      : osApi === "denied"
+        ? "OS notifications are blocked — re-enable them in the browser/OS settings"
+        : osOn
+          ? "OS notifications on — click to keep events in-app only"
+          : "Send notification-center events to the OS as native notifications";
+
+  const toggleOsNotifications = async () => {
+    if (osDisabled || osBusy) return;
+    setOsBusy(true);
+    try {
+      if (osOn) {
+        setOsNotificationsEnabled(false);
+        setOsOn(false);
+        return;
+      }
+      if (osApi === "default") {
+        const res = await requestOsNotificationPermission();
+        setOsApi(res === "on" ? "granted" : res === "denied" ? "denied" : "default");
+        setOsOn(res === "on");
+        return;
+      }
+      setOsNotificationsEnabled(true);
+      setOsOn(true);
+    } finally {
+      setOsBusy(false);
+    }
+  };
+
   return (
     <div
       id="keelway-notification-center"
@@ -131,6 +171,22 @@ export function NotificationCenterDrawer({
           <span className="sr-only">{unreadCount} unread</span>
         </div>
         <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => void toggleOsNotifications()}
+            disabled={osDisabled || osBusy}
+            aria-pressed={osOn}
+            title={osTitle}
+            className={`rounded-xs px-2 py-1 text-[11px] font-medium ${
+              osDisabled
+                ? "cursor-not-allowed text-fg-dim"
+                : osOn
+                  ? "bg-accent-subtle text-accent"
+                  : "text-fg-muted hover:bg-surface-elevated hover:text-fg"
+            }`}
+          >
+            {osBusy ? "OS …" : osLabel}
+          </button>
           {unreadCount > 0 ? (
             <button
               type="button"
@@ -242,7 +298,9 @@ export function NotificationCenterDrawer({
 
       <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
         <p className="text-[10px] leading-snug text-fg-muted">
-          Stored locally in this browser — no server-side notification feed in this build.
+          {osOn
+            ? "Stored locally and mirrored to OS notifications — no server-side feed in this build."
+            : "Stored locally in this browser — no server-side notification feed in this build."}
         </p>
         {notifications.length > 0 ? (
           <button

@@ -71,7 +71,7 @@
 | 25.17 Audit history | 🟢 Shipped | Filter bar (search + actor/action/target/model/outcome/date) + forensic bundle export (JSONL+CSV+verifier) now carries a fresh signed head anchor (`POST /v1/audit/anchor`, HMAC-SHA256); unsigned exports are labeled honestly |
 | 25.18 Runtime health | 🟢 Shipped | Settings → Runtime Health panel: `/health` probe (unreachable reported honestly, never assumed healthy), system-doctor component grid with remediation, audit-chain verification, manual diagnostics runner |
 | 25.19 Settings | ✅ Settings view exists | ✅ KEEL-APP-112 — grouped nav + danger zone shipped; HC theme (APP-110) + density prefs live |
-| 25.20 Notifications | 🟢 Partial (KEEL-APP-114) | Notification center drawer shipped — persistent local feed (toasts + runtime health + API errors + approval growth), filters/read-state/deep-links, honest local-only label; OS-level desktop notifications still open |
+| 25.20 Notifications | 🟢 Shipped | Notification center drawer + persistent local feed (toasts, runtime health, API errors, approval growth), filters/read-state/deep-links, honest local-only label; OS-level notifications shipped — opt-in Web Notifications bridge (off by default, permission prompt on enable, honest unsupported/blocked states, click-to-focus) |
 | 25.21 Help/docs | 🟢 Partial (KEEL-APP-116) | `OperatorHelpCenter` shipped — sectioned guide index + search + quick topics + real shortcut table + redacted diagnostic bundle; Diataxis studio preserved behind tab |
 | 25.22 Error recovery | 🟡 Partial honest states | Consolidate offline/degraded/recovery cards |
 | 25.23 Desktop update | 🟡 Tauri updater exists | Branded dialog + signature badge refinement |

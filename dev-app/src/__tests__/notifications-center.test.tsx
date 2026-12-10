@@ -17,10 +17,13 @@ import { axe } from "@/test/setup";
 import "@/styles/tokens.css";
 
 const STORAGE_KEY = "keelway.notifications.v1";
+const OS_PREF_KEY = "keelway.notifications.os.v1";
 
 beforeEach(() => {
   clearNotifications();
   window.localStorage.removeItem(STORAGE_KEY);
+  window.localStorage.removeItem(OS_PREF_KEY);
+  vi.unstubAllGlobals();
 });
 
 describe("notifications store — persistent local history (25.20)", () => {
@@ -144,6 +147,47 @@ describe("NotificationCenterDrawer — artboard 25.20", () => {
     render(<NotificationCenterDrawer onClose={onClose} />);
     await user.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("OS-level notifications — opt-in Web Notifications bridge (25.20)", () => {
+  it("reports unsupported honestly when the Notification API is missing", () => {
+    render(<NotificationCenterDrawer onClose={() => {}} />);
+    const osButton = screen.getByRole("button", { name: /^OS/ });
+    expect(osButton).toBeDisabled();
+    expect(osButton).toHaveTextContent("OS —");
+  });
+
+  it("fires an OS notification only when opted in and permission is granted", () => {
+    const ctor = vi.fn();
+    vi.stubGlobal(
+      "Notification",
+      Object.assign(ctor, { permission: "granted", requestPermission: vi.fn() }),
+    );
+
+    // Opted out (default): nothing reaches the OS
+    pushNotification({ kind: "info", title: "Silent event" });
+    expect(ctor).not.toHaveBeenCalled();
+
+    // Opted in + granted: mirrors with a keelway tag
+    window.localStorage.setItem(OS_PREF_KEY, "on");
+    pushNotification({ kind: "approval", title: "Approval waiting", detail: "P-10 gate" });
+    expect(ctor).toHaveBeenCalledTimes(1);
+    expect(ctor).toHaveBeenCalledWith(
+      "Approval waiting",
+      expect.objectContaining({ body: "P-10 gate", tag: expect.stringContaining("keelway-") }),
+    );
+  });
+
+  it("does not fire when permission is granted but the user opted out", () => {
+    const ctor = vi.fn();
+    vi.stubGlobal(
+      "Notification",
+      Object.assign(ctor, { permission: "granted", requestPermission: vi.fn() }),
+    );
+    window.localStorage.setItem(OS_PREF_KEY, "off");
+    pushNotification({ kind: "error", title: "Still in-app only" });
+    expect(ctor).not.toHaveBeenCalled();
   });
 });
 

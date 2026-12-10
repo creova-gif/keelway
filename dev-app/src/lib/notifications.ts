@@ -40,6 +40,7 @@ export interface NotificationInput {
 
 const MAX_ITEMS = 100;
 const STORAGE_KEY = "keelway.notifications.v1";
+const OS_PREF_KEY = "keelway.notifications.os.v1";
 
 const listeners = new Set<() => void>();
 let items: NotificationItem[] = [];
@@ -100,6 +101,71 @@ function emit(): void {
   listeners.forEach((fn) => fn());
 }
 
+/* ==========================================================================
+   OS-level notifications (artboard 25.20 remainder)
+   --------------------------------------------------------------------------
+   Opt-in bridge to the Web Notifications API. Off by default; the user must
+   explicitly enable it from the Notification Center, which triggers the
+   browser/OS permission prompt. When permission is denied or the API is
+   missing we say so honestly and keep everything in-app.
+   ========================================================================== */
+
+export type OsNotificationState = "unsupported" | "default" | "granted" | "denied" | "off" | "on";
+
+export function osNotificationApiState(): "unsupported" | "default" | "granted" | "denied" {
+  if (typeof Notification === "undefined") return "unsupported";
+  return Notification.permission;
+}
+
+export function osNotificationsEnabled(): boolean {
+  const s = storage();
+  if (!s) return false;
+  try {
+    return s.getItem(OS_PREF_KEY) === "on" && osNotificationApiState() === "granted";
+  } catch {
+    return false;
+  }
+}
+
+export function setOsNotificationsEnabled(on: boolean): void {
+  const s = storage();
+  if (!s) return;
+  try {
+    s.setItem(OS_PREF_KEY, on ? "on" : "off");
+  } catch {
+    /* quota/private-mode — preference stays in memory only */
+  }
+}
+
+/** Requests the OS/browser permission. Must be called from a user gesture. */
+export async function requestOsNotificationPermission(): Promise<OsNotificationState> {
+  if (typeof Notification === "undefined") return "unsupported";
+  try {
+    const result = await Notification.requestPermission();
+    if (result === "granted") setOsNotificationsEnabled(true);
+    return result === "granted" ? "on" : result === "denied" ? "denied" : "default";
+  } catch {
+    return osNotificationApiState();
+  }
+}
+
+function fireOsNotification(item: NotificationItem): void {
+  if (!osNotificationsEnabled()) return;
+  try {
+    const n = new Notification(item.title, { body: item.detail, tag: `keelway-${item.id}` });
+    n.onclick = () => {
+      try {
+        window.focus();
+      } catch {
+        /* non-focusable context */
+      }
+      n.close();
+    };
+  } catch {
+    /* OS notification failed — the in-app record still stands */
+  }
+}
+
 export function pushNotification(input: NotificationInput): NotificationItem {
   hydrate();
   const item: NotificationItem = {
@@ -114,6 +180,7 @@ export function pushNotification(input: NotificationInput): NotificationItem {
   items = [item, ...items].slice(0, MAX_ITEMS);
   persist();
   emit();
+  fireOsNotification(item);
   return item;
 }
 
