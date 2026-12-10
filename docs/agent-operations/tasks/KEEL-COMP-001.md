@@ -355,3 +355,31 @@ defines the portable bundle format.
     documented distinction in the module docstring.
   - Verified: `tests/test_unified_policy_engine.py` 9 passed;
     governance regression 43 passed; ruff + mypy clean on new modules.
+
+- **2026-12-09 — WS-N security program increment shipped (same PR #427,
+  `37cabaf9`)**:
+  - **Token transport**: `_stream_token()` in `core/api/routes.py`
+    unifies credential resolution across all stream endpoints
+    (WS `/v1/ws/studio`, SSE `/v1/events/stream`, SSE `/v1/flight/stream`,
+    session-observe `/v1/agent/observe/{task_id}`) — single-use
+    `?ticket=` first, Authorization header next, legacy `?token=` last.
+    The pre-existing `POST /v1/auth/ws-ticket` mechanism (wst_...,
+    single-use, 60s TTL) now serves every stream endpoint, not just WS.
+  - **Hard-close switch**: `settings.deny_query_token` (env
+    `DENY_QUERY_TOKEN`) rejects `?token=` on stream endpoints —
+    1008 on WS, 400 on SSE — while ticket/header paths keep working.
+  - **Threat model**: `docs/security/THREAT_MODEL.md` — consolidated
+    STRIDE-lite model, 10 threats (T1-T10) scored against committed
+    controls with [VERIFIED]/[PARTIAL] states and explicit residual
+    risk (local physical access, injection heuristics, compat window).
+  - **Capability spec**: `core/security/security_spec.py` emits
+    `keelway.security-spec/v1` — 12 capabilities scored with
+    evidence: **11 supported / 1 partial / 0 unsupported**, exposed at
+    `GET /v1/platform/security/spec`. `token_transport` stays honest-
+    partial: `?token=` remains accepted by default for compat and
+    `?share=` observer tokens remain query-scoped.
+  - Tests: `test_auth.py` WS connects migrated to minted tickets;
+    `test_security_spec.py` covers spec scoring, endpoint roundtrip,
+    resolver precedence, and deny-flag behavior. 49 auth/security
+    tests + 40 stream/origin/session regression tests pass; ruff clean.
+  - Also deduped a stale `consume_ws_ticket` import in routes.py.
