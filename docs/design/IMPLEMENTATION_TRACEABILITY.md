@@ -56,7 +56,7 @@
 | Screen (artboard) | Live today? | Implementation notes |
 |---|---|---|
 | 25.4 First launch/onboarding | 🟡 `OnboardingModal` exists (Bosun wired) | Extend to 4-step flow: runtime verify → provider → workspace → first task |
-| 25.5 Agent creation wizard | 🟡 Partial (custom-agent-links) | Formalize 4-step wizard; grant review step before save |
+| 25.5 Agent creation wizard | 🟢 Shipped | `AgentsWorkspaceView` create section is now a 4-step wizard (accessible step nav with `aria-current`, Back/Next): 1 Identity (template/name/role/instructions) → 2 Model & runtime (model w/ live-vs-simulated badge, routing, deploy target) → 3 Tools & bounds (tool scopes, budget cap, max steps, eval command, P-10) → 4 Review grants (readable grant table: agent, model/runtime, tool-grant chips, autonomy tier, run bounds + AgentSpec preview) before save; progression gated on name+role, backward jumps preserve state |
 | 25.6 Model/provider config | ✅ Providers exist in settings | Re-skin cards with egress-posture badges; routing policy panel new |
 | 25.7 Agent sessions | 🟢 Shipped | Chat session rail shows per-session agent/model linkage + `chain ✓` receipt-coverage label (honestly absent when the runtime reports neither); TaskQueueView carries the same metadata |
 | 25.8/25.25 Orchestration + command center | 🟢 Map shipped (KEEL-APP-111) | `OrchestrationMap` in Agents workspace map pane: stage-column nodes, team-handoff edges w/ tool envelope + P-10 flags, attention roll-up, accessible edge list; live-run overlay + command-center roll-up still open |

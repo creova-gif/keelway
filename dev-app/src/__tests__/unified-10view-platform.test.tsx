@@ -70,6 +70,10 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(within(createSection).getByLabelText("Custom agent role")).toHaveValue("Test Fixer");
     await user.clear(within(createSection).getByLabelText("Custom agent name"));
     await user.type(within(createSection).getByLabelText("Custom agent name"), "migration-guardian");
+    // Walk the 4-step wizard to grant review
+    await user.click(within(createSection).getByRole("button", { name: "Next" }));
+    await user.click(within(createSection).getByRole("button", { name: "Next" }));
+    await user.click(within(createSection).getByRole("button", { name: "Next" }));
     await user.click(within(createSection).getByText("Preview compiled AgentSpec v1"));
     expect(within(createSection).getByText(/keelway\.spec\/v1/)).toBeInTheDocument();
     await user.click(within(createSection).getByRole("button", { name: /^Create custom agent$/i }));
@@ -259,7 +263,11 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     await user.click(within(platformNav).getByRole("button", { name: /^Agents$/i }));
     await user.type(await screen.findByLabelText(/Custom agent name/i), "migration-guardian");
     await user.type(screen.getByLabelText(/Custom agent role/i), "Zero-Downtime Schema Reviewer");
-    await user.click(screen.getByRole("button", { name: /Create custom agent/i }));
+    const createSection = screen.getByRole("region", { name: /Create custom lifecycle agent/i });
+    await user.click(within(createSection).getByRole("button", { name: "Next" }));
+    await user.click(within(createSection).getByRole("button", { name: "Next" }));
+    await user.click(within(createSection).getByRole("button", { name: "Next" }));
+    await user.click(within(createSection).getByRole("button", { name: /Create custom agent/i }));
     expect(screen.getByRole("heading", { name: "migration-guardian" })).toBeInTheDocument();
 
     await user.click(screen.getAllByRole("button", { name: /Dispatch team/i })[0]!);
