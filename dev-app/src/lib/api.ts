@@ -467,6 +467,105 @@ export async function fetchRuntimeHealth(): Promise<RuntimeHealthInfo | null> {
   }
 }
 
+export interface FlightTapeSummary {
+  taskId: string;
+  path: string;
+}
+
+export interface FlightTapeEvent {
+  eventIndex: number;
+  eventType: string;
+  timestampUtc: string;
+  payloadSummary: string;
+}
+
+export interface FlightTape {
+  taskId: string;
+  eventCount: number;
+  tapeSha256: string;
+  recordedAt: string;
+  events: FlightTapeEvent[];
+}
+
+function summarizeTapePayload(payload: unknown): string {
+  if (!isRecord(payload)) return "";
+  const args = isRecord(payload.arguments) ? payload.arguments : null;
+  const result = payload.result;
+  const parts: string[] = [];
+  if (args) {
+    const keys = Object.keys(args).slice(0, 2);
+    if (keys.length > 0) {
+      parts.push(
+        keys.map((k) => `${k}=${JSON.stringify(args[k])}`).join(", ").slice(0, 120),
+      );
+    }
+  }
+  if (typeof payload.tool === "string") parts.push(payload.tool);
+  if (typeof payload.status === "string") parts.push(payload.status);
+  if (typeof payload.detail === "string") parts.push(payload.detail.slice(0, 120));
+  if (parts.length === 0 && result !== undefined) {
+    parts.push(JSON.stringify(result)?.slice(0, 120) ?? "");
+  }
+  return parts.join(" · ");
+}
+
+function decodeFlightTapeSummaries(raw: unknown): FlightTapeSummary[] | null {
+  if (!isRecord(raw) || !Array.isArray(raw.tapes)) return null;
+  const tapes: FlightTapeSummary[] = [];
+  for (const t of raw.tapes) {
+    if (!isRecord(t)) return null;
+    const taskId = asString(t.task_id, "");
+    if (!taskId) return null;
+    tapes.push({ taskId, path: asString(t.path, "") });
+  }
+  return tapes;
+}
+
+function decodeFlightTape(raw: unknown): FlightTape | null {
+  if (!isRecord(raw)) return null;
+  const taskId = asString(raw.task_id, "");
+  if (!taskId) return null;
+  const events: FlightTapeEvent[] = [];
+  if (Array.isArray(raw.events)) {
+    for (const e of raw.events) {
+      if (!isRecord(e)) continue;
+      events.push({
+        eventIndex: asNumber(e.event_index, 0),
+        eventType: asString(e.event_type, "event"),
+        timestampUtc: asString(e.timestamp_utc, ""),
+        payloadSummary: summarizeTapePayload(e.payload),
+      });
+    }
+  }
+  return {
+    taskId,
+    eventCount: asNumber(raw.event_count, events.length),
+    tapeSha256: asString(raw.tape_sha256, ""),
+    recordedAt: asString(raw.recorded_at, ""),
+    events,
+  };
+}
+
+/** `GET /v1/flight/tapes` — recorded deterministic execution tapes. */
+export async function fetchFlightTapes(): Promise<FlightTapeSummary[]> {
+  return requestSameOriginDecoded(
+    "/v1/flight/tapes",
+    { method: "GET" },
+    decodeFlightTapeSummaries,
+    () => [],
+  );
+}
+
+/** `GET /v1/flight/tape/{task_id}` — one tape's full chronological frames. */
+export async function fetchFlightTape(taskId: string): Promise<FlightTape | null> {
+  return requestSameOriginDecoded(
+    `/v1/flight/tape/${encodeURIComponent(taskId)}`,
+    { method: "GET" },
+    decodeFlightTape,
+    () => null,
+  );
+}
+
 function decodeAuditHeadAnchor(raw: unknown): AuditHeadAnchor | null {
   if (!isRecord(raw)) return null;
   const headHash = asString(raw.head_hash, "");

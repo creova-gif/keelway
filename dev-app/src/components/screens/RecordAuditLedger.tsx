@@ -7,6 +7,7 @@ import {
   type RecordEntryInspectorProps,
 } from "@/components/screens/RecordEntryInspector";
 import { BrandMark } from "@/components/ui/BrandMark";
+import { RecordTracesTable } from "@/components/screens/RecordTracesTable";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar, FilterSelect, SearchField } from "@/components/ui/FilterBar";
@@ -477,13 +478,43 @@ export function RecordAuditLedger({
 
   const effectiveLoading = loadingProp ?? isLoading;
   const effectiveError = errorProp ?? loadError;
+  const [subview, setSubview] = useState<"ledger" | "traces">("ledger");
+
+  const openReceiptFromTrace = useCallback(
+    (seq: number) => {
+      setSubview("ledger");
+      setInternalSelectedSeq(seq);
+      setInspectorOpen(true);
+      onSelectSeq?.(seq);
+    },
+    [onSelectSeq],
+  );
 
   return (
     <div className="flex h-full min-h-[480px] w-full overflow-hidden bg-canvas text-ui text-fg">
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-chrome px-4 py-2.5">
           <div className="min-w-0">
-            <h1 className="text-sm font-semibold text-fg">Record</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-sm font-semibold text-fg">Record</h1>
+              <div role="group" aria-label="Record view" className="flex rounded-xs border border-border">
+                {(["ledger", "traces"] as const).map((view) => (
+                  <button
+                    key={view}
+                    type="button"
+                    aria-pressed={subview === view}
+                    onClick={() => setSubview(view)}
+                    className={`px-2.5 py-0.5 font-mono text-[11px] capitalize transition-colors duration-fast ${
+                      subview === view
+                        ? "bg-accent/15 text-accent"
+                        : "text-fg-muted hover:bg-surface-elevated hover:text-fg"
+                    }`}
+                  >
+                    {view}
+                  </button>
+                ))}
+              </div>
+            </div>
             <p className="text-xs text-fg-muted">
               Append-only SHA-256 hash-chained audit ledger · local P-10 & 4D routing provenance
             </p>
@@ -498,6 +529,10 @@ export function RecordAuditLedger({
           </div>
         </header>
 
+        {subview === "traces" ? (
+          <RecordTracesTable entries={entries} onOpenReceipt={openReceiptFromTrace} />
+        ) : (
+          <>
         <RecordChainCallouts
           chainState={chainState}
           totalLoadedEntries={entries.length}
@@ -692,6 +727,8 @@ export function RecordAuditLedger({
             </table>
           )}
         </div>
+          </>
+        )}
       </div>
 
       {inspectorOpen && selectedEntry ? (
