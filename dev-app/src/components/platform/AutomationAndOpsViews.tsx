@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AgentCoharnessAndCiGatePanel } from "@/components/platform/AgentCoharnessAndCiGatePanel";
 import { BidirectionalKflowStudioPanel } from "@/components/platform/BidirectionalKflowStudioPanel";
+import { CostEconomicsPanel } from "@/components/platform/CostEconomicsPanel";
 import { CyclicKflowAndAutopilotPanel } from "@/components/platform/CyclicKflowAndAutopilotPanel";
 import { KSpacesCrdtAndKflowPanel } from "@/components/platform/KSpacesCrdtAndKflowPanel";
 import { LangGraphMigratorPanel } from "@/components/platform/LangGraphMigratorPanel";
@@ -415,6 +416,8 @@ export function OperationsWorkspaceView({
       <AgentCoharnessAndCiGatePanel workspaceId={workspaceId} activeRbacRole={activeRbacRole} />
 
       <QuotaAndPricingSimulatorPanel workspaceId={workspaceId} activeRbacRole={activeRbacRole} />
+
+      <CostEconomicsPanel activeRbacRole={activeRbacRole} />
 
       <SiemAndObservabilityPanel workspaceId={workspaceId} activeRbacRole={activeRbacRole} />
 
