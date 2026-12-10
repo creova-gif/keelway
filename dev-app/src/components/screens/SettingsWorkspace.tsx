@@ -17,6 +17,7 @@ import {
 import { SettingsBillingPanel } from "@/components/screens/settings/SettingsBillingPanel";
 import { SettingsDangerPanel } from "@/components/screens/settings/SettingsDangerPanel";
 import { SettingsHealthPanel } from "@/components/screens/settings/SettingsHealthPanel";
+import { SettingsUpdatesPanel } from "@/components/screens/settings/SettingsUpdatesPanel";
 import {
   explainRouting,
   fetchAgentManifests,
@@ -473,6 +474,8 @@ export function SettingsWorkspace({
               fetchDoctorFn={fetchDoctorFn}
               verifyChainFn={verifyChainFn}
             />
+          ) : currentSubSection === "updates" ? (
+            <SettingsUpdatesPanel />
           ) : currentSubSection === "danger" ? (
             <SettingsDangerPanel
               scopedRules={controlledScopedRules}

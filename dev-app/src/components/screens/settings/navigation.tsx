@@ -19,6 +19,7 @@ export const SETTINGS_SUB_SECTIONS: ReadonlyArray<{
   { id: "appearance", label: "Appearance & Density" },
   { id: "keyboard", label: "Keyboard Shortcuts" },
   { id: "health", label: "Runtime Health" },
+  { id: "updates", label: "Desktop Updates" },
   { id: "billing", label: "Plan & Billing" },
   { id: "labs", label: "Labs" },
   { id: "danger", label: "Danger zone" },
@@ -46,6 +47,7 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
       { id: "governance", label: "Governance & Keys" },
       { id: "network", label: "Network & Egress" },
       { id: "health", label: "Runtime Health" },
+      { id: "updates", label: "Desktop Updates" },
     ],
   },
   {

@@ -146,6 +146,7 @@ fn runtime_info(state: tauri::State<'_, SidecarState>) -> RuntimeInfo {
 fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(SidecarState {
             child: Mutex::new(None),
             port: Mutex::new(0),

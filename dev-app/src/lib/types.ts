@@ -44,6 +44,7 @@ export type SettingsSubSection =
   | "general"
   | "keyboard"
   | "health"
+  | "updates"
   | "danger";
 
 export type ThemeMode = "dark" | "light" | "system";
