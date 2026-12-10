@@ -67,6 +67,16 @@ export function ChatWorkspaceView({
                   </span>
                   <span className="font-mono text-[9px] text-fg-dim">{task.updatedAt}</span>
                 </span>
+                <span className="flex items-center justify-between gap-2 text-[10px] text-fg-dim">
+                  <span className="truncate">
+                    {task.agentLabel ?? task.modelLabel ?? "unassigned"}
+                  </span>
+                  {task.receiptSealed ? (
+                    <span className="shrink-0 font-mono text-ok" title="Receipt chain sealed">
+                      chain ✓
+                    </span>
+                  ) : null}
+                </span>
               </button>
             );
           })}

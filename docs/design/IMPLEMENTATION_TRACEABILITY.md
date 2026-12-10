@@ -58,9 +58,9 @@
 | 25.4 First launch/onboarding | 🟡 `OnboardingModal` exists (Bosun wired) | Extend to 4-step flow: runtime verify → provider → workspace → first task |
 | 25.5 Agent creation wizard | 🟡 Partial (custom-agent-links) | Formalize 4-step wizard; grant review step before save |
 | 25.6 Model/provider config | ✅ Providers exist in settings | Re-skin cards with egress-posture badges; routing policy panel new |
-| 25.7 Agent sessions | ✅ Chat view exists | Add session↔task linkage column + receipt-coverage label |
+| 25.7 Agent sessions | 🟢 Shipped | Chat session rail shows per-session agent/model linkage + `chain ✓` receipt-coverage label (honestly absent when the runtime reports neither); TaskQueueView carries the same metadata |
 | 25.8/25.25 Orchestration + command center | 🟢 Map shipped (KEEL-APP-111) | `OrchestrationMap` in Agents workspace map pane: stage-column nodes, team-handoff edges w/ tool envelope + P-10 flags, attention roll-up, accessible edge list; live-run overlay + command-center roll-up still open |
-| 25.9 Approval queue | ✅ P-10 proposals exist | Needs dedicated queue view aggregating all pending gates; risk tiers new |
+| 25.9 Approval queue | 🟢 Shipped | `ApprovalQueueView` aggregates all pending P-10 gates with Tier 3/Tier 2 risk chips (shape + text, never color alone), tier-first sorting, scoped-rule creation, and task deep-links |
 | 25.10 Logs & traces | 🟡 Partial (receipt views) | Unified receipt-joined log table new |
 | 25.11 Agent registry | ✅ Agents view exists | Add grants/egress/cost columns from policy engine |
 | 25.12 Workflow editor | ❌ Missing | Node canvas + accessible list equivalent (§12 risk) |
