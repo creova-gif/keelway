@@ -31,13 +31,18 @@ import sys
 import tempfile
 import time
 
-try:
-    import resource
-except ImportError:  # non-POSIX platforms have no rlimits; the backends are POSIX-only anyway
-    resource = None  # type: ignore[assignment]
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
+
+resource: ModuleType | None
+try:
+    import resource as _posix_resource
+
+    resource = _posix_resource
+except ImportError:  # non-POSIX platforms have no rlimits; the backends are POSIX-only anyway
+    resource = None
 
 ENV_KEEP = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TZ", "VIRTUAL_ENV")
 # Resource governance (KEEL-MOAT-001 M1b): per-command POSIX rlimits applied in the
@@ -515,6 +520,9 @@ class Sandbox:
         }
 
     def _rlimit_preexec(self) -> Optional[Callable[[], None]]:
+        resource_module = resource
+        if resource_module is None:
+            return None
         pairs = self._rlimits()
         if not pairs:
             return None
@@ -524,7 +532,7 @@ class Sandbox:
             # an unsupported limit (e.g. RLIMIT_NPROC semantics) must not fail the run.
             for res, val in pairs:
                 try:
-                    resource.setrlimit(res, (val, val))
+                    resource_module.setrlimit(res, (val, val))
                 except (OSError, ValueError):
                     pass
 
