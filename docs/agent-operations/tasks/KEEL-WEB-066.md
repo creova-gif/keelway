@@ -112,3 +112,15 @@ re-theme `~/keelway/website/` to the brass grid identity.
   `&settings=health`; grouped under Governance & Security.
 - Traceability doc updated: 25.18 🟡 Partial → 🟢 Shipped.
 - Verified: dev-app vitest 298/298 (5 new tests incl. axe), tsc clean.
+
+## Addendum — signed audit export (2026-12-09, Devin)
+
+- **25.17 signed export shipped** (`e9188706`): forensic bundle export
+  now mints a fresh signed head anchor (`POST /v1/audit/anchor`,
+  HMAC-SHA256) embedded in the downloaded JSON; receipt shows anchor
+  head/signature or honestly reports unsigned export. Filters were
+  already live (search + 6 dimensions).
+- Note: commit initially landed on `feat/yc-static-mirror` (branch had
+  been switched externally); cherry-picked to this branch and the
+  mirror branch restored — no work lost.
+- Verified: files-record-settings 13/13, dev-app tsc clean.
