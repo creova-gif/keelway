@@ -34,9 +34,9 @@
 | Region | Code target | Status |
 |---|---|---|
 | Nav rail (12 `PlatformViewId`s) | `dev-app` rail component | ✅ Live — keep |
-| Contextual sidebar | per-view sidebar | 🟡 Exists per view; needs unified header (absorb `PlatformWorkspaceBar`) |
-| Journey bar | `GoldenThreadJourneyBar` | 🟡 Demote to golden-thread scope only |
-| Workspace bar | `PlatformWorkspaceBar` | ❌ Consolidate into sidebar header |
+| Contextual sidebar | per-view sidebar | 🟢 Unified header shipped — `PlatformSidebarHeader` tops the rail |
+| Journey bar | `GoldenThreadJourneyBar` | 🟢 Demoted to golden-thread scope — renders on home/nocode + all views in Guided Non-Coder (`isGoldenThreadScopedView`) |
+| Workspace bar | `PlatformWorkspaceBar` | 🟢 Consolidated — component removed; identity cluster + workspace switcher absorbed into sidebar header |
 | Command palette | `CommandPalette` | ✅ Live — verify dialog semantics (a11y §2) |
 | Status bar (unified connectivity) | `DevAppShell` footer | ✅ Shipped — single footer is the source for: runtime dot+label (30s probe), vault chip (new `GET /v1/platform/vault/status` — encryption/journal-mode/secret-count, hidden when unreachable), model/provider + `StatusBarEgress` (egress mode, offline, deploy-pending, fallback counts, api errors), branch, record seq, chain verify, running count, Bosun, alerts, logs, ⌘K |
 | Execution panel | `TasksWorkspace` bottom panel | 🟢 `--z-*` semantic layering adopted |

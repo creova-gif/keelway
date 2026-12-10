@@ -53,6 +53,14 @@ const GOLDEN_STAGES: ReadonlyArray<GoldenStageSpec> = [
   },
 ];
 
+// Shell V2 §2: the journey bar is demoted from global nav to a slim breadcrumb
+// strip on golden-thread surfaces only — the guided entry points (home, nocode)
+// plus every view while the Guided Non-Coder persona is active, where it serves
+// as primary navigation rather than a second nav.
+export function isGoldenThreadScopedView(view: PlatformViewId, experienceMode: ExperienceMode): boolean {
+  return experienceMode === "non_coder" || view === "home" || view === "nocode";
+}
+
 export function resolveGoldenStageId(view: PlatformViewId): GoldenStageId {
   switch (view) {
     case "home":

@@ -64,7 +64,8 @@ export interface DevAppShellProps {
   isMobileCompanion?: boolean;
   activeCompanionTab?: CompanionTab;
   onSelectCompanionTab?: (tab: CompanionTab) => void;
-  topWorkspaceBar?: React.ReactNode;
+  workspaceHeader?: React.ReactNode;
+  sidebarHeader?: React.ReactNode;
   hideSidebar?: boolean;
   children: React.ReactNode;
 }
@@ -237,7 +238,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     offlineSetting = true, deployPending = false, onSwitchToLocalModel, onGoOffline,
     onOpenCommandPalette, workspaceBranch, activeModelLabel, recordSeqLatest,
     mainAriaLabel = "Agent workspace", politeAnnouncement, isDesktopApp = false, isMobileCompanion,
-    activeCompanionTab = "tasks", onSelectCompanionTab, topWorkspaceBar, hideSidebar = false, children,
+    activeCompanionTab = "tasks", onSelectCompanionTab, workspaceHeader, sidebarHeader, hideSidebar = false, children,
   } = props;
 
   const [uncontrolledLogsOpen, setUncontrolledLogsOpen] = useState(defaultLogsDrawerOpen);
@@ -682,6 +683,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
             data-programmatic-focus="true"
             className="flex w-sidebar shrink-0 flex-col overflow-hidden border-e border-border bg-chrome"
           >
+            {sidebarHeader}
             {viewNavContent}
             {shouldRenderSidebar ? (
               contextSidebarContent !== undefined ? (
@@ -706,7 +708,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
         ) : null}
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          {!effectiveMobileCompanion && topWorkspaceBar ? topWorkspaceBar : null}
+          {!effectiveMobileCompanion && workspaceHeader ? workspaceHeader : null}
           {!effectiveMobileCompanion && (runtimeHealth === "unreachable" || runtimeHealth === "degraded") ? (
             <div
               role={runtimeHealth === "unreachable" ? "alert" : "status"}

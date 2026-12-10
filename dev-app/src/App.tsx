@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PlatformWorkspaceBar } from "@/components/platform/PlatformWorkspaceBar";
+import { PlatformSidebarHeader } from "@/components/platform/PlatformSidebarHeader";
+import { GoldenThreadJourneyBar, isGoldenThreadScopedView } from "@/components/platform/GoldenThreadJourneyBar";
 import { PlatformViewList } from "@/components/platform/PlatformViewList";
 import { useUnifiedPlatformState } from "@/components/platform/useUnifiedPlatformState";
 import { CommandPalette, type CommandPaletteSettingItem } from "@/components/shell/CommandPalette";
@@ -954,8 +955,8 @@ export function App({
         }
         agents={agents}
         onSelectAgent={() => handleSelectPlatformView("agents")}
-        topWorkspaceBar={
-          <PlatformWorkspaceBar
+        sidebarHeader={
+          <PlatformSidebarHeader
             activeView={platformView}
             onSelectView={handleSelectPlatformView}
             experienceMode={experienceMode}
@@ -978,6 +979,17 @@ export function App({
             onInboxJumpToApproval={handleJumpToApprovalHeading}
             onOpenRecordAudit={() => handleSelectPlatformView("security")}
           />
+        }
+        workspaceHeader={
+          isGoldenThreadScopedView(platformView, experienceMode) ? (
+            <div className="flex shrink-0 items-center gap-2 border-b border-border bg-chrome px-3 py-1.5">
+              <GoldenThreadJourneyBar
+                activeView={platformView}
+                onSelectView={handleSelectPlatformView}
+                experienceMode={experienceMode}
+              />
+            </div>
+          ) : null
         }
         reviewDrawerOpen={reviewOpen || ideGateActive}
         onToggleReviewDrawer={(next) => {
