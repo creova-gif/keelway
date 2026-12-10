@@ -581,6 +581,85 @@ function decodeAuditHeadAnchor(raw: unknown): AuditHeadAnchor | null {
   };
 }
 
+export type KflowNodeStatus =
+  | "pending"
+  | "running"
+  | "completed"
+  | "failed"
+  | "cancelled"
+  | "blocked";
+
+export interface KflowRunNode {
+  nodeId: string;
+  name: string;
+  assignedRole: string;
+  status: KflowNodeStatus;
+  startedAtEpoch: number | null;
+  completedAtEpoch: number | null;
+}
+
+export interface KflowRun {
+  flowId: string;
+  goal: string;
+  status: KflowNodeStatus;
+  createdAtEpoch: number;
+  checkpointSha256: string;
+  maxFanout: number;
+  nodes: KflowRunNode[];
+}
+
+const KFLOW_STATUSES = new Set<string>(["pending", "running", "completed", "failed", "cancelled", "blocked"]);
+
+function decodeKflowRun(raw: unknown): KflowRun | null {
+  if (!isRecord(raw)) return null;
+  const flowId = asString(raw.flow_id, "");
+  if (!flowId) return null;
+  const rawNodes = isRecord(raw.nodes) ? raw.nodes : {};
+  const nodes: KflowRunNode[] = Object.values(rawNodes)
+    .map((node): KflowRunNode | null => {
+      if (!isRecord(node)) return null;
+      const status = asString(node.status, "pending");
+      return {
+        nodeId: asString(node.node_id, asString(node.name, "node")),
+        name: asString(node.name, "node"),
+        assignedRole: asString(node.assigned_role, ""),
+        status: (KFLOW_STATUSES.has(status) ? status : "pending") as KflowNodeStatus,
+        startedAtEpoch: typeof node.started_at_epoch === "number" ? node.started_at_epoch : null,
+        completedAtEpoch: typeof node.completed_at_epoch === "number" ? node.completed_at_epoch : null,
+      };
+    })
+    .filter((n): n is KflowRunNode => n !== null);
+  const status = asString(raw.status, "pending");
+  return {
+    flowId,
+    goal: asString(raw.goal, ""),
+    status: (KFLOW_STATUSES.has(status) ? status : "pending") as KflowNodeStatus,
+    createdAtEpoch: asNumber(raw.created_at_epoch, 0),
+    checkpointSha256: asString(raw.checkpoint_sha256, ""),
+    maxFanout: asNumber(raw.max_fanout, 0),
+    nodes,
+  };
+}
+
+function decodeKflowRunList(raw: unknown): KflowRun[] | null {
+  if (!isRecord(raw) || !Array.isArray(raw.dags)) return null;
+  return raw.dags.map(decodeKflowRun).filter((r): r is KflowRun => r !== null);
+}
+
+/**
+ * `GET /v1/kflow/dags` — all durable workflow DAG runs registered with the
+ * KFlow engine. Throws when the runtime is unreachable — callers render an
+ * honest offline state rather than a synthetic empty list.
+ */
+export async function fetchKflowDags(): Promise<KflowRun[]> {
+  return requestSameOriginDecoded(
+    "/v1/kflow/dags",
+    { method: "GET" },
+    decodeKflowRunList,
+    () => [],
+  );
+}
+
 /**
  * `GET /v1/audit/anchor` — latest signed head anchor receipt. Returns null
  * when the runtime is unreachable or has not anchored yet; callers must

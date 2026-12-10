@@ -4,6 +4,7 @@ import { FlightTapeDebuggerPanel } from "@/components/platform/FlightTapeDebugge
 import { LiveExecutionDrawer } from "@/components/platform/LiveExecutionDrawer";
 import { McpInspectorPanel } from "@/components/platform/McpInspectorPanel";
 import { OrchestrationMap } from "@/components/platform/OrchestrationMap";
+import { LiveRunsRollup } from "@/components/platform/LiveRunsRollup";
 import { SkillsLibraryView } from "@/components/platform/SkillsLibraryView";
 import { ShadowCacheAndDistillationPanel } from "@/components/platform/ShadowCacheAndDistillationPanel";
 import { StepDebuggerAndBridgePanel } from "@/components/platform/StepDebuggerAndBridgePanel";
@@ -357,6 +358,7 @@ export function AgentsWorkspaceView({
             teams={localTeams}
             onOpenProfile={setProfiledAgent}
           />
+          <LiveRunsRollup />
           {profiledAgent ? (
             <AgentProfilePanel
               agent={profiledAgent}
