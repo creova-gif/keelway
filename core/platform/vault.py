@@ -327,6 +327,32 @@ class LocalSecretVault:
             rows = self._conn.execute(sql + (" AND namespace = ?" if namespace is not None else "") + " ORDER BY name ASC", params).fetchall()
             return [self._meta(str(r[0]), str(r[1]), str(r[2]), str(r[3]), str(r[4]), int(r[5]), str(r[6])) for r in rows]
 
+    def status(self, workspace_id: str = "default") -> Dict[str, Any]:
+        """Operational state only — counts and engine facts, never secret values."""
+        ws, _, _ = self._validate(workspace_id, "_status")
+        with self._lock:
+            ws_count = self._conn.execute(
+                "SELECT COUNT(*) FROM platform_secrets WHERE workspace_id = ?", (ws,)
+            ).fetchone()[0]
+            total = self._conn.execute("SELECT COUNT(*) FROM platform_secrets").fetchone()[0]
+            namespaces = self._conn.execute(
+                "SELECT COUNT(DISTINCT namespace) FROM platform_secrets WHERE workspace_id = ?", (ws,)
+            ).fetchone()[0]
+            latest = self._conn.execute(
+                "SELECT MAX(updated_at) FROM platform_secrets WHERE workspace_id = ?", (ws,)
+            ).fetchone()[0]
+        return {
+            "workspace_id": ws,
+            "encryption": "AES-256-GCM",
+            "storage": "sqlite",
+            "journal_mode": self._journal_mode,
+            "secrets_count": int(ws_count),
+            "total_secrets": int(total),
+            "namespaces_count": int(namespaces),
+            "latest_update_at": str(latest) if latest else None,
+            "closed": self._closed,
+        }
+
     def delete_secret(self, workspace_id: str, name: str) -> Dict[str, Any]:
         ws, clean_name, _ = self._validate(workspace_id, name)
         with self._lock, self._conn:

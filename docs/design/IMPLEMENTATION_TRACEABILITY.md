@@ -38,14 +38,14 @@
 | Journey bar | `GoldenThreadJourneyBar` | 🟡 Demote to golden-thread scope only |
 | Workspace bar | `PlatformWorkspaceBar` | ❌ Consolidate into sidebar header |
 | Command palette | `CommandPalette` | ✅ Live — verify dialog semantics (a11y §2) |
-| Status bar (unified connectivity) | new component | ❌ Missing — single source for runtime/provider/vault state |
+| Status bar (unified connectivity) | `DevAppShell` footer | ✅ Shipped — single footer is the source for: runtime dot+label (30s probe), vault chip (new `GET /v1/platform/vault/status` — encryption/journal-mode/secret-count, hidden when unreachable), model/provider + `StatusBarEgress` (egress mode, offline, deploy-pending, fallback counts, api errors), branch, record seq, chain verify, running count, Bosun, alerts, logs, ⌘K |
 | Execution panel | `TasksWorkspace` bottom panel | 🟡 Exists; adopt `--z-*` layering |
 
 ### No-Code Tasks (NO_CODE_TASKS_V2.md → code)
 
 | Surface | Code target | Status |
 |---|---|---|
-| Level-1 task queue | new view (route + list) | ❌ Missing — today tasks only via `?task=` deep link; add route + URL-synced filters (`status`, `agent`, `q`) |
+| Level-1 task queue | `TaskQueueView.tsx` + App routing | ✅ Shipped (NO_CODE_TASKS_V2 §2) — default Tasks pane lists `/v1/agent/runs`-merged tasks w/ status multi-select + agent/priority/branch dropdowns + `q` search; filters URL-synced (`taskStatus`, `taskAgent`, `taskPriority`, `taskBranch`, `taskQ`) both directions; `?task=` deep links open workspace detail |
 | Task workspace reorganize | `TasksWorkspace.tsx` | ✅ Live runs adopt timeline-as-canonical layout (`TaskTimeline`, KEEL-APP-117); static path unchanged |
 | Receipt-anchored timeline | merge `StepReceiptItem` + plan steps + conversation + gate events | ✅ `buildTaskTimeline` merges messages + plan + paired tool receipts + gate events chronologically (KEEL-APP-117) |
 | P-10 inline decisions | `p10-approval-safety` components | ✅ `P10ApprovalCard` renders inline at its `approval_requested` event in the timeline (KEEL-APP-117) |

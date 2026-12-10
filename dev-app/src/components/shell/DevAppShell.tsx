@@ -12,7 +12,7 @@ import { SemanticBadge, type SemanticBadgeKind } from "@/components/ui/SemanticB
 import { bosunGlyph } from "@/components/screens/BosunAscii";
 import { COMPANION_LABEL, motionClass, type CompanionState } from "@/lib/companion";
 import type { ChainVerificationState, EgressTelemetryState, RailSection, SidebarAgentItem, SidebarTaskItem, TaskStatus } from "@/lib/types";
-import { fetchRuntimeHealth, subscribeApiErrors, subscribeDataFallbacks, verifyAuditChain, type ApiRequestError } from "@/lib/api";
+import { fetchRuntimeHealth, fetchVaultStatus, subscribeApiErrors, subscribeDataFallbacks, verifyAuditChain, type ApiRequestError, type VaultStatusInfo } from "@/lib/api";
 import { pushNotification, useNotifications, type NotificationTarget } from "@/lib/notifications";
 import { NotificationCenterDrawer } from "@/components/shell/NotificationCenterDrawer";
 
@@ -255,6 +255,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
   const [fallbackResponseCount, setFallbackResponseCount] = useState(0);
   const [lastApiError, setLastApiError] = useState<ApiRequestError | null>(null);
   const [runtimeHealth, setRuntimeHealth] = useState<RuntimeHealthState>("checking");
+  const [vaultStatus, setVaultStatus] = useState<VaultStatusInfo | null>(null);
   const [chainState, setChainState] = useState<ChainBarState>("idle");
 
   useEffect(() => subscribeDataFallbacks(setFallbackResponseCount), []);
@@ -270,6 +271,14 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     const probe = async () => {
       const next = await checkRuntimeHealth();
       if (!cancelled) setRuntimeHealth(next);
+      if (!cancelled) {
+        if (next === "unreachable") {
+          setVaultStatus(null);
+        } else {
+          const vault = await fetchVaultStatus();
+          if (!cancelled) setVaultStatus(vault);
+        }
+      }
     };
     void probe();
     const intervalId = window.setInterval(() => void probe(), 30_000);
@@ -920,6 +929,27 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
           >
             {`chain ${chainState === "idle" ? "unverified" : chainState}`}
           </button>
+          {vaultStatus ? (
+            <span
+              className={`flex shrink-0 items-center gap-1.5 font-mono text-[11px] ${
+                vaultStatus.closed ? "text-danger" : "text-fg-muted"
+              }`}
+              title={
+                vaultStatus.closed
+                  ? "Vault connection closed — secrets unavailable"
+                  : `Secret vault · ${vaultStatus.encryption} · ${vaultStatus.journalMode.toUpperCase()} journal` +
+                    (vaultStatus.latestUpdateAt ? ` · last write ${vaultStatus.latestUpdateAt}` : "")
+              }
+            >
+              <span
+                aria-hidden="true"
+                className={`inline-block h-1.5 w-1.5 rounded-full ${vaultStatus.closed ? "bg-danger" : "bg-ok"}`}
+              />
+              {vaultStatus.closed
+                ? "vault sealed"
+                : `vault ${vaultStatus.secretsCount} secret${vaultStatus.secretsCount === 1 ? "" : "s"}`}
+            </span>
+          ) : null}
           {runningCount > 0 ? (
             <span className="font-mono text-[11px] text-fg-muted" title="Tasks currently running">
               {`${runningCount} running`}

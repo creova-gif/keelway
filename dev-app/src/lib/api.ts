@@ -467,6 +467,47 @@ export async function fetchRuntimeHealth(): Promise<RuntimeHealthInfo | null> {
   }
 }
 
+export interface VaultStatusInfo {
+  workspaceId: string;
+  encryption: string;
+  storage: string;
+  journalMode: string;
+  secretsCount: number;
+  totalSecrets: number;
+  latestUpdateAt: string | null;
+  closed: boolean;
+}
+
+/**
+ * `GET /v1/platform/vault/status` — vault operational state (engine facts +
+ * counts, never secret values). Returns null when unreachable or the shape
+ * is unexpected; callers treat null as "unknown", never as healthy.
+ */
+export async function fetchVaultStatus(workspaceId = "default"): Promise<VaultStatusInfo | null> {
+  try {
+    return await requestSameOriginDecoded(
+      `/v1/platform/vault/status?workspace_id=${encodeURIComponent(workspaceId)}`,
+      { method: "GET" },
+      (raw): VaultStatusInfo | null => {
+        if (!isRecord(raw)) return null;
+        return {
+          workspaceId: asString(raw.workspace_id, workspaceId),
+          encryption: asString(raw.encryption, "unknown"),
+          storage: asString(raw.storage, "unknown"),
+          journalMode: asString(raw.journal_mode, "unknown"),
+          secretsCount: asNumber(raw.secrets_count, 0),
+          totalSecrets: asNumber(raw.total_secrets, 0),
+          latestUpdateAt: typeof raw.latest_update_at === "string" ? raw.latest_update_at : null,
+          closed: raw.closed === true,
+        };
+      },
+      () => null,
+    );
+  } catch {
+    return null;
+  }
+}
+
 export interface FlightTapeSummary {
   taskId: string;
   path: string;

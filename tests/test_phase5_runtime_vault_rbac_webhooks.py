@@ -662,3 +662,46 @@ async def test_p10_blocks_lateral_role_escalation_self_approval_and_spoofed_agen
     finally:
         streamer.close()
         rbac.close()
+
+
+def test_vault_status_reports_operational_facts_without_secret_values(tmp_path: Path) -> None:
+    vault = LocalSecretVault(db_path=tmp_path / "status_vault.db", master_key="status-test-master")
+    try:
+        empty = vault.status("default")
+        assert empty["encryption"] == "AES-256-GCM"
+        assert empty["storage"] == "sqlite" and empty["journal_mode"] == "wal"
+        assert empty["secrets_count"] == 0 and empty["total_secrets"] == 0
+        assert empty["latest_update_at"] is None
+
+        vault.put_secret("default", "OPENAI_API_KEY", "sk-live-secret-abcdef", namespace="byom")
+        st = vault.status("default")
+        assert st["secrets_count"] == 1 and st["total_secrets"] == 1
+        assert st["namespaces_count"] == 1
+        assert st["latest_update_at"] is not None
+        # Invariant: operational status must never leak secret material or fingerprints.
+        assert "sk-live-secret" not in json.dumps(st)
+        assert "ciphertext" not in json.dumps(st)
+    finally:
+        vault.close()
+
+
+@pytest.mark.asyncio
+async def test_vault_status_endpoint(tmp_path: Path) -> None:
+    app = _build_test_app(tmp_path)
+    headers = {"Authorization": f"Bearer {launch_token()}"}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
+        put = await client.post(
+            "/v1/platform/vault/secrets",
+            headers=headers,
+            json={"workspace_id": "default", "name": "ROUTE_STATUS_KEY", "secret_value": "sk-route-123456", "namespace": "byom"},
+        )
+        assert put.status_code == 201
+
+        resp = await client.get("/v1/platform/vault/status?workspace_id=default", headers=headers)
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["workspace_id"] == "default"
+        assert body["encryption"] == "AES-256-GCM"
+        assert body["journal_mode"] == "wal"
+        assert body["secrets_count"] == 1
+        assert "sk-route" not in json.dumps(body)

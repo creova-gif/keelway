@@ -11,7 +11,7 @@ import {
   pushNotification,
 } from "@/lib/notifications";
 import { pushToast } from "@/lib/toasts";
-import { fetchRuntimeHealth } from "@/lib/api";
+import { fetchRuntimeHealth, fetchVaultStatus } from "@/lib/api";
 import { NotificationCenterDrawer } from "@/components/shell/NotificationCenterDrawer";
 import { DevAppShell } from "@/components/shell/DevAppShell";
 import { axe } from "@/test/setup";
@@ -22,7 +22,7 @@ import "@/styles/tokens.css";
 // late resolutions push notifications into the next test's cleared store.
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
-  return { ...actual, fetchRuntimeHealth: vi.fn(actual.fetchRuntimeHealth) };
+  return { ...actual, fetchRuntimeHealth: vi.fn(actual.fetchRuntimeHealth), fetchVaultStatus: vi.fn(actual.fetchVaultStatus) };
 });
 
 const realFetchRuntimeHealth = vi.mocked(fetchRuntimeHealth).getMockImplementation()!;
@@ -251,6 +251,41 @@ describe("DevAppShell — offline/degraded banner (25.22)", () => {
       expect(screen.queryByTestId("runtime-degraded-banner")).not.toBeInTheDocument();
     });
     expect(screen.getByText("workspace")).toBeInTheDocument();
+  });
+});
+
+describe("DevAppShell — vault status chip (unified status bar)", () => {
+  const HEALTHY = { status: "ok", version: "1.0.0", environment: "dev", databaseConnected: true };
+
+  it("shows vault encryption + secret count when the runtime is healthy", async () => {
+    vi.mocked(fetchRuntimeHealth).mockResolvedValue(HEALTHY);
+    vi.mocked(fetchVaultStatus).mockResolvedValue({
+      workspaceId: "default",
+      encryption: "AES-256-GCM",
+      storage: "sqlite",
+      journalMode: "wal",
+      secretsCount: 3,
+      totalSecrets: 3,
+      latestUpdateAt: "2026-12-10T00:00:00Z",
+      closed: false,
+    });
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+    expect(await screen.findByText("vault 3 secrets")).toBeInTheDocument();
+  });
+
+  it("hides the vault chip when the runtime is unreachable", async () => {
+    vi.mocked(fetchRuntimeHealth).mockResolvedValue(null);
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+    await screen.findByTestId("runtime-degraded-banner");
+    expect(screen.queryByText(/vault/)).not.toBeInTheDocument();
   });
 });
 

@@ -281,6 +281,22 @@ async def list_vault_secrets(
     return {"workspace_id": workspace_id, "secrets": secrets_meta, "total": len(secrets_meta)}
 
 
+@router.get("/vault/status")
+async def get_vault_status(
+    request: Request,
+    workspace_id: str = Query(default="default"),
+    principal: Principal = Depends(current_principal),
+    rbac: WorkspaceRbacController = Depends(get_rbac_controller),
+    vault: LocalSecretVault = Depends(get_secret_vault),
+) -> Dict[str, Any]:
+    """Read-only vault operational state: engine facts + counts, no secret values."""
+    _enforce_workspace_permission(request, principal, rbac, workspace_id, "read:all")
+    try:
+        return vault.status(workspace_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
 @router.post("/vault/secrets", status_code=status.HTTP_201_CREATED)
 async def create_or_update_vault_secret(
     req: SecretPutRequest,
