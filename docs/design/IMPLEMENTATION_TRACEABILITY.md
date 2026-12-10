@@ -91,7 +91,7 @@
 
 | Surface | Code target | Status |
 |---|---|---|
-| CLI help/identity | `cli.py` / `keelway-cli` (Rust) + gateway CLI | 🟡 Exists — align help formatting + `keelway companion` already shipped |
+| CLI help/identity | `cli.py` (sole CLI — no separate Rust/gateway CLI exists) | 🟢 Aligned — collapsed usage (`<command>` metavar), grouped command guide epilog auto-built from registered subparsers, banner corrected to 12-view workspace; "keelway companion" refers to the mobile app, not a CLI subcommand |
 | Desktop chrome | `desktop/src-tauri` + dev-app | 🟡 Exists — apply shell V2 + Bosun dock |
 | Mobile companion | 🟢 Exists (KEEL-MOB-001..007) | RN app: pairing, runs, receipts+Merkle verify, biometric approvals, air-gap toggle; 25.21-c3 "Open studio" deep link added (MOB-007). Spec read-only scope intentionally exceeded per MOB-003 |
 

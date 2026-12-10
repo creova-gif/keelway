@@ -2,14 +2,16 @@
 """
 Keelway Developer & Operations CLI Tool.
 Usage:
-  keelway doctor
-  keelway chat [--provider PROVIDER]
-  keelway brief [--title TITLE]
-  keelway summarize <path_to_doc> [--store-memory]
-  keelway test-sandbox <command> [--approve]
-  keelway eval [--mock]
-  keelway memory <store|get|search|ingest|list>
-  keelway dataset export [--output PATH] [--format sharegpt|openai]
+  keelway <command> [options]     Run `keelway --help` for the full command guide
+
+Common entry points:
+  keelway dev                     Launch Keelway Studio (12-view workspace at /app)
+  keelway doctor                  Run sovereign enterprise system diagnostics
+  keelway chat                    Start interactive agent REPL session
+  keelway token create --name N   Mint an API token (hashes are never shown)
+
+Commands are grouped by domain in `keelway --help` (workspace, agents,
+governance & audit, models & providers, memory, ecosystem).
 """
 
 import argparse
@@ -3253,9 +3255,40 @@ def cmd_runner(
         return 1
 
 
+# Top-level command families for the `--help` epilog guide. Registration order
+# is preserved inside each group; commands absent from the map render under
+# "Other" so the guide can never silently hide a new subcommand.
+_COMMAND_GROUPS: List[tuple] = [
+    ("Workspace & project", ("init", "dev", "desktop", "demo", "doctor", "chat", "workspace", "project", "blueprint", "code", "repomap", "search", "debug", "git")),
+    ("Agents & orchestration", ("agent", "run", "runner", "team", "swarm", "mesh", "cluster", "flow", "kflow", "kflow-cyclic", "kflow-sync", "kspaces-sync", "space", "m1", "build", "heal", "autopilot", "shadow", "harness", "spec", "migrate-langgraph", "brief", "summarize", "pull")),
+    ("Governance, audit & security", ("token", "record", "audit", "receipt", "flight", "tape", "traces", "trace-eval", "siem-export", "blast-radius", "prompt-gate", "safety", "governance", "airgap", "sbom", "entitlements", "evidence", "vault", "lock", "sso", "scim", "ci-gate", "test-sandbox", "eval")),
+    ("Models & providers", ("models", "opencore", "route", "structured", "cost", "spec", "distill", "pricing-eval", "eval-suite")),
+    ("Memory & knowledge", ("memory", "dataset", "brain", "kbrain")),
+    ("Ecosystem & integrations", ("mcp", "skill", "hub", "khub", "plugins", "package", "marketplace", "api", "openapi", "notify", "sync", "mobile", "metrics", "bench", "tier2", "pay", "pilot")),
+]
+
+
+def _command_guide_epilog(subparsers: argparse._SubParsersAction) -> str:
+    """Render the grouped command guide; ungrouped commands fall under 'Other'."""
+    groups: dict = {title: [c for c in names if c in subparsers.choices] for title, names in _COMMAND_GROUPS}
+    grouped = {c for names in groups.values() for c in names}
+    other = [c for c in subparsers.choices if c not in grouped]
+    if other:
+        groups["Other"] = other
+    lines = ["Command guide (keelway <command> --help for details):"]
+    for title, names in groups.items():
+        if names:
+            lines.append(f"  {title}: {', '.join(names)}")
+    return "\n".join(lines)
+
+
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="keelway", description="Keelway Core Developer & Operations CLI")
-    subparsers = parser.add_subparsers(dest="command", required=True)
+    parser = argparse.ArgumentParser(
+        prog="keelway",
+        description="Keelway Core Developer & Operations CLI",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True, metavar="<command>")
 
     # init
     init_parser = subparsers.add_parser("init", help="Initialize Keelway in current directory or git repository")
@@ -3872,6 +3905,7 @@ def build_parser() -> argparse.ArgumentParser:
     register_ai_subparsers(subparsers)
     register_platform_cli_subparsers(subparsers)
 
+    parser.epilog = _command_guide_epilog(subparsers)
     return parser
 
 

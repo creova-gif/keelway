@@ -132,7 +132,7 @@ def test_sovereign_tui_card_unicode_telemetry_and_colors(monkeypatch, tmp_path: 
     assert "Runtime:" in card and "OpenCore Local (keelway-core:7b) + BYOM Hybrid Gateway" in card
     assert "Sandbox:" in card
     assert "Posture:" in card and "Zero-Egress Ready · P-10 Human Approval Gates Active" in card
-    assert "Views:" in card and "10-View Workspace (/app) · Builder + Non-Coder Modes" in card
+    assert "Views:" in card and "12-View Workspace (/app) · Builder + Non-Coder Modes" in card
     assert "Slash:  /agents  /ide  /pm  /nocode  /marketplace  /model  /airgap  /audit  /doctor" in (
         render_slash_command_strip(plain=False, use_color=False)
     )

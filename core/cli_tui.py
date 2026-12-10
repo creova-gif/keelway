@@ -136,7 +136,7 @@ def render_sovereign_tui_banner(
         ws_val = f"{ws_name} · ⎇ {branch}" if branch else f"{ws_name} · standalone"
         attribution = "Sorvex Labs • https://keelway.dev"
         posture_val = "Zero-Egress Ready · P-10 Human Approval Gates Active"
-        views_val = "10-View Workspace (/app) · Builder + Non-Coder Modes"
+        views_val = "12-View Workspace (/app) · Builder + Non-Coder Modes"
         art_lines = _UNICODE_ART
     else:
         top_title = "--- * Keelway v1.1 - Unified AI-Native Agent Local Platform "
@@ -147,7 +147,7 @@ def render_sovereign_tui_banner(
         ws_val = f"{ws_name} (git:{branch})" if branch else f"{ws_name} (standalone)"
         attribution = "Sorvex Labs - https://keelway.dev"
         posture_val = "Zero-Egress Ready | P-10 Human Approval Gates Active"
-        views_val = "10-View Workspace (/app) | Builder + Non-Coder Modes"
+        views_val = "12-View Workspace (/app) | Builder + Non-Coder Modes"
         art_lines = _ASCII_ART
 
     tagline = "Sovereign Local-First AI Developer Platform"
