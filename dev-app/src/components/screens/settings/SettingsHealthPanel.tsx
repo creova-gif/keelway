@@ -145,6 +145,53 @@ export function SettingsHealthPanel({
           ? "text-danger"
           : "text-warning";
 
+  /* 25.22 recovery cards — step lists derived from the live probe state.
+     Rendered only while at least one real failure is active; every action is
+     a real control, never decorative. */
+  const recoveryCards: Array<{ id: string; title: string; steps: string[] }> = [];
+  if (runtime === null) {
+    recoveryCards.push({
+      id: "runtime-unreachable",
+      title: "Runtime unreachable",
+      steps: [
+        "Confirm the Keelway backend is running — start it with `keelway serve` or relaunch the desktop app.",
+        "Check the terminal or service logs for a crash on startup.",
+        "Re-run diagnostics below once the process answers GET /health.",
+      ],
+    });
+  } else if (runtime !== undefined && runtime !== null && !runtime.databaseConnected) {
+    recoveryCards.push({
+      id: "database-disconnected",
+      title: "Database disconnected",
+      steps: [
+        "Check free disk space — the SQLite WAL under `.keelway/` cannot grow when the volume is full.",
+        "Confirm no other process holds an exclusive lock on the database file.",
+        "Restart the runtime, then re-run diagnostics.",
+      ],
+    });
+  }
+  if (chain?.status === "broken") {
+    recoveryCards.push({
+      id: "audit-chain-broken",
+      title: "Audit chain broken",
+      steps: [
+        "Stop writes immediately — every new entry extends a chain that already fails verification.",
+        "Preserve `.keelway/` as-is; do not delete or compact the ledger.",
+        "Export the audit record from the Record view for forensic comparison before any repair attempt.",
+      ],
+    });
+  }
+  if (failedChecks > 0) {
+    recoveryCards.push({
+      id: "component-failures",
+      title: `${failedChecks} component check${failedChecks === 1 ? "" : "s"} failed`,
+      steps: [
+        "Review each failed component card above — it carries its own remediation note.",
+        "Fix the underlying component, then re-run diagnostics to confirm.",
+      ],
+    });
+  }
+
   return (
     <section aria-label="Runtime health diagnostics" className="space-y-5 text-ui text-fg">
       <SettingsPanelHeader
@@ -287,6 +334,37 @@ export function SettingsHealthPanel({
           </div>
         )}
       </section>
+
+      {recoveryCards.length > 0 ? (
+        <section aria-label="Recovery guidance" className="space-y-2.5">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
+            Recovery guidance
+          </h3>
+          <div className="grid gap-2.5 md:grid-cols-2">
+            {recoveryCards.map((card) => (
+              <article
+                key={card.id}
+                data-testid={`recovery-card-${card.id}`}
+                className="rounded-md border border-danger/40 bg-danger-subtle/60 p-3.5"
+              >
+                <h4 className="text-xs font-semibold text-fg">{card.title}</h4>
+                <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-xs text-fg-muted marker:text-fg-dim">
+                  {card.steps.map((step) => (
+                    <li key={step}>{step}</li>
+                  ))}
+                </ol>
+                {card.id !== "audit-chain-broken" ? (
+                  <div className="mt-2.5">
+                    <Button size="sm" variant="secondary" disabled={running} onClick={() => void runDiagnostics()}>
+                      {running ? "Running…" : "Re-run diagnostics"}
+                    </Button>
+                  </div>
+                ) : null}
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
     </section>
   );
 }

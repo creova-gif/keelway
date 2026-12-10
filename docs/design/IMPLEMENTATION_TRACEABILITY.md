@@ -73,7 +73,7 @@
 | 25.19 Settings | ✅ Settings view exists | ✅ KEEL-APP-112 — grouped nav + danger zone shipped; HC theme (APP-110) + density prefs live |
 | 25.20 Notifications | 🟢 Shipped | Notification center drawer + persistent local feed (toasts, runtime health, API errors, approval growth), filters/read-state/deep-links, honest local-only label; OS-level notifications shipped — opt-in Web Notifications bridge (off by default, permission prompt on enable, honest unsupported/blocked states, click-to-focus) |
 | 25.21 Help/docs | 🟢 Partial (KEEL-APP-116) | `OperatorHelpCenter` shipped — sectioned guide index + search + quick topics + real shortcut table + redacted diagnostic bundle; Diataxis studio preserved behind tab |
-| 25.22 Error recovery | 🟡 Partial honest states | Consolidate offline/degraded/recovery cards |
+| 25.22 Error recovery | 🟢 Shipped | Unified recovery surface: persistent shell banner above the workspace (`role="alert"` unreachable / `role="status"` degraded) with reachable scope text + working Re-check; Settings → Runtime Health "Recovery guidance" card renders ordered step lists derived from live probe/doctor/chain state plus a Run diagnostics action; health transitions still notify via the notification center |
 | 25.23 Desktop update | 🟡 Tauri updater exists | Branded dialog + signature badge refinement |
 | 25.24 Marketplace/account | 🟢 Shipped | Marketplace catalog + honest install/publish flows + Account · optional pairing rail; grant chips per paired device mirror `ROLE_PERMISSIONS`; device-fingerprint ceremony: `whoami.runtime_fingerprint` (sha256 of workspace root) shown on desktop pairing panel and stored/displayed by the mobile companion for operator comparison |
 

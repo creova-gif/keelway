@@ -121,11 +121,30 @@ describe("Settings → Runtime Health (artboard 25.18)", () => {
     expect(fetchDoctorFn).toHaveBeenCalledTimes(1);
     expect(verifyChainFn).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole("button", { name: /Run diagnostics/i }));
+    await user.click(screen.getByRole("button", { name: "Run diagnostics" }));
     await waitFor(() => {
       expect(fetchRuntimeHealthFn).toHaveBeenCalledTimes(2);
       expect(fetchDoctorFn).toHaveBeenCalledTimes(2);
       expect(verifyChainFn).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("renders ordered recovery steps with a real action while the runtime is unreachable (25.22)", async () => {
+    renderHealthPanel({ runtime: null });
+
+    const card = await screen.findByTestId("recovery-card-runtime-unreachable");
+    expect(card).toHaveTextContent("keelway serve");
+    expect(within(card).getByRole("list")).toBeInTheDocument();
+    expect(within(card).getAllByRole("listitem").length).toBeGreaterThanOrEqual(3);
+    // Real remediation control, not decoration
+    expect(within(card).getByRole("button", { name: /re-run diagnostics/i })).toBeInTheDocument();
+  });
+
+  it("renders no recovery cards when every probe is nominal", async () => {
+    renderHealthPanel({ doctor: [] });
+    await screen.findByTestId("health-runtime-status");
+    await waitFor(() => {
+      expect(screen.queryByLabelText("Recovery guidance")).not.toBeInTheDocument();
     });
   });
 

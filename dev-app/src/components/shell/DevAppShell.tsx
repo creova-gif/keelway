@@ -260,12 +260,16 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
   useEffect(() => subscribeDataFallbacks(setFallbackResponseCount), []);
   useEffect(() => subscribeApiErrors(setLastApiError), []);
 
+  const checkRuntimeHealth = useCallback(async (): Promise<RuntimeHealthState> => {
+    const info = await fetchRuntimeHealth();
+    return info === null ? "unreachable" : info.databaseConnected ? "ok" : "degraded";
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     const probe = async () => {
-      const info = await fetchRuntimeHealth();
-      if (cancelled) return;
-      setRuntimeHealth(info === null ? "unreachable" : info.databaseConnected ? "ok" : "degraded");
+      const next = await checkRuntimeHealth();
+      if (!cancelled) setRuntimeHealth(next);
     };
     void probe();
     const intervalId = window.setInterval(() => void probe(), 30_000);
@@ -276,7 +280,11 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
       window.clearInterval(intervalId);
       window.removeEventListener("online", onOnline);
     };
-  }, []);
+  }, [checkRuntimeHealth]);
+
+  const recheckRuntime = useCallback(() => {
+    void checkRuntimeHealth().then(setRuntimeHealth);
+  }, [checkRuntimeHealth]);
 
   const refreshChain = useCallback(() => {
     setChainState("checking");
@@ -690,6 +698,26 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {!effectiveMobileCompanion && topWorkspaceBar ? topWorkspaceBar : null}
+          {!effectiveMobileCompanion && (runtimeHealth === "unreachable" || runtimeHealth === "degraded") ? (
+            <div
+              role={runtimeHealth === "unreachable" ? "alert" : "status"}
+              data-testid="runtime-degraded-banner"
+              className={`flex shrink-0 items-center justify-between gap-3 border-b px-3 py-2 text-xs ${
+                runtimeHealth === "unreachable"
+                  ? "border-danger/40 bg-danger-subtle text-danger"
+                  : "border-warning/40 bg-warning-subtle text-warning"
+              }`}
+            >
+              <p>
+                {runtimeHealth === "unreachable"
+                  ? "Local runtime unreachable — history, receipts, and audit views stay readable; anything that needs the runtime is disabled until it responds."
+                  : "Runtime degraded — the database check failed; writes and agent runs may fail until it recovers."}
+              </p>
+              <Button size="sm" variant="secondary" onClick={recheckRuntime}>
+                Re-check
+              </Button>
+            </div>
+          ) : null}
           <main
             id="kw-main-workspace"
             ref={mainRef}

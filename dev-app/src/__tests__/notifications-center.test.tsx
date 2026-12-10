@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   clearNotifications,
@@ -11,10 +11,21 @@ import {
   pushNotification,
 } from "@/lib/notifications";
 import { pushToast } from "@/lib/toasts";
+import { fetchRuntimeHealth } from "@/lib/api";
 import { NotificationCenterDrawer } from "@/components/shell/NotificationCenterDrawer";
 import { DevAppShell } from "@/components/shell/DevAppShell";
 import { axe } from "@/test/setup";
 import "@/styles/tokens.css";
+
+// The runtime-health probe is module-mocked (not fetch-stubbed) so tests that
+// force unreachable/degraded states don't leave in-flight fetches whose
+// late resolutions push notifications into the next test's cleared store.
+vi.mock("@/lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api")>();
+  return { ...actual, fetchRuntimeHealth: vi.fn(actual.fetchRuntimeHealth) };
+});
+
+const realFetchRuntimeHealth = vi.mocked(fetchRuntimeHealth).getMockImplementation()!;
 
 const STORAGE_KEY = "keelway.notifications.v1";
 const OS_PREF_KEY = "keelway.notifications.os.v1";
@@ -24,6 +35,7 @@ beforeEach(() => {
   window.localStorage.removeItem(STORAGE_KEY);
   window.localStorage.removeItem(OS_PREF_KEY);
   vi.unstubAllGlobals();
+  vi.mocked(fetchRuntimeHealth).mockClear().mockImplementation(realFetchRuntimeHealth);
 });
 
 describe("notifications store — persistent local history (25.20)", () => {
@@ -188,6 +200,57 @@ describe("OS-level notifications — opt-in Web Notifications bridge (25.20)", (
     window.localStorage.setItem(OS_PREF_KEY, "off");
     pushNotification({ kind: "error", title: "Still in-app only" });
     expect(ctor).not.toHaveBeenCalled();
+  });
+});
+
+describe("DevAppShell — offline/degraded banner (25.22)", () => {
+  const HEALTHY = { status: "ok", version: "1.0.0", environment: "dev", databaseConnected: true };
+
+  it("shows a role=alert banner explaining scope and offers a working Re-check", async () => {
+    const health = vi.mocked(fetchRuntimeHealth).mockResolvedValue(null);
+    const user = userEvent.setup();
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+
+    const banner = await screen.findByTestId("runtime-degraded-banner");
+    expect(banner).toHaveAttribute("role", "alert");
+    expect(within(banner).getByText(/stay readable/i)).toBeInTheDocument();
+    expect(within(banner).getByText(/disabled until it responds/i)).toBeInTheDocument();
+
+    const before = health.mock.calls.length;
+    await user.click(within(banner).getByRole("button", { name: /re-check/i }));
+    await waitFor(() => {
+      expect(health.mock.calls.length).toBe(before + 1);
+    });
+  });
+
+  it("shows the degraded variant when the runtime answers but the database check fails", async () => {
+    vi.mocked(fetchRuntimeHealth).mockResolvedValue({ ...HEALTHY, databaseConnected: false });
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+
+    const banner = await screen.findByTestId("runtime-degraded-banner");
+    expect(within(banner).getByText(/database check failed/i)).toBeInTheDocument();
+  });
+
+  it("stays quiet when the runtime probe is healthy", async () => {
+    vi.mocked(fetchRuntimeHealth).mockResolvedValue(HEALTHY);
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("runtime-degraded-banner")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("workspace")).toBeInTheDocument();
   });
 });
 
