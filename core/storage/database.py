@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sess
 from pathlib import Path
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
+from sqlalchemy.pool import NullPool
 
 from core.config import settings
 from core.storage.models import Base
@@ -37,7 +38,19 @@ if is_sqlite:
                 local_dir = Path("./.keelway").resolve()
                 local_dir.mkdir(parents=True, exist_ok=True)
                 settings.database_url = f"sqlite+aiosqlite:///{local_dir}/keelway.db"
-    engine_kwargs["connect_args"] = {"check_same_thread": False}
+    # timeout=30: sqlite busy-timeout. The default 5s is too tight under CI
+    # contention (gates subset + suite share one keelway-ci.db file); contended
+    # writers were failing with "database is locked" and hanging SSE observes.
+    engine_kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
+    # NullPool for file-backed sqlite: each session gets a fresh aiosqlite
+    # connection whose worker thread lives and dies on the caller's event
+    # loop. Pooled aiosqlite connections are reused across TestClient portal
+    # loops; if a worker thread dies delivering a result to an already-closed
+    # loop, the pooled connection hangs every later await forever (observed as
+    # _terminate_graceful_close -> connection.close() deadlocking pytest
+    # teardown). :memory: keeps the default pool so sessions share one db.
+    if ":memory:" not in settings.database_url:
+        engine_kwargs["poolclass"] = NullPool
 else:
     engine_kwargs["pool_pre_ping"] = True
     engine_kwargs["pool_size"] = 10
@@ -80,6 +93,10 @@ async def init_db() -> None:
     """Initialize tables in local/test development with automatic column migration."""
     async with engine.begin() as conn:
         if is_sqlite:
+            # WAL lets readers proceed while a writer holds the commit lock and
+            # persists in the db file, so pooled aiosqlite connections stop
+            # serializing every audit write behind each other under CI load.
+            await conn.execute(text("PRAGMA journal_mode=WAL"))
             res = await conn.execute(
                 text("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'kora_%'")
             )
