@@ -320,6 +320,19 @@ async def get_governance_spec(
     return governance_spec()
 
 
+@router.get("/security/spec")
+async def get_security_spec(
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Security program capability spec (KEEL-COMP-001 WS-N): honest
+    scoring of token transport, CSRF/origin control, SSRF, path
+    traversal, secret leakage (DLP), prompt-injection screening,
+    supply-chain signing, session hardening, sandboxing, audit
+    integrity, the consolidated threat model, and claims honesty."""
+    from core.security.security_spec import security_spec
+    return security_spec()
+
+
 @router.get("/durable/spec")
 async def get_durable_spec(
     _: Principal = Depends(current_principal),

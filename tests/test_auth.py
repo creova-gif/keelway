@@ -123,9 +123,32 @@ def test_websocket_requires_token(client, owner):
         assert ws.receive_json()["type"] == "handshake"
 
 
+def test_query_token_denied_when_flag_set(client, owner, monkeypatch):
+    """WS-N: settings.deny_query_token rejects ?token= on stream endpoints."""
+    from starlette.websockets import WebSocketDisconnect
+
+    from core.config import settings
+
+    monkeypatch.setattr(settings, "deny_query_token", True)
+
+    with pytest.raises(WebSocketDisconnect) as exc:
+        with client.websocket_connect(f"/v1/ws/studio?token={launch_token()}"):
+            pass
+    assert exc.value.code == 1008
+
+    resp = client.get(f"/v1/events/stream?token={launch_token()}")
+    assert resp.status_code == 400
+
+    # Ticket path still works under the flag
+    ticket = client.post("/v1/auth/ws-ticket", headers=owner).json()["ticket"]
+    with client.websocket_connect(f"/v1/ws/studio?ticket={ticket}") as ws:
+        assert ws.receive_json()["type"] == "handshake"
+
+
 def test_websocket_messages_enforce_role(client, owner):
     aud = mint(client, owner, "auditor")["token"]
-    with client.websocket_connect(f"/v1/ws/studio?token={aud}") as ws:
+    ticket = client.post("/v1/auth/ws-ticket", headers=bearer(aud)).json()["ticket"]
+    with client.websocket_connect(f"/v1/ws/studio?ticket={ticket}") as ws:
         ws.receive_json()
         ws.send_json({"type": "run_self_healing", "test_command": "touch /tmp/should-not-run"})
         msg = ws.receive_json()
@@ -154,7 +177,8 @@ def test_revoked_token_loses_websocket_privileges(client, owner):
     from starlette.websockets import WebSocketDisconnect
 
     created = mint(client, owner, "owner")
-    with client.websocket_connect(f"/v1/ws/studio?token={created['token']}") as ws:
+    ticket = client.post("/v1/auth/ws-ticket", headers=bearer(created["token"])).json()["ticket"]
+    with client.websocket_connect(f"/v1/ws/studio?ticket={ticket}") as ws:
         ws.receive_json()
         assert client.delete(f"/v1/auth/tokens/{created['id']}", headers=owner).status_code == 204
         ws.send_json({"type": "toggle_air_gap", "enabled": True})

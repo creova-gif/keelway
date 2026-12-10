@@ -45,6 +45,10 @@ class Settings(BaseSettings):
         default=True,
         description="Require an API token on every /v1 route (set false only for throwaway local hacking)",
     )
+    deny_query_token: bool = Field(
+        default=False,
+        description="Reject ?token= credentials on stream endpoints; clients must use /v1/auth/ws-ticket or headers",
+    )
     require_signed_manifests: bool = Field(
         default=False,
         description="Reject agent runs whose manifest is not signed with this workspace's key",

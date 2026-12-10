@@ -11,14 +11,13 @@ import subprocess
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, AsyncGenerator, Dict, List, Optional, Set, Tuple, Never, Union
+from typing import TYPE_CHECKING, Any, AsyncGenerator, Dict, List, Mapping, Optional, Set, Tuple, Never, Union
 from pydantic import BaseModel, Field
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, WebSocket, WebSocketDisconnect, WebSocketException
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
-from core.api.auth_routes import consume_ws_ticket
 from core.api.auth_routes import consume_ws_ticket
 from core.api.schemas import (
     HealthResponse,
@@ -57,6 +56,40 @@ from core.storage.database import get_db, check_db_health
 from core.storage.models import ConversationRecord, TaskRecord
 
 router = APIRouter()
+
+
+def _stream_token(
+    query_params: Mapping[str, str],
+    headers: Mapping[str, str],
+    *,
+    websocket: bool = False,
+) -> Optional[str]:
+    """Resolve a stream credential for WS/SSE endpoints (KEEL-COMP-001 WS-N).
+
+    Order: single-use ``?ticket=`` (burned on consume), then an
+    Authorization header, then the legacy ``?token=`` query credential —
+    rejected outright when ``settings.deny_query_token`` is set. Query
+    credentials land in access logs, browser history, and referers;
+    tickets are the supported path for header-less stream clients.
+    """
+    ticket = query_params.get("ticket")
+    if ticket:
+        cred = consume_ws_ticket(ticket)
+        if cred:
+            return cred
+    header_cred = token_from_headers(headers)
+    if header_cred:
+        return header_cred
+    if settings.deny_query_token and query_params.get("token"):
+        detail = (
+            "?token= credentials are disabled on stream endpoints; mint a "
+            "single-use ticket via POST /v1/auth/ws-ticket or present an "
+            "Authorization header."
+        )
+        if websocket:
+            raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION, reason=detail)
+        raise HTTPException(status_code=400, detail=detail)
+    return query_params.get("token")
 
 
 @router.get("/health", response_model=HealthResponse, tags=["System"])
@@ -744,12 +777,7 @@ async def websocket_studio_endpoint(websocket: WebSocket) -> None:
     """Real-time bidirectional channel for Keelway Studio events, diffs, and thought streaming."""
     if not origin_allowed(websocket.headers.get("origin"), websocket.headers.get("host")):
         raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION, reason="Origin not allowed.")
-    ticket = websocket.query_params.get("ticket")
-    ws_token = (
-        (consume_ws_ticket(ticket) if ticket else None)
-        or websocket.query_params.get("token")
-        or token_from_headers(websocket.headers)
-    )
+    ws_token = _stream_token(websocket.query_params, websocket.headers, websocket=True)
     if settings.auth_required:
         principal = await principal_for_token(ws_token)
         if principal is None:
@@ -847,7 +875,7 @@ async def stream_events(
     """Server-Sent Events (SSE) streaming endpoint for live studio task events and Proof Strip lifecycle frames."""
     if not origin_allowed(request.headers.get("origin"), request.headers.get("host")):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Origin not allowed.")
-    token = request.query_params.get("token") or token_from_headers(request.headers)
+    token = _stream_token(request.query_params, request.headers)
     if settings.auth_required:
         principal = await principal_for_token(token)
         if principal is None:
@@ -920,7 +948,7 @@ async def stream_flight_events(
     """Real-time streaming endpoint for deterministic flight tape execution frames matching Proof Strip lifecycle."""
     if not origin_allowed(request.headers.get("origin"), request.headers.get("host")):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Origin not allowed.")
-    token = request.query_params.get("token") or token_from_headers(request.headers)
+    token = _stream_token(request.query_params, request.headers)
     if settings.auth_required:
         principal = await principal_for_token(token)
         if principal is None:
@@ -2661,7 +2689,7 @@ async def observe_agent_session(task_id: str, request: Request) -> StreamingResp
             raise HTTPException(status_code=403, detail="This share token is expired or revoked.")
         observer_principal = Principal(actor=f"share:{share.get('share_id')}", role=Role.AUDITOR)
     else:
-        token = request.query_params.get("token") or token_from_headers(request.headers)
+        token = _stream_token(request.query_params, request.headers)
         if settings.auth_required:
             principal = await principal_for_token(token)
             if principal is None:
