@@ -11,7 +11,7 @@ import {
   pushNotification,
 } from "@/lib/notifications";
 import { pushToast } from "@/lib/toasts";
-import { fetchRuntimeHealth, fetchVaultStatus } from "@/lib/api";
+import { fetchAgentRuns, fetchRuntimeHealth, fetchVaultStatus } from "@/lib/api";
 import { NotificationCenterDrawer } from "@/components/shell/NotificationCenterDrawer";
 import { DevAppShell } from "@/components/shell/DevAppShell";
 import { axe } from "@/test/setup";
@@ -22,7 +22,7 @@ import "@/styles/tokens.css";
 // late resolutions push notifications into the next test's cleared store.
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
-  return { ...actual, fetchRuntimeHealth: vi.fn(actual.fetchRuntimeHealth), fetchVaultStatus: vi.fn(actual.fetchVaultStatus) };
+  return { ...actual, fetchRuntimeHealth: vi.fn(actual.fetchRuntimeHealth), fetchVaultStatus: vi.fn(actual.fetchVaultStatus), fetchAgentRuns: vi.fn(actual.fetchAgentRuns) };
 });
 
 const realFetchRuntimeHealth = vi.mocked(fetchRuntimeHealth).getMockImplementation()!;
@@ -286,6 +286,57 @@ describe("DevAppShell — vault status chip (unified status bar)", () => {
     );
     await screen.findByTestId("runtime-degraded-banner");
     expect(screen.queryByText(/vault/)).not.toBeInTheDocument();
+  });
+});
+
+describe("DevAppShell — Bosun mini + live-run count (unified status bar)", () => {
+  const HEALTHY = { status: "ok", version: "1.0.0", environment: "dev", databaseConnected: true };
+
+  it("shows live agent-run count and elevates the Bosun glyph to the active run state", async () => {
+    vi.mocked(fetchRuntimeHealth).mockResolvedValue(HEALTHY);
+    vi.mocked(fetchAgentRuns).mockResolvedValue([
+      { taskId: "t-1", status: "executing_tool", live: true, ended: false, pendingApproval: null, updatedAt: null },
+      { taskId: "t-2", status: "completed", live: true, ended: true, pendingApproval: null, updatedAt: null },
+    ]);
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+    expect(await screen.findByText("1 live")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId("statusbar-bosun-glyph")).toHaveAttribute("data-state", "executing"),
+    );
+  });
+
+  it("prefers awaiting_approval over lower-priority live run states", async () => {
+    vi.mocked(fetchRuntimeHealth).mockResolvedValue(HEALTHY);
+    vi.mocked(fetchAgentRuns).mockResolvedValue([
+      { taskId: "t-1", status: "executing_tool", live: true, ended: false, pendingApproval: null, updatedAt: null },
+      { taskId: "t-2", status: "awaiting_approval", live: true, ended: false, pendingApproval: { id: "p-1" }, updatedAt: null },
+    ]);
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+    expect(await screen.findByText("2 live")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId("statusbar-bosun-glyph")).toHaveAttribute("data-state", "awaiting_approval"),
+    );
+  });
+
+  it("renders no glyph and no count when there are no live runs", async () => {
+    vi.mocked(fetchRuntimeHealth).mockResolvedValue(HEALTHY);
+    vi.mocked(fetchAgentRuns).mockResolvedValue([]);
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+    await waitFor(() => expect(fetchAgentRuns).toHaveBeenCalled());
+    expect(screen.queryByText(/live\b/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("statusbar-bosun-glyph")).not.toBeInTheDocument();
   });
 });
 

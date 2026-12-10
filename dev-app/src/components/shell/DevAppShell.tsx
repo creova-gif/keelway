@@ -12,7 +12,7 @@ import { SemanticBadge, type SemanticBadgeKind } from "@/components/ui/SemanticB
 import { bosunGlyph } from "@/components/screens/BosunAscii";
 import { COMPANION_LABEL, motionClass, type CompanionState } from "@/lib/companion";
 import type { ChainVerificationState, EgressTelemetryState, RailSection, SidebarAgentItem, SidebarTaskItem, TaskStatus } from "@/lib/types";
-import { fetchRuntimeHealth, fetchVaultStatus, subscribeApiErrors, subscribeDataFallbacks, verifyAuditChain, type ApiRequestError, type VaultStatusInfo } from "@/lib/api";
+import { fetchAgentRuns, fetchRuntimeHealth, fetchVaultStatus, subscribeApiErrors, subscribeDataFallbacks, verifyAuditChain, type AgentRunSummary, type ApiRequestError, type VaultStatusInfo } from "@/lib/api";
 import { pushNotification, useNotifications, type NotificationTarget } from "@/lib/notifications";
 import { NotificationCenterDrawer } from "@/components/shell/NotificationCenterDrawer";
 
@@ -257,6 +257,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
   const [lastApiError, setLastApiError] = useState<ApiRequestError | null>(null);
   const [runtimeHealth, setRuntimeHealth] = useState<RuntimeHealthState>("checking");
   const [vaultStatus, setVaultStatus] = useState<VaultStatusInfo | null>(null);
+  const [agentRuns, setAgentRuns] = useState<AgentRunSummary[] | null>(null);
   const [chainState, setChainState] = useState<ChainBarState>("idle");
 
   useEffect(() => subscribeDataFallbacks(setFallbackResponseCount), []);
@@ -275,9 +276,12 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
       if (!cancelled) {
         if (next === "unreachable") {
           setVaultStatus(null);
+          setAgentRuns(null);
         } else {
           const vault = await fetchVaultStatus();
           if (!cancelled) setVaultStatus(vault);
+          const runs = await fetchAgentRuns();
+          if (!cancelled) setAgentRuns(runs);
         }
       }
     };
@@ -358,16 +362,23 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     [tasks],
   );
 
-  // Bosun mini glyph — honest projection of shell-level signals only:
-  // transport reachability and sidebar task states. No run polling happens
-  // here, so states requiring live run detail (planning, verifying, …) are
-  // never claimed; absence renders nothing rather than a false "idle".
+  // Bosun mini glyph — honest projection of shell-level signals: transport
+  // reachability, real agent-loop runs (30s probe), and sidebar task states.
+  // Absence renders nothing rather than a false "idle".
+  const liveRunCount = useMemo(
+    () => agentRuns?.filter((r) => r.live && !r.ended).length ?? 0,
+    [agentRuns],
+  );
   const statusBarCompanion: CompanionState | null = useMemo(() => {
     if (runtimeHealth === "unreachable") return "offline";
+    const liveRuns = (agentRuns ?? []).filter((r) => r.live && !r.ended);
+    if (liveRuns.some((r) => r.status === "awaiting_approval" || r.pendingApproval)) return "awaiting_approval";
+    if (liveRuns.some((r) => r.status === "executing_tool")) return "executing";
+    if (liveRuns.some((r) => r.status === "planning")) return "planning";
     if (tasks.some((t) => t.status === "needs_approval")) return "awaiting_approval";
-    if (runningCount > 0) return "running";
+    if (runningCount > 0 || liveRuns.length > 0) return "running";
     return null;
-  }, [runtimeHealth, tasks, runningCount]);
+  }, [runtimeHealth, agentRuns, tasks, runningCount]);
 
   const isNotificationsOpen = controlledNotificationsOpen ?? uncontrolledNotificationsOpen;
   const setNotificationsOpen = useCallback(
@@ -955,6 +966,11 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
           {runningCount > 0 ? (
             <span className="font-mono text-[11px] text-fg-muted" title="Tasks currently running">
               {`${runningCount} running`}
+            </span>
+          ) : null}
+          {liveRunCount > 0 ? (
+            <span className="font-mono text-[11px] text-fg-muted" title="Active agent-loop runs">
+              {`${liveRunCount} live`}
             </span>
           ) : null}
           {statusBarCompanion ? (

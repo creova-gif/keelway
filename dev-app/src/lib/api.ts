@@ -508,6 +508,45 @@ export async function fetchVaultStatus(workspaceId = "default"): Promise<VaultSt
   }
 }
 
+export interface AgentRunSummary {
+  taskId: string;
+  status: string;
+  live: boolean;
+  ended: boolean;
+  pendingApproval: { id?: string; action?: string } | null;
+  updatedAt: string | null;
+}
+
+/**
+ * `GET /v1/agent/runs` — agent-loop runs (live + persisted), newest first.
+ * Returns null when unreachable; callers treat null as "unknown", never idle.
+ */
+export async function fetchAgentRuns(): Promise<AgentRunSummary[] | null> {
+  try {
+    return await requestSameOriginDecoded(
+      "/v1/agent/runs",
+      { method: "GET" },
+      (raw): AgentRunSummary[] | null => {
+        if (!isRecord(raw) || !Array.isArray(raw.runs)) return null;
+        return raw.runs.flatMap((entry): AgentRunSummary[] => {
+          if (!isRecord(entry)) return [];
+          return [{
+            taskId: asString(entry.task_id, ""),
+            status: asString(entry.status, "unknown"),
+            live: entry.live === true,
+            ended: entry.ended === true,
+            pendingApproval: isRecord(entry.pending_approval) ? entry.pending_approval : null,
+            updatedAt: typeof entry.updated_at === "string" ? entry.updated_at : null,
+          }];
+        });
+      },
+      () => null,
+    );
+  } catch {
+    return null;
+  }
+}
+
 export interface FlightTapeSummary {
   taskId: string;
   path: string;
