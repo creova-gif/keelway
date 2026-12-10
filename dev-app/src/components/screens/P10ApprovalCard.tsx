@@ -218,7 +218,7 @@ function ScopedRulePopover({
           align="start"
           sideOffset={6}
           aria-labelledby={titleId}
-          className="z-50 w-80 rounded-md border border-border-strong bg-surface p-3 text-ui text-fg shadow-popover"
+          className="z-popover w-80 rounded-md border border-border-strong bg-surface p-3 text-ui text-fg shadow-popover"
         >
           <div className="space-y-2.5">
             <h2 id={titleId} className="text-xs font-semibold text-fg">

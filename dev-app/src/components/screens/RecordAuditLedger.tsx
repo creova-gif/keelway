@@ -608,7 +608,7 @@ export function RecordAuditLedger({
               aria-label="Record SHA-256 audit ledger"
               className="w-full border-collapse text-start text-xs tabular-nums"
             >
-              <thead className="sticky top-0 z-10 border-b border-border-strong bg-chrome text-fg-muted">
+              <thead className="sticky top-0 z-sticky border-b border-border-strong bg-chrome text-fg-muted">
                 <tr>
                   <th scope="col" className="px-3 py-2 text-start font-semibold whitespace-nowrap">When (ET)</th>
                   <th scope="col" className="px-3 py-2 text-start font-semibold whitespace-nowrap">Who</th>

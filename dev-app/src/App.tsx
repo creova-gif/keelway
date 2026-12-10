@@ -988,7 +988,7 @@ export function App({
         reviewDrawerContent={
           <>
             {ideGateActive && pendingGateProposal ? (
-              <div className="sticky top-0 z-10 mb-3">
+              <div className="sticky top-0 z-sticky mb-3">
                 <P10ApprovalCard
                   proposal={pendingGateProposal}
                   receipt={receiptsByProposalId[pendingGateProposal.id] ?? null}

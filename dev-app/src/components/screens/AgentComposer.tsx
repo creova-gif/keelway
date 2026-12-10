@@ -349,7 +349,7 @@ export function AgentComposer({
                 <ul
                   role="listbox"
                   aria-label="Model"
-                  className="absolute bottom-full end-0 z-50 mb-1 max-h-44 w-56 overflow-y-auto rounded-sm border border-border-strong bg-surface-elevated p-1 shadow-popover"
+                  className="absolute bottom-full end-0 z-popover mb-1 max-h-44 w-56 overflow-y-auto rounded-sm border border-border-strong bg-surface-elevated p-1 shadow-popover"
                 >
                   {models === null ? (
                     <li className="px-2.5 py-1.5 text-[11px] text-fg-dim">Loading weights…</li>

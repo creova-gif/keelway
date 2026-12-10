@@ -39,7 +39,7 @@
 | Workspace bar | `PlatformWorkspaceBar` | ❌ Consolidate into sidebar header |
 | Command palette | `CommandPalette` | ✅ Live — verify dialog semantics (a11y §2) |
 | Status bar (unified connectivity) | `DevAppShell` footer | ✅ Shipped — single footer is the source for: runtime dot+label (30s probe), vault chip (new `GET /v1/platform/vault/status` — encryption/journal-mode/secret-count, hidden when unreachable), model/provider + `StatusBarEgress` (egress mode, offline, deploy-pending, fallback counts, api errors), branch, record seq, chain verify, running count, Bosun, alerts, logs, ⌘K |
-| Execution panel | `TasksWorkspace` bottom panel | 🟡 Exists; adopt `--z-*` layering |
+| Execution panel | `TasksWorkspace` bottom panel | 🟢 `--z-*` semantic layering adopted |
 
 ### No-Code Tasks (NO_CODE_TASKS_V2.md → code)
 

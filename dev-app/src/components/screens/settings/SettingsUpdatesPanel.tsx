@@ -197,10 +197,10 @@ export function SettingsUpdatesPanel(): React.JSX.Element {
         }}
       >
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-40 bg-black/60" />
+          <Dialog.Overlay className="fixed inset-0 z-overlay bg-black/60" />
           <Dialog.Content
             data-testid="update-dialog"
-            className="fixed left-1/2 top-1/2 z-50 w-[min(440px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border-strong bg-surface p-5 shadow-2xl focus:outline-none"
+            className="fixed left-1/2 top-1/2 z-modal w-[min(440px,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border-strong bg-surface p-5 shadow-2xl focus:outline-none"
             onEscapeKeyDown={(e) => {
               if (install.phase === "downloading" || install.phase === "installing") {
                 e.preventDefault();

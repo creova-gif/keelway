@@ -145,7 +145,7 @@ export function LiveExecutionDrawer({
       </div>
 
       {status === "awaiting_p10_approval" ? (
-        <div className="sticky top-0 z-10 space-y-2 rounded-sm border border-ochre/45 bg-ochre-subtle p-3">
+        <div className="sticky top-0 z-sticky space-y-2 rounded-sm border border-ochre/45 bg-ochre-subtle p-3">
           <div className="text-xs font-semibold text-fg">
             P-10 Human-Only Checkpoint Active — Explicit pointer/touch confirmation required to mutate workspace or resume DAG.
           </div>

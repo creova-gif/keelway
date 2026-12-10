@@ -592,7 +592,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
             e.preventDefault();
             mainRef.current?.focus();
           }}
-          className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-sm focus:border focus:border-border-focus focus:bg-surface-elevated focus:px-3 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-fg"
+          className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-popover focus:rounded-sm focus:border focus:border-border-focus focus:bg-surface-elevated focus:px-3 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-fg"
         >
           Skip to Agent workspace
         </a>
@@ -600,7 +600,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
           <button
             type="button"
             onClick={() => onJumpToApprovalHeading?.()}
-            className="sr-only focus:not-sr-only focus:fixed focus:start-48 focus:top-2 focus:z-50 focus:rounded-sm focus:border focus:border-ochre focus:bg-surface-elevated focus:px-3 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-ochre"
+            className="sr-only focus:not-sr-only focus:fixed focus:start-48 focus:top-2 focus:z-popover focus:rounded-sm focus:border focus:border-ochre focus:bg-surface-elevated focus:px-3 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-ochre"
           >
             {`Jump to pending approval (${effectivePendingCount})`}
           </button>
