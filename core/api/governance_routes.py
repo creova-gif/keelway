@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from core.security.approval_rules import ApprovalRuleStore
 from core.security.auth import Principal, current_principal
+from core.security.device_registry import DeviceRegistry
 from core.storage.workspace_fs import WorkspaceFilesystem
 from core.security.policy_engine import (
     UnifiedPolicyDecision,
@@ -399,3 +400,133 @@ async def get_governance_audit(
         chain_valid=chain_valid,
         broken_at_seq=broken_at_seq,
     )
+
+
+# --- KEEL-COMP-001 WS-I: local<->cloud device pairing ---
+
+_device_registry: "DeviceRegistry | None" = None
+
+
+def get_device_registry(
+    engine: TenantGovernanceEngine = Depends(get_governance_engine),
+) -> "DeviceRegistry":
+    """Device registry bound to the current workspace root; tests inject an isolated one via set_device_registry."""
+    global _device_registry
+    if _device_registry is None:
+        _device_registry = DeviceRegistry(WorkspaceFilesystem().root, engine)
+    return _device_registry
+
+
+def set_device_registry(registry: Optional["DeviceRegistry"]) -> None:
+    """Bind the device registry used by the pairing endpoints (tests)."""
+    global _device_registry
+    _device_registry = registry
+
+
+class DeviceRegisterRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    scopes: List[str] = Field(min_length=1)
+    endpoint: Optional[str] = Field(default=None, max_length=2048)
+    fingerprint: Optional[str] = Field(default=None, max_length=255)
+    tenant_id: Optional[str] = None
+    expires_at: Optional[datetime] = None
+
+
+class DeviceAuthorizeRequest(BaseModel):
+    action: str = Field(min_length=1)
+    tool_name: Optional[str] = None
+    tool_arguments: Optional[Dict[str, Any]] = None
+    model: Optional[str] = Field(default=None, max_length=255)
+    provider: Optional[str] = Field(default=None, max_length=128)
+    category: Optional[str] = Field(default=None, max_length=128)
+    estimated_cost_usd: float = Field(default=0.0, ge=0.0)
+
+
+class DeviceRegisterResponse(BaseModel):
+    device: Dict[str, Any]
+    credential: str
+    reveal_once: bool = True
+
+
+class DeviceListResponse(BaseModel):
+    devices: List[Dict[str, Any]]
+    total: int
+
+
+@router.post("/devices", response_model=DeviceRegisterResponse, status_code=status.HTTP_201_CREATED)
+async def register_device(
+    req: DeviceRegisterRequest,
+    _: Principal = Depends(current_principal),
+    registry: "DeviceRegistry" = Depends(get_device_registry),
+) -> DeviceRegisterResponse:
+    """Outbound-initiated device pairing (KEEL-COMP-001 WS-I).
+
+    Registers a remote endpoint and mints its scoped `kw_live_...`
+    credential — revealed exactly once, stored hashed, revocable at any
+    time. No listener is opened and nothing syncs without a subsequent
+    authorized call; local-only operation is unaffected.
+    """
+    rec, raw_key = registry.register(
+        req.name,
+        req.scopes,
+        endpoint=req.endpoint,
+        fingerprint=req.fingerprint,
+        tenant_id=req.tenant_id or "default",
+        expires_at=req.expires_at,
+    )
+    return DeviceRegisterResponse(device=rec.to_dict(), credential=raw_key)
+
+
+@router.get("/devices", response_model=DeviceListResponse)
+async def list_devices(
+    include_revoked: bool = Query(default=False),
+    _: Principal = Depends(current_principal),
+    registry: "DeviceRegistry" = Depends(get_device_registry),
+) -> DeviceListResponse:
+    devices = [r.to_dict() for r in registry.list_devices(include_revoked=include_revoked)]
+    return DeviceListResponse(devices=devices, total=len(devices))
+
+
+@router.delete("/devices/{device_id}")
+async def revoke_device(
+    device_id: str,
+    _: Principal = Depends(current_principal),
+    registry: "DeviceRegistry" = Depends(get_device_registry),
+) -> Dict[str, Any]:
+    """Revoke a paired device; its scoped credential fails closed immediately."""
+    rec = registry.revoke(device_id)
+    return {"device": rec.to_dict(), "revoked": True}
+
+
+@router.post("/devices/{device_id}/authorize", response_model=UnifiedPolicyDecision)
+async def authorize_device_action(
+    device_id: str,
+    req: DeviceAuthorizeRequest,
+    principal: Principal = Depends(current_principal),
+    policy: UnifiedPolicyEngine = Depends(get_policy_engine),
+    registry: "DeviceRegistry" = Depends(get_device_registry),
+) -> UnifiedPolicyDecision:
+    """Scoped remote authorization for a paired device (WS-I + WS-M).
+
+    Runs the requested action through the unified policy engine with the
+    device's granted scopes as `key_scopes` — the decision lands on the
+    same hash-chained audit ledger as every other policy decision.
+    """
+    device = registry.get(device_id)
+    if device.status == "revoked":
+        raise HTTPException(status_code=403, detail=f"Device '{device_id}' is revoked.")
+    decision = policy.authorize(
+        principal,
+        req.action,
+        tenant_id=device.tenant_id,
+        key_scopes=device.scopes,
+        tool_name=req.tool_name,
+        tool_arguments=req.tool_arguments,
+        model=req.model,
+        provider=req.provider,
+        category=req.category,
+        estimated_cost_usd=req.estimated_cost_usd,
+    )
+    if decision.allowed:
+        registry.mark_authorized(device_id)
+    return decision

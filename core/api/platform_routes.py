@@ -333,6 +333,19 @@ async def get_security_spec(
     return security_spec()
 
 
+@router.get("/connectivity/spec")
+async def get_connectivity_spec(
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Local<->cloud connectivity capability spec (KEEL-COMP-001 WS-I):
+    honest scoring of opt-in outbound pairing, device registration,
+    revocable credentials, scoped remote authorization, audit, no
+    inbound requirements, local-only independence, and the cloud
+    counterpart handshake (honestly unsupported until WS-H)."""
+    from core.security.connectivity_spec import connectivity_spec
+    return connectivity_spec()
+
+
 @router.get("/durable/spec")
 async def get_durable_spec(
     _: Principal = Depends(current_principal),
