@@ -488,3 +488,28 @@ defines the portable bundle format.
     failure-reporting contract, known limits.
   - Verified: `tests/test_eval_lab.py` 9 tests + eval/mcp regression
     (16 total) pass; ruff clean; mypy only pre-existing errors.
+
+- **2026-12-11 — WS-K universal agent builder increment shipped (same PR #427,
+  `65da849c`)**:
+  - **Unified compiler** (`core/agents/compile.py`):
+    `compile_agent_definition(mode, payload)` — one dry-run entrypoint for
+    all three authoring modes, every mode converging on the same executable
+    platform definition (`keelway.agent/v1` manifest validated by
+    `am.validate`): `no_code` (BUILTIN_TEMPLATES + overrides → AgentSpec),
+    `low_code` (keelway.spec/v1 AgentSpec → manifest), `developer`
+    (hand-written manifest → direct validation, no spec round-trip).
+    Returns compiled manifest + enumerated errors + risk warnings;
+    payload-shape problems raise `CompileError` (400), content problems
+    return `ok=False` — never a silent pass.
+  - **Endpoint**: `POST /v1/agent/builder/compile` — side-effect-free
+    compile+validate (scaffold/register/test-harness remain
+    `build_and_register`'s job via `/v1/agent/builder/scaffold`),
+    EXECUTE_AGENT-gated, audited as `agent_compile`.
+  - **Capability spec**: `keelway.builder-spec/v1` — 10 capabilities:
+    **9 supported / 0 partial / 1 unsupported**
+    (`natural_language_builder` honestly unsupported — no-code means
+    'pick a template', not NL→spec). Exposed at
+    `GET /v1/platform/builder/spec`.
+  - Verified: `tests/test_agent_compile.py` 9 tests + 71
+    builder/template/manifest regression tests pass; ruff clean; mypy
+    only pre-existing errors.
