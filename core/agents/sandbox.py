@@ -7,6 +7,9 @@ What a sandboxed command can and cannot do (macOS seatbelt and Linux bubblewrap 
     or root's home (so no ~/.ssh, no other projects)
   * open no network connections at all (there is no per-host allowlist, so a manifest that wants one is refused)
   * run without a shell (`shell=False`), in its own process group that is killed on timeout, with capped output
+  * run under POSIX rlimits (CPU seconds, file size, process count; address-space/memory on Linux only —
+    macOS does not enforce RLIMIT_AS) configured per sandbox — `KEELWAY_SANDBOX_MAX_*` env vars or
+    constructor args; memory requests default to 2 GiB, the rest are opt-in
 
 What it does NOT do: it is not a container or VM. System files outside the denied areas stay readable, the kernel
 is shared, and Apple marks `sandbox-exec` deprecated (it still works and is what many tools use). On Linux, bubblewrap
@@ -27,11 +30,32 @@ import subprocess
 import sys
 import tempfile
 import time
+
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
+resource: ModuleType | None
+try:
+    import resource as _posix_resource
+
+    resource = _posix_resource
+except ImportError:  # non-POSIX platforms have no rlimits; the backends are POSIX-only anyway
+    resource = None
+
 ENV_KEEP = ("PATH", "LANG", "LC_ALL", "LC_CTYPE", "TERM", "TZ", "VIRTUAL_ENV")
+# Resource governance (KEEL-MOAT-001 M1b): per-command POSIX rlimits applied in the
+# sandboxed child before exec. Explicit constructor args win over env vars; a
+# value of 0 (or negative) disables that limit. Defaults are deliberately
+# conservative — memory is capped, the rest are opt-in.
+LIMIT_ENV_VARS = {
+    "max_memory_mb": "KEELWAY_SANDBOX_MAX_MEMORY_MB",
+    "max_cpu_seconds": "KEELWAY_SANDBOX_MAX_CPU_SECONDS",
+    "max_file_size_mb": "KEELWAY_SANDBOX_MAX_FILESIZE_MB",
+    "max_processes": "KEELWAY_SANDBOX_MAX_PROCESSES",
+}
+DEFAULT_MAX_MEMORY_MB = 2048
 # Areas that hold other people's and other projects' files. The workspace is allowed back in afterwards.
 DENY_READ_ROOTS = ("/Users", "/Volumes", "/private/var/root")
 PROTECTED_WRITE = (".git", ".keelway", ".kora")
@@ -390,11 +414,40 @@ def _default_read_roots() -> List[Path]:
     return sorted(roots)
 
 
+def _resolve_limit(name: str, explicit: Optional[int], default: int = 0) -> int:
+    """explicit arg > env var > default; <=0 means disabled."""
+    if explicit is not None:
+        return int(explicit)
+    raw = (os.environ.get(LIMIT_ENV_VARS[name]) or "").strip()
+    if raw:
+        try:
+            return int(raw)
+        except ValueError:
+            return default
+    return default
+
+
 class Sandbox:
-    def __init__(self, workspace_root: Path, *, backend: Optional[str] = None, extra_read_roots: Sequence[Path] = (), env_allow: Sequence[str] = ()):
+    def __init__(
+        self,
+        workspace_root: Path,
+        *,
+        backend: Optional[str] = None,
+        extra_read_roots: Sequence[Path] = (),
+        env_allow: Sequence[str] = (),
+        max_memory_mb: Optional[int] = None,
+        max_cpu_seconds: Optional[int] = None,
+        max_file_size_mb: Optional[int] = None,
+        max_processes: Optional[int] = None,
+    ):
         self.workspace = Path(workspace_root).resolve()
         self.read_roots = sorted({*_default_read_roots(), *(Path(p).resolve() for p in extra_read_roots)})
         self.env_allow = tuple(env_allow)
+        # Resource limits (bytes/seconds/counts resolved below); 0 disables.
+        self._max_memory_mb = _resolve_limit("max_memory_mb", max_memory_mb, DEFAULT_MAX_MEMORY_MB)
+        self._max_cpu_seconds = _resolve_limit("max_cpu_seconds", max_cpu_seconds)
+        self._max_file_size_mb = _resolve_limit("max_file_size_mb", max_file_size_mb)
+        self._max_processes = _resolve_limit("max_processes", max_processes)
         if backend is not None:
             self.backend_name = backend
         elif SeatbeltBackend.available():
@@ -428,6 +481,63 @@ class Sandbox:
             "detail": detail,
         }
 
+    # ---- resource governance ------------------------------------------
+    def _rlimits(self) -> List[Tuple[int, int]]:
+        """Resolved (rlimit_constant, value) pairs; empty when resource module or limits are absent.
+
+        Darwin note: RLIMIT_AS/RLIMIT_DATA/RLIMIT_RSS are accepted by setrlimit
+        but NOT enforced for memory on macOS (verified empirically), so the
+        address-space limit is skipped there — cgroup memory limits require the
+        Docker runner backend (`core/runner/environments.py`)."""
+        if resource is None:
+            return []
+        pairs: List[Tuple[int, int]] = []
+        if self._max_memory_mb > 0 and sys.platform != "darwin":
+            pairs.append((resource.RLIMIT_AS, self._max_memory_mb * 1024 * 1024))
+        if self._max_cpu_seconds > 0:
+            pairs.append((resource.RLIMIT_CPU, self._max_cpu_seconds))
+        if self._max_file_size_mb > 0:
+            pairs.append((resource.RLIMIT_FSIZE, self._max_file_size_mb * 1024 * 1024))
+        if self._max_processes > 0:
+            pairs.append((resource.RLIMIT_NPROC, self._max_processes))
+        return pairs
+
+    def resource_limits_report(self) -> Dict[str, Any]:
+        """Human-readable view of the active limits, including honest per-platform enforcement."""
+        mem_requested = self._max_memory_mb or None
+        mem_enforced = bool(mem_requested) and resource is not None and sys.platform != "darwin"
+        return {
+            "max_memory_mb": mem_requested,
+            "memory_limit_enforced": mem_enforced,
+            "memory_limit_note": (
+                None if mem_enforced or not mem_requested
+                else "RLIMIT_AS is not memory-enforced on macOS; use the Docker runner backend for cgroup limits"
+            ),
+            "max_cpu_seconds": self._max_cpu_seconds or None,
+            "max_file_size_mb": self._max_file_size_mb or None,
+            "max_processes": self._max_processes or None,
+            "rlimits_supported": resource is not None,
+        }
+
+    def _rlimit_preexec(self) -> Optional[Callable[[], None]]:
+        resource_module = resource
+        if resource_module is None:
+            return None
+        pairs = self._rlimits()
+        if not pairs:
+            return None
+
+        def _apply() -> None:
+            # Runs in the forked child before exec; each setrlimit is best-effort —
+            # an unsupported limit (e.g. RLIMIT_NPROC semantics) must not fail the run.
+            for res, val in pairs:
+                try:
+                    resource_module.setrlimit(res, (val, val))
+                except (OSError, ValueError):
+                    pass
+
+        return _apply
+
     # ---- running -----------------------------------------------------
     def run(self, command: str, timeout: int = 30, max_output: int = 200_000) -> SandboxResult:
         if not self.available:
@@ -454,7 +564,7 @@ class Sandbox:
             proc = subprocess.Popen(
                 wrapped_cmd, cwd=str(self.workspace), env=env, shell=False,
                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                start_new_session=True,
+                start_new_session=True, preexec_fn=self._rlimit_preexec(),
             )
             timed_out = False
             try:
