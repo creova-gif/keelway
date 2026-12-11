@@ -462,3 +462,29 @@ defines the portable bundle format.
     `GET /v1/platform/learning/spec`.
   - Verified: `tests/test_learning_governance.py` 9 tests + 87
     governance/kstack regression tests pass; ruff + mypy clean.
+
+- **2026-12-09 — WS-T evaluation laboratory increment shipped (same PR #427,
+  `5508f821`)**:
+  - **EvalLab** (`core/eval/lab.py`): permanent benchmark framework over
+    versioned, comparable `LabWorkload`s with explicit quality attribution
+    across five layers — model (`HybridBenchmarkRunner`, deterministic mock
+    mode), harness (EXTERNAL_AGENT_ADAPTERS interface conformance), platform
+    (`GoldenEvalSuite` 22 probes), infra (WAL durability + write/read
+    roundtrip), and ui (honestly unmeasured — no workload registered).
+    SQLite WAL store (`eval_lab_results` + `eval_lab_receipts`), SHA-256
+    sealed receipt per run, `history()` for cross-run comparison;
+    re-registering a workload requires a version bump.
+  - **Honest failure reporting (structural)**: executor exceptions become
+    failed rows with preserved errors; empty layer/workload selections 400;
+    unmeasured layers report `unmeasured=True` — never implied healthy.
+  - **Endpoints**: `POST /v1/platform/evals/lab/run`,
+    `GET .../workloads|scorecard|history` on the platform router
+    (`runs:start` / `workspaces:read` RBAC respectively).
+  - **Capability spec**: `keelway.eval-spec/v1` — 10 capabilities:
+    **9 supported / 0 partial / 1 unsupported** (`ui_attribution`
+    honestly unsupported). Exposed at `GET /v1/platform/eval/spec`.
+  - **Published methodology**: `docs/engineering/EVAL_METHODOLOGY.md` —
+    layer definitions, scoring semantics, workload versioning rules,
+    failure-reporting contract, known limits.
+  - Verified: `tests/test_eval_lab.py` 9 tests + eval/mcp regression
+    (16 total) pass; ruff clean; mypy only pre-existing errors.
