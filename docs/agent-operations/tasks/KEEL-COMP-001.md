@@ -432,3 +432,33 @@ defines the portable bundle format.
     no restart survival). Exposed at `GET /v1/platform/sync/spec`.
   - Verified: `tests/test_sync_policy.py` 18 tests + sync engine
     regression (24 total) pass; ruff + mypy clean.
+
+- **2026-12-09 — WS-E governed agent learning increment shipped (same PR #427,
+  `3ddff15d`)**:
+  - **Governed learning pipeline** (`core/security/learning_governance.py`):
+    `GovernedLearningPipeline` — outcome-eval → skill proposal →
+    eval-gated promotion → versioned artifacts (`.vN.md` persisted per
+    promotion) → one-step rollback, composed on `KStackRegistry`
+    (`validate_skill` → `import_skill` → `revoke_skill`). Promotion
+    writes the skill live into the operator registry; rollback revokes
+    it. Candidates persist under `.keelway/learning/` and reload on
+    restart.
+  - **Self-weakening invariant**: promote/reject/rollback are
+    `APPROVE_TIER3`-gated (owner/admin only) while propose is
+    `EXECUTE_AGENT`-gated — agents may propose but never approve. A
+    proposer-exclusion check additionally blocks self-approval for any
+    actor that lacked approval authority at propose time (operators
+    wearing both hats remain unblocked — an owner self-promoting grants
+    nothing they couldn't already grant).
+  - **Endpoints**: `POST/GET /v1/governance/learning/candidates`,
+    `POST .../promote|reject|rollback`. Every lifecycle transition
+    appends `learning.propose|promote|reject|rollback` to the shared
+    hash-chained audit ledger.
+  - **Capability spec**: `keelway.learning-spec/v1` — 8 capabilities:
+    **7 supported / 0 partial / 1 unsupported**
+    (`automated_skill_mining` honestly unsupported — eval-gated
+    promotion pipeline exists, but no autonomous outcome→skill
+    extraction runs unattended). Exposed at
+    `GET /v1/platform/learning/spec`.
+  - Verified: `tests/test_learning_governance.py` 9 tests + 87
+    governance/kstack regression tests pass; ruff + mypy clean.
