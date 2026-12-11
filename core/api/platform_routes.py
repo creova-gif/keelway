@@ -359,6 +359,18 @@ async def get_sync_spec(
     return sync_spec()
 
 
+@router.get("/learning/spec")
+async def get_learning_spec(
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Governed learning capability spec (KEEL-COMP-001 WS-E): honest
+    scoring of outcome evaluation, skill extraction, versioned
+    artifacts, eval-gated promotion, rollback, the no-self-weakening
+    invariant, audit, and automated mining (honestly unsupported)."""
+    from core.security.learning_spec import learning_spec
+    return learning_spec()
+
+
 @router.get("/durable/spec")
 async def get_durable_spec(
     _: Principal = Depends(current_principal),

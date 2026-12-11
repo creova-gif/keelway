@@ -15,8 +15,9 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from core.security.approval_rules import ApprovalRuleStore
-from core.security.auth import Principal, current_principal
+from core.security.auth import Permission, Principal, current_principal, require
 from core.security.device_registry import DeviceRegistry
+from core.security.learning_governance import GovernedLearningPipeline
 from core.storage.workspace_fs import WorkspaceFilesystem
 from core.security.policy_engine import (
     UnifiedPolicyDecision,
@@ -530,3 +531,123 @@ async def authorize_device_action(
     if decision.allowed:
         registry.mark_authorized(device_id)
     return decision
+
+
+# --- KEEL-COMP-001 WS-E: governed agent learning ---
+
+_learning_pipeline: "GovernedLearningPipeline | None" = None
+
+
+def get_learning_pipeline(
+    engine: TenantGovernanceEngine = Depends(get_governance_engine),
+) -> "GovernedLearningPipeline":
+    """Learning pipeline bound to the current workspace root; tests inject an isolated one via set_learning_pipeline."""
+    global _learning_pipeline
+    if _learning_pipeline is None:
+        from core.kstack import kstack_registry
+
+        _learning_pipeline = GovernedLearningPipeline(
+            WorkspaceFilesystem().root, engine, skills_registry=kstack_registry
+        )
+    return _learning_pipeline
+
+
+def set_learning_pipeline(pipeline: Optional["GovernedLearningPipeline"]) -> None:
+    """Bind the learning pipeline used by the governance endpoints (tests)."""
+    global _learning_pipeline
+    _learning_pipeline = pipeline
+
+
+class LearningProposeRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    skill_markdown: str = Field(min_length=1)
+    source_task_class: Optional[str] = "general"
+    source_provider: Optional[str] = None
+    eval_score: float = Field(default=0.0, ge=0.0, le=1.0)
+    eval_evidence: Optional[Dict[str, Any]] = None
+
+
+class LearningDecisionRequest(BaseModel):
+    reason: Optional[str] = Field(default=None, max_length=512)
+
+
+class LearningCandidateResponse(BaseModel):
+    candidate: Dict[str, Any]
+
+
+class LearningListResponse(BaseModel):
+    candidates: List[Dict[str, Any]]
+    total: int
+
+
+@router.post("/learning/candidates", response_model=LearningCandidateResponse, status_code=status.HTTP_201_CREATED)
+async def propose_learning_candidate(
+    req: LearningProposeRequest,
+    principal: Principal = Depends(require(Permission.EXECUTE_AGENT)),
+    pipeline: "GovernedLearningPipeline" = Depends(get_learning_pipeline),
+) -> LearningCandidateResponse:
+    """Propose a skill candidate extracted from outcome evidence (WS-E).
+
+    Agents and operators may propose; promotion is separately gated by
+    APPROVE_TIER3, so the proposing principal can never self-approve.
+    Candidates with eval_score >= threshold enter `eval_gated`; below
+    threshold they stay `proposed` pending more evidence.
+    """
+    cand = pipeline.propose(
+        req.name,
+        req.skill_markdown,
+        source_task_class=req.source_task_class or "general",
+        source_provider=req.source_provider or "",
+        eval_score=req.eval_score,
+        eval_evidence=req.eval_evidence,
+        actor=principal.actor,
+        proposer_has_approval=principal.can(Permission.APPROVE_TIER3),
+    )
+    return LearningCandidateResponse(candidate=cand.to_dict(include_markdown=True))
+
+
+@router.get("/learning/candidates", response_model=LearningListResponse)
+async def list_learning_candidates(
+    status_filter: Optional[str] = Query(default=None, alias="status"),
+    _: Principal = Depends(current_principal),
+    pipeline: "GovernedLearningPipeline" = Depends(get_learning_pipeline),
+) -> LearningListResponse:
+    cands = [c.to_dict() for c in pipeline.list_candidates(status=status_filter)]
+    return LearningListResponse(candidates=cands, total=len(cands))
+
+
+@router.post("/learning/candidates/{candidate_id}/promote", response_model=LearningCandidateResponse)
+async def promote_learning_candidate(
+    candidate_id: str,
+    principal: Principal = Depends(require(Permission.APPROVE_TIER3)),
+    pipeline: "GovernedLearningPipeline" = Depends(get_learning_pipeline),
+) -> LearningCandidateResponse:
+    """Human-gated promotion (WS-E): eval-gated candidates only, and the
+    proposing actor may never be the approver — an agent cannot weaken
+    or extend its own policy surface unilaterally. Promotion versions
+    the artifact and imports it into the KStack skill registry."""
+    cand = pipeline.promote(candidate_id, approver=principal.actor)
+    return LearningCandidateResponse(candidate=cand.to_dict())
+
+
+@router.post("/learning/candidates/{candidate_id}/reject", response_model=LearningCandidateResponse)
+async def reject_learning_candidate(
+    candidate_id: str,
+    req: LearningDecisionRequest,
+    principal: Principal = Depends(require(Permission.APPROVE_TIER3)),
+    pipeline: "GovernedLearningPipeline" = Depends(get_learning_pipeline),
+) -> LearningCandidateResponse:
+    cand = pipeline.reject(candidate_id, approver=principal.actor, reason=req.reason or "")
+    return LearningCandidateResponse(candidate=cand.to_dict())
+
+
+@router.post("/learning/candidates/{candidate_id}/rollback", response_model=LearningCandidateResponse)
+async def rollback_learning_candidate(
+    candidate_id: str,
+    req: LearningDecisionRequest,
+    principal: Principal = Depends(require(Permission.APPROVE_TIER3)),
+    pipeline: "GovernedLearningPipeline" = Depends(get_learning_pipeline),
+) -> LearningCandidateResponse:
+    """Roll back a promoted skill — revokes it in the KStack registry."""
+    cand = pipeline.rollback(candidate_id, approver=principal.actor, reason=req.reason or "")
+    return LearningCandidateResponse(candidate=cand.to_dict())
