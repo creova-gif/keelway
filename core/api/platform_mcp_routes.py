@@ -19,6 +19,7 @@ from core.api.platform_runtime_routes import (
     get_rbac_controller,
 )
 from core.eval.golden_suite import GoldenEvalSuite, golden_eval_suite
+from core.eval.lab import EvalLab, eval_lab
 from core.orchestration.mcp import PROTOCOL_VERSION
 from core.platform.mcp_registry import PlatformMcpRegistry, platform_mcp_registry
 from core.platform.rbac_webhooks import WebhookValidationError, WorkspaceRbacController
@@ -82,6 +83,16 @@ class McpToolCallRequest(BaseModel):
 class GoldenEvalRunRequest(BaseModel):
     workspace_id: str = Field(default="default", max_length=128)
     category: str = Field(default="all", max_length=64)
+
+
+class EvalLabRunRequest(BaseModel):
+    workspace_id: str = Field(default="default", max_length=128)
+    layer: Optional[str] = Field(default=None, max_length=32)
+    workload_ids: Optional[List[str]] = None
+
+
+def get_eval_lab() -> EvalLab:
+    return eval_lab
 
 
 @router.get("/mcp/servers")
@@ -210,3 +221,61 @@ async def get_latest_platform_golden_eval_route(
         return suite.get_latest(workspace_id=workspace_id)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.post("/evals/lab/run")
+async def run_eval_lab_route(
+    request: Request,
+    req: Optional[EvalLabRunRequest] = Body(default=None),
+    principal: Principal = Depends(current_principal),
+    rbac: WorkspaceRbacController = Depends(get_rbac_controller),
+    lab: EvalLab = Depends(get_eval_lab),
+) -> Dict[str, Any]:
+    effective = req or EvalLabRunRequest()
+    _enforce_rbac(request, principal, rbac, effective.workspace_id, "runs:start")
+    try:
+        return lab.run(
+            layer=effective.layer,
+            workload_ids=effective.workload_ids,
+            run_by=principal.actor,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+
+@router.get("/evals/lab/workloads")
+async def list_eval_lab_workloads_route(
+    request: Request,
+    workspace_id: str = Query(default="default"),
+    principal: Principal = Depends(current_principal),
+    rbac: WorkspaceRbacController = Depends(get_rbac_controller),
+    lab: EvalLab = Depends(get_eval_lab),
+) -> Dict[str, Any]:
+    _enforce_rbac(request, principal, rbac, workspace_id, "workspaces:read")
+    return {"workloads": lab.list_workloads()}
+
+
+@router.get("/evals/lab/scorecard")
+async def get_eval_lab_scorecard_route(
+    request: Request,
+    workspace_id: str = Query(default="default"),
+    principal: Principal = Depends(current_principal),
+    rbac: WorkspaceRbacController = Depends(get_rbac_controller),
+    lab: EvalLab = Depends(get_eval_lab),
+) -> Dict[str, Any]:
+    _enforce_rbac(request, principal, rbac, workspace_id, "workspaces:read")
+    return lab.scorecard()
+
+
+@router.get("/evals/lab/history")
+async def get_eval_lab_history_route(
+    request: Request,
+    workload_id: str = Query(..., max_length=128),
+    limit: int = Query(default=20, ge=1, le=200),
+    workspace_id: str = Query(default="default"),
+    principal: Principal = Depends(current_principal),
+    rbac: WorkspaceRbacController = Depends(get_rbac_controller),
+    lab: EvalLab = Depends(get_eval_lab),
+) -> Dict[str, Any]:
+    _enforce_rbac(request, principal, rbac, workspace_id, "workspaces:read")
+    return {"workload_id": workload_id, "history": lab.history(workload_id, limit=limit)}

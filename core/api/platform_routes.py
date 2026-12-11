@@ -385,6 +385,18 @@ async def get_durable_spec(
     return durable_execution_spec()
 
 
+@router.get("/eval/spec")
+async def get_eval_spec(
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Evaluation laboratory spec (KEEL-COMP-001 WS-T): honest scoring of
+    the permanent benchmark framework, comparable versioned workloads,
+    separated layer attribution (model/harness/platform/infra/UI), sealed
+    receipts, published methodology, and honest failure reporting."""
+    from core.eval.eval_spec import eval_spec
+    return eval_spec()
+
+
 @router.get("/marketplace/packages")
 async def list_marketplace_packages(
     kind: Optional[str] = Query(default=None),
