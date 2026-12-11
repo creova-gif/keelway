@@ -210,7 +210,10 @@ export function TaskQueueView({
   const clearFilters = () => onFiltersChange(EMPTY_TASK_QUEUE_FILTERS);
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-canvas text-fg">
+    <section
+      aria-label="Task queue"
+      className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-canvas text-fg"
+    >
       <div role="status" aria-live="polite" className="sr-only">
         {bulkNotice}
       </div>
@@ -494,6 +497,6 @@ export function TaskQueueView({
           </footer>
         </div>
       </div>
-    </div>
+    </section>
   );
 }
