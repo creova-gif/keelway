@@ -383,3 +383,28 @@ defines the portable bundle format.
     resolver precedence, and deny-flag behavior. 49 auth/security
     tests + 40 stream/origin/session regression tests pass; ruff clean.
   - Also deduped a stale `consume_ws_ticket` import in routes.py.
+
+- **2026-12-09 — WS-I local<->cloud connectivity increment shipped (same
+  PR #427, `653a4e72`)**:
+  - **Device registry** (`core/security/device_registry.py`):
+    `DeviceRegistry` persists paired-device records at
+    `.keelway/paired_devices.json` — each binding remote endpoint
+    metadata (name/endpoint/fingerprint) to an audited `kw_live_...`
+    scoped key minted through `TenantGovernanceEngine.issue_key`, so
+    device credentials ride the same hashed-at-rest, one-time-reveal,
+    revocable lifecycle as every scoped key. Outbound-initiated only:
+    no sockets, no listeners, no inbound firewall requirement.
+  - **Endpoints**: `POST /v1/governance/devices` (register, 201,
+    one-time credential reveal), `GET` list, `DELETE` revoke,
+    `POST /v1/governance/devices/{id}/authorize` — per-action scoped
+    remote authorization through `UnifiedPolicyEngine.authorize` with
+    device scopes as `key_scopes` (WS-M composition); all lifecycle
+    events append `device.register`/`device.revoke` to the shared
+    hash-chained audit ledger.
+  - **Capability spec**: `keelway.connectivity-spec/v1` — 8
+    capabilities scored: **7 supported / 0 partial / 1 unsupported**
+    (`cloud_counterpart_handshake` honestly unsupported — no
+    KeelwayCloud redeem endpoint exists; WS-H scope). Exposed at
+    `GET /v1/platform/connectivity/spec`.
+  - Verified: `tests/test_device_registry.py` 6 tests +
+    WS-M/security-spec regression (19 total) pass; ruff + mypy clean.
