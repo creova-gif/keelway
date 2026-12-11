@@ -182,7 +182,31 @@ proves a tampered tape is refused. `runtime_resilience` now has 5 probes.
 Tests: 3 new tape-replay tests + 5/5 phase-7 golden suite (237s) + 8 phase-16
 CLI tests green.
 
-### NEXT — M5 bundle round-trip / M6 research agenda
+### 2026-12-02 — M5 portable agent-spec bundle round-trip (SHIPPED)
 
-M5: portable agent-spec bundle export→import round-trip verification.
-M6: publishable sovereign-agent-execution research agenda.
+Branch `feat/moat-m5-spec-bundle` (stacked on M4). New
+`core/agents/spec_bundle.py` implementing `keelway.agent-bundle/v1`: export
+packages a validated `keelway.agent/v1` manifest + payload files into a
+deterministic tar.gz whose `bundle_manifest.json` carries an Ed25519
+signature — a portable provenance anchor verifiable on any machine trusting
+the publisher key (the manifest's workspace-local HMAC signature remains an
+origin-scoped attestation, not the portability mechanism). Import is
+fail-closed in order: tar-slip scan → bundle manifest schema → Ed25519
+verify → agent-spec SHA-256 → per-file digests → full `keelway.agent/v1`
+re-validation → only then payload files are written. Golden suite 21 → 22
+probes: `rr-bundle-roundtrip` exports a signed bundle, imports it into a
+simulated remote root, asserts `VERIFIED_ED25519` + materialized files.
+Tests: 5 new spec-bundle tests (round-trip, untrusted signer, tampered
+payload, invalid manifest, traversal) + runtime_resilience 6/6.
+
+### 2026-12-02 — M6 research agenda (SHIPPED — PROGRAM COMPLETE)
+
+`docs/research/SOVEREIGN_AGENT_EXECUTION_AGENDA.md`: publishable agenda
+grounded in verified evidence — thesis (moats won on verifiable execution),
+substrate table citing M0–M5 mechanisms + eval probes, 5 open research
+questions (replay scope, routing convergence, bundle network effects,
+policy portability, cross-harness), benchmark methodology commitment,
+phased publication plan, and explicit non-claims. All 8 moat capabilities
+now have shipped, tested substrate or an honest documented gap.
+
+### PROGRAM STATUS: M0–M6 COMPLETE
