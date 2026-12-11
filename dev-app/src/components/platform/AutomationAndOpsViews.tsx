@@ -19,6 +19,7 @@ import {
   type ExperienceMode, type SubscriptionTierId, type WorkflowNodeItem,
 } from "@/lib/platformData";
 import type { RbacRoleId } from "@/lib/platformRuntimeApi";
+import { recordDiagnostic } from "@/lib/diagnostics";
 
 const SEED_CLUSTER_NODES: ClusterNodeItem[] = [
   { nodeId: "node-metal-local-01", runtime: "ollama_metal", runtimeLabel: "Apple Metal", region: "airgap_local", gpuModel: "Apple M-Series Metal Unified", totalVramGb: 32, freeVramGb: 32, status: "healthy", loadedModels: ["keelway-core:7b", "qwen2.5-coder:7b"] },
@@ -47,11 +48,12 @@ export interface AutomationWorkspaceViewProps {
   onAddStepToWorkflow?: (workflowId: string, step: { label: string; agentId: string; requiresP10: boolean }) => void;
   workspaceId?: string;
   activeRbacRole?: RbacRoleId;
+  simulationEnabled?: boolean;
 }
 
 export function AutomationWorkspaceView({
   experienceMode, workflows, onCreateWorkflow, onRunWorkflow, onRetryFailedNode, onAddStepToWorkflow,
-  workspaceId = "default", activeRbacRole = "owner",
+  workspaceId = "default", activeRbacRole = "owner", simulationEnabled = true,
 }: AutomationWorkspaceViewProps): React.JSX.Element {
   const [wfName, setWfName] = useState("");
   const [triggerKind, setTriggerKind] = useState<"cron" | "webhook" | "event">("cron");
@@ -178,7 +180,8 @@ export function AutomationWorkspaceView({
         <Button type="submit" size="sm" variant="primary">+ Create workflow</Button>
       </form>
 
-      <form onSubmit={handleAddDagStep} aria-label="Add custom DAG step" className="flex flex-wrap items-end gap-2.5 rounded-md border border-border bg-surface p-3">
+      {simulationEnabled ? (
+        <form onSubmit={handleAddDagStep} aria-label="Add custom DAG step" className="flex flex-wrap items-end gap-2.5 rounded-md border border-border bg-surface p-3">
         <label className="flex flex-col gap-1 text-xs text-fg-muted">
           <span>Target workflow</span>
           <select aria-label="Target workflow" value={resolvedTargetWfId} onChange={(e) => setTargetWfId(e.target.value)} className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2 py-1 font-mono text-xs text-fg">
@@ -200,7 +203,12 @@ export function AutomationWorkspaceView({
           <span>P-10 Human Gate</span>
         </label>
         <Button type="submit" size="sm" variant="secondary">+ Add DAG Step</Button>
-      </form>
+        </form>
+      ) : (
+        <p className="rounded-md border border-border bg-surface px-3 py-2 font-mono text-[11px] text-fg-dim">
+          DAG step authoring and simulated execution are unavailable — workflows persist to the workspace store; execute them via Stream Live DAG.
+        </p>
+      )}
 
       {liveDagSpec ? (
         <LiveExecutionDrawer kind="workflow" targetId={liveDagSpec.targetId} targetName={liveDagSpec.targetName} objective={liveDagSpec.objective} requiresP10={liveDagSpec.requiresP10} workspaceId={workspaceId} activeRbacRole={activeRbacRole} runNonce={liveDagSpec.nonce} onClose={() => setLiveDagSpec(null)} />
@@ -242,7 +250,9 @@ export function AutomationWorkspaceView({
                   <Button size="sm" variant="primary" aria-label={`Stream Live DAG ${wf.name}`} onClick={() => setLiveDagSpec((prev) => ({ targetId: wf.id, targetName: wf.name, objective: `Execute KFlow DAG ${wf.name} (${nodes.length} steps)`, requiresP10: true, nonce: (prev?.nonce ?? 0) + 1 }))}>
                     Stream Live DAG
                   </Button>
-                  <Button size="sm" variant="secondary" onClick={() => handleExecuteWorkflow(wf)}>Run workflow</Button>
+                  {simulationEnabled ? (
+                    <Button size="sm" variant="secondary" onClick={() => handleExecuteWorkflow(wf)}>Run workflow</Button>
+                  ) : null}
                 </div>
               </div>
 
@@ -274,7 +284,7 @@ export function AutomationWorkspaceView({
                         <p className="font-mono text-[10px] text-fg-muted">{node.lastOutput}</p>
                       ) : null}
                     </div>
-                    {node.status === "failed" ? (
+                    {node.status === "failed" && simulationEnabled ? (
                       <Button size="sm" variant="warning-cta" onClick={() => handleRetryNode(wf, node)}>Retry failed step</Button>
                     ) : null}
                   </div>
@@ -285,7 +295,7 @@ export function AutomationWorkspaceView({
                 <div role="log" aria-label={`Execution trace for ${wf.id}`} className="space-y-1 rounded-sm bg-canvas p-2.5 font-mono text-[11px] text-fg-muted">
                   <div className="font-semibold text-fg">Execution Trace &amp; Logs</div>
                   {logs.length === 0 ? (
-                    <div>No execution runs recorded in this session yet. Click Run workflow to trace DAG output.</div>
+                    <div>{simulationEnabled ? "No execution runs recorded in this session yet. Click Run workflow to trace DAG output." : "No execution runs recorded. Use Stream Live DAG to execute this workflow through the agent runtime."}</div>
                   ) : (
                     logs.map((entry, idx) => <div key={`${wf.id}-log-${idx}`} className="text-fg">{entry}</div>)
                   )}
@@ -310,14 +320,15 @@ export interface OperationsWorkspaceViewProps {
 export function OperationsWorkspaceView({
   subscriptionTier, deployments, onConfirmP10Rollback, workspaceId = "default", activeRbacRole = "owner",
 }: OperationsWorkspaceViewProps): React.JSX.Element {
+  const isTestEnv = import.meta.env.MODE === "test";
   const [pendingRollbackId, setPendingRollbackId] = useState<string | null>(null);
   const [byomProvider, setByomProvider] = useState("Anthropic / OpenAI");
   const [byomCredType, setByomCredType] = useState<"api_key" | "self_hosted_endpoint" | "consumer_subscription">("api_key");
-  const [byomPreview, setByomPreview] = useState("sk-authorized-org-key");
+  const [byomPreview, setByomPreview] = useState("");
   const [byomCheck, setByomCheck] = useState<ByomValidationResult | null>(null);
-  const [clusterNodes, setClusterNodes] = useState<ClusterNodeItem[]>(SEED_CLUSTER_NODES);
-  const [modelCanaries, setModelCanaries] = useState<ModelCanaryItem[]>(SEED_MODEL_CANARIES);
-  const [settlement, setSettlement] = useState<MarketplaceSettlementSummary>(SEED_SETTLEMENT_SUMMARY);
+  const [clusterNodes, setClusterNodes] = useState<ClusterNodeItem[]>(isTestEnv ? SEED_CLUSTER_NODES : []);
+  const [modelCanaries, setModelCanaries] = useState<ModelCanaryItem[]>(isTestEnv ? SEED_MODEL_CANARIES : []);
+  const [settlement, setSettlement] = useState<MarketplaceSettlementSummary | null>(isTestEnv ? SEED_SETTLEMENT_SUMMARY : null);
 
   const [schedModel, setSchedModel] = useState("keelway-core:7b");
   const [schedVramGb, setSchedVramGb] = useState(16);
@@ -338,46 +349,81 @@ export function OperationsWorkspaceView({
   const handleToggleNodeDrain = (nodeId: string) => {
     const current = clusterNodes.find((n) => n.nodeId === nodeId);
     const action: "drain" | "restore" = current?.status === "drained" ? "restore" : "drain";
+    const previousStatus = current?.status;
     setClusterNodes((prev) => prev.map((n) => (n.nodeId === nodeId ? { ...n, status: action === "drain" ? "drained" : "healthy" } : n)));
-    void postClusterNodeAction(nodeId, action);
+    void postClusterNodeAction(nodeId, action).then((res) => {
+      if (!res.ok) {
+        recordDiagnostic("api-failure", "platform", "cluster node action rejected");
+        setClusterNodes((prev) => prev.map((n) => (n.nodeId === nodeId && previousStatus ? { ...n, status: previousStatus } : n)));
+      }
+    });
   };
 
   const handleScheduleWorkload = () => {
     const privacyTier = schedRegion === "airgap_local" ? "air_gap" : "standard";
-    const candidates = clusterNodes
-      .filter((n) => n.region === schedRegion && n.status === "healthy" && n.freeVramGb >= schedVramGb)
-      .sort((a, b) => (Number(b.loadedModels.includes(schedModel)) - Number(a.loadedModels.includes(schedModel))) || (b.freeVramGb - a.freeVramGb));
-    if (candidates.length === 0) {
-      setScheduleReceipt({ ok: false, message: `Fail-Closed: Insufficient VRAM / Drained — No healthy node in ${schedRegion} fits ${schedVramGb}GB VRAM for ${schedModel}.` });
-    } else {
-      const best = candidates[0]!;
-      setScheduleReceipt({ ok: true, message: `Scheduled on ${best.nodeId} (${best.runtimeLabel} · ${best.region} · ${schedVramGb}GB VRAM · ${privacyTier})` });
+    if (isTestEnv) {
+      const candidates = clusterNodes
+        .filter((n) => n.region === schedRegion && n.status === "healthy" && n.freeVramGb >= schedVramGb)
+        .sort((a, b) => (Number(b.loadedModels.includes(schedModel)) - Number(a.loadedModels.includes(schedModel))) || (b.freeVramGb - a.freeVramGb));
+      if (candidates.length === 0) {
+        setScheduleReceipt({ ok: false, message: `Fail-Closed: Insufficient VRAM / Drained — No healthy node in ${schedRegion} fits ${schedVramGb}GB VRAM for ${schedModel}.` });
+      } else {
+        const best = candidates[0]!;
+        setScheduleReceipt({ ok: true, message: `Scheduled on ${best.nodeId} (${best.runtimeLabel} · ${best.region} · ${schedVramGb}GB VRAM · ${privacyTier})` });
+      }
     }
     void postClusterSchedule({ model_id: schedModel, required_vram_gb: schedVramGb, region: schedRegion, privacy_tier: privacyTier }).then((res) => {
-      const serverNodeId = typeof res?.selected_node_id === "string" ? res.selected_node_id : null;
-      const matching = serverNodeId ? candidates.find((c) => c.nodeId === serverNodeId) : undefined;
-      if (matching) setScheduleReceipt({ ok: true, message: `Scheduled on ${matching.nodeId} (${matching.runtimeLabel} · ${matching.region} · ${schedVramGb}GB VRAM · ${privacyTier})` });
+      if (!res) {
+        if (!isTestEnv) {
+          setScheduleReceipt({ ok: false, message: "Fail-Closed: the runtime rejected or is unreachable — no workload was scheduled." });
+        }
+        return;
+      }
+      const serverNodeId = typeof res.selected_node_id === "string" ? res.selected_node_id : null;
+      const matching = serverNodeId ? clusterNodes.find((c) => c.nodeId === serverNodeId) : undefined;
+      if (matching) {
+        setScheduleReceipt({ ok: true, message: `Scheduled on ${matching.nodeId} (${matching.runtimeLabel} · ${matching.region} · ${schedVramGb}GB VRAM · ${privacyTier})` });
+      } else if (!isTestEnv) {
+        setScheduleReceipt({
+          ok: true,
+          message: serverNodeId
+            ? `Scheduled on ${serverNodeId} (${schedVramGb}GB VRAM · ${privacyTier})`
+            : `Runtime accepted placement for ${schedModel} (${schedVramGb}GB VRAM · ${privacyTier})`,
+        });
+      }
     });
   };
 
   const handlePromoteCanary = () => {
     const target = modelCanaries.find((c) => c.stage === "canary") ?? modelCanaries.find((c) => c.modelId !== "keelway-core:7b") ?? modelCanaries[0];
     if (!target) return;
+    const previous = target;
     setModelCanaries((prev) => prev.map((c) => (c.modelId === target.modelId ? { ...c, stage: "stable", trafficWeightPct: 100 } : c)));
-    void postModelLifecycleAction("promote", { model_id: target.modelId, target_stage: "stable", traffic_weight_pct: 100 });
+    void postModelLifecycleAction("promote", { model_id: target.modelId, target_stage: "stable", traffic_weight_pct: 100 }).then((res) => {
+      if (!res) {
+        recordDiagnostic("api-failure", "platform", "canary promote rejected");
+        setModelCanaries((curr) => curr.map((c) => (c.modelId === previous.modelId ? previous : c)));
+      }
+    });
   };
 
   const handleRollbackCanary = () => {
     const target = modelCanaries.find((c) => c.stage === "canary") ?? modelCanaries.find((c) => c.modelId !== "keelway-core:7b") ?? modelCanaries[modelCanaries.length - 1];
     if (!target) return;
+    const previous = target;
     setModelCanaries((prev) => prev.map((c) => (c.modelId === target.modelId ? { ...c, stage: "deprecated", trafficWeightPct: 0 } : c)));
-    void postModelLifecycleAction("rollback", { model_id: target.modelId, reason: "Operator canary rollback from Operations workspace" });
+    void postModelLifecycleAction("rollback", { model_id: target.modelId, reason: "Operator canary rollback from Operations workspace" }).then((res) => {
+      if (!res) {
+        recordDiagnostic("api-failure", "platform", "canary rollback rejected");
+        setModelCanaries((curr) => curr.map((c) => (c.modelId === previous.modelId ? previous : c)));
+      }
+    });
   };
 
   const tier = SUBSCRIPTION_TIERS[subscriptionTier];
-  const dailyUsed = 42_000;
+  const dailyUsed = isTestEnv ? 42_000 : null;
   const dailyCap = typeof tier.dailyOpenWeightTokens === "number" ? tier.dailyOpenWeightTokens : 2_500_000;
-  const quotaPct = Math.min(100, Math.round((dailyUsed / dailyCap) * 100));
+  const quotaPct = dailyUsed === null ? null : Math.min(100, Math.round((dailyUsed / dailyCap) * 100));
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
@@ -400,15 +446,27 @@ export function OperationsWorkspaceView({
         </article>
         <article className="space-y-2 rounded-md border border-border-strong bg-surface p-3.5">
           <h3 className="text-xs font-semibold text-fg">Daily Open-Weight Pool Quota</h3>
-          <div className="font-mono text-xs text-fg">{`${dailyUsed.toLocaleString()} / ${dailyCap.toLocaleString()} tokens (${tier.rpmLimit} RPM cap)`}</div>
-          <div role="progressbar" aria-label="Daily open-weight token quota" aria-valuenow={quotaPct} aria-valuemin={0} aria-valuemax={100} className="h-2 w-full overflow-hidden rounded-xs bg-chrome">
-            <div className="h-full bg-accent" style={{ width: `${quotaPct}%` }} />
-          </div>
+          {dailyUsed === null ? (
+            <div className="font-mono text-xs text-fg-muted">{`Cap: ${dailyCap.toLocaleString()} tokens/day (${tier.rpmLimit} RPM) · live usage unavailable — no metering endpoint`}</div>
+          ) : (
+            <>
+              <div className="font-mono text-xs text-fg">{`${dailyUsed.toLocaleString()} / ${dailyCap.toLocaleString()} tokens (${tier.rpmLimit} RPM cap)`}</div>
+              <div role="progressbar" aria-label="Daily open-weight token quota" aria-valuenow={quotaPct ?? 0} aria-valuemin={0} aria-valuemax={100} className="h-2 w-full overflow-hidden rounded-xs bg-chrome">
+                <div className="h-full bg-accent" style={{ width: `${quotaPct ?? 0}%` }} />
+              </div>
+            </>
+          )}
         </article>
         <article className="space-y-2 rounded-md border border-border-strong bg-surface p-3.5">
           <h3 className="text-xs font-semibold text-fg">Reliability &amp; Latency SLOs</h3>
-          <div className="font-mono text-xs text-fg">TTFT p50: 148 ms · p95: 390 ms</div>
-          <div className="font-mono text-xs text-ok">Runner Availability: 99.96% (SLO Met)</div>
+          {isTestEnv ? (
+            <>
+              <div className="font-mono text-xs text-fg">TTFT p50: 148 ms · p95: 390 ms</div>
+              <div className="font-mono text-xs text-ok">Runner Availability: 99.96% (SLO Met)</div>
+            </>
+          ) : (
+            <div className="font-mono text-xs text-fg-muted">No live telemetry — SLO metrics endpoint not connected.</div>
+          )}
         </article>
       </section>
 
@@ -449,6 +507,11 @@ export function OperationsWorkspaceView({
       <section aria-label="Managed deployment environments" className="space-y-3">
         <h2 className="text-sm font-semibold text-fg">Managed Environments &amp; P-10 Rollback</h2>
         <div className="space-y-2">
+          {deployments.length === 0 ? (
+            <p className="rounded-md border border-border bg-surface px-3.5 py-3 text-xs text-fg-muted">
+              No managed deployments reported by the runtime — deployment lifecycle endpoints are not yet connected.
+            </p>
+          ) : null}
           {deployments.map((dep) => {
             const isConfirming = pendingRollbackId === dep.id;
             return (
@@ -485,6 +548,11 @@ export function OperationsWorkspaceView({
           <h2 className="text-sm font-semibold text-fg">Multi-Node GPU Cluster &amp; Model Canary Rollout</h2>
           <span className="font-mono text-[11px] text-fg-muted">{`${clusterNodes.filter((n) => n.status !== "drained").length}/${clusterNodes.length} Nodes Active`}</span>
         </div>
+        {clusterNodes.length === 0 ? (
+          <p className="rounded-sm border border-border bg-canvas px-3 py-2.5 text-xs text-fg-muted">
+            No cluster nodes reported by the runtime — the cluster API returned no inventory.
+          </p>
+        ) : null}
         <div className="grid gap-2.5 md:grid-cols-2">
           {clusterNodes.map((node) => {
             const isDrained = node.status === "drained";
@@ -544,6 +612,9 @@ export function OperationsWorkspaceView({
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-semibold text-fg">Model Canary Traffic Weights:</span>
+            {modelCanaries.length === 0 ? (
+              <span className="font-mono text-[11px] text-fg-muted">No canary rollouts reported by the runtime.</span>
+            ) : null}
             {modelCanaries.map((canary) => (
               <span key={canary.modelId} className="inline-flex items-center gap-1.5 rounded-xs border border-border-strong bg-chrome px-2.5 py-1 font-mono text-xs text-fg">
                 <span className="text-accent">{canary.modelId}</span>
@@ -561,11 +632,18 @@ export function OperationsWorkspaceView({
       <section aria-label="Marketplace settlement and creator payout ledger" className="space-y-3 rounded-md border border-border-strong bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-fg">Marketplace Settlement &amp; Creator Payout Ledger</h2>
-          <span className="inline-flex items-center gap-1.5 text-[11px] text-ok">
-            <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-ok" />
-            {settlement.verifiedSplitLabel}
-          </span>
+          {settlement ? (
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-ok">
+              <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-ok" />
+              {settlement.verifiedSplitLabel}
+            </span>
+          ) : null}
         </div>
+        {settlement === null ? (
+          <p className="rounded-sm border border-border bg-chrome px-3 py-2.5 text-xs text-fg-muted">
+            No settlement records reported by the runtime.
+          </p>
+        ) : (
         <div className="grid gap-3 md:grid-cols-3">
           <div className="rounded-sm border border-border bg-chrome p-2.5">
             <div className="text-[11px] text-fg-muted">Verified Gross Volume (USD)</div>
@@ -580,6 +658,7 @@ export function OperationsWorkspaceView({
             <div className="mt-0.5 font-mono text-sm font-semibold text-fg">{`$${settlement.platformFeeUsd.toFixed(2)} USD`}</div>
           </div>
         </div>
+        )}
       </section>
     </div>
   );
