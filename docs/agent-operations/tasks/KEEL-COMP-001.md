@@ -408,3 +408,27 @@ defines the portable bundle format.
     `GET /v1/platform/connectivity/spec`.
   - Verified: `tests/test_device_registry.py` 6 tests +
     WS-M/security-spec regression (19 total) pass; ruff + mypy clean.
+
+- **2026-12-09 — WS-J sync architecture increment shipped (same PR #427,
+  `3a06c57b`)**:
+  - **Per-entity policy registry** (`core/sync/policy.py`):
+    `SyncPolicyRegistry` — fail-closed declared contracts per entity
+    class (`syncable`, `source_of_truth` local/remote/shared/none,
+    encryption + credential-scan flags). Undeclared entity types never
+    sync; credential-bearing classes (`credential`, `api_key`,
+    `session`, `vault_secret`, `device_credential`, `scoped_key`) are
+    declared never-sync as governed decisions, not omissions.
+  - **Credential exclusion**: `scan_payload_for_credentials` composes
+    `DLPScanner` patterns + house formats (`kw_live_`, `wst_`,
+    `keelway_`) — credential-bearing payloads refused at the journal
+    write path, not redacted-and-shipped.
+  - **Engine wiring**: `SovereignSyncEngine.record_mutation` fails
+    closed through the registry; `import_envelope` skips policy-
+    violating inbound records from misbehaving peers and reports
+    `records_skipped_policy`.
+  - **Capability spec**: `keelway.sync-spec/v1` — 8 capabilities:
+    **7 supported / 0 partial / 1 unsupported**
+    (`journal_durability` honestly unsupported — in-memory journal,
+    no restart survival). Exposed at `GET /v1/platform/sync/spec`.
+  - Verified: `tests/test_sync_policy.py` 18 tests + sync engine
+    regression (24 total) pass; ruff + mypy clean.
