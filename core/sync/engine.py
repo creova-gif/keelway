@@ -16,6 +16,8 @@ import time
 from dataclasses import asdict, dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
+from core.sync.policy import SyncPolicyRegistry
+
 DEFAULT_SYNC_SECRET = b"keelway_cross_machine_sync_v1_secret"
 
 
@@ -152,10 +154,12 @@ class SovereignSyncEngine:
         machine_id: Optional[str] = None,
         org_id: str = "default-org",
         secret_key: bytes = DEFAULT_SYNC_SECRET,
+        policy_registry: Optional[SyncPolicyRegistry] = None,
     ):
         self.machine_id = machine_id or f"{socket.gethostname()}_{secrets.token_hex(4)}"
         self.org_id = org_id
         self.secret_key = secret_key
+        self.policy_registry = policy_registry or SyncPolicyRegistry()
         self.lamport_counter = 0
         self.vector_clock: Dict[str, int] = {self.machine_id: 0}
         self.journal: List[SyncRecord] = []
@@ -168,7 +172,13 @@ class SovereignSyncEngine:
         payload: Dict[str, Any],
         workspace_id: str = "default_workspace",
     ) -> SyncRecord:
-        """Records a new local state mutation, increments logical clock, and signs the record."""
+        """Records a new local state mutation, increments logical clock, and signs the record.
+
+        WS-J: fails closed through the entity policy registry —
+        undeclared entity types and credential-bearing payloads never
+        reach the journal.
+        """
+        self.policy_registry.assert_record_allowed(entity_type, payload)
         self.lamport_counter += 1
         self.vector_clock[self.machine_id] = self.vector_clock.get(self.machine_id, 0) + 1
 
@@ -232,8 +242,14 @@ class SovereignSyncEngine:
 
         existing_ids = {r.record_id for r in self.journal}
         merged_count = 0
+        policy_skipped = 0
 
         for r in inbound_records:
+            # WS-J: local policy gates inbound records too — a peer cannot
+            # push undeclared entity types or credential-bearing payloads.
+            if not self.policy_registry.inbound_record_allowed(r.entity_type, r.payload):
+                policy_skipped += 1
+                continue
             if r.record_id not in existing_ids:
                 self.journal.append(r)
                 existing_ids.add(r.record_id)
@@ -262,6 +278,7 @@ class SovereignSyncEngine:
             "source_machine": envelope.source_machine_id,
             "records_processed": len(inbound_records),
             "new_records_merged": merged_count,
+            "records_skipped_policy": policy_skipped,
             "current_lamport_time": self.lamport_counter,
             "vector_clock": dict(self.vector_clock),
         }

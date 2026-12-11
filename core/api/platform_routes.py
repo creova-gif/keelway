@@ -346,6 +346,19 @@ async def get_connectivity_spec(
     return connectivity_spec()
 
 
+@router.get("/sync/spec")
+async def get_sync_spec(
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Sync architecture capability spec (KEEL-COMP-001 WS-J): honest
+    scoring of per-entity policies, source-of-truth ownership,
+    credential exclusion, conflict detection, encrypted transport,
+    cross-org isolation, replay idempotency, and journal durability
+    (honestly unsupported — in-memory journal)."""
+    from core.sync.sync_spec import sync_spec
+    return sync_spec()
+
+
 @router.get("/durable/spec")
 async def get_durable_spec(
     _: Principal = Depends(current_principal),
