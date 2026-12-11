@@ -148,8 +148,23 @@ per-provider stats honestly. +11 tests; 45 adjacent green. Known flake:
 live Ollama+models (real generate exceeds the adapter's 120s timeout) —
 pre-existing environmental issue, unrelated to telemetry (disabled by default).
 
-### NEXT — M3 eval expansion / M4 replay proof
+### 2026-12-02 — M3 eval expansion (SHIPPED)
 
-M3: extend `core/eval/golden_suite.py` with tool-failure, recovery,
-resource-consumption, and reproducibility probes (M0 audit gap).
+Branch `feat/moat-m3-eval-expansion` (stacked on M2). `core/eval/golden_suite.py`
+grew from 16 → 20 probes with a new `runtime_resilience` category covering the
+M0 audit's missing dimensions: `rr-tool-failure-honest` (sandbox propagates
+exit codes/127, no fabricated success), `rr-resource-limits` (RLIMIT_FSIZE kills
+overwrites; honest per-platform report), `rr-recovery-emergency-stop`
+(emergency-stop state + hash-chained audit survive engine restart),
+`rr-reproducibility-deterministic` (audit hash/settlement/AST byte-identical on
+repeat). All deterministic, zero-egress, signed-receipt persisted. Test
+expectations updated (20 cases, per-category 4, honest duration bound — the
+pre-existing `rt-mirofish-calibrated` swarm sim takes ~50s on this host).
+`tests/test_phase7_mcp_and_golden_evals.py` 5/5 pass (~146s); 11 adjacent
+eval tests green.
+
+### NEXT — M4 replay proof / M5 bundle round-trip / M6 research agenda
+
 M4: prove end-to-end replay determinism from flight-recorder tapes.
+M5: portable agent-spec bundle export→import round-trip verification.
+M6: publishable sovereign-agent-execution research agenda.
