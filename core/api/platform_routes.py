@@ -397,6 +397,19 @@ async def get_eval_spec(
     return eval_spec()
 
 
+@router.get("/builder/spec")
+async def get_builder_spec(
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Universal agent builder spec (KEEL-COMP-001 WS-K): honest scoring of
+    the no-code / low-code / developer authoring modes converging on one
+    executable keelway.agent/v1 definition, unified compile, manifest
+    validation, scaffold+register with test-harness gate, and portable
+    packaging."""
+    from core.agents.builder_spec import builder_spec
+    return builder_spec()
+
+
 @router.get("/marketplace/packages")
 async def list_marketplace_packages(
     kind: Optional[str] = Query(default=None),

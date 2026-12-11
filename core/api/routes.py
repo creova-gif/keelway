@@ -3379,6 +3379,32 @@ async def get_harness_spec(detect: bool = False) -> Dict[str, Any]:
     return build_harness_spec(detect=detect)
 
 
+@router.post("/v1/agent/builder/compile", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Agent Builder"])
+async def compile_agent(payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Dry-run compile of any builder mode into a validated keelway.agent/v1 manifest.
+
+    Modes: ``no_code`` ({template_id, name, overrides?}), ``low_code``
+    ({spec}), ``developer`` ({manifest}). Returns the compiled manifest,
+    the AgentSpec (no_code/low_code), and every validation error/warning —
+    without scaffolding files or registering the agent (that is
+    /v1/agent/builder/scaffold).
+    """
+    from core.agents.compile import CompileError, compile_agent_definition
+
+    mode = str(payload.get("mode") or "")
+    body = payload.get("payload") if isinstance(payload.get("payload"), dict) else {
+        k: v for k, v in payload.items() if k != "mode"
+    }
+    try:
+        result = compile_agent_definition(mode, body, author=principal.actor)
+    except CompileError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await record_audit(
+        principal, "agent_compile", f"mode={mode} name={result.manifest.get('name')}", result.ok
+    )
+    return result.to_dict()
+
+
 @router.post("/v1/agent/builder/scaffold", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Agent Builder"])
 async def scaffold_agent(payload: dict, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
     """Scaffold a new agent from template or spec, compile manifest, and run initial test harness."""
