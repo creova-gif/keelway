@@ -18,7 +18,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from core.api.auth_routes import consume_ws_ticket
-from core.api.auth_routes import consume_ws_ticket
 from core.api.schemas import (
     HealthResponse,
     CompletionRequestSchema,
@@ -4188,6 +4187,8 @@ async def list_kspace_runs(
         if not agent_task_id:
             continue
         agent = _active_agent_loops.get(agent_task_id)
+        state: Optional[Dict[str, Any]]
+        live: bool
         if agent is not None:
             state, live = agent.get_state(), True
         else:
