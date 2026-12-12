@@ -621,7 +621,8 @@ describe("Tokens Rev 4 — SemanticBadge, Button & CalloutBanner primitives", ()
     globalThis.WebSocket = MockStudioWebSocket as unknown as typeof WebSocket;
     try {
       const handle = connectStudioWebSocket((ev) => receivedEvents.push(ev));
-      expect(createdSocket).not.toBeNull();
+      // Socket creation is deferred until the boot session exchange settles.
+      await vi.waitFor(() => expect(createdSocket).not.toBeNull());
       createdSocket!.onmessage?.(
         new MessageEvent("message", {
           data: JSON.stringify({

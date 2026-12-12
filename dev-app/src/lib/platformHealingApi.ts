@@ -78,14 +78,13 @@ async function apiRequest(path: string, init: RequestInit, query?: Record<string
   if (!path.startsWith("/v1/platform/healing")) throw new Error(`Security violation: /v1/platform/healing/* required, got ${path}`);
   const search = new URLSearchParams();
   if (query) for (const [k, v] of Object.entries(query)) if (v !== undefined) search.set(k, v);
-  const token = getStudioToken();
-  if (token) search.set("token", token);
   const url = search.toString() ? `${path}?${search.toString()}` : path;
   if (skipTestFetch()) return { ok: false, status: 0, data: null };
   const headers = new Headers(init.headers);
   if (!headers.has("Accept")) headers.set("Accept", "application/json");
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   if (role) headers.set("X-Keelway-Role", role);
+  const token = getStudioToken();
   if (token) { headers.set("Authorization", `Bearer ${token}`); headers.set("X-Studio-Token", token); headers.set("X-Keelway-Token", token); }
   let res: Response;
   try { res = await fetch(url, { ...init, credentials: "same-origin", headers }); } catch { return { ok: false, status: 0, data: null }; }

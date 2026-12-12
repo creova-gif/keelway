@@ -167,7 +167,7 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
   it("wires exact /v1/platform/kbrain/* and /v1/platform/khub/* routes with session token & X-Keelway-Role headers and propagates HTTP 4xx errors", async () => {
     const user = userEvent.setup();
     window.history.replaceState({}, "", "/app/?token=phase10-kb-tok");
-    const calls: Array<{ pathname: string; method: string; url: string; role: string | null }> = [];
+    const calls: Array<{ pathname: string; method: string; url: string; auth: string | null; role: string | null }> = [];
     let rejectDlp = false;
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -175,7 +175,7 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
       const pathname = new URL(url, "http://localhost").pathname;
       const method = (init?.method ?? "GET").toUpperCase();
       const hdrs = new Headers(init?.headers);
-      calls.push({ pathname, method, url, role: hdrs.get("X-Keelway-Role") });
+      calls.push({ pathname, method, url, auth: hdrs.get("Authorization"), role: hdrs.get("X-Keelway-Role") });
 
       if (pathname === "/v1/platform/kbrain/search" && method === "GET") {
         return new Response(
@@ -312,7 +312,7 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
       calls.some(
         (c) =>
           c.pathname === "/v1/platform/kbrain/search" &&
-          c.url.includes("token=phase10-kb-tok") &&
+          c.auth === "Bearer phase10-kb-tok" && !c.url.includes("token=") &&
           c.url.includes("max_scope=org") &&
           c.role === "owner",
       ),

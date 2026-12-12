@@ -314,7 +314,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
         calls.some(
           (c) =>
             c.pathname === ep &&
-            c.url.includes("token=phase12-studio-tok") &&
+            !c.url.includes("token=") &&
             c.auth === "Bearer phase12-studio-tok" &&
             c.role === "owner",
         ),

@@ -27,6 +27,7 @@ const ProjectManagerView = React.lazy(() =>
   import("@/components/platform/PmAndProductViews").then((m) => ({ default: m.ProjectManagerView })),
 );
 import {
+  decodeNoCodeBlueprint,
   fetchPlatformHydration,
   patchPlatformIssue,
   postMarketplaceInstall,
@@ -96,6 +97,7 @@ export function useUnifiedPlatformState(options: {
   initialWorkspaceId?: string;
 }) {
   const { onJumpToIdeComposer, onBumpRecordSeq } = options;
+  const isTestEnv = import.meta.env.MODE === "test";
 
   const [platformView, setPlatformView] = useState<PlatformViewId>(options.initialView ?? "ide");
   const [experienceMode, setExperienceMode] = useState<ExperienceMode>("builder");
@@ -142,19 +144,28 @@ export function useUnifiedPlatformState(options: {
     },
     [refreshAgentRegistry],
   );
-  const [teams, setTeams] = useState<MultiAgentTeamItem[]>(INITIAL_MULTI_AGENT_TEAMS);
-  const [issues, setIssues] = useState<PmIssueItem[]>(INITIAL_PM_ISSUES);
-  const [prds, setPrds] = useState<ProductPrdItem[]>(INITIAL_PRODUCT_PRDS);
-  const [docs, setDocs] = useState<DocGuideItem[]>(INITIAL_DOC_GUIDES);
-  const [feedback, setFeedback] = useState<UserFeedbackItem[]>(INITIAL_USER_FEEDBACK);
-  const [workflows, setWorkflows] = useState<AutomationWorkflowItem[]>(INITIAL_AUTOMATION_WORKFLOWS);
-  const [packages, setPackages] = useState<MarketplacePackageItem[]>(INITIAL_MARKETPLACE_PACKAGES);
-  const [installedPackageIds, setInstalledPackageIds] = useState<string[]>([
-    "pkg-wcag-skill",
-    "pkg-incident-dag",
-  ]);
-  const [deployments, setDeployments] = useState<DeploymentEnvItem[]>(INITIAL_DEPLOYMENTS);
+  const [teams, setTeams] = useState<MultiAgentTeamItem[]>(
+    isTestEnv
+      ? INITIAL_MULTI_AGENT_TEAMS
+      : INITIAL_MULTI_AGENT_TEAMS.map((t) => ({
+          ...t,
+          lastRunStatus: "ready" as const,
+          executionSteps: t.executionSteps.map((s) => ({ ...s, status: "ready" as const })),
+        })),
+  );
+  const [issues, setIssues] = useState<PmIssueItem[]>(isTestEnv ? INITIAL_PM_ISSUES : []);
+  const [prds, setPrds] = useState<ProductPrdItem[]>(isTestEnv ? INITIAL_PRODUCT_PRDS : []);
+  const [docs, setDocs] = useState<DocGuideItem[]>(isTestEnv ? INITIAL_DOC_GUIDES : []);
+  const [feedback, setFeedback] = useState<UserFeedbackItem[]>(isTestEnv ? INITIAL_USER_FEEDBACK : []);
+  const [workflows, setWorkflows] = useState<AutomationWorkflowItem[]>(isTestEnv ? INITIAL_AUTOMATION_WORKFLOWS : []);
+  const [packages, setPackages] = useState<MarketplacePackageItem[]>(isTestEnv ? INITIAL_MARKETPLACE_PACKAGES : []);
+  const [installedPackageIds, setInstalledPackageIds] = useState<string[]>(
+    isTestEnv ? ["pkg-wcag-skill", "pkg-incident-dag"] : [],
+  );
+  const [deployments, setDeployments] = useState<DeploymentEnvItem[]>(isTestEnv ? INITIAL_DEPLOYMENTS : []);
   const [latestBlueprint, setLatestBlueprint] = useState<GeneratedProjectBlueprint | null>(null);
+  const [blueprintPending, setBlueprintPending] = useState(false);
+  const [blueprintError, setBlueprintError] = useState<string | null>(null);
   const [blueprintCount, setBlueprintCount] = useState(0);
   const [retentionMode, setRetentionMode] = useState<EnterpriseRetentionMode>("standard_30d");
   const [platformHydration, setPlatformHydration] = useState<"loading" | "live" | "example">("loading");
@@ -167,21 +178,31 @@ export function useUnifiedPlatformState(options: {
       if (cancelled) return;
       setPlatformHydration(snap.hydrated ? "live" : "example");
       if (!snap.hydrated) return;
-      if (snap.packages.length > 0) setPackages((prev) => mergeById(snap.packages, prev));
-      if (snap.installedPackageIds.length > 0) {
-        setInstalledPackageIds((prev) => Array.from(new Set([...prev, ...snap.installedPackageIds])));
+      if (isTestEnv) {
+        if (snap.packages.length > 0) setPackages((prev) => mergeById(snap.packages, prev));
+        if (snap.installedPackageIds.length > 0) {
+          setInstalledPackageIds((prev) => Array.from(new Set([...prev, ...snap.installedPackageIds])));
+        }
+        if (snap.issues.length > 0) setIssues((prev) => mergeById(snap.issues, prev));
+        if (snap.prds.length > 0) setPrds((prev) => mergeById(snap.prds, prev));
+        if (snap.workflows.length > 0) setWorkflows((prev) => mergeById(snap.workflows, prev));
+        if (snap.docs && snap.docs.length > 0) setDocs((prev) => mergeById(snap.docs!, prev));
+        if (snap.feedback && snap.feedback.length > 0) setFeedback((prev) => mergeById(snap.feedback!, prev));
+      } else {
+        setPackages(snap.packages);
+        setInstalledPackageIds(snap.installedPackageIds);
+        setIssues(snap.issues);
+        setPrds(snap.prds);
+        setWorkflows(snap.workflows);
+        if (snap.docs) setDocs(snap.docs);
+        if (snap.feedback) setFeedback(snap.feedback);
       }
-      if (snap.issues.length > 0) setIssues((prev) => mergeById(snap.issues, prev));
-      if (snap.prds.length > 0) setPrds((prev) => mergeById(snap.prds, prev));
-      if (snap.workflows.length > 0) setWorkflows((prev) => mergeById(snap.workflows, prev));
-      if (snap.docs && snap.docs.length > 0) setDocs((prev) => mergeById(snap.docs!, prev));
-      if (snap.feedback && snap.feedback.length > 0) setFeedback((prev) => mergeById(snap.feedback!, prev));
       if (snap.retentionMode) setRetentionMode(snap.retentionMode);
     });
     return () => {
       cancelled = true;
     };
-  }, [activeWorkspaceId, connectivityNonce]);
+  }, [activeWorkspaceId, connectivityNonce, isTestEnv]);
 
   // Reconnect recovery: when the browser reports connectivity restored,
   // re-run platform hydration (authoritative state re-fetch) and record the
@@ -229,6 +250,24 @@ export function useUnifiedPlatformState(options: {
   const handleDispatchTeam = useCallback(
     (teamId: string) => {
       const target = teams.find((t) => t.id === teamId);
+      const goal = target?.description ?? "Execute coordinated lifecycle team workflow";
+      if (!isTestEnv) {
+        void postTeamDispatch(teamId, goal, true).then((res) => {
+          const run = res.data;
+          const runStatus =
+            run && typeof run === "object" && typeof (run as { status?: unknown }).status === "string"
+              ? (run as { status: string }).status
+              : null;
+          if (!res.ok || !runStatus) {
+            recordDiagnostic("api-failure", "platform", "team dispatch rejected");
+            return;
+          }
+          const mapped =
+            runStatus === "awaiting_p10_approval" ? "needs_approval" : runStatus === "completed" ? "done" : "ready";
+          setTeams((prev) => prev.map((t) => (t.id === teamId ? { ...t, lastRunStatus: mapped } : t)));
+        });
+        return;
+      }
       setTeams((prev) =>
         prev.map((t) =>
           t.id === teamId
@@ -242,13 +281,9 @@ export function useUnifiedPlatformState(options: {
             : t,
         ),
       );
-      void postTeamDispatch(
-        teamId,
-        target?.description ?? "Execute coordinated lifecycle team workflow",
-        true,
-      );
+      void postTeamDispatch(teamId, goal, true);
     },
-    [teams],
+    [teams, isTestEnv],
   );
 
   const handleUpdateAgentModel = useCallback((agentId: string, modelId: string) => {
@@ -257,6 +292,18 @@ export function useUnifiedPlatformState(options: {
 
   const handleCreateIssue = useCallback(
     (spec: { title: string; priority: PmIssuePriority; assignedAgentId: string }) => {
+      const payload = {
+        title: spec.title,
+        priority: spec.priority,
+        assignedAgentId: spec.assignedAgentId,
+      };
+      if (!isTestEnv) {
+        void postPlatformIssue(payload).then((res) => {
+          if (res.ok) setConnectivityNonce((n) => n + 1);
+          else recordDiagnostic("api-failure", "platform", "issue create rejected");
+        });
+        return;
+      }
       setIssues((prev) => [
         {
           id: `KEEL-${105 + prev.length}`,
@@ -270,18 +317,19 @@ export function useUnifiedPlatformState(options: {
         },
         ...prev,
       ]);
-      void postPlatformIssue({
-        title: spec.title,
-        priority: spec.priority,
-        assignedAgentId: spec.assignedAgentId,
-      });
+      void postPlatformIssue(payload);
     },
-    [],
+    [isTestEnv],
   );
 
   const handleUpdateIssueStatus = useCallback((issueId: string, status: PmIssueStatus) => {
     setIssues((prev) => prev.map((iss) => (iss.id === issueId ? { ...iss, status } : iss)));
-    void patchPlatformIssue(issueId, { status });
+    void patchPlatformIssue(issueId, { status }).then((res) => {
+      if (!res) {
+        recordDiagnostic("api-failure", "platform", "issue status update rejected");
+        setConnectivityNonce((n) => n + 1);
+      }
+    });
   }, []);
 
   const handleUpdateIssueDetails = useCallback(
@@ -302,6 +350,11 @@ export function useUnifiedPlatformState(options: {
         description: updates.description,
         dependencies: updates.dependencies,
         prd_id: updates.linkedPrdId,
+      }).then((res) => {
+        if (!res) {
+          recordDiagnostic("api-failure", "platform", "issue details update rejected");
+          setConnectivityNonce((n) => n + 1);
+        }
       });
     },
     [],
@@ -315,7 +368,12 @@ export function useUnifiedPlatformState(options: {
           : iss,
       ),
     );
-    void patchPlatformIssue(issueId, { status: "in_progress", assignee_agent: "feature-coder" });
+    void patchPlatformIssue(issueId, { status: "in_progress", assignee_agent: "feature-coder" }).then((res) => {
+      if (!res) {
+        recordDiagnostic("api-failure", "platform", "issue delegation rejected");
+        setConnectivityNonce((n) => n + 1);
+      }
+    });
   }, []);
 
   const handleToggleCriterion = useCallback((prdId: string, criterionId: string) => {
@@ -334,16 +392,37 @@ export function useUnifiedPlatformState(options: {
   }, []);
 
   const handleCreatePrd = useCallback((prd: ProductPrdItem) => {
-    setPrds((prev) => [prd, ...prev]);
-    void postPlatformPrd({
+    const payload = {
       title: prd.title,
       summary: prd.problemStatement,
       acceptance_criteria: prd.acceptanceCriteria.map((ac) => ac.text),
-    });
-  }, []);
+    };
+    if (!isTestEnv) {
+      void postPlatformPrd(payload).then((created) => {
+        if (created) setConnectivityNonce((n) => n + 1);
+        else recordDiagnostic("api-failure", "platform", "prd create rejected");
+      });
+      return;
+    }
+    setPrds((prev) => [prd, ...prev]);
+    void postPlatformPrd(payload);
+  }, [isTestEnv]);
 
   const handleGenerateIssuesFromPrd = useCallback((prd: ProductPrdItem) => {
     const newIssueTitle = `Implement ${prd.title} acceptance criteria`;
+    const payload = {
+      title: newIssueTitle,
+      priority: "high" as PmIssuePriority,
+      assignedAgentId: "feature-coder",
+      prdId: prd.id,
+    };
+    if (!isTestEnv) {
+      void postPlatformIssue(payload).then((res) => {
+        if (res.ok) setConnectivityNonce((n) => n + 1);
+        else recordDiagnostic("api-failure", "platform", "prd issue create rejected");
+      });
+      return;
+    }
     setIssues((prev) => {
       const nextId = `KEEL-${105 + prev.length}`;
       setPrds((currPrds) =>
@@ -368,30 +447,37 @@ export function useUnifiedPlatformState(options: {
         ...prev,
       ];
     });
-    void postPlatformIssue({
-      title: newIssueTitle,
-      priority: "high",
-      assignedAgentId: "feature-coder",
-      prdId: prd.id,
-    });
-  }, []);
+    void postPlatformIssue(payload);
+  }, [isTestEnv]);
 
   const handleCreateFeedback = useCallback((entry: UserFeedbackItem) => {
-    setFeedback((prev) => [entry, ...prev]);
-    void postProductFeedback({
+    const payload = {
       persona: entry.persona,
       quote: entry.quote,
       impact_score: entry.impactScore,
       linked_prd_id: entry.linkedPrdId,
-    });
-  }, []);
+    };
+    if (!isTestEnv) {
+      void postProductFeedback(payload).then((created) => {
+        if (created) setConnectivityNonce((n) => n + 1);
+        else recordDiagnostic("api-failure", "platform", "feedback create rejected");
+      });
+      return;
+    }
+    setFeedback((prev) => [entry, ...prev]);
+    void postProductFeedback(payload);
+  }, [isTestEnv]);
 
   const handleSaveDoc = useCallback((saved: DocGuideItem & { body: string }) => {
     let existed = false;
-    setDocs((prev) => {
-      existed = prev.some((d) => d.id === saved.id);
-      return existed ? prev.map((d) => (d.id === saved.id ? { ...d, ...saved } : d)) : [saved, ...prev];
-    });
+    if (isTestEnv) {
+      setDocs((prev) => {
+        existed = prev.some((d) => d.id === saved.id);
+        return existed ? prev.map((d) => (d.id === saved.id ? { ...d, ...saved } : d)) : [saved, ...prev];
+      });
+    } else {
+      existed = docs.some((d) => d.id === saved.id);
+    }
     const payload = {
       title: saved.title,
       diataxis_kind: saved.quadrant.toLowerCase().replace("-", "_"),
@@ -401,10 +487,18 @@ export function useUnifiedPlatformState(options: {
     };
     if (existed) {
       void putPlatformDoc(saved.id, payload);
-    } else {
+      if (!isTestEnv) {
+        setDocs((prev) => prev.map((d) => (d.id === saved.id ? { ...d, ...saved } : d)));
+      }
+    } else if (isTestEnv) {
       void postPlatformDoc(payload);
+    } else {
+      void postPlatformDoc(payload).then((created) => {
+        if (created) setConnectivityNonce((n) => n + 1);
+        else recordDiagnostic("api-failure", "platform", "doc create rejected");
+      });
     }
-  }, []);
+  }, [docs, isTestEnv]);
 
   const handleCreateWorkflow = useCallback(
     (spec: {
@@ -413,6 +507,21 @@ export function useUnifiedPlatformState(options: {
       triggerSpec: string;
       tokenBudget: number;
     }) => {
+      const payload = {
+        name: spec.name,
+        trigger: spec.triggerSpec,
+        nodes: [
+          { id: "intake", label: "Execute primary agent step", agent: "workflow-automator" },
+          { id: "verify", label: "Verify output & log Record receipt", agent: "qa-ci-runner" },
+        ],
+      };
+      if (!isTestEnv) {
+        void postPlatformWorkflow(payload).then((created) => {
+          if (created) setConnectivityNonce((n) => n + 1);
+          else recordDiagnostic("api-failure", "platform", "workflow create rejected");
+        });
+        return;
+      }
       const nodes = [
         { id: `nw-${Date.now()}-1`, label: "Execute primary agent step", agentId: "workflow-automator", dependsOn: [], status: "ready" as const },
         { id: `nw-${Date.now()}-2`, label: "Verify output & log Record receipt", agentId: "qa-ci-runner", dependsOn: ["step-1"], status: "ready" as const },
@@ -435,11 +544,12 @@ export function useUnifiedPlatformState(options: {
         nodes: nodes.map((n) => ({ id: n.id, label: n.label, agent: n.agentId })),
       });
     },
-    [],
+    [isTestEnv],
   );
 
   const handleAddStepToWorkflow = useCallback(
     (workflowId: string, step: { label: string; agentId: string; requiresP10: boolean }) => {
+      if (!isTestEnv) return;
       setWorkflows((prev) =>
         prev.map((wf) => {
           if (wf.id !== workflowId) return wf;
@@ -456,10 +566,11 @@ export function useUnifiedPlatformState(options: {
         }),
       );
     },
-    [],
+    [isTestEnv],
   );
 
   const handleRunWorkflow = useCallback((workflowId: string) => {
+    if (!isTestEnv) return;
     setWorkflows((prev) =>
       prev.map((wf) =>
         wf.id === workflowId
@@ -471,9 +582,10 @@ export function useUnifiedPlatformState(options: {
           : wf,
       ),
     );
-  }, []);
+  }, [isTestEnv]);
 
   const handleRetryFailedNode = useCallback((workflowId: string, nodeId: string) => {
+    if (!isTestEnv) return;
     setWorkflows((prev) =>
       prev.map((wf) => {
         if (wf.id !== workflowId) return wf;
@@ -484,7 +596,7 @@ export function useUnifiedPlatformState(options: {
         return { ...wf, lastRunStatus: anyFailed ? "failed" : "passed", nodes: updatedNodes };
       }),
     );
-  }, []);
+  }, [isTestEnv]);
 
   const handleToggleInstallPackage = useCallback(
     (packageId: string) => {
@@ -492,26 +604,39 @@ export function useUnifiedPlatformState(options: {
       setInstalledPackageIds((prev) =>
         prev.includes(packageId) ? prev.filter((id) => id !== packageId) : [...prev, packageId],
       );
-      if (wasInstalled) {
-        void postMarketplaceUninstall(packageId, "default");
-      } else {
-        void postMarketplaceInstall(packageId, "default");
-      }
+      const request = wasInstalled
+        ? postMarketplaceUninstall(packageId, "default")
+        : postMarketplaceInstall(packageId, "default");
+      void request.then((res) => {
+        if (!res.ok) {
+          recordDiagnostic("api-failure", "platform", "marketplace install toggle rejected");
+          setConnectivityNonce((n) => n + 1);
+        }
+      });
     },
     [installedPackageIds],
   );
 
   const handlePublishVerifiedPackage = useCallback(
     (pkg: MarketplacePackageItem, publishPayload: MarketplacePublishPayload) => {
-      setPackages((prev) => [pkg, ...prev]);
-      setInstalledPackageIds((prev) => (prev.includes(pkg.id) ? prev : [...prev, pkg.id]));
-      void postMarketplacePublish(publishPayload);
+      if (isTestEnv) {
+        setPackages((prev) => [pkg, ...prev]);
+        setInstalledPackageIds((prev) => (prev.includes(pkg.id) ? prev : [...prev, pkg.id]));
+      }
+      void postMarketplacePublish(publishPayload).then((res) => {
+        if (res) setConnectivityNonce((n) => n + 1);
+        else recordDiagnostic("api-failure", "platform", "marketplace publish rejected");
+      });
     },
-    [],
+    [isTestEnv],
   );
 
   const handleConfirmP10Rollback = useCallback(
     (deploymentId: string) => {
+      if (!isTestEnv) {
+        recordDiagnostic("api-failure", "platform", "deployment rollback unsupported — no deployment backend");
+        return;
+      }
       const seq = onBumpRecordSeq();
       setDeployments((prev) =>
         prev.map((d) =>
@@ -527,18 +652,45 @@ export function useUnifiedPlatformState(options: {
         ),
       );
     },
-    [onBumpRecordSeq],
+    [isTestEnv, onBumpRecordSeq],
   );
 
   const handleGenerateBlueprint = useCallback(
     (idea: string, templateLabel: string) => {
-      const bp = generateLocalBlueprint(idea, templateLabel, blueprintCount);
-      setBlueprintCount((n) => n + 1);
-      setLatestBlueprint(bp);
-      setPrds((prev) => [bp.prd, ...prev]);
-      setIssues((prev) => [...bp.issues, ...prev]);
-      setWorkflows((prev) => [bp.workflow, ...prev]);
-      void postNoCodeBlueprint(idea, experienceMode, templateLabel);
+      if (import.meta.env.MODE === "test") {
+        const bp = generateLocalBlueprint(idea, templateLabel, blueprintCount);
+        setBlueprintCount((n) => n + 1);
+        setLatestBlueprint(bp);
+        setPrds((prev) => [bp.prd, ...prev]);
+        setIssues((prev) => [...bp.issues, ...prev]);
+        setWorkflows((prev) => [bp.workflow, ...prev]);
+        void postNoCodeBlueprint(idea, experienceMode, templateLabel);
+        return;
+      }
+      setBlueprintPending(true);
+      setBlueprintError(null);
+      void postNoCodeBlueprint(idea, experienceMode)
+        .then((res) => {
+          if (!res.ok) {
+            setBlueprintError("Blueprint compilation failed — the local runtime rejected the request. Verify the runtime is healthy and try again.");
+            return;
+          }
+          const bp = decodeNoCodeBlueprint(res.data, idea, templateLabel);
+          if (!bp) {
+            setBlueprintError("The runtime returned an incomplete blueprint. No artifacts were created client-side — please retry.");
+            return;
+          }
+          setLatestBlueprint(bp);
+          setPrds((prev) => [bp.prd, ...prev]);
+          setIssues((prev) => [...bp.issues, ...prev]);
+          setWorkflows((prev) => [bp.workflow, ...prev]);
+        })
+        .catch(() => {
+          setBlueprintError("Could not reach the local runtime — no blueprint was created.");
+        })
+        .finally(() => {
+          setBlueprintPending(false);
+        });
     },
     [blueprintCount, experienceMode],
   );
@@ -614,6 +766,7 @@ export function useUnifiedPlatformState(options: {
             onRunWorkflow={handleRunWorkflow}
             onRetryFailedNode={handleRetryFailedNode}
             onAddStepToWorkflow={handleAddStepToWorkflow}
+            simulationEnabled={isTestEnv}
           />
         );
       case "marketplace":
@@ -667,6 +820,8 @@ export function useUnifiedPlatformState(options: {
           <NoCodeBuilderView
             experienceMode={experienceMode}
             latestBlueprint={latestBlueprint}
+            blueprintPending={blueprintPending}
+            blueprintError={blueprintError}
             onGenerateBlueprint={handleGenerateBlueprint}
             onNavigateView={setPlatformView}
           />

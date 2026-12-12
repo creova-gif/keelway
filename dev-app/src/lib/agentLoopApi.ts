@@ -113,8 +113,9 @@ function buildUrl(path: string): string {
   if (!path.startsWith("/v1/agent")) {
     throw new Error(`Security violation: agentLoopApi allows strictly /v1/agent/* paths, got ${path}`);
   }
-  const token = getStudioToken();
-  return token ? `${path}?token=${encodeURIComponent(token)}` : path;
+  // Auth travels via Authorization/X-Studio-Token headers (attachHeaders) and
+  // the session cookie — never in the URL, so it cannot leak into history or logs.
+  return path;
 }
 
 function attachHeaders(raw?: HeadersInit, hasBody = false): Headers {
@@ -361,5 +362,13 @@ export function runSummaryToTaskItem(run: AgentRunSummary): SidebarTaskItem {
     status: mapRunStatus(run),
     updatedAt: run.live ? "now" : formatRunAge(run.updated_at),
     pendingApprovalId: run.pending_approval ? run.task_id : undefined,
+    agentLabel: "local agent",
+    stepsDone: run.steps_done,
+    stepsTotal: run.steps_total,
+    runStatus: run.status,
+    updatedAtTs: typeof run.updated_at === "number" ? run.updated_at : undefined,
+    live: run.live,
+    ended: run.ended,
+    resumable: run.resumable,
   };
 }
