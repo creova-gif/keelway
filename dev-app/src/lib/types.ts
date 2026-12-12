@@ -103,6 +103,17 @@ export interface SidebarTaskItem {
   priority?: "P1" | "P2" | "P3";
   /** True when the task's receipt chain is sealed/verified. */
   receiptSealed?: boolean;
+  /** Plan progress from `/v1/agent/runs` — undefined for non-run rows. */
+  stepsDone?: number;
+  stepsTotal?: number;
+  /** Raw backend run status (e.g. "planning", "awaiting_approval"). */
+  runStatus?: string;
+  /** Epoch seconds of last update — used for queue age sorting. */
+  updatedAtTs?: number;
+  /** Live in-memory loop vs persisted session vs ended run. */
+  live?: boolean;
+  ended?: boolean;
+  resumable?: boolean;
 }
 
 export interface SidebarAgentItem {
