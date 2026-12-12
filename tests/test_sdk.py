@@ -102,3 +102,36 @@ def test_sdk_resource_not_found(local_server, auth_token):
     with KeelwayClient(base_url=local_server, token=auth_token) as client:
         with pytest.raises(TaskNotFoundError):
             client.get_task("nonexistent_task_id_9999")
+
+
+@pytest.mark.asyncio
+async def test_create_task_is_durable_before_http_success(auth_token):
+    """The task must be queryable before the client sees its 201 response."""
+    from uuid import uuid4
+
+    from httpx import ASGITransport, AsyncClient
+    from sqlalchemy import select
+
+    from core.storage.database import AsyncSessionLocal
+    from core.storage.models import TaskRecord
+
+    title = f"SDK durable task {uuid4().hex}"
+
+    async def check_response(scope, receive, send):
+        async def check_send(message):
+            if message["type"] == "http.response.start" and message["status"] == 201:
+                async with AsyncSessionLocal() as db:
+                    task_id = await db.scalar(select(TaskRecord.id).where(TaskRecord.title == title))
+                    assert task_id is not None, "Task creation returned 201 before committing"
+            await send(message)
+
+        await app(scope, receive, check_send)
+
+    async with AsyncClient(transport=ASGITransport(app=check_response), base_url="http://testserver") as client:
+        headers = {"Authorization": f"Bearer {auth_token}"}
+        response = await client.post("/v1/tasks", headers=headers, json={"title": title})
+        assert response.status_code == 201
+        created = response.json()
+        fetched = await client.get(f"/v1/tasks/{created['id']}", headers=headers)
+        assert fetched.status_code == 200
+        assert fetched.json()["title"] == title

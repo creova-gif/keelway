@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sess
 from pathlib import Path
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
+from sqlalchemy.pool import NullPool
 
 from core.config import settings
 from core.storage.models import Base
@@ -41,6 +42,15 @@ if is_sqlite:
     # contention (gates subset + suite share one keelway-ci.db file); contended
     # writers were failing with "database is locked" and hanging SSE observes.
     engine_kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
+    # NullPool for file-backed sqlite: each session gets a fresh aiosqlite
+    # connection whose worker thread lives and dies on the caller's event
+    # loop. Pooled aiosqlite connections are reused across TestClient portal
+    # loops; if a worker thread dies delivering a result to an already-closed
+    # loop, the pooled connection hangs every later await forever (observed as
+    # _terminate_graceful_close -> connection.close() deadlocking pytest
+    # teardown). :memory: keeps the default pool so sessions share one db.
+    if ":memory:" not in settings.database_url:
+        engine_kwargs["poolclass"] = NullPool
 else:
     engine_kwargs["pool_pre_ping"] = True
     engine_kwargs["pool_size"] = 10

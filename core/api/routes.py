@@ -404,6 +404,9 @@ async def create_task(
     await db.flush()
     await db.refresh(task)
     response = TaskResponse.model_validate(task)
+    # The request-scoped dependency can finalize after sending the response.
+    # Commit before publishing the task or returning 201 to SDK clients.
+    await db.commit()
     await _broadcast_task_state(response, previous_state=None)
     return response
 
