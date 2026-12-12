@@ -13,6 +13,7 @@ Persists signed SHA-256 run receipts in SQLite WAL (`platform_eval_runs`).
 from __future__ import annotations
 
 import asyncio
+import functools
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -381,14 +382,15 @@ def _probe_rr_reproducibility_deterministic() -> str:
     """Reproducibility: audit hashing, settlement splits, and AST extraction
     produce byte-identical results across repeated invocations."""
     ts = "2026-12-02T00:00:00+00:00"
-    hash_kwargs = dict(
+    hash_call = functools.partial(
+        compute_audit_event_hash,
         seq=1, event_id="evt-det", timestamp=ts, tenant_id="default",
         action="route.check", outcome="ALLOWED", model_id="keelway-core:7b",
         provider="local", cost_usd=0.0, detail="det", redacted_prompt_preview="hi",
         prev_hash=GENESIS_GOVERNANCE_HASH,
     )
-    h1 = compute_audit_event_hash(**hash_kwargs)
-    h2 = compute_audit_event_hash(**hash_kwargs)
+    h1 = hash_call()
+    h2 = hash_call()
     split_a = calculate_settlement_split("verified_third_party", gross_cents=1999)
     split_b = calculate_settlement_split("verified_third_party", gross_cents=1999)
     src = "def f():\n    return 1\n"
