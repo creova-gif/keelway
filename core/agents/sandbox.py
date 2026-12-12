@@ -484,7 +484,7 @@ class Sandbox:
         but NOT enforced for memory on macOS (verified empirically), so the
         address-space limit is skipped there — cgroup memory limits require the
         Docker runner backend (`core/runner/environments.py`)."""
-        if resource is None:
+        if not hasattr(resource, "RLIMIT_CPU"):
             return []
         pairs: List[Tuple[int, int]] = []
         if self._max_memory_mb > 0 and sys.platform != "darwin":

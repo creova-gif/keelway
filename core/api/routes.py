@@ -18,7 +18,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from core.api.auth_routes import consume_ws_ticket
-from core.api.auth_routes import consume_ws_ticket
 from core.api.schemas import (
     HealthResponse,
     CompletionRequestSchema,
