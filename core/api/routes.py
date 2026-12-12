@@ -1664,7 +1664,7 @@ async def codebase_definition(symbol: str) -> Dict[str, Any]:
 # =====================================================================
 
 from core.orchestration.agent_loop import AgentLoopStatus, AutonomousAgentLoop, AutonomyPolicy, PlanStep
-from core.orchestration import agent_sessions, artifacts, attempts, dag, retry_policy, session_shares
+from core.orchestration import agent_sessions, artifacts, attempts, dag, retry_policy, session_shares, workflow_catalog
 from core.agents import manifest as agent_manifest
 from core.agents.guard import ManifestNotRunnable, loop_from_manifest, not_enforced, preflight
 from core.runner.dispatch import resolve_agent_command_runner
@@ -3107,6 +3107,41 @@ async def get_workflow_dag(name: str, version: Optional[str] = None) -> Dict[str
     if definition is None:
         raise HTTPException(status_code=404, detail=f"Workflow DAG '{name}' not found.")
     return {"definition": definition}
+
+
+@router.get("/v1/workflows/catalog", dependencies=[Depends(current_principal)], tags=["Durable Workflows"])
+async def list_workflow_catalog() -> Dict[str, Any]:
+    """List builtin horizontal workflows (implemented) and honestly-declared domain gaps."""
+    return {"catalog": workflow_catalog.catalog()}
+
+
+@router.get("/v1/workflows/catalog/{workflow_id}", dependencies=[Depends(current_principal)], tags=["Durable Workflows"])
+async def get_workflow_catalog_entry(workflow_id: str) -> Dict[str, Any]:
+    """Full catalog entry: domain, declared metrics, validated workflow-dag definition."""
+    entry = workflow_catalog.get_entry(workflow_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail=f"Catalog workflow '{workflow_id}' not found.")
+    return entry
+
+
+@router.post("/v1/workflows/catalog/{workflow_id}/install", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Durable Workflows"])
+async def install_workflow_catalog_entry(workflow_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Register a catalog workflow as an immutable DAG definition (name@version)."""
+    try:
+        definition = workflow_catalog.install(workflow_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=f"Catalog workflow '{workflow_id}' not found.") from exc
+    except dag.DagError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    await record_audit(principal, "workflow_catalog_install", f"{definition['name']}@{definition['version']}", True)
+    return {"definition": definition}
+
+
+@router.get("/v1/workflows/dag/runs/{run_id}/scorecard", dependencies=[Depends(current_principal)], tags=["Durable Workflows"])
+async def get_workflow_run_scorecard(run_id: str, principal: Principal = Depends(current_principal)) -> Dict[str, Any]:
+    """Measurable scorecard for a workflow run: completion, durations, linkage, wall time."""
+    run = await _reconcile_dag_run(run_id, principal)
+    return {"scorecard": workflow_catalog.score_run(run)}
 
 
 @router.post("/v1/workflows/dag/{name}/run", dependencies=[Depends(require(Permission.EXECUTE_AGENT))], tags=["Durable Workflows"])

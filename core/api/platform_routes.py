@@ -410,6 +410,18 @@ async def get_builder_spec(
     return builder_spec()
 
 
+@router.get("/workflows/spec")
+async def get_workflows_spec(
+    _: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Horizontal workflows spec (KEEL-COMP-001 WS-L): honest scoring of the
+    durable DAG engine, the builtin catalog across horizontal domains, and
+    measurable run scorecards. Finance and marketing are honestly
+    unsupported — no substrate exists and WS-L forbids hypotheticals."""
+    from core.orchestration.workflows_spec import workflows_spec
+    return workflows_spec()
+
+
 @router.get("/marketplace/packages")
 async def list_marketplace_packages(
     kind: Optional[str] = Query(default=None),
