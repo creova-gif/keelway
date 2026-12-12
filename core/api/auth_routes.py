@@ -2,8 +2,10 @@
 Token management and audit log API.
 """
 
+import secrets
+import time
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, cast
+from typing import Any, Dict, List, Optional, Tuple, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
@@ -13,13 +15,32 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.config import settings
 from core.security.auth import (
     SESSION_COOKIE, SESSION_TTL, Principal, create_api_token, create_pairing_code, current_principal,
-    principal_for_token, record_audit, redeem_pairing_code, require, verify_audit_chain,
+    principal_for_token, record_audit, redeem_pairing_code, require, token_from_headers, verify_audit_chain,
 )
 from core.security.rbac import Permission, Role
 from core.storage.database import get_db
 from core.storage.models import ApiTokenRecord, AuditEventRecord
 
 router = APIRouter(tags=["Auth & Audit"])
+
+# Single-use, short-lived tickets for the WebSocket handshake. Keeps the
+# session credential out of the WS URL entirely: the browser POSTs here with
+# cookie/header auth, then connects with ?ticket= which is consumed once.
+_WS_TICKET_TTL_SECONDS = 60.0
+_ws_tickets: Dict[str, Tuple[str, float]] = {}
+
+
+def consume_ws_ticket(ticket: str) -> Optional[str]:
+    """Return the credential bound to a live ticket and burn it. Single-use:
+    a second presentation of the same ticket yields None."""
+    now = time.monotonic()
+    expired = [k for k, (_, exp) in _ws_tickets.items() if exp <= now]
+    for k in expired:
+        _ws_tickets.pop(k, None)
+    entry = _ws_tickets.pop(ticket, None)
+    if entry is None or entry[1] <= now:
+        return None
+    return entry[0]
 
 
 class TokenCreateRequest(BaseModel):
@@ -188,6 +209,27 @@ async def revoke_session(
                 record.revoked_at = datetime.now(timezone.utc)
                 await record_audit(principal, "session_revoked", f"token {record.id}", True)
     response.delete_cookie(SESSION_COOKIE, path="/")
+
+
+@router.post("/v1/auth/ws-ticket")
+async def mint_ws_ticket(
+    request: Request,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Mint a single-use 60s ticket for the ``/v1/ws/studio`` handshake.
+
+    Browsers cannot set headers on a WebSocket upgrade, so the session
+    cookie alone cannot be re-presented as an explicit credential there —
+    but it does ride the handshake automatically. The ticket exists for
+    clients that need an explicit query credential without ever placing the
+    long-lived session token in a URL. Tickets are single-use and expire in
+    60 seconds; presenting one more than once yields nothing.
+    """
+    token = token_from_headers(request.headers) or ""
+    ticket = f"wst_{secrets.token_hex(24)}"
+    _ws_tickets[ticket] = (token, time.monotonic() + _WS_TICKET_TTL_SECONDS)
+    await record_audit(principal, "ws_ticket_minted", "/v1/ws/studio", True)
+    return {"ticket": ticket, "expires_in": int(_WS_TICKET_TTL_SECONDS)}
 
 
 @router.delete("/v1/auth/tokens/{token_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -100,7 +100,7 @@ export function SettingsBillingPanel({
       <section aria-label="Current plan" className="space-y-2">
         <div className="flex items-baseline justify-between">
           <h3 className="text-[15px] font-medium text-fg">Current plan</h3>
-          <span className="font-mono text-[11px] text-fg-dim">{currentMeta.priceLabel}</span>
+          <span className="font-mono text-[11px] text-fg-muted">{currentMeta.priceLabel}</span>
         </div>
         <div className="rounded-sm border border-border-strong bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -109,7 +109,7 @@ export function SettingsBillingPanel({
               <SemanticBadge kind="live" detail={currentMeta.badgeLabel} />
             </div>
             {currentSpec?.streamKind ? (
-              <code dir="ltr" className="unicode-bidi-isolate font-mono text-[10px] text-fg-dim">
+              <code dir="ltr" className="unicode-bidi-isolate font-mono text-[10px] text-fg-muted">
                 {currentSpec.streamKind}
               </code>
             ) : null}
@@ -126,7 +126,7 @@ export function SettingsBillingPanel({
       <section aria-label="Available tiers" className="space-y-2">
         <div className="flex items-baseline justify-between">
           <h3 className="text-[15px] font-medium text-fg">Tiers — quota ceilings</h3>
-          <span className="font-mono text-[11px] text-fg-dim">
+          <span className="font-mono text-[11px] text-fg-muted">
             {tiers ? `${tiers.length} tiers · live spec` : "specs cached"}
           </span>
         </div>
@@ -175,9 +175,9 @@ export function SettingsBillingPanel({
                   </div>
                 </dl>
                 {meta ? (
-                  <p className="text-[11px] leading-4 text-fg-dim">{meta.summary}</p>
+                  <p className="text-[11px] leading-4 text-fg-muted">{meta.summary}</p>
                 ) : (
-                  <p className="text-[11px] leading-4 text-fg-dim">
+                  <p className="text-[11px] leading-4 text-fg-muted">
                     Not a seat plan — {tier.streamKind ?? "ecosystem stream"}.
                   </p>
                 )}
@@ -199,7 +199,7 @@ export function SettingsBillingPanel({
       <section aria-label="Usage — measured from cost ledger" className="space-y-2">
         <div className="flex items-baseline justify-between">
           <h3 className="text-[15px] font-medium text-fg">Usage</h3>
-          <span className="font-mono text-[11px] text-fg-dim">measured from the cost ledger</span>
+          <span className="font-mono text-[11px] text-fg-muted">measured from the cost ledger</span>
         </div>
         {policy ? (
           <div className="space-y-2.5">
@@ -252,7 +252,7 @@ export function SettingsBillingPanel({
                 />
               </div>
             </div>
-            <p className="text-[11px] leading-4 text-fg-dim">
+            <p className="text-[11px] leading-4 text-fg-muted">
               Budget caps are edited under Governance &amp; Keys — this panel is read-only
               measurement.
             </p>
@@ -267,7 +267,7 @@ export function SettingsBillingPanel({
       <section aria-label="Settlement ledger" className="space-y-2">
         <div className="flex items-baseline justify-between">
           <h3 className="text-[15px] font-medium text-fg">Settlement</h3>
-          <span className="font-mono text-[11px] text-fg-dim">
+          <span className="font-mono text-[11px] text-fg-muted">
             {settlement?.receiptSigned ? "receipt-signed" : "unsigned"}
           </span>
         </div>
@@ -280,7 +280,7 @@ export function SettingsBillingPanel({
             ].map((row) => (
               <StatCard key={row.label} label={row.label} value={`$${row.value.toFixed(2)}`} />
             ))}
-            <p className="col-span-3 text-[11px] leading-4 text-fg-dim">
+            <p className="col-span-3 text-[11px] leading-4 text-fg-muted">
               {settlement.count} settlement{settlement.count === 1 ? "" : "s"} — SHA-256
               receipt-verified, payout + fee reconciles to gross.
             </p>

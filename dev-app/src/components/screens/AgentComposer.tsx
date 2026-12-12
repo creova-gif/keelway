@@ -294,7 +294,7 @@ export function AgentComposer({
         }}
         onKeyDown={handleKeyDown}
         placeholder="Describe the change. The agent plans, simulates, then asks before anything Tier-3."
-        className="w-full resize-y rounded-sm border border-border-control bg-canvas px-2.5 py-1.5 text-ui text-fg placeholder:text-fg-dim"
+        className="w-full resize-y rounded-sm border border-border-control bg-canvas px-2.5 py-1.5 text-ui text-fg placeholder:text-fg-muted"
       />
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
@@ -328,7 +328,7 @@ export function AgentComposer({
           >
             / command
           </button>
-          <span className="ms-1 text-[11px] text-fg-dim">
+          <span className="ms-1 text-[11px] text-fg-muted">
             ⌘↵ sends prompt only · never approves pending P-10 gates
           </span>
         </div>
@@ -341,7 +341,7 @@ export function AgentComposer({
                 disabled={!onSelectActiveModel}
                 aria-haspopup="listbox"
                 aria-expanded={modelMenuOpen}
-                className="font-mono text-[10px] text-fg-dim hover:text-fg disabled:cursor-default"
+                className="font-mono text-[10px] text-fg-muted hover:text-fg disabled:cursor-default"
               >
                 local · {activeModelLabel} <span className="text-fg-muted">Model ▾</span>
               </button>
@@ -352,9 +352,9 @@ export function AgentComposer({
                   className="absolute bottom-full end-0 z-50 mb-1 max-h-44 w-56 overflow-y-auto rounded-sm border border-border-strong bg-surface-elevated p-1 shadow-popover"
                 >
                   {models === null ? (
-                    <li className="px-2.5 py-1.5 text-[11px] text-fg-dim">Loading weights…</li>
+                    <li className="px-2.5 py-1.5 text-[11px] text-fg-muted">Loading weights…</li>
                   ) : models.length === 0 ? (
-                    <li className="px-2.5 py-1.5 text-[11px] text-fg-dim">
+                    <li className="px-2.5 py-1.5 text-[11px] text-fg-muted">
                       No weights listed — model picker unavailable.
                     </li>
                   ) : (
@@ -371,7 +371,7 @@ export function AgentComposer({
                         className="flex cursor-pointer items-center justify-between gap-2 rounded-xs px-2.5 py-1.5 text-xs text-fg hover:bg-surface"
                       >
                         <span className="font-mono font-semibold">{w.name} v{w.version}</span>
-                        <span className="text-[10px] text-fg-dim">{w.status}</span>
+                        <span className="text-[10px] text-fg-muted">{w.status}</span>
                       </li>
                     ))
                   )}
@@ -395,7 +395,7 @@ export function AgentComposer({
         <div className="mt-3 rounded-sm border border-border bg-canvas px-3 py-2">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-xs font-semibold text-fg">Pre-flight strip</span>
-            <span className="font-mono text-[10px] text-fg-dim">simulated, zero tokens</span>
+            <span className="font-mono text-[10px] text-fg-muted">simulated, zero tokens</span>
           </div>
           {preflight.status === "simulated" ? (
             <p className="mt-1 font-mono text-[11px] text-fg-muted">
@@ -410,7 +410,7 @@ export function AgentComposer({
               Routing simulation unavailable — the run still starts; no estimates shown.
             </p>
           )}
-          <p className="mt-1 text-[10px] text-fg-dim">
+          <p className="mt-1 text-[10px] text-fg-muted">
             Estimates are labeled estimates. If routing can&apos;t be simulated, the strip says so —
             never guesses.
           </p>

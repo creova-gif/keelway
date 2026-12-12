@@ -17,6 +17,8 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
+from core.api.auth_routes import consume_ws_ticket
+from core.api.auth_routes import consume_ws_ticket
 from core.api.schemas import (
     HealthResponse,
     CompletionRequestSchema,
@@ -741,7 +743,12 @@ async def websocket_studio_endpoint(websocket: WebSocket) -> None:
     """Real-time bidirectional channel for Keelway Studio events, diffs, and thought streaming."""
     if not origin_allowed(websocket.headers.get("origin"), websocket.headers.get("host")):
         raise WebSocketException(code=status.WS_1008_POLICY_VIOLATION, reason="Origin not allowed.")
-    ws_token = websocket.query_params.get("token") or token_from_headers(websocket.headers)
+    ticket = websocket.query_params.get("ticket")
+    ws_token = (
+        (consume_ws_ticket(ticket) if ticket else None)
+        or websocket.query_params.get("token")
+        or token_from_headers(websocket.headers)
+    )
     if settings.auth_required:
         principal = await principal_for_token(ws_token)
         if principal is None:
@@ -3042,6 +3049,33 @@ async def get_model_economics(
     """Retrieve comprehensive sovereign AI economics report, including local-first arbitrage savings, ROI analytics, and rate card breakdown."""
     from core.models.cost_ledger import cost_ledger
     return cost_ledger.get_economics_report()
+
+
+@router.get("/v1/models/outcomes", tags=["Models"])
+async def get_model_outcomes(
+    limit: int = 100,
+    offset: int = 0,
+    principal: Principal = Depends(current_principal),
+) -> Dict[str, Any]:
+    """Outcome telemetry for outcome-aware routing (KEEL-MOAT-001 M2).
+
+    Local-only, opt-in (KEELWAY_OUTCOME_TELEMETRY=1): reports per-provider
+    success rates, latency percentiles, and recent outcome records. Contains
+    no prompt or response content."""
+    from core.models.gateway import gateway
+    tel = gateway._outcomes
+    if tel is None:
+        return {
+            "enabled": False,
+            "message": "Outcome telemetry disabled; set KEELWAY_OUTCOME_TELEMETRY=1 to enable local outcome recording and outcome-aware routing.",
+            "by_provider": {},
+            "entries": [],
+        }
+    return {
+        "enabled": True,
+        "by_provider": tel.routing_summary(),
+        "entries": tel.list_records(limit=limit, offset=offset),
+    }
 
 
 @router.post("/v1/models/ledger/reset", tags=["Models"])

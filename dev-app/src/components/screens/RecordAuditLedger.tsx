@@ -594,7 +594,7 @@ export function RecordAuditLedger({
                       <td className="px-3 py-2 whitespace-nowrap">
                         <div className="flex items-baseline gap-1.5">
                           <span className="font-medium text-fg">{entry.actorLabel}</span>
-                          <span className="font-mono text-[10px] text-fg-dim">
+                          <span className="font-mono text-[10px] text-fg-muted">
                             {`· ${entry.actorKind}`}
                           </span>
                         </div>
@@ -661,7 +661,7 @@ export function RecordAuditLedger({
                             </>
                           ) : null}
                           <span>{`#${entry.seq}`}</span>
-                          <span aria-hidden="true" className="text-fg-dim">·</span>
+                          <span aria-hidden="true" className="text-fg-muted">·</span>
                           <code dir="ltr" className="unicode-bidi-isolate">
                             {`${entry.hash.slice(0, 8)}…`}
                           </code>

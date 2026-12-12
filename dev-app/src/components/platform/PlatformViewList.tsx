@@ -10,7 +10,7 @@ export interface PlatformViewListProps {
 export function PlatformViewList({ activeView, onSelectView }: PlatformViewListProps): React.JSX.Element {
   return (
     <nav aria-label="Unified platform views" className="shrink-0 border-b border-border px-2 py-2">
-      <p className="px-1 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">Views</p>
+      <p className="px-1 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">Views</p>
       <ul className="space-y-0.5">
         {PLATFORM_VIEWS.map((view) => {
           const isActive = activeView === view.id;

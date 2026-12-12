@@ -79,7 +79,7 @@ function FaultThrower({ view }: { view: string }): never {
 }
 
 const lazyScreenFallback = (
-  <div className="flex h-full items-center justify-center font-mono text-[11px] uppercase tracking-[0.14em] text-fg-dim">
+  <div className="flex h-full items-center justify-center font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
     Loading
   </div>
 );

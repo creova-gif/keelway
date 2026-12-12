@@ -14,7 +14,7 @@ export function FilterBar({ className, ...rest }: React.HTMLAttributes<HTMLEleme
 }
 
 const SEARCH_INPUT_CLASSES =
-  "min-h-ctrl-sm w-full rounded-sm border border-border-control bg-surface px-2.5 py-1 text-xs text-fg placeholder:text-fg-dim";
+  "min-h-ctrl-sm w-full rounded-sm border border-border-control bg-surface px-2.5 py-1 text-xs text-fg placeholder:text-fg-muted";
 
 export interface SearchFieldProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "id" | "type"> {

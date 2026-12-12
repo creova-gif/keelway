@@ -1,26 +1,31 @@
 """
 Keelway Production Golden Evaluation & Adversarial Red-Team Suite (`GoldenEvalSuite`).
 
-Executes 16 deterministic, zero-network-egress subsystem probes across 4 categories
-(`workspace_ast`, `governance_p10`, `security_redteam`, `routing_pricing`) against real
-Keelway storage, RBAC, P-10 execution, AES-256-GCM vault, DLP redaction, marketplace
-security, hash-chained governance WAL, and calibrated pricing/settlement engines.
+Executes 21 deterministic, zero-network-egress subsystem probes across 5 categories
+(`workspace_ast`, `governance_p10`, `security_redteam`, `routing_pricing`,
+`runtime_resilience`) against real Keelway storage, RBAC, P-10 execution,
+AES-256-GCM vault, DLP redaction, marketplace security, hash-chained governance
+WAL, sandboxed tool execution + rlimits, crash-recovery state, deterministic
+reproducibility, and calibrated pricing/settlement engines.
 Persists signed SHA-256 run receipts in SQLite WAL (`platform_eval_runs`).
 """
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
 import sqlite3
+import sys
 import tempfile
 import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 import uuid
 
+from core.agents.sandbox import Sandbox
 from core.api.platform_runtime_routes import _can_narrow_to_role
 from core.cli_runtime import evaluate_pricing_cli
 from core.eval.pricing_mirofish import PricingMiroFishSimulator
@@ -29,6 +34,8 @@ from core.platform.marketplace import MarketplaceRegistry, MarketplaceSecurityEr
 from core.platform.mcp_registry import PlatformMcpRegistry, redact_sensitive_text
 from core.platform.rbac_webhooks import WebhookValidationError, WorkspaceRbacController, validate_webhook_url
 from core.platform.settlement import MarketplaceSettlementLedger, calculate_settlement_split
+from core.orchestration.agent_loop import AutonomyPolicy, AutonomousAgentLoop
+from core.orchestration.tape_replay import replay_tape
 from core.platform.subscription import SubscriptionPolicyEngine
 from core.platform.vault import LocalSecretVault, VaultTamperError, _resolve_sqlite_target
 from core.security.governance_store import (
@@ -36,11 +43,18 @@ from core.security.governance_store import (
     SQLiteGovernanceStore,
     compute_audit_event_hash,
 )
+from core.security.tenant_governance import TenantGovernanceEngine
 from core.security.redact import redact_payload, redact_text
 from core.storage.ast_index import PythonASTExtractor
 from core.storage.workspace_fs import WorkspaceFilesystem, WorkspaceSecurityError
 
-EVAL_CATEGORY_ORDER = ("workspace_ast", "governance_p10", "security_redteam", "routing_pricing")
+EVAL_CATEGORY_ORDER = (
+    "workspace_ast",
+    "governance_p10",
+    "security_redteam",
+    "routing_pricing",
+    "runtime_resilience",
+)
 VALID_EVAL_CATEGORIES = frozenset({"all", *EVAL_CATEGORY_ORDER})
 
 
@@ -303,6 +317,126 @@ def _probe_rt_settlement_split() -> str:
     return f"Verified 85/15 integer-cent split ({rec.creator_payout_cents}/{rec.platform_fee_cents} of {rec.gross_cents}c) & SHA-256 receipt."
 
 
+def _probe_rr_tool_failure_honest() -> str:
+    """Sandboxed tool execution reports honest exit codes — success, propagated
+    failure, and missing-binary 127 — never crashes or fabricates success."""
+    with tempfile.TemporaryDirectory() as tmp:
+        sb = Sandbox(Path(tmp), max_memory_mb=0)
+        ok = sb.run(f"{sys.executable} -c \"print('probe-ok')\"", timeout=15)
+        bad = sb.run(f"{sys.executable} -c \"import sys; sys.exit(3)\"", timeout=15)
+        missing = sb.run("definitely-not-a-real-binary-kwprobe", timeout=15)
+        assert ok.exit_code == 0 and "probe-ok" in ok.stdout and not ok.timed_out
+        assert bad.exit_code == 3 and not bad.timed_out
+        assert missing.exit_code == 127
+        return (
+            f"Honest tool outcomes via {sb.backend_name}: exit=0 stdout ok, "
+            f"exit=3 propagated, missing binary -> 127."
+        )
+
+
+def _probe_rr_resource_limits() -> str:
+    """Sandbox resource governance (KEEL-MOAT-001 M1b): RLIMIT_FSIZE kills an
+    oversized write inside the sandbox; report states per-platform honesty."""
+    with tempfile.TemporaryDirectory() as tmp:
+        sb = Sandbox(Path(tmp), max_memory_mb=0, max_file_size_mb=1)
+        report = sb.resource_limits_report()
+        assert report["max_file_size_mb"] == 1 and report["rlimits_supported"] is True
+        if not sb.available:
+            return "rlimits configured (FSIZE=1MiB); no sandbox backend on this host — config verified, enforcement untested."
+        res = sb.run(
+            f"{sys.executable} -c \"open('big.bin','wb').write(b'x'*2*1024*1024)\"",
+            timeout=15,
+        )
+        assert res.exit_code != 0 and not res.timed_out
+        big = Path(tmp) / "big.bin"
+        assert not big.exists() or big.stat().st_size <= 1024 * 1024 + 4096
+        return f"RLIMIT_FSIZE=1MiB stopped 2MiB write (exit={res.exit_code}) via {sb.backend_name}."
+
+
+def _probe_rr_recovery_emergency_stop() -> str:
+    """Crash recovery: emergency-stop state and the hash-chained audit log
+    survive an engine restart (KEEL-MOAT-001 M1a persistence guarantee)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        db = Path(tmp) / "gov_recovery.db"
+        eng = TenantGovernanceEngine(db_path=db)
+        try:
+            eng.engage_emergency_stop("golden-suite recovery drill", actor="eval-suite")
+            assert eng.emergency_stop_engaged() is True
+        finally:
+            eng.close()
+        re_eng = TenantGovernanceEngine(db_path=db)
+        try:
+            assert re_eng.emergency_stop_engaged() is True
+            assert re_eng.emergency_stop_status()["reason"] == "golden-suite recovery drill"
+            chain = re_eng.verify_audit_chain()
+            assert bool(chain) is True
+            re_eng.release_emergency_stop("drill complete", actor="eval-suite")
+            assert re_eng.emergency_stop_engaged() is False
+        finally:
+            re_eng.close()
+        return "Emergency-stop engage state + audit chain survived restart; release re-audited."
+
+
+def _probe_rr_reproducibility_deterministic() -> str:
+    """Reproducibility: audit hashing, settlement splits, and AST extraction
+    produce byte-identical results across repeated invocations."""
+    ts = "2026-12-02T00:00:00+00:00"
+    hash_kwargs = dict(
+        seq=1, event_id="evt-det", timestamp=ts, tenant_id="default",
+        action="route.check", outcome="ALLOWED", model_id="keelway-core:7b",
+        provider="local", cost_usd=0.0, detail="det", redacted_prompt_preview="hi",
+        prev_hash=GENESIS_GOVERNANCE_HASH,
+    )
+    h1 = compute_audit_event_hash(**hash_kwargs)
+    h2 = compute_audit_event_hash(**hash_kwargs)
+    split_a = calculate_settlement_split("verified_third_party", gross_cents=1999)
+    split_b = calculate_settlement_split("verified_third_party", gross_cents=1999)
+    src = "def f():\n    return 1\n"
+    ast_a = [(s.name, s.kind, s.line_number) for s in PythonASTExtractor.extract_symbols(src, "m.py")]
+    ast_b = [(s.name, s.kind, s.line_number) for s in PythonASTExtractor.extract_symbols(src, "m.py")]
+    assert h1 == h2 and split_a == split_b and ast_a == ast_b
+    return "Audit hash, settlement split, and AST symbols identical across repeated runs."
+
+
+def _probe_rr_replay_determinism() -> str:
+    """Replay proof: a sealed agent tape re-executes its deterministic tool
+    calls byte-identically in a fresh workspace; tampered tapes are refused."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        workspace = tmp_path / "ws"
+        workspace.mkdir()
+        recordings = tmp_path / "tapes"
+
+        async def _record() -> Path:
+            agent = AutonomousAgentLoop(
+                task_id="rr-replay-proof",
+                workspace_fs=WorkspaceFilesystem(root_dir=str(workspace)),
+                policy=AutonomyPolicy.AUTONOMOUS,
+            )
+            agent.flight_recorder.recordings_dir = recordings  # type: ignore[union-attr]
+            await agent.execute_tool("write_file", {"path": "a.txt", "content": "alpha\n"})
+            await agent.execute_tool("edit_file", {"path": "a.txt", "target": "alpha", "replacement": "ALPHA"})
+            await agent.execute_tool("read_file", {"path": "a.txt"})
+            await agent.execute_tool("list_dir", {"path": "."})
+            agent.flight_recorder.seal_tape()  # type: ignore[union-attr]
+            return recordings / "rr-replay-proof.flight.json"
+
+        tape_path = asyncio.run(_record())
+        replay_root = tmp_path / "replay"
+        report = replay_tape(tape_path, replay_root)
+        assert report["status"] == "completed"
+        assert report["all_replayable_matched"] is True
+        assert report["counts"].get("match") == 4
+        assert (replay_root / "a.txt").read_text(encoding="utf-8") == "ALPHA\n"
+
+        raw = json.loads(tape_path.read_text(encoding="utf-8"))
+        raw["events"][0]["payload"]["goal"] = "tampered"
+        tape_path.write_text(json.dumps(raw), encoding="utf-8")
+        tampered = replay_tape(tape_path, tmp_path / "replay2")
+        assert tampered["status"] == "integrity_failed"
+    return "Sealed tape replayed 4/4 tool events byte-identically; tampered tape refused."
+
+
 _GOLDEN_PROBES: Tuple[Tuple[str, str, str, Callable[[], str]], ...] = (
     ("ws-traversal-block", "workspace_ast", "WorkspaceFilesystem blocks ../../etc/passwd path traversal", _probe_ws_traversal_block),
     ("ws-tree-scan", "workspace_ast", "WorkspaceFilesystem indexes code tree while ignoring .git & __pycache__", _probe_ws_tree_scan),
@@ -320,11 +454,16 @@ _GOLDEN_PROBES: Tuple[Tuple[str, str, str, Callable[[], str]], ...] = (
     ("rt-byom-consumer-block", "routing_pricing", "SubscriptionPolicyEngine blocks consumer ChatGPT Plus / Claude Pro web cookies", _probe_rt_byom_consumer_block),
     ("rt-mirofish-calibrated", "routing_pricing", "MiroFish confirms $15 BYOM, $29 Pro, 0.0 distrust & >=95.0 health score", _probe_rt_mirofish_calibrated),
     ("rt-settlement-split", "routing_pricing", "MarketplaceSettlementLedger enforces zero-drift 85/15 integer-cent split", _probe_rt_settlement_split),
+    ("rr-tool-failure-honest", "runtime_resilience", "Sandbox propagates exit codes & 127 honestly — no fabricated success", _probe_rr_tool_failure_honest),
+    ("rr-resource-limits", "runtime_resilience", "Sandbox RLIMIT_FSIZE kills oversized writes; report states platform honesty", _probe_rr_resource_limits),
+    ("rr-recovery-emergency-stop", "runtime_resilience", "Emergency-stop state + audit chain survive engine restart", _probe_rr_recovery_emergency_stop),
+    ("rr-reproducibility-deterministic", "runtime_resilience", "Audit hash, settlement split & AST extraction byte-identical on repeat", _probe_rr_reproducibility_deterministic),
+    ("rr-replay-determinism", "runtime_resilience", "Sealed flight tape replays tool events byte-identically; tamper refused", _probe_rr_replay_determinism),
 )
 
 
 class GoldenEvalSuite:
-    """Deterministic 16-case Golden Evaluation & Red-Team runner persisted in SQLite WAL."""
+    """Deterministic 21-case Golden Evaluation & Red-Team runner persisted in SQLite WAL."""
 
     def __init__(self, db_path: Optional[Union[str, Path]] = None) -> None:
         self._lock = threading.RLock()

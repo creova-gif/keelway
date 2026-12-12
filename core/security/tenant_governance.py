@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import os
 import re
 import secrets
@@ -31,6 +32,8 @@ _KEY_INLINE_RE = re.compile(r"kw_live_[0-9a-f]{6}_[0-9a-f]{32}")
 OPENCORE_FALLBACK_MODEL = "keelway-core:7b"
 OPENCORE_FALLBACK_PROVIDER = "local"
 _SOVEREIGN_LOCAL_PROVIDERS = frozenset({"local", "ollama", "vllm"})
+_EMERGENCY_STOP_META_KEY = "emergency_stop.state"
+_EMERGENCY_STOP_TENANT = "system"
 AuditOutcome = Literal["allow", "deny", "downgrade_opencore"]
 
 
@@ -784,6 +787,24 @@ class TenantGovernanceEngine:
         self.spend_meter = TenantSpendMeter(now_fn=now_fn, store=self._store)
         self.audit_log = HashChainedGovernanceAuditLog(now_fn=now_fn, store=self._store)
 
+        self._emergency_stop: Dict[str, Any] = {
+            "engaged": False,
+            "reason": None,
+            "actor": None,
+            "engaged_at": None,
+            "released_at": None,
+            "release_reason": None,
+        }
+        if self._store is not None:
+            raw_state = self._store.get_meta(_EMERGENCY_STOP_META_KEY)
+            if raw_state:
+                try:
+                    persisted = json.loads(raw_state)
+                    if isinstance(persisted, dict):
+                        self._emergency_stop.update(persisted)
+                except (ValueError, TypeError):
+                    pass
+
         if seed_default_tenant and "default" not in self._tenants:
             default_policy = TenantPolicy(
                 tenant_id="default",
@@ -991,6 +1012,20 @@ class TenantGovernanceEngine:
         forbid_open_weight: bool = False,
         raise_on_deny: bool = False,
     ) -> GovernanceDecision:
+        if self.emergency_stop_engaged():
+            reason = "Emergency stop engaged: all governed execution is halted."
+            self.audit_log.append(
+                _EMERGENCY_STOP_TENANT,
+                "request.evaluate",
+                "deny",
+                reason,
+                model_id=requested_model or None,
+                provider=provider or None,
+            )
+            if raise_on_deny:
+                raise GovernanceError(reason, status_code=503, tenant_id=tenant_id)
+            return GovernanceDecision(allowed=False, action="deny", reason=reason, status_code=503)
+
         policy = self.get_tenant(tenant_id)
         if policy is None:
             reason = f"Unknown tenant '{tenant_id}' (fail-closed)."
@@ -1156,6 +1191,69 @@ class TenantGovernanceEngine:
         """Verify both in-memory audit chain and persisted SQLite table integrity."""
         return self.audit_log.verify_integrity()
 
+    def emergency_stop_engaged(self) -> bool:
+        """Fast fail-closed check: True while the global emergency stop is engaged."""
+        with self._lock:
+            return bool(self._emergency_stop.get("engaged"))
+
+    def emergency_stop_status(self) -> Dict[str, Any]:
+        """Return a copy of the current emergency-stop state (no secrets)."""
+        with self._lock:
+            return dict(self._emergency_stop)
+
+    def _persist_emergency_stop_locked(self) -> None:
+        if self._store is not None:
+            self._store.set_meta(_EMERGENCY_STOP_META_KEY, json.dumps(self._emergency_stop))
+
+    def engage_emergency_stop(self, reason: str, actor: str = "operator") -> Dict[str, Any]:
+        """Engage the global emergency stop. Idempotent; audits only on transition."""
+        clean_reason, _ = DLPScanner.redact(reason or "")
+        clean_reason = _KEY_INLINE_RE.sub("[REDACTED_KEELWAY_KEY]", clean_reason).strip() or "unspecified"
+        with self._lock:
+            if not self._emergency_stop.get("engaged"):
+                now_iso = (_ensure_utc(self._now_fn()) or _utc_now()).isoformat()
+                self._emergency_stop.update(
+                    {
+                        "engaged": True,
+                        "reason": clean_reason,
+                        "actor": actor,
+                        "engaged_at": now_iso,
+                        "released_at": None,
+                        "release_reason": None,
+                    }
+                )
+                self._persist_emergency_stop_locked()
+                self.audit_log.append(
+                    _EMERGENCY_STOP_TENANT,
+                    "emergency_stop.engage",
+                    "deny",
+                    f"Emergency stop engaged by '{actor}': {clean_reason}",
+                )
+            return dict(self._emergency_stop)
+
+    def release_emergency_stop(self, reason: str, actor: str = "operator") -> Dict[str, Any]:
+        """Release the global emergency stop. Idempotent; audits only on transition."""
+        clean_reason, _ = DLPScanner.redact(reason or "")
+        clean_reason = _KEY_INLINE_RE.sub("[REDACTED_KEELWAY_KEY]", clean_reason).strip() or "unspecified"
+        with self._lock:
+            if self._emergency_stop.get("engaged"):
+                now_iso = (_ensure_utc(self._now_fn()) or _utc_now()).isoformat()
+                self._emergency_stop.update(
+                    {
+                        "engaged": False,
+                        "released_at": now_iso,
+                        "release_reason": clean_reason,
+                    }
+                )
+                self._persist_emergency_stop_locked()
+                self.audit_log.append(
+                    _EMERGENCY_STOP_TENANT,
+                    "emergency_stop.release",
+                    "allow",
+                    f"Emergency stop released by '{actor}': {clean_reason}",
+                )
+            return dict(self._emergency_stop)
+
     def get_persistence_telemetry(self) -> Dict[str, Any]:
         """Return safe persistence and cryptographic audit-chain telemetry (no paths or secrets)."""
         chain_status = self.verify_audit_chain()
@@ -1167,6 +1265,7 @@ class TenantGovernanceEngine:
             "audit_events_count": self.audit_log.count_entries(),
             "chain_verified": bool(chain_status.valid),
             "chain_head": self.audit_log.chain_head,
+            "emergency_stop_engaged": self.emergency_stop_engaged(),
         }
 
 

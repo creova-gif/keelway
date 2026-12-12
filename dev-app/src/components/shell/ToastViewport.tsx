@@ -37,7 +37,7 @@ export function ToastViewport(): React.JSX.Element | null {
             type="button"
             aria-label={`Dismiss notification: ${toast.label}`}
             onClick={() => dismissToast(toast.id)}
-            className="shrink-0 text-fg-dim hover:text-fg"
+            className="shrink-0 text-fg-muted hover:text-fg"
           >
             ✕
           </button>
