@@ -2,9 +2,8 @@ import React from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { TaskQueueView } from "@/components/screens/TaskQueueView";
+import { EMPTY_TASK_QUEUE_FILTERS, TaskQueueView } from "@/components/screens/TaskQueueView";
 import { TasksWorkspace } from "@/components/screens/TasksWorkspace";
-import { EMPTY_TASK_QUEUE_FILTERS } from "@/lib/types";
 import type {
   FileDiffHunk,
   P10ApprovalProposal,
@@ -97,7 +96,13 @@ const PROPOSAL: P10ApprovalProposal = {
   createdAt: "2026-12-14T03:00:00Z",
 };
 
-function WorkspaceHarness({ theme = "dark" }: { theme?: "dark" | "light" }): React.JSX.Element {
+function WorkspaceHarness({
+  theme = "dark",
+  drawersOpen = false,
+}: {
+  theme?: "dark" | "light";
+  drawersOpen?: boolean;
+}): React.JSX.Element {
   React.useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     return () => document.documentElement.setAttribute("data-theme", "dark");
@@ -106,25 +111,25 @@ function WorkspaceHarness({ theme = "dark" }: { theme?: "dark" | "light" }): Rea
     <TasksWorkspace
       taskId="task-1"
       taskTitle="Fix CSP test"
-      taskStatus="needs_approval"
-      taskUpdatedAtLabel="5m ago"
-      agentLabel="review-bot"
       workspaceBranch="feat/csp-fix"
       initialMessages={[{ id: "m1", role: "user", content: "Fix the flaky test" }]}
       diffHunks={[HUNK]}
       stepReceipts={[RECEIPT]}
       proposals={[PROPOSAL]}
       onSubmitDecision={vi.fn()}
+      onBackToQueue={vi.fn()}
+      defaultReviewOpen={drawersOpen}
+      defaultLogsOpen={drawersOpen}
     />
   );
 }
 
 describe("Task surfaces accessibility (axe-core WCAG)", () => {
-  it("TaskQueueView: table, facets, search, and bulk actions pass axe in dark + light + RTL", async () => {
+  it("TaskQueueView: list, facets, and search pass axe in dark + light + RTL", async () => {
     for (const theme of ["dark", "light"] as const) {
       document.documentElement.setAttribute("data-theme", theme);
       const { container, unmount } = render(<QueueHarness />);
-      expect(await screen.findByRole("heading", { name: /Everything your agents are doing/i })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Tasks" })).toBeInTheDocument();
       expect(await axe(container)).toHaveNoViolations();
       unmount();
     }
@@ -136,46 +141,34 @@ describe("Task surfaces accessibility (axe-core WCAG)", () => {
     document.documentElement.setAttribute("data-theme", "dark");
   });
 
-  it("TaskQueueView: filtered-empty state and selection bar pass axe", async () => {
+  it("TaskQueueView: filtered-empty state passes axe", async () => {
     const user = userEvent.setup();
-    render(<QueueHarness />);
-    await user.click(screen.getByRole("checkbox", { name: /select all visible tasks/i }));
+    const { container } = render(<QueueHarness />);
     const filters = screen.getByRole("complementary", { name: /Task filters/i });
-    await user.click(within(filters).getByRole("button", { name: /Failed/i }));
-    expect(await screen.findByText(/No tasks match the current filters/)).toBeInTheDocument();
-    expect(await axe(document.body)).toHaveNoViolations();
+    await user.click(within(filters).getByRole("checkbox", { name: "failed" }));
+    await user.type(screen.getByLabelText(/Search tasks/i), "zzz-no-match");
+    expect(await screen.findByText(/No tasks match these filters/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("TasksWorkspace: Timeline tab with P-10 gate card passes axe (dark + light)", async () => {
+  it("TasksWorkspace: conversation with P-10 approval card passes axe (dark + light)", async () => {
     for (const theme of ["dark", "light"] as const) {
       const { container, unmount } = render(<WorkspaceHarness theme={theme} />);
-      expect(await screen.findByText(/P-10 gate/i)).toBeInTheDocument();
+      expect(await screen.findByText("Run Vitest unit suite in Seatbelt")).toBeInTheDocument();
       expect(await axe(container)).toHaveNoViolations();
       unmount();
     }
   });
 
-  it("TasksWorkspace: every tab pane passes axe", async () => {
-    const user = userEvent.setup();
-    const { container } = render(<WorkspaceHarness />);
-    const tablist = await screen.findByRole("tablist", { name: /Task workspace views/i });
-
-    for (const name of ["Timeline", "Conversation", "Review", "Logs"] as const) {
-      await user.click(within(tablist).getByRole("tab", { name }));
-      expect(await axe(container)).toHaveNoViolations();
-    }
+  it("TasksWorkspace: review + logs drawers pass axe", async () => {
+    const { container } = render(<WorkspaceHarness drawersOpen />);
+    expect(await screen.findByRole("complementary", { name: /Review changes/i })).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("TasksWorkspace: inspector open and closed states pass axe", async () => {
-    const user = userEvent.setup();
+  it("TasksWorkspace: queue escape hatch renders and passes axe", async () => {
     const { container } = render(<WorkspaceHarness />);
-
-    const inspector = await screen.findByRole("complementary", { name: /Task inspector/i });
+    expect(screen.getByRole("button", { name: /Queue/i })).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
-
-    await user.keyboard("{Meta>}\\{/Meta}");
-    expect(screen.queryByRole("complementary", { name: /Task inspector/i })).toBeNull();
-    expect(await axe(container)).toHaveNoViolations();
-    void inspector;
   });
 });

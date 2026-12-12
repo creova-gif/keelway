@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 
 from core.orchestration.agent_loop import AutonomyPolicy, AutonomousAgentLoop
-from core.orchestration.tape_replay import areplay_tape, replay_tape
+from core.orchestration.tape_replay import replay_tape
 from core.storage.workspace_fs import WorkspaceFilesystem
 
 

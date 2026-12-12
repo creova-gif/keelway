@@ -13,7 +13,6 @@ from fastapi.testclient import TestClient
 
 from core.api.governance_routes import router as governance_router, get_governance_engine
 from core.orchestration.agent_loop import AutonomousAgentLoop, AutonomyPolicy
-from core.security.governance_store import SQLiteGovernanceStore
 from core.security.tenant_governance import (
     GovernanceError,
     TenantGovernanceEngine,
