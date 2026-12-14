@@ -904,7 +904,7 @@ export function App({
   const taskQueueEl = (
     <TaskQueueView
       tasks={tasks}
-      activeTaskId={activeTask.id}
+      activeTaskId={activeTask?.id ?? ""}
       onSelectTask={openTaskDetail}
       onNewTask={handleNewTask}
       filters={taskQueueFilters}

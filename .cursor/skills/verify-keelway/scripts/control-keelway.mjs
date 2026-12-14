@@ -291,7 +291,7 @@ async function cmdLaunch(flags) {
     while (Date.now() < domDeadline) {
       try {
         const mounted = await withCdpPage(inst, ({ evalJson }) =>
-          evalJson(`Boolean(document.querySelector('[aria-label="Unified workspace bar"]'))`),
+          evalJson(`Boolean(document.querySelector('[aria-label="Workspace & session"]'))`),
         );
         if (mounted) {
           hydrated = true;
@@ -358,7 +358,7 @@ async function cmdDoctor(flags) {
     try {
       const ui = await withCdpPage(inst, ({ evalJson }) =>
         evalJson(`({
-          hydrated: Boolean(document.querySelector('[aria-label="Unified workspace bar"]')),
+          hydrated: Boolean(document.querySelector('[aria-label="Workspace & session"]')),
           title: document.title,
           workspace: document.querySelector('[aria-label="Active workspace switcher"]')?.value || null
         })`),
