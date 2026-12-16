@@ -56,7 +56,12 @@ and competitor benchmark coverage — then close the drift found.
 
 - Historical task records (`KEEL-WEB-038/059/061/066`, dated audits)
   intentionally keep K′ references — they describe point-in-time truth.
-- Open founder decisions unchanged: tagline choice, Sorvex W2/W3 scope,
-  W5 pricing (concept only, not for implementation).
-- `KEEL-WEB-066` itself still sits `READY_FOR_REVIEW` in this registry —
-  this task verified its mark coverage file-wide but did not close it.
+- Registry corrections applied this pass: `KEEL-WEB-064/065/066` were
+  stale `READY_FOR_REVIEW` — verified MERGED on origin (PRs #430/#431/#436).
+  `IMPLEMENTATION_HANDOFF.md` §7 founder decisions: tagline (WEB-060) and
+  Sorvex `/labs` section (WEB-059→065) marked resolved; only W5 pricing
+  remains open (concept only, not for implementation).
+- Local `main` ref was stale (f09dd5cb); fast-forwarded to origin/main
+  (63c3573a). This working branch carries 37 unmerged commits incl. the
+  original WEB-066 history — origin/main holds the squash-merged
+  equivalent, so content parity is verified but a rebase will rewrite it.

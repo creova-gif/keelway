@@ -69,11 +69,11 @@
 | 2.0 | 2026-12-01 | Full V2.0 program: identity, DS2 foundations, shell/tasks specs, 25 screen artboards, website + CLI/desktop boards, a11y + traceability + this handoff |
 | 1.x | prior | Maritime v3 tokens + Bosun v1 shipped in code; teal/zinc DESIGN.md sections retired |
 
-## 7. Open founder decisions (blockers for specific items only)
+## 7. Founder decisions (updated 2026-12-16)
 
-1. **Tagline**: recommended primary "Agents you can prove." vs provisional "Your agents. Your infrastructure." — needed before website copy finalizes.
-2. **Sorvex Labs page**: quarantine vs rebrand — gates W2/W3 content.
-3. **Pricing (W5)**: concept only; no implementation until approved.
+1. ~~**Tagline**~~ **RESOLVED**: "Your agents. Your infrastructure." — founder-approved and shipped sitewide (KEEL-WEB-060).
+2. ~~**Sorvex Labs page**~~ **RESOLVED**: dedicated `/labs` section shipped with steel-accent scope and own chrome (KEEL-WEB-059/061/063/064/065; connection spec on Paper page 28.5).
+3. **Pricing (W5)**: concept only; no implementation until approved. *(still open)*
 
 ## 8. Paper node index (file `01M7T488WTKN3AQNQ2K9DB40TN`)
 
