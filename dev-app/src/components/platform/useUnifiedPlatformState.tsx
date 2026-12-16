@@ -43,7 +43,7 @@ import {
   type EnterpriseRetentionMode,
   type MarketplacePublishPayload,
 } from "@/lib/platformApi";
-import { fetchAgentManifests, fetchAgentRegistry, postAgentRegistryToggle } from "@/lib/api";
+import { fetchAgentManifests, fetchAgentRegistry, fetchEntitlementsStatus, postAgentRegistryToggle } from "@/lib/api";
 import { initialAgentPool, persistCustomAgent } from "@/lib/customAgents";
 import { initialWorkspacePool, isKnownWorkspaceId, persistWorkspace } from "@/lib/workspaceLinks";
 import { recordDiagnostic } from "@/lib/diagnostics";
@@ -120,6 +120,25 @@ export function useUnifiedPlatformState(options: {
   useEffect(() => {
     void refreshAgentRegistry();
   }, [refreshAgentRegistry]);
+
+  // D-008: the displayed tier is the licence certificate's tier, never a
+  // hardcoded default. Unreachable/unknown → stays "community".
+  useEffect(() => {
+    let cancelled = false;
+    void fetchEntitlementsStatus()
+      .then((ent) => {
+        if (cancelled || !ent) return;
+        if (ent.tier === "community" || ent.tier === "pro" || ent.tier === "enterprise") {
+          setSubscriptionTier(ent.tier);
+        }
+      })
+      .catch(() => {
+        /* unreachable entitlements → keep the community default */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Registered backend manifests join the agent pool so every surface
   // (catalog, map, home counts) reflects the real registry — the static

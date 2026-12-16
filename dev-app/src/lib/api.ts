@@ -219,14 +219,14 @@ export async function openWorkspace(
     (raw) => {
       if (!isRecord(raw)) return null;
       const project = isRecord(raw.project) ? raw.project : {};
-      const resolvedPath = asString(raw.path || raw.root, path.trim() || "/workspace/keelway");
+      const resolvedPath = asString(raw.path || raw.root, path.trim());
       const ok =
         typeof raw.ok === "boolean" ? raw.ok : raw.status === "opened" || resolvedPath.length > 0;
       return {
         ok,
         path: resolvedPath,
-        branch: asString(raw.branch || project.git_branch, "feat/unified-dev-app"),
-        filesCount: asNumber(raw.filesCount ?? project.file_count, 42),
+        branch: asString(raw.branch || project.git_branch),
+        filesCount: asNumber(raw.filesCount ?? project.file_count),
       };
     },
     () => ({
@@ -465,6 +465,33 @@ export async function fetchRuntimeHealth(): Promise<RuntimeHealthInfo | null> {
   } catch {
     return null;
   }
+}
+
+export interface EntitlementsStatus {
+  tier: string;
+  isValid: boolean;
+  status: string;
+}
+
+/**
+ * `GET /v1/entitlements/status` — licence-tier truth for the platform header
+ * and Operations "Active Tier". Returns null when unreachable; callers keep
+ * the community default and must never invent a paid tier.
+ */
+export async function fetchEntitlementsStatus(): Promise<EntitlementsStatus | null> {
+  return requestSameOriginDecoded(
+    "/v1/entitlements/status",
+    { method: "GET" },
+    (raw): EntitlementsStatus | null => {
+      if (!isRecord(raw) || typeof raw.tier !== "string") return null;
+      return {
+        tier: raw.tier,
+        isValid: raw.is_valid === true,
+        status: typeof raw.status === "string" ? raw.status : "unknown",
+      };
+    },
+    () => null,
+  );
 }
 
 export interface VaultStatusInfo {

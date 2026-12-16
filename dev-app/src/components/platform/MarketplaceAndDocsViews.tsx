@@ -49,8 +49,8 @@ interface PackageRuntimeConfig {
 const PUBLISHER_TIER_FILTERS: ReadonlyArray<{ id: PublisherTierFilter; label: string }> = [
   { id: "all", label: "All Publishers" },
   { id: "first_party", label: "1st-Party" },
-  { id: "verified_third_party", label: "Verified 3rd-Party (85/15)" },
-  { id: "enterprise_partner", label: "Enterprise Partner (80/20)" },
+  { id: "verified_third_party", label: "3rd-Party (program planned)" },
+  { id: "enterprise_partner", label: "Partner (planned)" },
 ];
 
 export function MarketplaceWorkspaceView({
@@ -339,7 +339,7 @@ export function MarketplaceWorkspaceView({
             </p>
           </div>
           <span className="rounded-xs border border-accent/40 bg-accent-subtle px-2 py-0.5 font-mono text-[11px] text-accent">
-            Verified Split: 85% Creator / 15% Platform
+            Creator revenue split: program planned — no live payouts
           </span>
         </div>
 

@@ -103,7 +103,7 @@ export function HomeOverviewView({
   for (const agent of gatedAgents) {
     attentionItems.push({
       id: `agent-gate-${agent.id}`,
-      label: `${agent.name} is holding at a P-10 checkpoint`,
+      label: `${agent.name} requires P-10 approval before acting`,
       detail: agent.plainSummary,
       actionLabel: "Open agents",
       tone: "gate",
@@ -204,7 +204,7 @@ export function HomeOverviewView({
             Sovereignty
           </h2>
           <p className="mt-2 text-xs text-fg">
-            {egress.airGapLocked ? "Air-gap locked — all inference stays local." : egress.mode === "unmeasured" ? "Air-gap posture unmeasured — check the runtime audit." : "Egress open — cloud calls metered below."}
+            {egress.airGapLocked ? "Air-gap locked — all inference stays local." : egress.mode === "unmeasured" ? "Air-gap posture unmeasured — check the runtime audit." : "Egress open — outbound calls are not metered yet."}
           </p>
           <p className="mt-1 text-[11px] text-fg-muted">
             {sc7Total > 0

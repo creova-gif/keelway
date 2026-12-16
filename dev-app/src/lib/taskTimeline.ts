@@ -15,6 +15,7 @@ export interface TimelinePlanStep {
   description: string;
   observation?: string | null;
   done: boolean;
+  status?: string;
 }
 
 interface TimelineBase {
@@ -202,6 +203,7 @@ export function buildTaskTimeline(input: BuildTaskTimelineInput): TaskTimelineEn
         description: s.description,
         observation: s.observation,
         done: s.status === "completed",
+        status: s.status,
       })),
     });
   }

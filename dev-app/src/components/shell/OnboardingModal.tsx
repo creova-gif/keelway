@@ -458,11 +458,17 @@ export function OnboardingModal({
                     <code dir="ltr" className="unicode-bidi-isolate font-mono text-fg">
                       {openedWorkspaceInfo.path}
                     </code>{" "}
-                    on branch{" "}
-                    <code dir="ltr" className="unicode-bidi-isolate font-mono text-fg">
-                      {openedWorkspaceInfo.branch}
-                    </code>{" "}
-                    ({openedWorkspaceInfo.filesCount} files)
+                    {openedWorkspaceInfo.branch ? (
+                      <>
+                        on branch{" "}
+                        <code dir="ltr" className="unicode-bidi-isolate font-mono text-fg">
+                          {openedWorkspaceInfo.branch}
+                        </code>{" "}
+                      </>
+                    ) : (
+                      "(no git repository) "
+                    )}
+                    {openedWorkspaceInfo.filesCount > 0 ? `(${openedWorkspaceInfo.filesCount} files)` : ""}
                   </p>
                 ) : null}
                 {workspaceError ? (

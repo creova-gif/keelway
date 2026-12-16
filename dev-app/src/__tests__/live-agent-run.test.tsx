@@ -73,9 +73,10 @@ describe("TasksWorkspace live agent run lane", () => {
       expect(screen.getByTestId("live-agent-run")).toBeInTheDocument();
     });
     expect(calls.some((c) => c.url.startsWith("/v1/agent/run") && c.method === "POST" && (c.body as Record<string, unknown>).goal === "Audit CSP headers")).toBe(true);
-    // Backend plan rows replace the static DEFAULT_PLAN_STEPS.
-    expect(screen.getByText(/Inspect loopback CSP/)).toBeInTheDocument();
-    expect(screen.getByText(/Patch header/)).toBeInTheDocument();
+    // Backend plan rows replace the static DEFAULT_PLAN_STEPS (they also
+    // appear as targets in the plan-step selector — hence getAllByText).
+    expect(screen.getAllByText(/Inspect loopback CSP/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Patch header/).length).toBeGreaterThan(0);
     expect(screen.getByText(/1 events · policy confirm_mutation/)).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -204,6 +205,136 @@ describe("TasksWorkspace live agent run lane", () => {
     await waitFor(() => {
       expect(calls.some((c) => c.url.includes("/v1/agent/cancel/task-live-1") && c.method === "POST")).toBe(true);
       expect(screen.getByText("cancelled")).toBeInTheDocument();
+    });
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("Auto-advance steps pending plan items with suggested tools and step_id linkage", async () => {
+    const s1Done = {
+      ...BASE_STATE,
+      events_count: 3,
+      plan: [
+        { id: "s1", description: "Inspect loopback CSP", status: "completed", observation: "listed" },
+        { id: "s2", description: "Patch header", status: "pending", observation: null },
+      ],
+    };
+    const allDone = {
+      ...s1Done,
+      plan: [
+        s1Done.plan[0]!,
+        { id: "s2", description: "Patch header", status: "completed", observation: "written" },
+      ],
+    };
+    const calls: { url: string; method: string; body: unknown }[] = [];
+    let stepCalls = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      calls.push({ url, method: init?.method ?? "GET", body: init?.body ? JSON.parse(init.body as string) : undefined });
+      const path = url.split("?")[0]!;
+      if (path.endsWith("/v1/agent/run")) {
+        return jsonResponse({ task_id: "task-live-1", goal: "g", policy: "confirm_mutation", state: BASE_STATE });
+      }
+      if (path.endsWith("/v1/agent/step/task-live-1")) {
+        stepCalls += 1;
+        return jsonResponse({ step_result: { status: "success" }, agent_state: stepCalls === 1 ? s1Done : allDone });
+      }
+      return jsonResponse({ detail: `unmocked ${path}` }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(<TasksWorkspace taskId="task-ui" taskTitle="UI task" />);
+    await submitPrompt("Audit CSP headers");
+    await waitFor(() => expect(screen.getByTestId("live-agent-run")).toBeInTheDocument());
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Auto-advance plan/i }));
+
+    await waitFor(() => {
+      expect(calls.filter((c) => c.url.includes("/v1/agent/step/")).length).toBe(2);
+    });
+    const stepBodies = calls
+      .filter((c) => c.url.includes("/v1/agent/step/"))
+      .map((c) => c.body as Record<string, unknown>);
+    // s1 "Inspect loopback CSP" → list_dir; s2 "Patch header" → write_file.
+    expect(stepBodies[0]).toMatchObject({ tool_name: "list_dir", step_id: "s1" });
+    expect(stepBodies[1]).toMatchObject({ tool_name: "write_file", step_id: "s2" });
+    await waitFor(() => {
+      expect(screen.getByText(/Plan · 2\/2 steps/)).toBeInTheDocument();
+    });
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it("Auto-advance pauses at the P-10 gate and resumes after approval", async () => {
+    const s1Done = {
+      ...BASE_STATE,
+      events_count: 3,
+      plan: [
+        { id: "s1", description: "Inspect loopback CSP", status: "completed", observation: "listed" },
+        { id: "s2", description: "Patch header", status: "pending", observation: null },
+      ],
+    };
+    const heldState = {
+      ...s1Done,
+      status: "awaiting_approval",
+      pending_approval: {
+        task_id: "task-live-1",
+        tool_name: "write_file",
+        arguments: { path: "notes.md", content: "" },
+        is_mutation: true,
+        step_id: "s2",
+      },
+    };
+    const allDone = {
+      ...heldState,
+      status: "awaiting_steps",
+      pending_approval: null,
+      plan: [
+        s1Done.plan[0]!,
+        { id: "s2", description: "Patch header", status: "completed", observation: "written" },
+      ],
+    };
+    const calls: { url: string; method: string; body: unknown }[] = [];
+    let stepCalls = 0;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      calls.push({ url, method: init?.method ?? "GET", body: init?.body ? JSON.parse(init.body as string) : undefined });
+      const path = url.split("?")[0]!;
+      if (path.endsWith("/v1/agent/run")) {
+        return jsonResponse({ task_id: "task-live-1", goal: "g", policy: "confirm_mutation", state: BASE_STATE });
+      }
+      if (path.endsWith("/v1/agent/step/task-live-1")) {
+        stepCalls += 1;
+        return jsonResponse(
+          stepCalls === 1
+            ? { step_result: { status: "success" }, agent_state: s1Done }
+            : { step_result: { status: "paused_for_approval", pending: heldState.pending_approval }, agent_state: heldState },
+        );
+      }
+      if (path.endsWith("/v1/agent/approve/task-live-1")) {
+        return jsonResponse({ approval_result: { status: "executed" }, agent_state: allDone });
+      }
+      return jsonResponse({ detail: `unmocked ${path}` }, 404);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { container } = render(<TasksWorkspace taskId="task-ui" taskTitle="UI task" />);
+    await submitPrompt("Audit CSP headers");
+    await waitFor(() => expect(screen.getByTestId("live-agent-run")).toBeInTheDocument());
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Auto-advance plan/i }));
+
+    // Read step auto-executes; the mutating step holds at the human gate.
+    await waitFor(() => {
+      expect(screen.getByText(/Waiting for you — approve the pending step to continue/)).toBeInTheDocument();
+    });
+    expect(calls.filter((c) => c.url.includes("/v1/agent/step/")).length).toBe(2);
+    expect(screen.getByRole("button", { name: /Allow once/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Allow once/i }));
+    await waitFor(() => {
+      expect(calls.some((c) => c.url.includes("/v1/agent/approve/task-live-1"))).toBe(true);
+      expect(screen.getByText(/Plan · 2\/2 steps/)).toBeInTheDocument();
     });
     expect(await axe(container)).toHaveNoViolations();
   });

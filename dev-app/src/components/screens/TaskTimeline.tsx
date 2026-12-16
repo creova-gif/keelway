@@ -89,11 +89,18 @@ const TONE_MARK: Record<"ok" | "warn" | "danger" | "info", string> = {
   info: "·",
 };
 
+const PLAN_STEP_MARK: Record<string, { mark: string; cls: string }> = {
+  completed: { mark: "✓", cls: "text-ok" },
+  running: { mark: "▸", cls: "text-accent" },
+  failed: { mark: "✗", cls: "text-danger" },
+  pending: { mark: "○", cls: "text-fg-dim" },
+};
+
 function TimelinePlanBlock({
   steps,
   pendingApprovalCount,
 }: {
-  steps: { id: string; description: string; observation?: string | null; done: boolean }[];
+  steps: { id: string; description: string; observation?: string | null; done: boolean; status?: string }[];
   pendingApprovalCount: number;
 }): React.JSX.Element {
   const doneCount = steps.filter((s) => s.done).length;
@@ -122,16 +129,19 @@ function TimelinePlanBlock({
       </button>
       {expanded ? (
         <ol className="space-y-1 border-t border-border px-3 py-2 text-xs">
-          {steps.map((step) => (
-            <li key={step.id} className="flex items-center gap-2">
-              <span aria-hidden="true" className={`font-mono ${step.done ? "text-ok" : "text-fg-dim"}`}>
-                {step.done ? "✓" : "○"}
-              </span>
-              <span className={step.done ? "text-fg-muted" : "text-fg"}>
-                {step.observation ? `${step.description} — ${step.observation}` : step.description}
-              </span>
-            </li>
-          ))}
+          {steps.map((step) => {
+            const mark = PLAN_STEP_MARK[step.status ?? (step.done ? "completed" : "pending")] ?? PLAN_STEP_MARK.pending!;
+            return (
+              <li key={step.id} className="flex items-center gap-2">
+                <span aria-hidden="true" className={`font-mono ${mark.cls}`}>
+                  {mark.mark}
+                </span>
+                <span className={step.done ? "text-fg-muted" : step.status === "failed" ? "text-danger" : "text-fg"}>
+                  {step.observation ? `${step.description} — ${step.observation}` : step.description}
+                </span>
+              </li>
+            );
+          })}
         </ol>
       ) : null}
     </div>

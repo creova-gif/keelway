@@ -117,8 +117,8 @@ function decodeServerPackage(raw: unknown): MarketplacePackageItem | null {
   const revenueSplitLabel = typeof raw.revenueSplitLabel === "string"
     ? raw.revenueSplitLabel
     : publisherTier === "first_party"
-      ? "100% First-Party · $0 Fee"
-      : publisherTier === "enterprise_partner" ? "80% Partner / 20% Platform" : "85% Creator / 15% Platform";
+      ? "First-party listing"
+      : "Split terms not published";
   const rawSha = typeof raw.manifestSha256 === "string" ? raw.manifestSha256 : String(raw.manifest_sha256 ?? "");
   return {
     id: raw.id,

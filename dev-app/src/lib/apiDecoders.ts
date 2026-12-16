@@ -28,6 +28,20 @@ function normalizeDoctorStatus(rawStatus: unknown): DoctorCheckItem["status"] {
   return "failed";
 }
 
+function formatDoctorDetailValue(value: unknown): string {
+  if (value === null || value === undefined || typeof value !== "object") return String(value);
+  const parts = Array.isArray(value)
+    ? value.map((entry) =>
+        isRecord(entry)
+          ? asString(entry.name) || asString(entry.id) || asString(entry.label) || asString(entry.title)
+          : String(entry),
+      )
+    : Object.entries(value).map(([k, v]) => `${k}: ${v === null || typeof v !== "object" ? String(v) : JSON.stringify(v)}`);
+  const text = parts.filter(Boolean).join(", ");
+  if (text) return text.length > 140 ? `${text.slice(0, 137)}…` : text;
+  return Array.isArray(value) ? `${value.length} items` : `${Object.keys(value).length} fields`;
+}
+
 export function decodeDoctorChecks(raw: unknown): DoctorCheckItem[] | null {
   const items = Array.isArray(raw)
     ? raw
@@ -50,7 +64,7 @@ export function decodeDoctorChecks(raw: unknown): DoctorCheckItem[] | null {
     if (!detail && isRecord(item.details)) {
       detail = Object.entries(item.details)
         .slice(0, 3)
-        .map(([k, v]) => `${k}=${String(v)}`)
+        .map(([k, v]) => `${k}=${formatDoctorDetailValue(v)}`)
         .join(" · ");
     }
     return {

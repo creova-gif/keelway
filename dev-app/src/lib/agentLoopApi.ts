@@ -129,19 +129,34 @@ function attachHeaders(raw?: HeadersInit, hasBody = false): Headers {
   return headers;
 }
 
+const AGENT_REQUEST_TIMEOUT_MS = 45_000;
+
 async function requestAgentJson<T>(path: string, init: RequestInit): Promise<AgentApiResult<T>> {
   if (shouldSkipUnmockedTestFetch()) return { ok: false, status: 0, data: null };
+  // R-05 / D-014: a hung call must surface as an error, never as indefinite
+  // "Running". Callers may pass their own signal; otherwise we bound the wait.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), AGENT_REQUEST_TIMEOUT_MS);
   try {
     const res = await fetch(buildUrl(path), {
       ...init,
       credentials: "same-origin",
       headers: attachHeaders(init.headers, Boolean(init.body)),
+      signal: init.signal ?? controller.signal,
     });
     const data = (await res.json().catch(() => null)) as T | null;
     const detail = isRecord(data) && typeof data.detail === "string" ? data.detail : undefined;
     return { ok: res.ok, status: res.status, data, detail };
   } catch {
-    return { ok: false, status: 0, data: null };
+    const timedOut = controller.signal.aborted;
+    return {
+      ok: false,
+      status: 0,
+      data: null,
+      detail: timedOut ? `request timed out after ${AGENT_REQUEST_TIMEOUT_MS / 1000}s` : "runtime unreachable",
+    };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -326,6 +341,24 @@ export const STEPABLE_TOOLS = [
   "run_command",
 ] as const;
 
+export type StepableTool = (typeof STEPABLE_TOOLS)[number];
+
+/**
+ * Deterministic plan-step → tool suggestion used by operator stepping and
+ * auto-advance. Backend plan steps are keyword-formulated descriptions (not
+ * model-bound tool calls), so this mirrors the planner's own intent words.
+ * Whatever it picks still executes through `/v1/agent/step`, so the autonomy
+ * policy gates mutating tools at the P-10 approval boundary.
+ */
+export function suggestedToolForPlanStep(description: string): StepableTool | null {
+  const d = description.toLowerCase();
+  if (/(patch|refactor|implement|write|apply|edit|modif|change|solution)/.test(d)) return "write_file";
+  if (/(run\b|test|check|verif|regression|coverage|benchmark|suite)/.test(d)) return "run_command";
+  if (/(search|locate|find|symbol)/.test(d)) return "search_codebase";
+  if (/(inspect|examine|analy|read|review|context|dependenc|files)/.test(d)) return "list_dir";
+  return null;
+}
+
 /* ========================= Run list → sidebar ============================ */
 
 function mapRunStatus(run: AgentRunSummary): TaskStatus {
@@ -337,7 +370,14 @@ function mapRunStatus(run: AgentRunSummary): TaskStatus {
     return "done";
   }
   if (run.live) {
-    return run.status === "running" || run.status === "planning" ? "running" : "queued";
+    // Canonical loop statuses (core/orchestration/agent_loop.py):
+    // idle (between steps), planning, executing_tool, awaiting_approval,
+    // completed, failed, cancelled. A live run in any non-terminal state is
+    // "running" — never "queued", which is only for persisted/not-live work.
+    if (run.status === "awaiting_approval") return "needs_approval";
+    if (run.status === "failed") return "failed";
+    if (run.status === "completed" || run.status === "cancelled") return "done";
+    return "running";
   }
   // Persisted but not live: resumable paused work reads as queued, not running.
   return "queued";

@@ -27,6 +27,7 @@ import {
   runAgentTask,
   STEPABLE_TOOLS,
   stepAgentTool,
+  suggestedToolForPlanStep,
   type AgentRunState,
 } from "@/lib/agentLoopApi";
 import { getFallbackDiffHunks } from "@/lib/apiFallbacks";
@@ -224,6 +225,9 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   const [liveRunBusy, setLiveRunBusy] = useState(false);
   const [stepTool, setStepTool] = useState<string>(STEPABLE_TOOLS[0]);
   const [stepArgsText, setStepArgsText] = useState("{}");
+  const [stepTargetId, setStepTargetId] = useState<string>("auto");
+  const [autoAdvance, setAutoAdvance] = useState(false);
+  const stepInFlightRef = useRef(false);
   const liveRunTaskIdRef = useRef<string | null>(null);
   useEffect(() => {
     liveRunTaskIdRef.current = liveRun?.taskId ?? null;
@@ -238,6 +242,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     let cancelled = false;
     void getAgentStatus(taskId).then((res) => {
       if (cancelled) return;
+      setAutoAdvance(false);
       if (res.ok && res.data) {
         setLiveRun({ taskId, goal: res.data.goal || taskTitle, state: res.data });
       } else {
@@ -252,7 +257,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   const livePlanSteps = useMemo<PlanStepItem[]>(
     () =>
       liveRun
-        ? liveRun.state.plan.map((s) => ({
+        ? (liveRun.state.plan ?? []).map((s) => ({
             id: s.id,
             label: s.observation ? `${s.description} — ${s.observation}` : s.description,
             done: s.status === "completed",
@@ -283,6 +288,71 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     () => [...proposals, ...liveProposals],
     [proposals, liveProposals],
   );
+
+  // D-013 auto-advance driver: walks pending plan steps in order, each with a
+  // deterministic suggested tool. Every step still goes through the backend
+  // autonomy policy — mutating tools pause at the P-10 gate, and the loop
+  // resumes once a human approves. Halts on failure, denial, cancel, or a
+  // step with no suggested tool (manual stepping takes over).
+  useEffect(() => {
+    if (!autoAdvance || !liveRun || !liveRunIsLive || stepInFlightRef.current) return;
+    const st = liveRun.state;
+    if (st.pending_approval) return; // human gate — resumes after the decision
+    if (st.status === "failed" || st.status === "cancelled" || st.status === "completed" || st.ended === true) {
+      setAutoAdvance(false);
+      return;
+    }
+    const steps = st.plan ?? [];
+    if (steps.some((s) => s.status === "failed")) {
+      setAutoAdvance(false);
+      setLogLines((prev) => [...prev, "[agent] auto-advance halted — a plan step failed or was denied"]);
+      return;
+    }
+    const next = steps.find((s) => s.status === "pending");
+    if (!next) {
+      setAutoAdvance(false);
+      setLogLines((prev) => [...prev, `[agent] plan complete — ${steps.length} steps executed`]);
+      return;
+    }
+    const tool = suggestedToolForPlanStep(next.description);
+    if (!tool) {
+      setAutoAdvance(false);
+      setLogLines((prev) => [
+        ...prev,
+        `[agent] auto-advance paused — no suggested tool for ${next.id}; step it manually`,
+      ]);
+      return;
+    }
+    stepInFlightRef.current = true;
+    void stepAgentTool(liveRun.taskId, {
+      toolName: tool,
+      arguments: defaultStepArgs(tool, liveRun.goal),
+      stepId: next.id,
+    })
+      .then((res) => {
+        if (!res.ok || !res.data) {
+          setAutoAdvance(false);
+          setLogLines((prev) => [
+            ...prev,
+            `[agent] auto-step ${next.id} rejected: ${res.detail ?? `HTTP ${res.status}`}`,
+          ]);
+          return;
+        }
+        setLiveRun((prev) => (prev ? { ...prev, state: res.data!.agent_state } : prev));
+        const status = res.data.step_result?.status;
+        setLogLines((prev) => [
+          ...prev,
+          `[agent] auto-step ${next.id} → ${tool}${
+            status === "paused_for_approval"
+              ? " · held at P-10 gate"
+              : ` (${typeof status === "string" ? status : "executed"})`
+          }`,
+        ]);
+      })
+      .finally(() => {
+        stepInFlightRef.current = false;
+      });
+  }, [autoAdvance, liveRun, liveRunIsLive]);
 
   if (trackedTaskId !== taskId) {
     setTrackedTaskId(taskId);
@@ -482,9 +552,22 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
 
   const [composerPreflight, setComposerPreflight] = useState<ComposerPreflight | null>(null);
 
+  const liveRunActive =
+    liveRun !== null &&
+    liveRunIsLive &&
+    liveRun.state.ended !== true &&
+    !["completed", "failed", "cancelled"].includes(liveRun.state.status);
+
   const submitComposerPrompt = async () => {
     const trimmed = effectiveComposerValue.trim();
     if (!runtimeReachable || trimmed.length === 0 || liveRunBusy) return;
+    if (liveRunActive) {
+      setLogLines((prev) => [
+        ...prev,
+        "[agent] a run is still active — let it finish, approve its gate, or cancel it before sending another",
+      ]);
+      return;
+    }
     onSendPrompt?.(trimmed);
     setMessages((prev) => [
       ...prev,
@@ -524,6 +607,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
         if (state) {
           const taskId = res.data.task_id;
           setLiveRun({ taskId, goal: trimmed, state });
+          setAutoAdvance(false);
           setLogLines((prev) => [
             ...prev,
             `[agent] run ${taskId} started · ${state.plan.length} steps (keyword-planned, policy: ${state.policy})`,
@@ -552,8 +636,12 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
       setLogLines((prev) => [...prev, "[agent] step args are not valid JSON — step not sent"]);
       return;
     }
+    const resolvedStepId =
+      stepTargetId === "auto"
+        ? (liveRun.state.plan ?? []).find((s) => s.status === "pending")?.id
+        : stepTargetId;
     setLiveRunBusy(true);
-    void stepAgentTool(liveRun.taskId, { toolName: stepTool, arguments: parsed })
+    void stepAgentTool(liveRun.taskId, { toolName: stepTool, arguments: parsed, stepId: resolvedStepId })
       .then((res) => {
         if (!res.ok || !res.data) {
           setLogLines((prev) => [
@@ -576,6 +664,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
 
   const handleCancelRun = () => {
     if (!liveRun || !liveRunIsLive || liveRunBusy) return;
+    setAutoAdvance(false);
     setLiveRunBusy(true);
     void cancelAgentTask(liveRun.taskId)
       .then((res) => {
@@ -846,6 +935,24 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                   </span>
                 ) : (
                   <>
+                <label htmlFor="live-step-target" className="text-[11px] font-medium text-fg-muted">
+                  Plan step
+                </label>
+                <select
+                  id="live-step-target"
+                  value={stepTargetId}
+                  onChange={(e) => setStepTargetId(e.target.value)}
+                  className="max-w-44 truncate rounded-xs border border-border bg-surface px-1.5 py-1 font-mono text-[11px] text-fg"
+                >
+                  <option value="auto">next pending</option>
+                  {(liveRun.state.plan ?? [])
+                    .filter((s) => s.status === "pending" || s.status === "running")
+                    .map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.id} · {s.description}
+                      </option>
+                    ))}
+                </select>
                 <label htmlFor="live-step-tool" className="text-[11px] font-medium text-fg-muted">
                   Step tool
                 </label>
@@ -886,6 +993,28 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                 >
                   Run step
                 </Button>
+                <Button
+                  size="sm"
+                  variant={autoAdvance ? "secondary" : "primary"}
+                  aria-pressed={autoAdvance}
+                  disabled={
+                    !liveRunIsLive ||
+                    liveRun.state.status === "cancelled" ||
+                    liveRun.state.status === "completed" ||
+                    liveRun.state.ended === true ||
+                    !(liveRun.state.plan ?? []).some((s) => s.status === "pending")
+                  }
+                  onClick={() => setAutoAdvance((prev) => !prev)}
+                >
+                  {autoAdvance ? "Pause auto-advance" : "Auto-advance plan"}
+                </Button>
+                {autoAdvance ? (
+                  <span role="status" className="text-[11px] text-fg-muted">
+                    {livePending
+                      ? "Waiting for you — approve the pending step to continue"
+                      : "Auto-advance on · read steps run freely, mutations hold at P-10"}
+                  </span>
+                ) : null}
                   </>
                 )}
               </div>
