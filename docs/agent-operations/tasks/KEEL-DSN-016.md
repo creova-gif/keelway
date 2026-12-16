@@ -108,3 +108,7 @@ evidence `/tmp/keelway-evidence-dsn016/`):
   tone-colored affordances), inspector panel (type/role/tool/layer/deps +
   gate decision note), and NODE SEQUENCE footer (topo-ordered chain +
   edge/gate counts). Verified live (`13`/`14-editor-full.png`).
+- OrchestrationMap (board 25.8): node cards now tint border+fill by live
+  status — running blue (`--status-running`), needs_approval gold —
+  matching the board where the executing coder card is blue-bordered.
+  Edges already carried the same status palette.

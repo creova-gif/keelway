@@ -106,6 +106,20 @@ function edgeStroke(status: MultiAgentTeamStep["status"]): string {
   }
 }
 
+/** Node card tint by live status (artboard 25.8): executing cards carry a
+ * blue border, approval-held cards gold — matching the edge palette. */
+function agentCardTone(agent: LifecycleAgentItem): { border: string; bg: string } | null {
+  switch (agent.status) {
+    case "running": return { border: "var(--status-running)", bg: "var(--status-running-subtle)" };
+    case "needs_approval": return { border: "var(--status-warning)", bg: "var(--status-warning-subtle)" };
+    case "ready": return null;
+    default: {
+      const _exhaustive: never = agent.status;
+      return _exhaustive;
+    }
+  }
+}
+
 export interface OrchestrationMapProps {
   agents: LifecycleAgentItem[];
   teams: MultiAgentTeamItem[];
@@ -288,6 +302,7 @@ export function OrchestrationMap({
             {nodes.map(({ agent, x, y }) => {
               const state = agentToCompanionState(agent);
               const isSelected = selectedAgentId === agent.id;
+              const cardTone = agentCardTone(agent);
               return (
                 <button
                   key={agent.id}
@@ -298,9 +313,18 @@ export function OrchestrationMap({
                   className={`absolute flex items-center gap-2 rounded-sm border px-2 py-1.5 text-start transition-colors duration-fast ease-state ${
                     isSelected
                       ? "border-accent bg-accent-subtle"
-                      : "border-border-control bg-surface hover:border-border-strong"
+                      : cardTone
+                        ? "hover:border-border-strong"
+                        : "border-border-control bg-surface hover:border-border-strong"
                   }`}
-                  style={{ left: x, top: y, width: NODE_W, height: NODE_H }}
+                  style={{
+                    left: x,
+                    top: y,
+                    width: NODE_W,
+                    height: NODE_H,
+                    borderColor: isSelected ? undefined : cardTone?.border,
+                    background: isSelected ? undefined : cardTone?.bg,
+                  }}
                 >
                   <Bosun state={state} variant="pip" animated={false} className="h-2 w-2 shrink-0" />
                   <span className="min-w-0 flex-1">
