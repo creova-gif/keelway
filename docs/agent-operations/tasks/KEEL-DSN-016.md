@@ -65,3 +65,30 @@ and competitor benchmark coverage — then close the drift found.
   (63c3573a). This working branch carries 37 unmerged commits incl. the
   original WEB-066 history — origin/main holds the squash-merged
   equivalent, so content parity is verified but a rebase will rewrite it.
+
+## Live verification (dev-app, isolated stack)
+
+Follow-up pass drove the real app via `verify-keelway`
+(apiBaseUrl `http://127.0.0.1:49715`, stateDir `/tmp/keelway-verify-dsn016`,
+evidence `/tmp/keelway-evidence-dsn016/`):
+
+- Onboarding → 12-view rail (Home/IDE/Agents/Chat/PM/Product/Automation/
+  Marketplace/Security/Documentation/Operations/No-Code Builder),
+  Bosun companion, composer model picker, "chain verified" status bar —
+  all rendering to DS2 spec.
+- Per-view screenshots: `00-boot`, `02-shell`, `03-automation` (KFlow DAG
+  + bidirectional AST code studio, P-10 locks, `awaiting-run` honesty
+  markers), `04-operations` (BYOM spend, quota pools, SLOs, Co-Harness,
+  pricing simulator), `05-security` (compliance evaluator, SCIM/quorum),
+  `06-home`, `07-settings` (grouped nav + agent manifest registry).
+
+### Bug found & fixed during verification
+
+- `TasksWorkspace.tsx` crashed (whitescreen via error boundary) when
+  persisted sessions returned sparse `AgentRunState` missing `plan` /
+  `recent_events` — `.map` on `undefined`. Root-caused to the API
+  boundary: `normalizeRunState` added in `dev-app/src/lib/agentLoopApi.ts`,
+  applied to all six endpoints returning `AgentRunState` (run, status,
+  step, approve, cancel, resume). Fixed 9 vitest failures incl. timeouts.
+- Result: `vitest` 347/347 green across 52 files, `tsc --noEmit` clean,
+  `vite build` clean, `core/dev_app_dist` rebuilt. Commit `e7ab6ebe`.
