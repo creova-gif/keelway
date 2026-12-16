@@ -149,6 +149,18 @@ async function requestAgentJson<T>(path: string, init: RequestInit): Promise<Age
 
 export type AutonomyPolicyId = "confirm_all" | "confirm_mutation" | "autonomous";
 
+/* Persisted-session snapshots (`/v1/agent/status`, `/v1/agent/resume`) can
+   omit `plan`/`recent_events`; hydrate missing arrays so renderers never
+   read undefined wire state. */
+function normalizeRunState<S extends AgentRunState | null | undefined>(state: S): S {
+  if (!state || (Array.isArray(state.plan) && Array.isArray(state.recent_events))) return state;
+  return {
+    ...state,
+    plan: Array.isArray(state.plan) ? state.plan : [],
+    recent_events: Array.isArray(state.recent_events) ? state.recent_events : [],
+  };
+}
+
 export async function runAgentTask(input: {
   goal: string;
   policy?: AutonomyPolicyId;
@@ -158,11 +170,15 @@ export async function runAgentTask(input: {
   const body: Record<string, unknown> = { goal: input.goal, policy: input.policy ?? "confirm_mutation" };
   if (input.modelId) body.model_id = input.modelId;
   if (input.promptVersion) body.prompt_version = input.promptVersion;
-  return requestAgentJson<AgentRunResponse>("/v1/agent/run", { method: "POST", body: JSON.stringify(body) });
+  const res = await requestAgentJson<AgentRunResponse>("/v1/agent/run", { method: "POST", body: JSON.stringify(body) });
+  if (res.data) res.data.state = normalizeRunState(res.data.state);
+  return res;
 }
 
 export async function getAgentStatus(taskId: string): Promise<AgentApiResult<AgentRunState>> {
-  return requestAgentJson<AgentRunState>(`/v1/agent/status/${encodeURIComponent(taskId)}`, { method: "GET" });
+  const res = await requestAgentJson<AgentRunState>(`/v1/agent/status/${encodeURIComponent(taskId)}`, { method: "GET" });
+  res.data = normalizeRunState(res.data);
+  return res;
 }
 
 export async function stepAgentTool(
@@ -171,10 +187,12 @@ export async function stepAgentTool(
 ): Promise<AgentApiResult<AgentStepResponse>> {
   const body: Record<string, unknown> = { tool_name: step.toolName, arguments: step.arguments };
   if (step.stepId) body.step_id = step.stepId;
-  return requestAgentJson<AgentStepResponse>(`/v1/agent/step/${encodeURIComponent(taskId)}`, {
+  const res = await requestAgentJson<AgentStepResponse>(`/v1/agent/step/${encodeURIComponent(taskId)}`, {
     method: "POST",
     body: JSON.stringify(body),
   });
+  if (res.data) res.data.agent_state = normalizeRunState(res.data.agent_state);
+  return res;
 }
 
 export async function approveAgentStep(
@@ -183,14 +201,18 @@ export async function approveAgentStep(
 ): Promise<AgentApiResult<AgentApproveResponse>> {
   const body: Record<string, unknown> = { approved: decision.approved };
   if (decision.remember) body.remember = decision.remember;
-  return requestAgentJson<AgentApproveResponse>(`/v1/agent/approve/${encodeURIComponent(taskId)}`, {
+  const res = await requestAgentJson<AgentApproveResponse>(`/v1/agent/approve/${encodeURIComponent(taskId)}`, {
     method: "POST",
     body: JSON.stringify(body),
   });
+  if (res.data) res.data.agent_state = normalizeRunState(res.data.agent_state);
+  return res;
 }
 
 export async function cancelAgentTask(taskId: string): Promise<AgentApiResult<{ agent_state?: AgentRunState }>> {
-  return requestAgentJson(`/v1/agent/cancel/${encodeURIComponent(taskId)}`, { method: "POST", body: "{}" });
+  const res = await requestAgentJson<{ agent_state?: AgentRunState }>(`/v1/agent/cancel/${encodeURIComponent(taskId)}`, { method: "POST", body: "{}" });
+  if (res.data) res.data.agent_state = normalizeRunState(res.data.agent_state);
+  return res;
 }
 
 export async function listAgentRuns(): Promise<AgentApiResult<{ runs: AgentRunSummary[] }>> {
@@ -200,7 +222,12 @@ export async function listAgentRuns(): Promise<AgentApiResult<{ runs: AgentRunSu
 export async function resumeAgentRun(
   taskId: string,
 ): Promise<AgentApiResult<{ task_id?: string; state?: AgentRunState; agent_state?: AgentRunState }>> {
-  return requestAgentJson(`/v1/agent/resume/${encodeURIComponent(taskId)}`, { method: "POST", body: "{}" });
+  const res = await requestAgentJson<{ task_id?: string; state?: AgentRunState; agent_state?: AgentRunState }>(`/v1/agent/resume/${encodeURIComponent(taskId)}`, { method: "POST", body: "{}" });
+  if (res.data) {
+    res.data.state = normalizeRunState(res.data.state);
+    res.data.agent_state = normalizeRunState(res.data.agent_state);
+  }
+  return res;
 }
 
 /* ============================== UI mappers =============================== */
