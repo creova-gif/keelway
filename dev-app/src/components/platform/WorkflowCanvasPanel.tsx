@@ -24,6 +24,34 @@ export interface WorkflowDraftNode {
 
 const NODE_ID_RE = /^[A-Za-z0-9_.-]{1,64}$/;
 
+/**
+ * Per-type accent framing (artboard 25.12): the Paper board colors node
+ * cards by functional type — trigger gold, planner blue, P-10 gate pink,
+ * deploy mint, verify/review neutral. Type is inferred from the node's
+ * declared role/tool/name since the draft schema has no explicit type
+ * field; unknown nodes stay on the quiet default chrome.
+ */
+type NodeTone = "trigger" | "planner" | "gate" | "deploy" | "verify" | "default";
+
+const TONE_STYLE: Record<NodeTone, { label: string; stroke: string; fill: string }> = {
+  trigger: { label: "TRIGGER", stroke: "var(--accent)", fill: "var(--accent-subtle)" },
+  planner: { label: "PLANNER", stroke: "var(--status-running)", fill: "var(--status-running-subtle)" },
+  gate: { label: "P-10 GATE", stroke: "var(--red-danger)", fill: "var(--red-surface)" },
+  deploy: { label: "DEPLOY", stroke: "var(--status-ok)", fill: "var(--status-ok-subtle)" },
+  verify: { label: "VERIFY", stroke: "var(--fg-dim)", fill: "var(--surface-elevated)" },
+  default: { label: "AGENT", stroke: "var(--edge)", fill: "var(--surface-elevated)" },
+};
+
+function nodeTone(n: WorkflowDraftNode): NodeTone {
+  const probe = `${n.assignedRole} ${n.tool} ${n.name} ${n.nodeId}`;
+  if (/p[-_]?10|gate|approv/i.test(probe)) return "gate";
+  if (/trigger|cron|webhook|schedul/i.test(probe)) return "trigger";
+  if (/plan|architect|strateg|decompos/i.test(probe)) return "planner";
+  if (/deploy|release|publish|ship/i.test(probe)) return "deploy";
+  if (/verif|review|audit|test|scan|secur|qa/i.test(probe)) return "verify";
+  return "default";
+}
+
 /** Topological layering: depth = longest dep chain. Returns null on cycle. */
 function layerNodes(nodes: WorkflowDraftNode[]): Map<string, number> | null {
   const depth = new Map<string, number>();
@@ -154,7 +182,7 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
   };
 
   const NODE_W = 150;
-  const NODE_H = 44;
+  const NODE_H = 54;
   const LAYER_GAP = 60;
   const ROW_GAP = 14;
   const svgWidth = Math.max(1, layeredNodes.length) * (NODE_W + LAYER_GAP);
@@ -235,16 +263,21 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
                 const x2 = b.x;
                 const y2 = b.y + NODE_H / 2;
                 const mx = (x1 + x2) / 2;
+                const source = nodes.find((o) => o.nodeId === dep);
+                const srcTone = TONE_STYLE[source ? nodeTone(source) : "default"];
+                const dstKind = nodeTone(n);
+                const dstTone = TONE_STYLE[dstKind];
                 return (
                   <g key={`${dep}-${n.nodeId}`}>
                     <path
                       d={`M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`}
                       fill="none"
-                      stroke="var(--accent)"
+                      stroke={srcTone.stroke}
                       strokeWidth={1.25}
-                      opacity={0.7}
+                      strokeDasharray={dstKind === "gate" ? "5 4" : undefined}
+                      opacity={0.6}
                     />
-                    <circle cx={x2 - 3} cy={y2} r={2.5} fill="var(--accent)" />
+                    <circle cx={x2 - 3} cy={y2} r={2.5} fill={dstTone.stroke} />
                   </g>
                 );
               }),
@@ -252,19 +285,33 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
             {nodes.map((n) => {
               const p = position.get(n.nodeId);
               if (!p) return null;
+              const tone = TONE_STYLE[nodeTone(n)];
               return (
                 <g key={n.nodeId}>
-                  <rect x={p.x} y={p.y} width={NODE_W} height={NODE_H} rx={8} fill="var(--surface-elevated)" stroke="var(--edge)" />
-                  <text x={p.x + 10} y={p.y + 19} fontSize={11} fill="var(--fg)" fontWeight={600}>
+                  <rect x={p.x} y={p.y} width={NODE_W} height={NODE_H} rx={8} fill={tone.fill} stroke={tone.stroke} />
+                  <text x={p.x + 10} y={p.y + 15} fontSize={8} letterSpacing={1.2} fill={tone.stroke} fontWeight={600}>
+                    {tone.label}
+                  </text>
+                  <text x={p.x + 10} y={p.y + 31} fontSize={11} fill="var(--fg)" fontWeight={600}>
                     {(n.name || n.nodeId).slice(0, 18)}
                   </text>
-                  <text x={p.x + 10} y={p.y + 34} fontSize={9} fill="var(--fg-muted)">
+                  <text x={p.x + 10} y={p.y + 45} fontSize={9} fill="var(--fg-muted)">
                     {n.assignedRole} · {n.tool}
                   </text>
                 </g>
               );
             })}
           </svg>
+          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 px-1" data-testid="workflow-tone-legend">
+            {(Object.keys(TONE_STYLE) as NodeTone[]).map((tone) =>
+              nodes.some((n) => nodeTone(n) === tone) ? (
+                <span key={tone} className="flex items-center gap-1.5 font-mono text-[9px] tracking-widest text-fg-muted">
+                  <span className="inline-block size-1.5 rounded-full" style={{ background: TONE_STYLE[tone].stroke }} />
+                  {TONE_STYLE[tone].label}
+                </span>
+              ) : null,
+            )}
+          </div>
         </div>
       ) : null}
 
@@ -272,7 +319,10 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
         <ul className="space-y-2" aria-label="Workflow node list">
           {nodes.map((node, idx) => (
             <li key={`${node.nodeId}-${idx}`} className="rounded-lg border border-edge bg-surface p-3">
-              <div className="grid gap-2 sm:grid-cols-4">
+              <span className="font-mono text-[9px] tracking-widest text-fg-muted">
+                {TONE_STYLE[nodeTone(node)].label}
+              </span>
+              <div className="mt-1 grid gap-2 sm:grid-cols-4">
                 <label className="flex flex-col gap-1 text-[11px] text-fg-muted">
                   <span>Node id</span>
                   <input

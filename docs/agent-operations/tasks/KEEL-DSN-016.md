@@ -92,3 +92,15 @@ evidence `/tmp/keelway-evidence-dsn016/`):
   step, approve, cancel, resume). Fixed 9 vitest failures incl. timeouts.
 - Result: `vitest` 347/347 green across 52 files, `tsc --noEmit` clean,
   `vite build` clean, `core/dev_app_dist` rebuilt. Commit `e7ab6ebe`.
+
+### Canvas parity with artboard 25.12
+
+- The Paper board colors workflow nodes by *type* (trigger gold, planner
+  blue, P-10 gate pink, deploy mint, blocked dashed) while the shipped
+  `WorkflowCanvasPanel` used a single `--accent` for everything. Shipped
+  canvas now implements per-type accent framing: `nodeTone()` infers type
+  from role/tool/name, node cards get tone-colored small-caps labels +
+  border + subtle fill, edges take the source tone at 0.6 opacity with a
+  dashed style into gate nodes, and a tone legend renders under the SVG.
+  Verified live (`12-canvas-tones-fixed.png`): trigger→planner→gate→deploy
+  chain renders gold/blue/pink/mint matching the board.
