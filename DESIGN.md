@@ -35,20 +35,27 @@ V2.0 identity work continues on pages 24–27 of the same file
 
 ### Accent — binnacle brass
 - `--brass #c9a45c` (7.6:1 AA) replaces teal entirely. Brass is a material,
-  not decoration: the mark's prime, primary CTAs, recommended/selected
+  not decoration: the mark's accent pair, primary CTAs, recommended/selected
   states, and sealed/awaiting instrument states. ~4 uses per view, max.
 - `--brass-deep #a8854a` hover/active. Warning shares brass.
 - Semantic: starboard green `#6fae8e` success, port red `#b0564e` error,
   flag blue `#6f87a3` info. Color never carries meaning alone — always
   paired with a text label or icon.
 
-### Mark — K′
-- Primary mark is `K′`: a K plus brass prime (`components/site/Mark.tsx`,
-  `favicon.svg`, canonical SVG sources in `docs/design/assets/brand/`).
-  Wordmark "Keelway" in Inter 700, sentence case — never all-caps or
+### Mark — 2×2 grid
+- Primary mark is a 2×2 rounded-square grid (KEEL-WEB-066 — supersedes
+  the retired K′ prime): brass pair on the TL/BR diagonal, neutral pair
+  on TR/BL. Surfaces: `web-next/src/components/site/mark.tsx`,
+  `dev-app/src/components/ui/BrandMark.tsx` (lockup | mark-only | tile
+  variants, assemble/breathe motion), `favicon.svg`, canonical SVG + PNG
+  sources in `docs/design/assets/brand/`. Same geometry family as the
+  Sorvex Labs mark (flag-blue accent instead of brass).
+- Canonical geometry: `viewBox 0 0 28 28`; four 11×11 rects `rx 2.5` at
+  (1.5,1.5) (15,1.5) (1.5,15) (15,15). Accent squares fill
+  `var(--accent)`; neutral squares fill `var(--mark-neutral)` with a
+  1px `var(--mark-neutral-stroke)` border.
+- Wordmark "Keelway" in Inter 700, sentence case — never all-caps or
   letter-spaced. Min sizes: lockup 96px, mark alone 20px.
-- Canonical geometry: `M7 5h9v38H7z`, `M16 26 28 5h9L25.5 27 44 43H32L16 30z`,
-  prime `M38 16 43 5h5l-5 11z` (brass).
 
 ### Type — Inter + JetBrains Mono
 - `.kw-display` `clamp(2.75rem,5.5vw,4.75rem)` weight 640 `-0.045em` —
@@ -85,7 +92,7 @@ V2.0 identity work continues on pages 24–27 of the same file
   0% token markup noted.
 - Changelog: "The logbook, public." releases on hairline rows.
 - Contact: "Talk to a human." form → drafted GitHub issue (no invented
-  mailbox). Sign-in: `K′` + magic-link stub + SSO/GitHub (preview-gated).
+  mailbox). Sign-in: mark + magic-link stub + SSO/GitHub (preview-gated).
 - 404: port-red `ERR 404 — off the chart` → "isn't on the tape."
 
 ---
@@ -153,7 +160,7 @@ file is the visual source of truth.
   diff colors, and the light theme remain code-authoritative.
 - V2.0 handoff package: `docs/design/IMPLEMENTATION_HANDOFF.md`,
   `docs/design/tokens.v2.json`, `docs/design/assets/brand/` (canonical
-  K′ SVG sources + PNG export ladder).
+  mark SVG sources + PNG export ladder).
 
 See: `docs/design/DESIGN_PROGRAM.md`, `docs/design/SCREEN_INVENTORY.md`,
 `docs/design/DESIGN_ARCHIVE.md`, `docs/design/TOKENS.md`,

@@ -2,6 +2,8 @@
 
 > KEEL-DSN-010 · 2026-12-01 · Master Brand Identity, Design System & Product Experience Program V2.0
 > Scope: audit → strategy → identity → design system → screens → handoff. Paper file `01M7T488WTKN3AQNQ2K9DB40TN` is the editable source of truth; this repo holds the ratified specs.
+>
+> **Update 2026-12-16 (KEEL-WEB-066):** the K′ prime mark referenced throughout this audit was retired in favor of the 2×2 rounded-square grid mark (brass pair on TL/BR diagonal). All mark surfaces — `web-next`/`dev-app` components, `favicon.svg`, desktop Tauri icons, canonical SVG/PNG sources, Paper boards including social cards — now ship the grid mark. The desktop-icon provenance gap flagged in §2 is resolved: icons were regenerated from the grid tile.
 
 ## 1. Sources audited
 
