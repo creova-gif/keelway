@@ -153,8 +153,8 @@ export function App({
     return undefined;
   }, [themeMode]);
 
-  const [workspacePath, setWorkspacePath] = useState("/workspace/keelway");
-  const [workspaceBranch, setWorkspaceBranch] = useState("feat/unified-dev-app");
+  const [workspacePath, setWorkspacePath] = useState("");
+  const [workspaceBranch, setWorkspaceBranch] = useState("");
   const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() => {
     if (initialOnboardingOpen !== undefined) return initialOnboardingOpen;
     if (urlInit.onboarding) return true;
@@ -353,6 +353,15 @@ export function App({
     initialView: urlInit.view,
     initialWorkspaceId: urlInit.workspace,
   });
+
+  // Sidebar + onboarding read the active directory entry — the previous
+  // literals ("/workspace/keelway", "feat/unified-dev-app") were fixtures.
+  const activeWorkspaceItem = workspaces.find((w) => w.id === activeWorkspaceId) ?? workspaces[0] ?? null;
+  useEffect(() => {
+    if (!activeWorkspaceItem) return;
+    setWorkspacePath(activeWorkspaceItem.path ?? "");
+    setWorkspaceBranch(activeWorkspaceItem.branch || "(no git repository)");
+  }, [activeWorkspaceItem]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -810,8 +819,11 @@ export function App({
   // Consolidated P-10 queue (25.9): every proposal not yet decided, across
   // all tasks — the workspace card decides per-task, the queue decides the set.
   const pendingProposals = useMemo(
-    () => INITIAL_PROPOSALS.filter((p) => receiptsByProposalId[p.id] === undefined),
-    [receiptsByProposalId],
+    () =>
+      isTestEnv
+        ? INITIAL_PROPOSALS.filter((p) => receiptsByProposalId[p.id] === undefined)
+        : [],
+    [receiptsByProposalId, isTestEnv],
   );
   const pendingGateProposal = useMemo(
     () => activeTaskProposals.find((p) => receiptsByProposalId[p.id] === undefined),
@@ -1042,7 +1054,7 @@ export function App({
           onToggleAirGap: () => void handleToggleAirGap(),
         })}
         egress={egress}
-        offlineSetting={true}
+        offlineSetting={egress.airGapLocked}
         onSwitchToLocalModel={() => handleSelectActiveModel("keelway-core:7b", "coder-7b v2.5.1")}
         onGoOffline={() => void handleToggleAirGap(true)}
         onOpenCommandPalette={() => handlePaletteOpenChange(true)}

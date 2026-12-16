@@ -126,7 +126,7 @@ export function EnterpriseIdentityAndQuorumPanel({
 
   const activeProposalKey = proposalId.trim();
   const activeQuorum = activeProposalKey ? quorumByProposal[activeProposalKey] ?? null : null;
-  const issuerDisplay = oidcConfig?.issuer ?? "https://idp.enterprise.example";
+  const issuerDisplay = oidcConfig?.issuer || "No issuer configured";
   const progressLabel = activeQuorum
     ? `${activeQuorum.approvals_count} / ${activeQuorum.required_approvals} · ${activeQuorum.status}`
     : "0 / 2";
@@ -164,8 +164,8 @@ export function EnterpriseIdentityAndQuorumPanel({
               </p>
             </div>
             <SemanticBadge
-              kind={oidcConfig?.enabled !== false ? "passed" : "reconfirm"}
-              labelOverride={oidcConfig?.enforce_pkce !== false ? "OIDC + PKCE Active" : "OIDC Enabled"}
+              kind={oidcConfig?.enabled ? "passed" : "unmeasured"}
+              labelOverride={oidcConfig?.enabled ? (oidcConfig.enforce_pkce !== false ? "OIDC + PKCE Active" : "OIDC Enabled") : "OIDC Not Configured"}
             />
           </div>
 

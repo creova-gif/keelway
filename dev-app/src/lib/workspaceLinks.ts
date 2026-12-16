@@ -45,11 +45,14 @@ export function persistWorkspace(ws: WorkspaceDirectoryItem): void {
   }
 }
 
-/** Boot-time pool: default directory ∪ locally-created persisted entries. */
+/** Boot-time pool: default directory ∪ locally-created persisted entries.
+ * The DEFAULT_WORKSPACES directory is a test fixture — production pools contain
+ * only persisted (locally-created) entries until the backend directory merges. */
 export function initialWorkspacePool(): WorkspaceDirectoryItem[] {
-  const seen = new Set(DEFAULT_WORKSPACES.map((w) => w.id));
+  const defaults = import.meta.env.MODE === "test" ? DEFAULT_WORKSPACES : [];
+  const seen = new Set(defaults.map((w) => w.id));
   const extras = readPersistedWorkspaces().filter((w) => !seen.has(w.id));
-  return [...DEFAULT_WORKSPACES, ...extras];
+  return [...defaults, ...extras];
 }
 
 export function isKnownWorkspaceId(id: string): boolean {

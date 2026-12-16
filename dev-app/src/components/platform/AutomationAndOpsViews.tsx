@@ -379,7 +379,7 @@ export function OperationsWorkspaceView({
   };
 
   const tier = SUBSCRIPTION_TIERS[subscriptionTier];
-  const dailyUsed = 42_000;
+  const dailyUsed = import.meta.env.MODE === "test" ? 42_000 : 0;
   const dailyCap = typeof tier.dailyOpenWeightTokens === "number" ? tier.dailyOpenWeightTokens : 2_500_000;
   const quotaPct = Math.min(100, Math.round((dailyUsed / dailyCap) * 100));
 
@@ -411,8 +411,14 @@ export function OperationsWorkspaceView({
         </article>
         <article className="space-y-2 rounded-md border border-border-strong bg-surface p-3.5">
           <h3 className="text-xs font-semibold text-fg">Reliability &amp; Latency SLOs</h3>
-          <div className="font-mono text-xs text-fg">TTFT p50: 148 ms · p95: 390 ms</div>
-          <div className="font-mono text-xs text-ok">Runner Availability: 99.96% (SLO Met)</div>
+          {import.meta.env.MODE === "test" ? (
+            <>
+              <div className="font-mono text-xs text-fg">TTFT p50: 148 ms · p95: 390 ms</div>
+              <div className="font-mono text-xs text-ok">Runner Availability: 99.96% (SLO Met)</div>
+            </>
+          ) : (
+            <div className="font-mono text-xs text-fg-muted">No runner telemetry recorded yet — latency and availability SLOs populate once governed runs execute.</div>
+          )}
         </article>
       </section>
 

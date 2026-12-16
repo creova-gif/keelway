@@ -162,7 +162,11 @@ export function QuotaAndPricingSimulatorPanel({
         </Button>
       </div>
 
-      {simResult ? (
+      {simResult?.unavailable ? (
+        <div role="status" className="border-t border-border pt-3 font-mono text-xs text-fg-muted">
+          {simResult.reportSummary}
+        </div>
+      ) : simResult ? (
         <div className="space-y-3 border-t border-border pt-3">
           <dl className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard

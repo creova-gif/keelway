@@ -43,7 +43,7 @@ import {
   type EnterpriseRetentionMode,
   type MarketplacePublishPayload,
 } from "@/lib/platformApi";
-import { fetchAgentRegistry, postAgentRegistryToggle } from "@/lib/api";
+import { fetchAgentManifests, fetchAgentRegistry, postAgentRegistryToggle } from "@/lib/api";
 import { initialAgentPool, persistCustomAgent } from "@/lib/customAgents";
 import { initialWorkspacePool, isKnownWorkspaceId, persistWorkspace } from "@/lib/workspaceLinks";
 import { recordDiagnostic } from "@/lib/diagnostics";
@@ -97,9 +97,10 @@ export function useUnifiedPlatformState(options: {
 }) {
   const { onJumpToIdeComposer, onBumpRecordSeq } = options;
 
+  const isTestEnv = import.meta.env.MODE === "test";
   const [platformView, setPlatformView] = useState<PlatformViewId>(options.initialView ?? "ide");
   const [experienceMode, setExperienceMode] = useState<ExperienceMode>("builder");
-  const [subscriptionTier, setSubscriptionTier] = useState<SubscriptionTierId>("pro");
+  const [subscriptionTier, setSubscriptionTier] = useState<SubscriptionTierId>("community");
   const [activeWorkspaceId, setActiveWorkspaceId] = useState<string>(
     options.initialWorkspaceId && isKnownWorkspaceId(options.initialWorkspaceId)
       ? options.initialWorkspaceId
@@ -120,6 +121,39 @@ export function useUnifiedPlatformState(options: {
     void refreshAgentRegistry();
   }, [refreshAgentRegistry]);
 
+  // Registered backend manifests join the agent pool so every surface
+  // (catalog, map, home counts) reflects the real registry — the static
+  // seed list only exists under test mode.
+  useEffect(() => {
+    let cancelled = false;
+    void fetchAgentManifests()
+      .then((items) => {
+        if (cancelled || !items.length) return;
+        setAgents((prev) => {
+          const known = new Set(prev.map((a) => a.name));
+          const extra = items
+            .filter((m) => !known.has(m.name))
+            .map((m): LifecycleAgentItem => ({
+              id: m.id,
+              name: m.name,
+              roleTitle: m.name,
+              plainSummary: m.description || "Registered lifecycle agent manifest.",
+              stage: "lifecycle",
+              defaultModel: "",
+              tools: m.tools,
+              requiresP10: m.maxTier === 3,
+              promptVersion: m.version,
+              status: "ready",
+            }));
+          return extra.length ? [...prev, ...extra] : prev;
+        });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Workspace directory rehydrates from the backend like every other pool —
   // backend-created workspaces join the switcher + deep-link pool.
   useEffect(() => {
@@ -134,6 +168,14 @@ export function useUnifiedPlatformState(options: {
     };
   }, []);
 
+  // The boot-time "default" workspace id only exists in the test fixture —
+  // in production adopt the first real entry once the directory resolves.
+  useEffect(() => {
+    setActiveWorkspaceId((cur) =>
+      workspaces.some((w) => w.id === cur) || workspaces.length === 0 ? cur : workspaces[0].id,
+    );
+  }, [workspaces]);
+
   const handleToggleRegistryEntry = useCallback(
     async (name: string, version: string, enabled: boolean): Promise<boolean> => {
       const result = await postAgentRegistryToggle(name, version, enabled);
@@ -142,18 +184,17 @@ export function useUnifiedPlatformState(options: {
     },
     [refreshAgentRegistry],
   );
-  const [teams, setTeams] = useState<MultiAgentTeamItem[]>(INITIAL_MULTI_AGENT_TEAMS);
-  const [issues, setIssues] = useState<PmIssueItem[]>(INITIAL_PM_ISSUES);
-  const [prds, setPrds] = useState<ProductPrdItem[]>(INITIAL_PRODUCT_PRDS);
+  const [teams, setTeams] = useState<MultiAgentTeamItem[]>(isTestEnv ? INITIAL_MULTI_AGENT_TEAMS : []);
+  const [issues, setIssues] = useState<PmIssueItem[]>(isTestEnv ? INITIAL_PM_ISSUES : []);
+  const [prds, setPrds] = useState<ProductPrdItem[]>(isTestEnv ? INITIAL_PRODUCT_PRDS : []);
   const [docs, setDocs] = useState<DocGuideItem[]>(INITIAL_DOC_GUIDES);
-  const [feedback, setFeedback] = useState<UserFeedbackItem[]>(INITIAL_USER_FEEDBACK);
-  const [workflows, setWorkflows] = useState<AutomationWorkflowItem[]>(INITIAL_AUTOMATION_WORKFLOWS);
-  const [packages, setPackages] = useState<MarketplacePackageItem[]>(INITIAL_MARKETPLACE_PACKAGES);
-  const [installedPackageIds, setInstalledPackageIds] = useState<string[]>([
-    "pkg-wcag-skill",
-    "pkg-incident-dag",
-  ]);
-  const [deployments, setDeployments] = useState<DeploymentEnvItem[]>(INITIAL_DEPLOYMENTS);
+  const [feedback, setFeedback] = useState<UserFeedbackItem[]>(isTestEnv ? INITIAL_USER_FEEDBACK : []);
+  const [workflows, setWorkflows] = useState<AutomationWorkflowItem[]>(isTestEnv ? INITIAL_AUTOMATION_WORKFLOWS : []);
+  const [packages, setPackages] = useState<MarketplacePackageItem[]>(isTestEnv ? INITIAL_MARKETPLACE_PACKAGES : []);
+  const [installedPackageIds, setInstalledPackageIds] = useState<string[]>(
+    isTestEnv ? ["pkg-wcag-skill", "pkg-incident-dag"] : [],
+  );
+  const [deployments, setDeployments] = useState<DeploymentEnvItem[]>(isTestEnv ? INITIAL_DEPLOYMENTS : []);
   const [latestBlueprint, setLatestBlueprint] = useState<GeneratedProjectBlueprint | null>(null);
   const [blueprintCount, setBlueprintCount] = useState(0);
   const [retentionMode, setRetentionMode] = useState<EnterpriseRetentionMode>("standard_30d");

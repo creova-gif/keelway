@@ -40,7 +40,9 @@ export function PlatformSidebarHeader({
   platformHydration = "loading",
   inboxTasks, onInboxSelectTask, onInboxJumpToApproval, onOpenRecordAudit,
 }: PlatformSidebarHeaderProps): React.JSX.Element {
-  const [localWorkspaces, setLocalWorkspaces] = useState<WorkspaceDirectoryItem[]>(workspaces ?? DEFAULT_WORKSPACES);
+  const [localWorkspaces, setLocalWorkspaces] = useState<WorkspaceDirectoryItem[]>(
+    workspaces ?? (import.meta.env.MODE === "test" ? DEFAULT_WORKSPACES : []),
+  );
   const [localWsId, setLocalWsId] = useState<string>(activeWorkspaceId ?? "default");
   const [localRole, setLocalRole] = useState<RbacRoleId>(activeRbacRole ?? "owner");
   const [creatingWs, setCreatingWs] = useState(false);

@@ -101,7 +101,7 @@ export function LiveExecutionDrawer({
       ? "needs-approval"
       : status === "completed"
         ? "passed"
-        : status === "aborted"
+        : status === "aborted" || status === "unreachable"
           ? "failed"
           : "running";
 
@@ -112,7 +112,9 @@ export function LiveExecutionDrawer({
         ? "Completed · Receipt Signed"
         : status === "aborted"
           ? "Aborted by Operator"
-          : "Streaming SSE";
+          : status === "unreachable"
+            ? "Backend Unreachable"
+            : "Streaming SSE";
 
   return (
     <section
@@ -190,7 +192,7 @@ export function LiveExecutionDrawer({
           {events.map((ev, idx) => {
             const isP10Held = ev.type === "p10.held";
             const isApprovedOrDone = ev.type === "p10.approved" || ev.type === "run.completed";
-            const isAborted = ev.type === "p10.denied" || ev.type === "run.aborted";
+            const isAborted = ev.type === "p10.denied" || ev.type === "run.aborted" || ev.type === "run.unreachable";
             const tagTone = isP10Held
               ? "text-accent"
               : isApprovedOrDone

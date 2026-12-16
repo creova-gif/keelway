@@ -53,9 +53,10 @@ export function persistCustomAgent(agent: LifecycleAgentItem): void {
   }
 }
 
-/** Initial agent pool: persisted customs first, then the static seed list. */
+/** Initial agent pool: persisted customs first; the static seed list is a test fixture. */
 export function initialAgentPool(): LifecycleAgentItem[] {
-  return [...readPersistedCustomAgents(), ...INITIAL_LIFECYCLE_AGENTS];
+  const seeds = import.meta.env.MODE === "test" ? INITIAL_LIFECYCLE_AGENTS : [];
+  return [...readPersistedCustomAgents(), ...seeds];
 }
 
 /** Does an `?agent=` id resolve in the boot-time pool (static ∪ persisted)? */

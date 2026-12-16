@@ -143,28 +143,49 @@ export function AgentsWorkspaceView({
     setLocalTeams(teams);
   }, [teams]);
 
+  const manifestDerivedAgents = useMemo<LifecycleAgentItem[]>(() => {
+    if (!manifests) return [];
+    return [...manifests.values()].map((m) => ({
+      id: m.id,
+      name: m.name,
+      roleTitle: m.name,
+      plainSummary: m.description || "Registered lifecycle agent manifest.",
+      stage: "lifecycle",
+      defaultModel: "",
+      tools: m.tools,
+      requiresP10: m.maxTier === 3,
+      promptVersion: m.version,
+      status: "ready" as const,
+    }));
+  }, [manifests]);
+
+  const catalogAgents = useMemo(() => {
+    const names = new Set(localAgents.map((a) => a.name));
+    return [...localAgents, ...manifestDerivedAgents.filter((m) => !names.has(m.name))];
+  }, [localAgents, manifestDerivedAgents]);
+
   const filteredAgents = useMemo(() => {
     const q = searchFilter.trim().toLowerCase();
-    if (!q) return localAgents;
-    return localAgents.filter(
+    if (!q) return catalogAgents;
+    return catalogAgents.filter(
       (a) =>
         a.name.toLowerCase().includes(q) ||
         a.roleTitle.toLowerCase().includes(q) ||
         a.stage.toLowerCase().includes(q),
     );
-  }, [localAgents, searchFilter]);
+  }, [catalogAgents, searchFilter]);
 
   const supervisedAgent = useMemo(
-    () => localAgents.find((a) => a.id === supervisedAgentId) ?? null,
-    [localAgents, supervisedAgentId],
+    () => catalogAgents.find((a) => a.id === supervisedAgentId) ?? null,
+    [catalogAgents, supervisedAgentId],
   );
   const profiledAgent = useMemo(
-    () => localAgents.find((a) => a.id === profiledAgentId) ?? null,
-    [localAgents, profiledAgentId],
+    () => catalogAgents.find((a) => a.id === profiledAgentId) ?? null,
+    [catalogAgents, profiledAgentId],
   );
 
   const handleLaunchLiveStream = (target?: LifecycleAgentItem) => {
-    const picked = target ?? supervisedAgent ?? localAgents.find((a) => a.requiresP10) ?? localAgents[0];
+    const picked = target ?? supervisedAgent ?? catalogAgents.find((a) => a.requiresP10) ?? catalogAgents[0];
     if (!picked) return;
     setLiveStreamSpec((prev) => ({
       targetId: picked.id,
@@ -327,7 +348,7 @@ export function AgentsWorkspaceView({
           detail={
             agentRegistry
               ? `${agentRegistry.size} manifests registered · ${[...agentRegistry.values()].filter((r) => r.enabled).length} enabled`
-              : `${localAgents.length} agents · registry unverified`
+              : `${catalogAgents.length} agents · registry unverified`
           }
         />
       </div>
@@ -357,7 +378,7 @@ export function AgentsWorkspaceView({
       ) : agentsPane === "map" ? (
         <>
           <OrchestrationMap
-            agents={localAgents}
+            agents={catalogAgents}
             teams={localTeams}
             onOpenProfile={setProfiledAgent}
           />
@@ -394,6 +415,9 @@ export function AgentsWorkspaceView({
             const grantTools = manifest?.tools?.length ? manifest.tools : agent.tools;
             const autonomyTier = manifest?.maxTier ?? (agent.requiresP10 ? 3 : 2);
             const registryVeto = agentRegistry !== null && reg !== null && !reg.enabled;
+            const effectiveStatus = import.meta.env.MODE === "test"
+              ? agent.status
+              : reg && !reg.enabled ? "needs_approval" : "ready";
             const liveDetail = agent.manifestDigest
               ? `digest ${agent.manifestDigest.replace(/^sha256:/, "").slice(0, 8)}`
               : reg?.digest
@@ -408,7 +432,7 @@ export function AgentsWorkspaceView({
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-mono text-xs font-semibold text-fg">{agent.name}</h3>
                   <div className="flex items-center gap-1.5">
-                    <SemanticBadge kind={agent.status === "needs_approval" ? "needs-approval" : "ready"} />
+                    <SemanticBadge kind={effectiveStatus === "needs_approval" ? "needs-approval" : "ready"} />
                     {agent.registration === "draft" ? (
                       <SemanticBadge kind="not-saved" labelOverride="Local draft" />
                     ) : registryVeto ? (

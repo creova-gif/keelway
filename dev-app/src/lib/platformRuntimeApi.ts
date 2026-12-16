@@ -1,7 +1,7 @@
 import { getStudioToken } from "@/lib/api";
 
 export type RbacRoleId = "owner" | "admin" | "builder" | "operator" | "viewer";
-export type LiveExecutionStatus = "idle" | "streaming" | "awaiting_p10_approval" | "completed" | "aborted";
+export type LiveExecutionStatus = "idle" | "streaming" | "awaiting_p10_approval" | "completed" | "aborted" | "unreachable";
 
 export interface WorkspaceDirectoryItem {
   id: string; name: string; branch: string; path?: string;
@@ -21,7 +21,7 @@ export interface WebhookDeliveryReceipt {
 }
 export interface LiveExecutionEvent {
   seq: number; runId: string;
-  type: "run.started" | "step.tool_call" | "step.completed" | "p10.held" | "p10.approved" | "p10.denied" | "run.completed" | "run.aborted";
+  type: "run.started" | "step.tool_call" | "step.completed" | "p10.held" | "p10.approved" | "p10.denied" | "run.completed" | "run.aborted" | "run.unreachable";
   label: string; detail: string; timestamp: string; receiptSha256?: string; status?: LiveExecutionStatus;
 }
 export interface PricingPersonaVerdict {
@@ -32,6 +32,8 @@ export interface PricingSimulationResult {
   supportiveRate: number; legacySupportiveRate: number; hiddenFeeDistrustScore: number; pricingHealthScore: number;
   proGrossMarginP50Pct: number; proGrossMarginP95Pct: number; byomGrossMarginPct: number; proxyTaxSavingsMonthlyUsd: number;
   personas: PricingPersonaVerdict[]; reportSummary: string;
+  /** True when the runtime returned no calibrated result — personas and scores were NOT evaluated. */
+  unavailable?: boolean;
 }
 
 export const DEFAULT_WORKSPACES: WorkspaceDirectoryItem[] = [
@@ -309,21 +311,32 @@ export async function startExecutionRunStream(params: {
     } catch { /* offline fallback */ }
   }
   if (collected.length === 0) {
-    const ts = `${new Date().toISOString().slice(11, 19)} UTC`;
-    const sha = `sha256:${computeLocalFingerprintHex(`${fallbackRunId}:complete`).slice(0, 16)}`;
-    const fallbackEvents: LiveExecutionEvent[] = [
-      { seq: 1, runId: fallbackRunId, type: "run.started", label: `Dispatched ${params.kind} (${params.targetName ?? params.targetId})`, detail: `Seatbelt workspace "${params.workspaceId ?? "default"}" initialized for: ${params.objective}`, timestamp: ts },
-      { seq: 2, runId: fallbackRunId, type: "step.tool_call", label: "Scoped AST & policy preflight", detail: `Executed read-only context inspection on ${params.targetId}`, timestamp: ts },
-      { seq: 3, runId: fallbackRunId, type: "step.completed", label: "Synthesized deterministic execution plan", detail: "Diff & invariants verified in isolated sandbox", timestamp: ts },
-      requiresP10
-        ? { seq: 4, runId: fallbackRunId, type: "p10.held", label: "Held at P-10 Human-Only Checkpoint", detail: "Stream paused awaiting explicit human P-10 Approve or Deny gesture.", timestamp: ts, status: "awaiting_p10_approval" }
-        : { seq: 4, runId: fallbackRunId, type: "run.completed", label: "Execution stream completed", detail: "Committed hash-chained receipt to Record ledger.", timestamp: ts, receiptSha256: sha, status: "completed" },
-    ];
-    fallbackEvents.forEach((ev) => { collected.push(ev); params.onEvent(ev); });
+    if (shouldSkipUnmockedTestFetch()) {
+      const ts = `${new Date().toISOString().slice(11, 19)} UTC`;
+      const sha = `sha256:${computeLocalFingerprintHex(`${fallbackRunId}:complete`).slice(0, 16)}`;
+      const fallbackEvents: LiveExecutionEvent[] = [
+        { seq: 1, runId: fallbackRunId, type: "run.started", label: `Dispatched ${params.kind} (${params.targetName ?? params.targetId})`, detail: `Seatbelt workspace "${params.workspaceId ?? "default"}" initialized for: ${params.objective}`, timestamp: ts },
+        { seq: 2, runId: fallbackRunId, type: "step.tool_call", label: "Scoped AST & policy preflight", detail: `Executed read-only context inspection on ${params.targetId}`, timestamp: ts },
+        { seq: 3, runId: fallbackRunId, type: "step.completed", label: "Synthesized deterministic execution plan", detail: "Diff & invariants verified in isolated sandbox", timestamp: ts },
+        requiresP10
+          ? { seq: 4, runId: fallbackRunId, type: "p10.held", label: "Held at P-10 Human-Only Checkpoint", detail: "Stream paused awaiting explicit human P-10 Approve or Deny gesture.", timestamp: ts, status: "awaiting_p10_approval" }
+          : { seq: 4, runId: fallbackRunId, type: "run.completed", label: "Execution stream completed", detail: "Committed hash-chained receipt to Record ledger.", timestamp: ts, receiptSha256: sha, status: "completed" },
+      ];
+      fallbackEvents.forEach((ev) => { collected.push(ev); params.onEvent(ev); });
+    } else {
+      const unreachable: LiveExecutionEvent = {
+        seq: 1, runId: fallbackRunId, type: "run.unreachable",
+        label: "Execution backend unreachable — run did not execute",
+        detail: `No events were emitted for ${params.kind} "${params.targetName ?? params.targetId}". The workspace was not touched and no Record receipt was committed. Check the runtime service and retry.`,
+        timestamp: `${new Date().toISOString().slice(11, 19)} UTC`, status: "unreachable",
+      };
+      collected.push(unreachable); params.onEvent(unreachable);
+    }
   }
   const finalRunId = collected[0]?.runId ?? fallbackRunId;
   const held = collected.some((e) => e.type === "p10.held") && !collected.some((e) => e.type === "run.completed" || e.type === "run.aborted");
-  return { runId: finalRunId, status: held ? "awaiting_p10_approval" : "completed", events: collected };
+  const unreachableRun = collected.some((e) => e.type === "run.unreachable");
+  return { runId: finalRunId, status: unreachableRun ? "unreachable" : held ? "awaiting_p10_approval" : "completed", events: collected };
 }
 
 export async function postExecutionP10Decision(params: { runId: string; decision: "approve" | "deny"; workspaceId?: string; role?: RbacRoleId }): Promise<{ ok: boolean; status: LiveExecutionStatus; events: LiveExecutionEvent[] }> {
@@ -334,6 +347,16 @@ export async function postExecutionP10Decision(params: { runId: string; decision
   if (res.ok && rawEvents?.length) {
     const decoded = rawEvents.map((r, i) => decodeSseEvent(r, params.runId, 10 + i)).filter((e): e is LiveExecutionEvent => e !== null);
     if (decoded.length) return { ok: true, status: params.decision === "approve" ? "completed" : "aborted", events: decoded };
+  }
+  if (!shouldSkipUnmockedTestFetch()) {
+    const ts = `${new Date().toISOString().slice(11, 19)} UTC`;
+    const events: LiveExecutionEvent[] = [{
+      seq: 5, runId: params.runId, type: "run.unreachable",
+      label: "P-10 decision could not be committed",
+      detail: "The runtime did not confirm this decision — no approval, denial, or mutation was recorded. The run remains held at the P-10 checkpoint; retry when the service is reachable.",
+      timestamp: ts, status: "unreachable",
+    }];
+    return { ok: false, status: "awaiting_p10_approval", events };
   }
   const ts = `${new Date().toISOString().slice(11, 19)} UTC`, role = params.role ?? "owner";
   const sha = `sha256:${computeLocalFingerprintHex(`${params.runId}:p10:${params.decision}`).slice(0, 16)}`;
@@ -361,6 +384,15 @@ export async function postSimulatePricing(params: {
   const res = await requestRuntimeJson("/v1/platform/pricing/simulate", {
     method: "POST", body: JSON.stringify({ schedule: "compare", seats, monthly_api_spend_usd: spend, run_swarm: true, workspace_id: params.workspaceId ?? "default" }),
   }, undefined, params.role);
+  if (!res.ok && !shouldSkipUnmockedTestFetch()) {
+    return {
+      scheduleId: "unavailable", seats, monthlyApiSpendUsd: spend, proAnnualUsd: 29, byomAnnualUsd: 15,
+      supportiveRate: 0, legacySupportiveRate: 0, hiddenFeeDistrustScore: 0, pricingHealthScore: 0,
+      proGrossMarginP50Pct: 0, proGrossMarginP95Pct: 0, byomGrossMarginPct: 0, proxyTaxSavingsMonthlyUsd: 0,
+      personas: [], unavailable: true,
+      reportSummary: "Pricing simulation unavailable — the runtime did not return a calibrated result. No personas were evaluated and no margin figures were computed.",
+    };
+  }
   const root = isRecord(res.data) ? res.data : {};
   const cal = isRecord(root.calibrated) ? root.calibrated : root;
   const econ = isRecord(cal.unit_economics) ? cal.unit_economics : isRecord(root.unit_economics) ? root.unit_economics : cal;

@@ -28,7 +28,8 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     const entSection = (await screen.findByRole("region", {
       name: /Enterprise OIDC, SCIM 2.0 directory and dual-human P-10 quorum/i,
     }));
-    expect(within(entSection).getByText("https://idp.enterprise.example")).toBeInTheDocument();
+    expect(within(entSection).getByText("No issuer configured")).toBeInTheDocument();
+    expect(within(entSection).getByText("OIDC Not Configured")).toBeInTheDocument();
 
     // Provision SCIM 2.0 user mapped to operator via keelway-operators group
     const emailInput = within(entSection).getByLabelText("SCIM user email") as HTMLInputElement;
@@ -43,7 +44,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     const scimList = within(entSection).getByRole("list", { name: /SCIM 2\.0 directory users/i });
     expect(await within(scimList).findByText("sre.lead@enterprise.example")).toBeInTheDocument();
     expect(within(scimList).getByText("operator")).toBeInTheDocument();
-    expect(within(scimList).getAllByText("active").length).toBeGreaterThanOrEqual(2);
+    expect(within(scimList).getAllByText("active").length).toBeGreaterThanOrEqual(1);
 
     // Dual-Human P-10 Quorum Gate (2-of-2)
     const proposalInput = within(entSection).getByLabelText("Quorum proposal ID") as HTMLInputElement;

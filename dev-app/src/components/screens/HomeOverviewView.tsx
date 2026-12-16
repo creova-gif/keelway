@@ -204,7 +204,7 @@ export function HomeOverviewView({
             Sovereignty
           </h2>
           <p className="mt-2 text-xs text-fg">
-            {egress.airGapLocked ? "Air-gap locked — all inference stays local." : "Egress open — cloud calls metered below."}
+            {egress.airGapLocked ? "Air-gap locked — all inference stays local." : egress.mode === "unmeasured" ? "Air-gap posture unmeasured — check the runtime audit." : "Egress open — cloud calls metered below."}
           </p>
           <p className="mt-1 text-[11px] text-fg-muted">
             {sc7Total > 0

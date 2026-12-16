@@ -186,14 +186,14 @@ function getOrSeedOidc(ws: string): EnterpriseOidcConfig {
   if (existing) return existing;
   const seeded: EnterpriseOidcConfig = {
     workspace_id: ws,
-    issuer: "https://idp.enterprise.example",
-    client_id: "keelway-sovereign-web",
-    audience: "https://api.keelway.local",
-    jwks_uri: "https://idp.enterprise.example/.well-known/jwks.json",
-    enabled: true,
+    issuer: "",
+    client_id: "",
+    audience: "",
+    jwks_uri: "",
+    enabled: false,
     enforce_pkce: true,
     group_role_mapping: { ...DEFAULT_GROUP_ROLE_MAP },
-    updated_at: "2026-11-15T00:00:00Z",
+    updated_at: "",
   };
   localOidcStore.set(ws, seeded);
   return seeded;
@@ -202,23 +202,13 @@ function getOrSeedOidc(ws: string): EnterpriseOidcConfig {
 function getOrSeedScimUsers(ws: string): ScimUserResource[] {
   const existing = localScimStore.get(ws);
   if (existing) return existing;
-  const seeded: ScimUserResource[] = [
-    {
-      id: `scim_${computeLocalFingerprintHex(`${ws}:secops.owner@enterprise.example`).slice(0, 10)}`,
-      userName: "secops.owner@enterprise.example",
-      displayName: "SecOps Owner",
-      groups: ["keelway-owners"],
-      mapped_role: "owner",
-      active: true,
-      created_at: "2026-11-15T00:00:00Z",
-    },
-  ];
+  const seeded: ScimUserResource[] = [];
   localScimStore.set(ws, seeded);
   return seeded;
 }
 
 function decodeOidcConfig(raw: Record<string, unknown>, ws: string): EnterpriseOidcConfig {
-  const issuer = String(raw.issuer ?? raw.issuer_url ?? "https://idp.enterprise.example");
+  const issuer = String(raw.issuer ?? raw.issuer_url ?? "");
   const rawMap = isRecord(raw.group_role_mapping) ? raw.group_role_mapping : {};
   const mapping: Record<string, RbacRoleId> = { ...DEFAULT_GROUP_ROLE_MAP };
   for (const [k, v] of Object.entries(rawMap)) mapping[k] = normalizeRole(v);

@@ -244,7 +244,7 @@ export function SecurityWorkspaceView({
                 <h2 className="text-sm font-semibold text-fg">Interactive Compliance Framework Evaluator</h2>
                 <p className="text-xs text-fg-muted">Evaluate live workspace guardrails against regulated security standards.</p>
               </div>
-              <SemanticBadge kind={complianceScore === 100 ? "passed" : "reconfirm"} labelOverride={`Score: ${complianceScore}%`} />
+              <SemanticBadge kind="unmeasured" labelOverride={`Self-reported controls met: ${complianceScore}%`} />
             </div>
 
             <div role="group" aria-label="Compliance frameworks" className="flex flex-wrap gap-1.5">
