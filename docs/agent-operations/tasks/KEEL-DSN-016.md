@@ -104,3 +104,7 @@ evidence `/tmp/keelway-evidence-dsn016/`):
   dashed style into gate nodes, and a tone legend renders under the SVG.
   Verified live (`12-canvas-tones-fixed.png`): trigger→planner→gate→deploy
   chain renders gold/blue/pink/mint matching the board.
+- Board layout parity extended: palette rail (6 typed node presets with
+  tone-colored affordances), inspector panel (type/role/tool/layer/deps +
+  gate decision note), and NODE SEQUENCE footer (topo-ordered chain +
+  edge/gate counts). Verified live (`13`/`14-editor-full.png`).

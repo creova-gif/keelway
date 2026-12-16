@@ -52,6 +52,16 @@ function nodeTone(n: WorkflowDraftNode): NodeTone {
   return "default";
 }
 
+/** Palette entries (artboard 25.12 left rail): one-click typed nodes. */
+const PALETTE: { tone: NodeTone; label: string; role: string; tool: string }[] = [
+  { tone: "trigger", label: "Trigger · cron / webhook", role: "cron_trigger", tool: "schedule" },
+  { tone: "planner", label: "Planner · task graph", role: "planner", tool: "task_graph" },
+  { tone: "gate", label: "P-10 gate · human approval", role: "p10_gate", tool: "human_approval" },
+  { tone: "default", label: "Agent · tool executor", role: "core_engineer", tool: "bash" },
+  { tone: "verify", label: "Verify · receipt check", role: "receipt_verifier", tool: "chain_check" },
+  { tone: "deploy", label: "Deploy · signed bundle", role: "deploy_signed", tool: "registry_publish" },
+];
+
 /** Topological layering: depth = longest dep chain. Returns null on cycle. */
 function layerNodes(nodes: WorkflowDraftNode[]): Map<string, number> | null {
   const depth = new Map<string, number>();
@@ -114,6 +124,7 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [created, setCreated] = useState<KflowRun | null>(null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 
   const layers = useMemo(() => layerNodes(nodes), [nodes]);
   const layeredNodes = useMemo(() => {
@@ -126,9 +137,19 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
     return [...byDepth.entries()].sort((a, b) => a[0] - b[0]);
   }, [nodes, layers]);
 
-  const addNode = () => {
+  const addNode = (preset?: (typeof PALETTE)[number]) => {
     const next = `n${nodes.length + 1}`;
-    setNodes((prev) => [...prev, { nodeId: next, name: "", assignedRole: "core_engineer", tool: "bash", dependencies: [] }]);
+    setNodes((prev) => [
+      ...prev,
+      {
+        nodeId: next,
+        name: "",
+        assignedRole: preset?.role ?? "core_engineer",
+        tool: preset?.tool ?? "bash",
+        dependencies: [],
+      },
+    ]);
+    setSelectedNodeId(next);
     setError(null);
   };
 
@@ -149,6 +170,7 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
     setNodes((prev) =>
       prev.filter((_, i) => i !== idx).map((n) => ({ ...n, dependencies: n.dependencies.filter((d) => d !== removed) })),
     );
+    setSelectedNodeId((cur) => (cur === removed ? null : cur));
   };
 
   const submit = async () => {
@@ -191,6 +213,7 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
   layeredNodes.forEach(([depth, layer]) => {
     layer.forEach((n, i) => position.set(n.nodeId, { x: depth * (NODE_W + LAYER_GAP), y: i * (NODE_H + ROW_GAP) }));
   });
+  const selected = nodes.find((n) => n.nodeId === selectedNodeId) ?? null;
 
   return (
     <section aria-label="Workflow editor" className="space-y-3 rounded-xl border border-edge bg-surface-elevated p-4">
@@ -241,7 +264,7 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
       </label>
 
       <div className="flex items-center gap-2">
-        <Button size="sm" onClick={addNode}>Add node</Button>
+        <Button size="sm" onClick={() => addNode()}>Add node</Button>
         <Button size="sm" variant="primary" disabled={submitting} onClick={() => void submit()}>
           {submitting ? "Registering…" : "Register workflow"}
         </Button>
@@ -250,6 +273,27 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
         <p role="alert" className="rounded-md border border-danger bg-danger-subtle px-3 py-2 text-xs text-danger">{error}</p>
       ) : null}
 
+      <div className="grid gap-3 lg:grid-cols-[170px_minmax(0,1fr)_200px]">
+        <div className="rounded-lg border border-edge bg-surface p-2" aria-label="Node palette">
+          <p className="px-1 pb-1.5 font-mono text-[9px] tracking-widest text-fg-dim">PALETTE</p>
+          <ul className="space-y-1.5">
+            {PALETTE.map((entry) => (
+              <li key={entry.tone}>
+                <button
+                  type="button"
+                  onClick={() => addNode(entry)}
+                  className="flex w-full items-center gap-2 rounded-sm border px-2 py-1.5 text-start text-[11px] text-fg transition-colors duration-fast ease-state hover:bg-surface-elevated"
+                  style={{ borderColor: TONE_STYLE[entry.tone].stroke }}
+                >
+                  <span className="inline-block size-1.5 shrink-0 rounded-full" style={{ background: TONE_STYLE[entry.tone].stroke }} />
+                  {entry.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="min-w-0">
       {nodes.length > 0 && layers ? (
         <div className="overflow-x-auto rounded-lg border border-edge bg-canvas p-2" aria-hidden="true">
           <svg width={svgWidth} height={svgHeight} role="presentation">
@@ -286,9 +330,19 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
               const p = position.get(n.nodeId);
               if (!p) return null;
               const tone = TONE_STYLE[nodeTone(n)];
+              const isSelected = n.nodeId === selectedNodeId;
               return (
-                <g key={n.nodeId}>
-                  <rect x={p.x} y={p.y} width={NODE_W} height={NODE_H} rx={8} fill={tone.fill} stroke={tone.stroke} />
+                <g key={n.nodeId} onClick={() => setSelectedNodeId(n.nodeId)} style={{ cursor: "pointer" }}>
+                  <rect
+                    x={p.x}
+                    y={p.y}
+                    width={NODE_W}
+                    height={NODE_H}
+                    rx={8}
+                    fill={tone.fill}
+                    stroke={tone.stroke}
+                    strokeWidth={isSelected ? 2 : 1}
+                  />
                   <text x={p.x + 10} y={p.y + 15} fontSize={8} letterSpacing={1.2} fill={tone.stroke} fontWeight={600}>
                     {tone.label}
                   </text>
@@ -313,13 +367,66 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
             )}
           </div>
         </div>
+      ) : (
+        <div className="rounded-lg border border-edge bg-canvas p-4 text-xs text-fg-muted">
+          Empty canvas — pick a node type from the palette to begin.
+        </div>
+      )}
+        </div>
+
+        <div className="rounded-lg border border-edge bg-surface p-3" aria-label="Node inspector">
+          <p className="pb-1.5 font-mono text-[9px] tracking-widest text-fg-dim">
+            INSPECTOR{selected ? ` · ${selected.nodeId}` : ""}
+          </p>
+          {selected ? (
+            <div className="space-y-2 text-xs">
+              <p className="font-semibold text-fg">{selected.name || selected.nodeId}</p>
+              <dl className="space-y-1 font-mono text-[10px]">
+                <div className="flex justify-between gap-2"><dt className="text-fg-muted">type</dt><dd style={{ color: TONE_STYLE[nodeTone(selected)].stroke }}>{TONE_STYLE[nodeTone(selected)].label}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-fg-muted">role</dt><dd className="truncate text-fg">{selected.assignedRole}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-fg-muted">tool</dt><dd className="truncate text-fg">{selected.tool}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-fg-muted">layer</dt><dd className="text-fg">L{layers?.get(selected.nodeId) ?? 0}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-fg-muted">deps</dt><dd className="truncate text-fg">{selected.dependencies.length ? selected.dependencies.join(", ") : "none"}</dd></div>
+              </dl>
+              {nodeTone(selected) === "gate" ? (
+                <p className="rounded-sm border px-2 py-1.5 text-[10px] text-fg-muted" style={{ borderColor: "var(--red-danger)", background: "var(--red-surface)" }}>
+                  Per-decision human approval — downstream nodes stay blocked until an approval receipt exists. Bulk approval is not offered.
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <p className="text-[11px] text-fg-muted">Select a node to inspect its grants, role, and dependency wiring.</p>
+          )}
+        </div>
+      </div>
+
+      {nodes.length > 0 && layers ? (
+        <p className="font-mono text-[10px] tracking-wide text-fg-muted">
+          NODE SEQUENCE ·{" "}
+          {[...nodes]
+            .sort((a, b) => (layers.get(a.nodeId) ?? 0) - (layers.get(b.nodeId) ?? 0))
+            .map((n) => n.name || n.nodeId)
+            .join(" → ")}
+          {"  ·  "}
+          {nodes.reduce((sum, n) => sum + n.dependencies.length, 0)} edges ·{" "}
+          {nodes.filter((n) => nodeTone(n) === "gate").length} gate{nodes.filter((n) => nodeTone(n) === "gate").length === 1 ? "" : "s"}
+        </p>
       ) : null}
 
       {nodes.length > 0 ? (
         <ul className="space-y-2" aria-label="Workflow node list">
           {nodes.map((node, idx) => (
-            <li key={`${node.nodeId}-${idx}`} className="rounded-lg border border-edge bg-surface p-3">
-              <span className="font-mono text-[9px] tracking-widest text-fg-muted">
+            <li
+              key={`${node.nodeId}-${idx}`}
+              onClick={() => setSelectedNodeId(node.nodeId)}
+              className={`rounded-lg border bg-surface p-3 ${
+                node.nodeId === selectedNodeId ? "border-accent" : "border-edge"
+              }`}
+            >
+              <span
+                className="font-mono text-[9px] tracking-widest"
+                style={{ color: TONE_STYLE[nodeTone(node)].stroke }}
+              >
                 {TONE_STYLE[nodeTone(node)].label}
               </span>
               <div className="mt-1 grid gap-2 sm:grid-cols-4">
