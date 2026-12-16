@@ -92,7 +92,7 @@ export function AgentProfilePanel({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section aria-label={`Permission envelope for ${agent.name}`} className="rounded-sm border border-border bg-canvas p-3">
-          <h3 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+          <h3 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
             Permission envelope
           </h3>
           <div className="mt-2 flex flex-wrap gap-1">
@@ -108,14 +108,14 @@ export function AgentProfilePanel({
               : "Read/plan envelope — cannot mutate the workspace."}
           </p>
           {agent.instructions ? (
-            <p className="mt-2 border-t border-border pt-2 text-[11px] text-fg-dim">
+            <p className="mt-2 border-t border-border pt-2 text-[11px] text-fg-muted">
               {agent.instructions}
             </p>
           ) : null}
         </section>
 
         <section aria-label={`Run history for ${agent.name}`} className="rounded-sm border border-border bg-canvas p-3">
-          <h3 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+          <h3 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
             Squad run history
           </h3>
           {memberships.length === 0 ? (
@@ -130,7 +130,7 @@ export function AgentProfilePanel({
                   <li key={team.id} className="flex items-center justify-between gap-3 rounded-xs border border-border px-2.5 py-1.5">
                     <div className="min-w-0">
                       <p className="truncate text-xs font-medium text-fg">{team.name}</p>
-                      <p className="truncate font-mono text-[10px] text-fg-dim">
+                      <p className="truncate font-mono text-[10px] text-fg-muted">
                         {step ? `step: ${step.action}` : "member (no step receipt)"}
                       </p>
                     </div>
@@ -153,7 +153,7 @@ export function AgentProfilePanel({
         </section>
       </div>
 
-      <p className="border-t border-border pt-2 text-[11px] text-fg-dim">
+      <p className="border-t border-border pt-2 text-[11px] text-fg-muted">
         Cost: per-agent spend attribution is not metered yet — scoped-key spend caps live under Settings → Scoped API keys.
       </p>
     </section>

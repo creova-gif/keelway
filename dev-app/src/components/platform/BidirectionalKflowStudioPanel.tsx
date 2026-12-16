@@ -334,7 +334,7 @@ export function BidirectionalKflowStudioPanel({
                       <span className="rounded-xs border border-border bg-canvas px-1 py-0.2 text-[10px] text-fg-muted">{`L${node.line_start}–L${node.line_end}`}</span>
                     </div>
                     <span className="w-full truncate text-[11px] text-fg">{node.label}</span>
-                    <span className="font-mono text-[10px] text-fg-dim">{`agent: ${node.agent_id}`}</span>
+                    <span className="font-mono text-[10px] text-fg-muted">{`agent: ${node.agent_id}`}</span>
                   </button>
                   <button
                     type="button" aria-label={`Toggle P-10 lock for ${node.id}`} aria-pressed={node.requires_p10}
@@ -385,7 +385,7 @@ export function BidirectionalKflowStudioPanel({
                 const inSpan = Boolean(selectedNode && lineNum >= selectedNode.line_start && lineNum <= selectedNode.line_end);
                 const highlightClasses = inSpan
                   ? selectedNode?.requires_p10 ? "border-s-2 border-ochre bg-ochre-subtle text-fg font-medium" : "border-s-2 border-accent bg-accent-subtle text-fg font-medium"
-                  : "text-fg-dim";
+                  : "text-fg-muted";
                 return (
                   <div key={`ast-line-${lineNum}`} data-highlighted={inSpan ? "true" : undefined} className={`flex items-baseline gap-2 px-1.5 ${highlightClasses}`}>
                     <span className="w-7 shrink-0 select-none text-right text-[10px] opacity-75">{`L${lineNum}`}</span>

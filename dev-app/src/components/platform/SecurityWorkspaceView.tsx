@@ -323,7 +323,7 @@ export function SecurityWorkspaceView({
                 />
               </label>
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] text-fg-dim">Deterministic client + policy scanner · 0 external calls</span>
+                <span className="font-mono text-[11px] text-fg-muted">Deterministic client + policy scanner · 0 external calls</span>
                 <Button type="submit" size="sm" variant="primary">Run Security Scan</Button>
               </div>
             </form>

@@ -1,0 +1,47 @@
+{
+  "home": {
+    "violations": []
+  },
+  "ide-tasks-queue": {
+    "violations": []
+  },
+  "ide-files": {
+    "violations": []
+  },
+  "ide-record": {
+    "violations": []
+  },
+  "ide-settings": {
+    "violations": []
+  },
+  "agents": {
+    "violations": []
+  },
+  "chat": {
+    "violations": []
+  },
+  "pm": {
+    "violations": []
+  },
+  "product": {
+    "violations": []
+  },
+  "automation": {
+    "violations": []
+  },
+  "marketplace": {
+    "violations": []
+  },
+  "security": {
+    "violations": []
+  },
+  "docs": {
+    "violations": []
+  },
+  "operations": {
+    "violations": []
+  },
+  "nocode": {
+    "violations": []
+  }
+}

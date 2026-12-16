@@ -256,7 +256,7 @@ export function RecordEntryInspector({
               Previous hash link does not match the preceding ledger entry.
             </p>
             {chainState.expectedPrevHash || chainState.actualPrevHash ? (
-              <div className="mt-1.5 space-y-1 font-mono text-[11px] text-fg-dim">
+              <div className="mt-1.5 space-y-1 font-mono text-[11px] text-fg-muted">
                 {chainState.expectedPrevHash ? (
                   <div>
                     Expected prev:{" "}
@@ -293,11 +293,11 @@ export function RecordEntryInspector({
           </h3>
           <dl className="space-y-1">
             <div className="flex items-baseline justify-between gap-2">
-              <dt className="text-fg-dim">When (ET)</dt>
+              <dt className="text-fg-muted">When (ET)</dt>
               <dd className="font-mono tabular-nums text-fg">{entry.timestampEt}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-2">
-              <dt className="text-fg-dim">Who</dt>
+              <dt className="text-fg-muted">Who</dt>
               <dd className="text-end text-fg">
                 <span>{entry.actorLabel}</span>{" "}
                 <span className="rounded-xs border border-border-control bg-surface-elevated px-1 font-mono text-[10px] text-fg-muted">
@@ -306,11 +306,11 @@ export function RecordEntryInspector({
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-2">
-              <dt className="text-fg-dim">Action</dt>
+              <dt className="text-fg-muted">Action</dt>
               <dd className="text-end font-medium text-fg">{entry.action}</dd>
             </div>
             <div className="space-y-0.5 pt-0.5">
-              <dt className="text-fg-dim">Target</dt>
+              <dt className="text-fg-muted">Target</dt>
               <dd>
                 <code
                   dir="ltr"
@@ -321,7 +321,7 @@ export function RecordEntryInspector({
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-2 pt-0.5">
-              <dt className="text-fg-dim">Approval</dt>
+              <dt className="text-fg-muted">Approval</dt>
               <dd className="text-end text-fg">
                 <span className="font-medium">{entry.approvalLabel}</span>
                 <span className="ms-1.5 font-mono text-[10px] text-fg-muted">
@@ -340,7 +340,7 @@ export function RecordEntryInspector({
             {`${entry.modelId} ${entry.modelVersion} · prompt ${entry.promptVersion}`}
           </div>
           <div className="space-y-0.5">
-            <div className="text-[11px] text-fg-dim">System prompt hash</div>
+            <div className="text-[11px] text-fg-muted">System prompt hash</div>
             <code
               dir="ltr"
               className="unicode-bidi-isolate block break-all rounded-xs border border-border bg-code px-2 py-1 font-mono text-[11px] text-fg"
@@ -357,15 +357,15 @@ export function RecordEntryInspector({
           {route ? (
             <dl className="space-y-1">
               <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-fg-dim">Privacy</dt>
+                <dt className="text-fg-muted">Privacy</dt>
                 <dd className="font-mono text-fg">{route.privacy}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-fg-dim">Provider</dt>
+                <dt className="text-fg-muted">Provider</dt>
                 <dd className="font-mono text-fg">{route.selectedProvider}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-fg-dim">Selected model</dt>
+                <dt className="text-fg-muted">Selected model</dt>
                 <dd>
                   <code dir="ltr" className="unicode-bidi-isolate font-mono text-fg">
                     {route.selectedModel}
@@ -373,7 +373,7 @@ export function RecordEntryInspector({
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-fg-dim">Data boundary</dt>
+                <dt className="text-fg-muted">Data boundary</dt>
                 <dd>
                   <code
                     dir="ltr"
@@ -390,13 +390,13 @@ export function RecordEntryInspector({
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-2">
-                <dt className="text-fg-dim">Latency / Cost cap</dt>
+                <dt className="text-fg-muted">Latency / Cost cap</dt>
                 <dd className="font-mono tabular-nums text-fg">
                   {`${route.latencyTier} · $${route.costCapUsd.toFixed(2)} · ${route.taskComplexity}`}
                 </dd>
               </div>
               <div className="space-y-0.5 pt-1">
-                <dt className="text-fg-dim">Reason</dt>
+                <dt className="text-fg-muted">Reason</dt>
                 <dd className="text-fg-muted">{route.reason}</dd>
               </div>
             </dl>
@@ -410,7 +410,7 @@ export function RecordEntryInspector({
             SHA-256 Hash Chain
           </h3>
           <div className="space-y-0.5">
-            <div className="font-mono text-[11px] text-fg-dim">hash</div>
+            <div className="font-mono text-[11px] text-fg-muted">hash</div>
             <code
               dir="ltr"
               className="unicode-bidi-isolate block break-all rounded-xs border border-border bg-code px-2 py-1 font-mono text-[11px] text-fg"
@@ -420,7 +420,7 @@ export function RecordEntryInspector({
           </div>
           <div className="space-y-1 pt-0.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] text-fg-dim">prev</span>
+              <span className="font-mono text-[11px] text-fg-muted">prev</span>
               {prevSeq !== null ? (
                 <button
                   type="button"
@@ -430,7 +430,7 @@ export function RecordEntryInspector({
                   {`(#${prevSeq})`}
                 </button>
               ) : (
-                <span className="font-mono text-[11px] text-fg-dim">(genesis)</span>
+                <span className="font-mono text-[11px] text-fg-muted">(genesis)</span>
               )}
             </div>
             <code
@@ -472,7 +472,7 @@ export function RecordEntryInspector({
           ) : (
             <div className="space-y-1.5">
               <div className="space-y-0.5">
-                <div className="text-[11px] text-fg-dim">Merkle root</div>
+                <div className="text-[11px] text-fg-muted">Merkle root</div>
                 <code
                   dir="ltr"
                   className="unicode-bidi-isolate block break-all rounded-xs border border-border bg-code px-2 py-1 font-mono text-[11px] text-fg"
@@ -492,7 +492,7 @@ export function RecordEntryInspector({
                       key={`${sibling.position}-${sibling.hash}-${idx}`}
                       className="flex items-center justify-between gap-2 rounded-xs border border-border bg-code px-2 py-1 font-mono text-[11px]"
                     >
-                      <span className="text-fg-dim">{`${idx + 1}. ${sibling.position}`}</span>
+                      <span className="text-fg-muted">{`${idx + 1}. ${sibling.position}`}</span>
                       <code dir="ltr" className="unicode-bidi-isolate text-fg-muted">
                         {`${sibling.hash.slice(0, 16)}…`}
                       </code>
@@ -519,7 +519,7 @@ export function RecordEntryInspector({
         >
           Open diff in Review
         </Button>
-        <div className="truncate text-center font-mono text-[11px] text-fg-dim">
+        <div className="truncate text-center font-mono text-[11px] text-fg-muted">
           {entry.diffPath ? (
             <code dir="ltr" className="unicode-bidi-isolate">
               {entry.diffPath}

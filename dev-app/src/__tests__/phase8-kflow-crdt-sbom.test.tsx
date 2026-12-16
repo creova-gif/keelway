@@ -113,7 +113,7 @@ describe("Phase 8C — Live KFlow Topological Runner, KSpaces CRDT Sync & Cyclon
   it("generates & verifies CycloneDX 1.5 SBOM in SecurityWorkspaceView, wires live /v1/platform/* endpoints without masking HTTP 400/403, and passes axe WCAG 2.2 AA", async () => {
     const user = userEvent.setup();
     window.history.replaceState({}, "", "/app/?token=phase8-sbom-tok");
-    const calls: Array<{ pathname: string; method: string; url: string; role: string | null }> = [];
+    const calls: Array<{ pathname: string; method: string; url: string; auth: string | null; role: string | null }> = [];
     let rejectNextKflow = false;
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -121,7 +121,7 @@ describe("Phase 8C — Live KFlow Topological Runner, KSpaces CRDT Sync & Cyclon
       const pathname = new URL(url, "http://localhost").pathname;
       const method = (init?.method ?? "GET").toUpperCase();
       const hdrs = new Headers(init?.headers);
-      calls.push({ pathname, method, url, role: hdrs.get("X-Keelway-Role") });
+      calls.push({ pathname, method, url, auth: hdrs.get("Authorization"), role: hdrs.get("X-Keelway-Role") });
 
       if (pathname === "/v1/platform/security/sbom" && method === "GET") {
         return new Response(
@@ -174,6 +174,6 @@ describe("Phase 8C — Live KFlow Topological Runner, KSpaces CRDT Sync & Cyclon
     await user.click(within(kflowSection).getByRole("button", { name: /Execute Topological DAG/i }));
     expect(await within(kflowSection).findByRole("alert")).toHaveTextContent(/Cycle detected in workflow graph/i);
 
-    expect(calls.some((c) => c.pathname === "/v1/platform/security/sbom" && c.url.includes("token=phase8-sbom-tok") && c.role === "owner")).toBe(true);
+    expect(calls.some((c) => c.pathname === "/v1/platform/security/sbom" && c.auth === "Bearer phase8-sbom-tok" && !c.url.includes("token=") && c.role === "owner")).toBe(true);
   });
 });

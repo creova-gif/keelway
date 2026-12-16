@@ -18,7 +18,7 @@ export function SettingsPanelHeader({
         <p className="text-[13px] leading-4 text-fg-muted">{purpose}</p>
       </div>
       {status !== undefined && status !== null ? (
-        <span className="shrink-0 font-mono text-[11px] leading-[14px] text-fg-dim">{status}</span>
+        <span className="shrink-0 font-mono text-[11px] leading-[14px] text-fg-muted">{status}</span>
       ) : null}
     </header>
   );

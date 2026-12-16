@@ -29,6 +29,14 @@ export interface TaskQueueFilters {
   q: string;
 }
 
+export const EMPTY_TASK_QUEUE_FILTERS: TaskQueueFilters = {
+  status: "",
+  agent: "",
+  priority: "",
+  branch: "",
+  q: "",
+};
+
 export interface TaskQueueViewProps {
   tasks: SidebarTaskItem[];
   activeTaskId?: string;

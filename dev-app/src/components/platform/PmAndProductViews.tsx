@@ -296,7 +296,7 @@ export function ProjectManagerView({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs font-semibold text-accent">{issue.id}</span>
                   <h3 className="text-xs font-semibold text-fg">{issue.title}</h3>
-                  <span className="font-mono text-[10px] uppercase text-fg-dim">{issue.priority}</span>
+                  <span className="font-mono text-[10px] uppercase text-fg-muted">{issue.priority}</span>
                   {issue.status === "in_progress" ? (
                     <span className="inline-flex items-center gap-1.5 text-[11px] text-running">
                       <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-running" />
@@ -304,7 +304,7 @@ export function ProjectManagerView({
                     </span>
                   ) : null}
                 </div>
-                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-fg-dim">
+                <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-fg-muted">
                   <span>{issue.sprint}</span>
                   <span aria-hidden="true">·</span>
                   <span>{issue.milestone}</span>
@@ -347,7 +347,7 @@ export function ProjectManagerView({
                     <article key={issue.id} className="space-y-2 rounded-sm border border-border bg-surface p-2.5 text-xs">
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-mono font-semibold text-accent">{issue.id}</span>
-                        <span className="font-mono text-[10px] uppercase text-fg-dim">{issue.priority}</span>
+                        <span className="font-mono text-[10px] uppercase text-fg-muted">{issue.priority}</span>
                       </div>
                       <h3 className="font-medium text-fg">{issue.title}</h3>
                       <select aria-label={`Status for ${issue.id}`} value={issue.status} onChange={(e) => handleStatusChange(issue.id, e.target.value as PmIssueStatus)} className="min-h-ctrl-sm w-full rounded-xs border border-border-control bg-canvas px-1.5 py-0.5 text-[11px] text-fg">
@@ -573,7 +573,7 @@ export function ProductWorkspaceView({
                 <h3 className="text-sm font-semibold text-fg">{prd.title}</h3>
                 <p className="text-xs text-fg-muted">{prd.problemStatement}</p>
                 <div className="space-y-1.5 pt-1">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-dim">Acceptance Criteria</div>
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-muted">Acceptance Criteria</div>
                   {prd.acceptanceCriteria.map((ac) => (
                     <label key={ac.id} className="flex items-start gap-2 text-xs text-fg">
                       <input type="checkbox" checked={ac.met} onChange={() => handleToggleLocalCriterion(prd.id, ac.id)} className="mt-0.5" />
@@ -585,7 +585,7 @@ export function ProductWorkspaceView({
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5">
                 <div className="flex flex-wrap items-center gap-1">
-                  <span className="text-[11px] text-fg-dim">Linked issues:</span>
+                  <span className="text-[11px] text-fg-muted">Linked issues:</span>
                   {allIssueIds.map((id) => (
                     <button key={id} type="button" onClick={onJumpToPm} className="rounded-xs border border-border-control bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-accent hover:bg-surface-elevated">
                       {id}

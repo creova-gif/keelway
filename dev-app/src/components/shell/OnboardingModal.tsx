@@ -229,7 +229,7 @@ export function OnboardingModal({
                 </div>
               </div>
             </div>
-            <span className="shrink-0 font-mono text-[11px] tabular-nums text-fg-dim">
+            <span className="shrink-0 font-mono text-[11px] tabular-nums text-fg-muted">
               {`Step ${step} / 4`}
             </span>
           </div>

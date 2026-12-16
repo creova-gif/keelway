@@ -240,7 +240,7 @@ describe("Phase 11C — Flight-Tape Time-Travel Debugger, OTel GenAI Wedge & Lan
     ]) {
       expect(
         calls.some(
-          (c) => c.pathname === ep && c.url.includes("token=phase11-devx-tok") && c.auth === "Bearer phase11-devx-tok" && c.role === "owner",
+          (c) => c.pathname === ep && c.auth === "Bearer phase11-devx-tok" && !c.url.includes("token=") && c.role === "owner",
         ),
       ).toBe(true);
     }

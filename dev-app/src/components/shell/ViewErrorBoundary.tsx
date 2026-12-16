@@ -75,7 +75,7 @@ export class ViewErrorBoundary extends React.Component<ViewErrorBoundaryProps, B
         aria-label={`${this.props.boundaryName} failed to render`}
         className="flex h-full flex-col items-center justify-center gap-3 px-6 py-10 text-center"
       >
-        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-fg-dim">
+        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-fg-muted">
           {this.props.boundaryName}
         </p>
         <p className="text-sm font-medium text-fg">This view hit a rendering error</p>
@@ -83,7 +83,7 @@ export class ViewErrorBoundary extends React.Component<ViewErrorBoundaryProps, B
           The rest of the app is unaffected — you can retry the view, return to the workspace, or keep
           working elsewhere. The error was recorded to local diagnostics only.
         </p>
-        <p className="max-w-md rounded-sm border border-border bg-surface px-3 py-2 font-mono text-[11px] text-fg-dim">
+        <p className="max-w-md rounded-sm border border-border bg-surface px-3 py-2 font-mono text-[11px] text-fg-muted">
           {sanitized}
         </p>
         <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -106,7 +106,7 @@ export class ViewErrorBoundary extends React.Component<ViewErrorBoundaryProps, B
           <button
             type="button"
             onClick={this.copyDiagnostics}
-            className="rounded-sm border border-transparent px-3 py-1.5 text-xs font-medium text-fg-dim hover:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+            className="rounded-sm border border-transparent px-3 py-1.5 text-xs font-medium text-fg-muted hover:text-fg-muted focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
           >
             Copy diagnostics
           </button>
@@ -123,7 +123,7 @@ export function ShellErrorFallback({ boundaryName }: { boundaryName: string }): 
       role="alert"
       className="flex h-screen w-full flex-col items-center justify-center gap-3 bg-canvas px-6 text-center text-fg"
     >
-      <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-fg-dim">
+      <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-fg-muted">
         {boundaryName}
       </p>
       <p className="text-sm font-medium">The application shell hit an unrecoverable error</p>

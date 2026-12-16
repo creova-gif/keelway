@@ -137,7 +137,7 @@ export function FilesExplorerSidebar({
               style={{ paddingInlineStart: `${8 + depth * 12}px` }}
               className="flex min-h-row w-full items-center gap-1.5 rounded-xs pe-2 py-1 text-start text-xs font-medium text-fg-muted hover:bg-surface-elevated hover:text-fg"
             >
-              <span aria-hidden="true" className="font-mono text-[10px] text-fg-dim">
+              <span aria-hidden="true" className="font-mono text-[10px] text-fg-muted">
                 {isOpen ? "▾" : "▸"}
               </span>
               <code dir="ltr" className="unicode-bidi-isolate truncate font-mono">
@@ -285,7 +285,7 @@ export function FilesExplorerSidebar({
                       {sym.name}
                     </code>
                   </span>
-                  <span className="shrink-0 font-mono text-[10px] tabular-nums text-fg-dim">
+                  <span className="shrink-0 font-mono text-[10px] tabular-nums text-fg-muted">
                     {`:${sym.line}`}
                   </span>
                 </div>

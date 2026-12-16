@@ -75,11 +75,11 @@ export function DiffLinesView({ lines }: { lines: P10DiffLine[] }): React.JSX.El
             : line.type === "del"
               ? "bg-danger-subtle text-fg"
               : line.type === "hunk"
-                ? "text-fg-dim"
+                ? "text-fg-muted"
                 : "text-fg-muted";
         return (
           <div key={`${index}-${line.type}`} className={`flex gap-2 px-1.5 py-0.5 ${rowTone}`}>
-            <span className="w-8 shrink-0 select-none text-end tabular-nums text-fg-dim">
+            <span className="w-8 shrink-0 select-none text-end tabular-nums text-fg-muted">
               {line.newLine ?? line.oldLine ?? ""}
             </span>
             <code dir="ltr" className="unicode-bidi-isolate whitespace-pre-wrap break-all">
@@ -158,7 +158,7 @@ function ProposalPreviewBox({
     <div className="space-y-1 rounded-sm border border-border bg-code p-2.5 font-mono text-xs text-fg">
       {effectiveCommand ? (
         <div>
-          <span className="select-none text-fg-dim">$ </span>
+          <span className="select-none text-fg-muted">$ </span>
           <code dir="ltr" className="unicode-bidi-isolate">{effectiveCommand}</code>
         </div>
       ) : null}
@@ -565,7 +565,7 @@ export function P10ApprovalCard({
           </h3>
           <p className="text-xs text-fg-muted">{proposal.summary}</p>
         </div>
-        <span className="font-mono text-[11px] text-fg-dim">
+        <span className="font-mono text-[11px] text-fg-muted">
           <code dir="ltr" className="unicode-bidi-isolate">
             {`${proposal.modelId}@${proposal.modelVersion} · ${proposal.promptVersion}`}
           </code>
@@ -574,11 +574,11 @@ export function P10ApprovalCard({
 
       <dl className="grid grid-cols-1 gap-1.5 rounded-sm border border-border bg-canvas/50 px-3 py-2 text-xs sm:grid-cols-2">
         <div>
-          <dt className="font-medium text-fg-dim">Action</dt>
+          <dt className="font-medium text-fg-muted">Action</dt>
           <dd className={escalatedByEdit ? "font-semibold text-warning" : "text-fg"}>{actionLabel}</dd>
         </div>
         <div>
-          <dt className="font-medium text-fg-dim">Why</dt>
+          <dt className="font-medium text-fg-muted">Why</dt>
           <dd className="text-fg">{proposal.whyReason}</dd>
         </div>
       </dl>
@@ -630,7 +630,7 @@ export function P10ApprovalCard({
           value={denyReason}
           onChange={(e) => setDenyReason(e.target.value)}
           placeholder="Optional note recorded in ledger and returned to agent…"
-          className="min-h-ctrl-sm w-full rounded-xs border border-border-control bg-canvas px-2.5 py-1 text-xs text-fg placeholder:text-fg-dim"
+          className="min-h-ctrl-sm w-full rounded-xs border border-border-control bg-canvas px-2.5 py-1 text-xs text-fg placeholder:text-fg-muted"
         />
       </div>
 

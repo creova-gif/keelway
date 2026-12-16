@@ -119,7 +119,7 @@ export function HomeOverviewView({
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-5 py-4">
         <div>
           <h1 className="text-base font-semibold text-fg">Home · Overview</h1>
-          <p className="mt-0.5 font-mono text-[11px] text-fg-dim">
+          <p className="mt-0.5 font-mono text-[11px] text-fg-muted">
             {workspaceBranch} · {activeModelLabel}
           </p>
         </div>
@@ -161,7 +161,7 @@ export function HomeOverviewView({
       </div>
 
       <section aria-labelledby="home-attention-heading" className="px-5 pb-4">
-        <h2 id="home-attention-heading" className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+        <h2 id="home-attention-heading" className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
           Needs attention
         </h2>
         {attentionItems.length === 0 ? (
@@ -183,7 +183,7 @@ export function HomeOverviewView({
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-medium text-fg">{item.label}</p>
-                  <p className="truncate text-[11px] text-fg-dim">{item.detail}</p>
+                  <p className="truncate text-[11px] text-fg-muted">{item.detail}</p>
                 </div>
                 <button
                   type="button"
@@ -200,7 +200,7 @@ export function HomeOverviewView({
 
       <div className="grid gap-3 border-t border-border px-5 py-4 md:grid-cols-2">
         <section aria-labelledby="home-sovereignty-heading" className="rounded-sm border border-border bg-canvas p-3">
-          <h2 id="home-sovereignty-heading" className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+          <h2 id="home-sovereignty-heading" className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
             Sovereignty
           </h2>
           <p className="mt-2 text-xs text-fg">
@@ -220,7 +220,7 @@ export function HomeOverviewView({
           </button>
         </section>
         <section aria-labelledby="home-ledger-heading" className="rounded-sm border border-border bg-canvas p-3">
-          <h2 id="home-ledger-heading" className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+          <h2 id="home-ledger-heading" className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
             Record ledger
           </h2>
           <p className="mt-2 text-xs text-fg">

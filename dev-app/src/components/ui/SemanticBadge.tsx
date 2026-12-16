@@ -1,4 +1,5 @@
 import type React from "react";
+import type { TaskStatus } from "@/lib/types";
 
 export type SemanticBadgeKind =
   // Status (9)
@@ -132,6 +133,28 @@ const BADGE_SPECS: Record<SemanticBadgeKind, BadgeSpec> = {
     classes: "text-fg-muted bg-surface-elevated border-border-control",
   },
 };
+
+/** Canonical TaskStatus → SemanticBadgeKind mapping (queue rows, workspace header). */
+export function badgeKindForTaskStatus(status: TaskStatus): SemanticBadgeKind {
+  switch (status) {
+    case "needs_approval":
+      return "needs-approval";
+    case "running":
+      return "running";
+    case "queued":
+      return "queued";
+    case "ready":
+      return "ready";
+    case "failed":
+      return "failed";
+    case "done":
+      return "done";
+    default: {
+      const exhaustive: never = status;
+      return exhaustive;
+    }
+  }
+}
 
 export function SemanticBadge({
   kind,

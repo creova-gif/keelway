@@ -81,8 +81,6 @@ async function apiRequest(path: string, init: RequestInit, query?: Record<string
   }
   const search = new URLSearchParams();
   if (query) for (const [k, v] of Object.entries(query)) if (v !== undefined) search.set(k, v);
-  const token = getStudioToken();
-  if (token) search.set("token", token);
   const url = search.toString() ? `${path}?${search.toString()}` : path;
   if (skipTestFetch()) return { ok: false, status: 0, data: null };
   const headers = new Headers(init.headers);
@@ -91,6 +89,7 @@ async function apiRequest(path: string, init: RequestInit, query?: Record<string
   if (role) headers.set("X-Keelway-Role", role);
   if (actor) headers.set("X-Keelway-Actor", actor);
   else if (role && !headers.has("X-Keelway-Actor")) headers.set("X-Keelway-Actor", `studio-${role}`);
+  const token = getStudioToken();
   if (token) { headers.set("Authorization", `Bearer ${token}`); headers.set("X-Studio-Token", token); headers.set("X-Keelway-Token", token); }
   let res: Response;
   try { res = await fetch(url, { ...init, credentials: "same-origin", headers }); } catch { return { ok: false, status: 0, data: null }; }

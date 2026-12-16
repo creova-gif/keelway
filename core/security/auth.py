@@ -35,6 +35,8 @@ PAIRING_PREFIX = "keelway_pair_"
 GENESIS_HASH = "0" * 64
 PAIRING_CODE_TTL = timedelta(minutes=10)
 PHONE_TOKEN_TTL = timedelta(days=30)
+SESSION_COOKIE = "keelway_session"
+SESSION_TTL = timedelta(hours=12)
 
 # Everything a phone-role token may call. Anything else is refused, whatever its permission check.
 PHONE_ROUTES = (
@@ -168,7 +170,16 @@ def token_from_headers(headers: Mapping[str, str]) -> Optional[str]:
     scheme, _, value = headers.get("authorization", "").partition(" ")
     if scheme.lower() == "bearer" and value.strip():
         return value.strip()
-    return headers.get("x-keelway-token")
+    token = headers.get("x-keelway-token")
+    if token and token.strip():
+        return token.strip()
+    # Session cookie fallback: keeps credentials out of URLs for header-less
+    # clients (WebSocket handshake, SSE/EventSource) on same-origin requests.
+    for part in headers.get("cookie", "").split(";"):
+        name, _, val = part.strip().partition("=")
+        if name == SESSION_COOKIE and val.strip():
+            return val.strip()
+    return None
 
 
 async def current_principal(request: Request) -> Principal:

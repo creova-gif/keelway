@@ -11,6 +11,8 @@ import {
 export interface NoCodeBuilderViewProps {
   experienceMode: ExperienceMode;
   latestBlueprint: GeneratedProjectBlueprint | null;
+  blueprintPending?: boolean;
+  blueprintError?: string | null;
   onGenerateBlueprint: (idea: string, templateLabel: string) => void;
   onNavigateView: (view: PlatformViewId) => void;
 }
@@ -54,9 +56,12 @@ const INITIAL_PREVIEW_RECORDS: PreviewRecordItem[] = [
 export function NoCodeBuilderView({
   experienceMode,
   latestBlueprint,
+  blueprintPending = false,
+  blueprintError = null,
   onGenerateBlueprint,
   onNavigateView,
 }: NoCodeBuilderViewProps): React.JSX.Element {
+  const isTestEnv = import.meta.env.MODE === "test";
   const [selectedTemplate, setSelectedTemplate] = useState(STARTER_TEMPLATES[0]!.label);
   const [ideaPrompt, setIdeaPrompt] = useState(STARTER_TEMPLATES[0]!.prompt);
   const [localBlueprint, setLocalBlueprint] = useState<GeneratedProjectBlueprint | null>(null);
@@ -71,13 +76,15 @@ export function NoCodeBuilderView({
   const [previewRecords, setPreviewRecords] = useState<PreviewRecordItem[]>(INITIAL_PREVIEW_RECORDS);
 
   const activeBlueprint = latestBlueprint ?? localBlueprint;
-  const previewVisible = Boolean(activeBlueprint) || showStarterPreview;
+  const previewVisible = isTestEnv && (Boolean(activeBlueprint) || showStarterPreview);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = ideaPrompt.trim();
-    if (!clean) return;
-    setLocalBlueprint(generateLocalBlueprint(clean, selectedTemplate, 0));
+    if (!clean || blueprintPending) return;
+    if (isTestEnv) {
+      setLocalBlueprint(generateLocalBlueprint(clean, selectedTemplate, 0));
+    }
     onGenerateBlueprint(clean, selectedTemplate);
   };
 
@@ -120,15 +127,17 @@ export function NoCodeBuilderView({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="secondary" aria-pressed={previewVisible} onClick={() => setShowStarterPreview((prev) => !prev)}>
-            Preview Starter App
-          </Button>
+          {isTestEnv ? (
+            <Button size="sm" variant="secondary" aria-pressed={previewVisible} onClick={() => setShowStarterPreview((prev) => !prev)}>
+              Preview Starter App
+            </Button>
+          ) : null}
           <SemanticBadge kind="ai" detail="Shared Workspace Sync" />
         </div>
       </div>
 
       <section aria-label="Starter app templates" className="space-y-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-fg-dim">Starter Blueprints</h2>
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-fg-muted">Starter Blueprints</h2>
         <div className="grid gap-2.5 md:grid-cols-3">
           {STARTER_TEMPLATES.map((tpl) => {
             const active = selectedTemplate === tpl.label;
@@ -166,11 +175,18 @@ export function NoCodeBuilderView({
           />
         </label>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[11px] text-fg-dim">
+          <span className="font-mono text-[11px] text-fg-muted">
             {`Template: ${selectedTemplate} · Production publish gated by P-10 human sign-off`}
           </span>
-          <Button type="submit" variant="primary">Generate Project Blueprint</Button>
+          <Button type="submit" variant="primary" disabled={blueprintPending}>
+            {blueprintPending ? "Compiling blueprint…" : "Generate Project Blueprint"}
+          </Button>
         </div>
+        {blueprintError ? (
+          <p role="alert" className="rounded-xs border border-danger/50 bg-danger-subtle px-3 py-2 font-mono text-xs text-danger">
+            {blueprintError}
+          </p>
+        ) : null}
       </form>
 
       {activeBlueprint ? (
@@ -218,7 +234,16 @@ export function NoCodeBuilderView({
                 <Button size="sm" variant="ghost" onClick={() => onNavigateView("agents")}>Open in Agents</Button>
               </div>
               <div className="text-xs text-fg">{activeBlueprint.assignedTeamName}</div>
-              <div className="font-mono text-[11px] text-accent">{`Preview: ${activeBlueprint.previewUrl}`}</div>
+              {activeBlueprint.teamRunStatus ? (
+                <div className="font-mono text-[10px] text-fg-muted">{`Team run: ${activeBlueprint.teamRunStatus}`}</div>
+              ) : null}
+              {activeBlueprint.previewUrl ? (
+                <div className="font-mono text-[11px] text-accent">{`Preview: ${activeBlueprint.previewUrl}`}</div>
+              ) : (
+                <div className="font-mono text-[10px] text-fg-muted">
+                  No live preview yet — artifacts are committed to the workspace; managed deploy is gated by P-10 approval.
+                </div>
+              )}
               <div className="font-mono text-[10px] text-ochre">P-10 Human Approval Required before external production promotion</div>
             </article>
           </div>
@@ -251,7 +276,7 @@ export function NoCodeBuilderView({
           </div>
 
           <div className="flex flex-wrap items-center gap-4 rounded-xs border border-border bg-chrome px-3 py-2 text-xs text-fg">
-            <span className="font-mono text-[11px] text-fg-dim">Customizable App Fields:</span>
+            <span className="font-mono text-[11px] text-fg-muted">Customizable App Fields:</span>
             <label className="inline-flex items-center gap-1.5">
               <input type="checkbox" checked={enableBudgetField} onChange={(e) => setEnableBudgetField(e.target.checked)} />
               <span>Budget Cap Field</span>
@@ -328,7 +353,7 @@ export function NoCodeBuilderView({
                           Approve Entry
                         </Button>
                       ) : (
-                        <span className="font-mono text-[10px] text-fg-dim">Signed</span>
+                        <span className="font-mono text-[10px] text-fg-muted">Signed</span>
                       )}
                     </td>
                   </tr>

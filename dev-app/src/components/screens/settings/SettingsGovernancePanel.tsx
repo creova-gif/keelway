@@ -542,7 +542,7 @@ export function SettingsGovernancePanel({
             </p>
           </div>
           <div className="flex items-center gap-3">
-            <span className="font-mono text-[11px] text-fg-dim">
+            <span className="font-mono text-[11px] text-fg-muted">
               {keys.length} {keys.length === 1 ? "key" : "keys"}
             </span>
             <Button size="sm" variant="primary" onClick={openMintDialog}>

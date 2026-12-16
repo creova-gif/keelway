@@ -106,6 +106,20 @@ class GovernancePersistenceResponse(BaseModel):
     audit_events_count: int
     chain_verified: bool
     chain_head: str
+    emergency_stop_engaged: bool = False
+
+
+class EmergencyStopRequest(BaseModel):
+    reason: str = Field(..., min_length=1, max_length=1024)
+
+
+class EmergencyStopStatusResponse(BaseModel):
+    engaged: bool
+    reason: Optional[str] = None
+    actor: Optional[str] = None
+    engaged_at: Optional[str] = None
+    released_at: Optional[str] = None
+    release_reason: Optional[str] = None
 
 
 @router.get("/persistence", response_model=GovernancePersistenceResponse)
@@ -250,6 +264,36 @@ async def record_tenant_spend(
         )
     except GovernanceError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.reason) from exc
+
+
+@router.get("/emergency-stop", response_model=EmergencyStopStatusResponse)
+async def get_emergency_stop_status(
+    _: Principal = Depends(current_principal),
+    engine: TenantGovernanceEngine = Depends(get_governance_engine),
+) -> EmergencyStopStatusResponse:
+    return EmergencyStopStatusResponse(**engine.emergency_stop_status())
+
+
+@router.post("/emergency-stop/engage", response_model=EmergencyStopStatusResponse)
+async def engage_emergency_stop(
+    req: EmergencyStopRequest,
+    principal: Principal = Depends(current_principal),
+    engine: TenantGovernanceEngine = Depends(get_governance_engine),
+) -> EmergencyStopStatusResponse:
+    return EmergencyStopStatusResponse(
+        **engine.engage_emergency_stop(reason=req.reason, actor=principal.actor)
+    )
+
+
+@router.post("/emergency-stop/release", response_model=EmergencyStopStatusResponse)
+async def release_emergency_stop(
+    req: EmergencyStopRequest,
+    principal: Principal = Depends(current_principal),
+    engine: TenantGovernanceEngine = Depends(get_governance_engine),
+) -> EmergencyStopStatusResponse:
+    return EmergencyStopStatusResponse(
+        **engine.release_emergency_stop(reason=req.reason, actor=principal.actor)
+    )
 
 
 @router.get("/audit", response_model=GovernanceAuditResponse)

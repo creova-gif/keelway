@@ -41,7 +41,7 @@ def register_mcp_eval_cli_subparsers(subparsers: argparse._SubParsersAction) -> 
 
     ev = subparsers.add_parser(
         "eval-suite",
-        help="Run the 16-case Production Golden Evaluation & Adversarial Red-Team Suite",
+        help="Run the 21-case Production Golden Evaluation & Adversarial Red-Team Suite",
     )
     ev.add_argument("--category", choices=_EVAL_CHOICES, default="all", help="Evaluation category filter")
     _add_common_flags(ev)

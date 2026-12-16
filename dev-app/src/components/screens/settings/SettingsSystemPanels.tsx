@@ -600,7 +600,7 @@ export function SettingsLabsPanel({
                     </code>
                   </div>
                 </div>
-                <p className="text-[11px] text-fg-dim">{card.methodologyNote}</p>
+                <p className="text-[11px] text-fg-muted">{card.methodologyNote}</p>
               </div>
 
               {card.actionLabel && card.runKind ? (
@@ -726,7 +726,7 @@ export function SettingsGeneralPanel({
       <section aria-label="About and updates" className="space-y-3 rounded-md border border-border-strong bg-surface p-4 text-xs">
         <div className="flex items-baseline justify-between gap-3">
           <h3 className="text-[15px] font-semibold text-fg">About &amp; updates</h3>
-          <span className="font-mono text-[11px] text-fg-dim">live reads</span>
+          <span className="font-mono text-[11px] text-fg-muted">live reads</span>
         </div>
         <dl className="divide-y divide-border rounded-sm border border-border bg-canvas">
           <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
@@ -754,7 +754,7 @@ export function SettingsGeneralPanel({
             <dd className={sbomFailed ? "text-fg-muted" : "font-mono text-fg"}>{sbomLabel}</dd>
           </div>
         </dl>
-        <p className="text-fg-dim">
+        <p className="text-fg-muted">
           Unverified updates are refused — there is no &quot;trust anyway&quot; path.
         </p>
       </section>

@@ -687,14 +687,14 @@ export function FilesWorkspace({
         ) : null}
 
         {viewMode === "code" && !activePath ? (
-          <div className="flex min-h-0 flex-1 items-center justify-center bg-code text-xs text-fg-dim">
+          <div className="flex min-h-0 flex-1 items-center justify-center bg-code text-xs text-fg-muted">
             No file open — select a file in the workspace tree.
           </div>
         ) : viewMode === "code" ? (
           <div className="flex min-h-0 flex-1 overflow-hidden bg-code">
             <div
               data-testid="provenance-gutter"
-              className="flex w-24 shrink-0 select-none flex-col border-e border-border bg-chrome/60 py-2.5 pe-2 ps-2 font-mono text-[11px] leading-5 text-fg-dim"
+              className="flex w-24 shrink-0 select-none flex-col border-e border-border bg-chrome/60 py-2.5 pe-2 ps-2 font-mono text-[11px] leading-5 text-fg-muted"
             >
               {Array.from({ length: Math.min(lineCount, 200) }, (_, i) => {
                 const ln = i + 1;
@@ -738,19 +738,19 @@ export function FilesWorkspace({
                   {cursorPos ? `ln ${cursorPos.line}, col ${cursorPos.column}` : `ln ${activeLine}`}
                 </span>
                 <span>{activeLanguage}</span>
-                {egressMode ? <span className="text-fg-dim">{`egress: ${egressMode}`}</span> : null}
+                {egressMode ? <span className="text-fg-muted">{`egress: ${egressMode}`}</span> : null}
               </>
             ) : null}
             {typeof activeAiSeq === "number" ? <SemanticBadge kind="ai" detail={`#${activeAiSeq}`} /> : null}
           </div>
           <div className="flex items-center gap-3">
             {statusMessage ? <span role="status" className="font-mono text-fg">{statusMessage}</span> : null}
-            <span id={editorHintId} className="font-mono text-fg-dim">
+            <span id={editorHintId} className="font-mono text-fg-muted">
               {tabMovesFocus
                 ? "Esc armed: next Tab moves focus (Tab indents · Esc then Tab moves focus)"
                 : "Tab indents · Esc then Tab moves focus"}
             </span>
-            <span className="font-mono text-fg-dim">{`keelway dev · v${appPackage.version}`}</span>
+            <span className="font-mono text-fg-muted">{`keelway dev · v${appPackage.version}`}</span>
           </div>
         </div>
       </div>

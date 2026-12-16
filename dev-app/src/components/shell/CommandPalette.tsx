@@ -296,7 +296,7 @@ export function CommandPalette({
               value={query} placeholder="Type > commands & views, # tasks, @ symbols, / models & settings…"
               onChange={(e) => { setQuery(e.target.value); setSelectedIndex(0); }}
               onKeyDown={handleInputKeyDown}
-              className="w-full bg-transparent text-ui text-fg placeholder:text-fg-dim focus:outline-none"
+              className="w-full bg-transparent text-ui text-fg placeholder:text-fg-muted focus:outline-none"
             />
           </div>
 
@@ -312,7 +312,7 @@ export function CommandPalette({
             <div id={listboxId} role="listbox" aria-label="Command palette results" className={flatEntries.length === 0 ? "sr-only" : "space-y-2"}>
               {groups.map((group) => (
                 <div key={group.label} role="group" aria-label={group.label} className="space-y-0.5">
-                  <div role="presentation" className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-fg-dim">{group.label}</div>
+                  <div role="presentation" className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-fg-muted">{group.label}</div>
                   {group.items.map((entry) => {
                     const idx = entryIndexMap.get(entry.key) ?? -1;
                     const isSelected = idx === clampedIndex;
@@ -358,7 +358,7 @@ export function CommandPalette({
 
           <div className="flex items-center justify-between gap-2 border-t border-border bg-chrome px-3 py-2 text-[11px] text-fg-muted">
             <span className="font-medium text-fg-muted">Approvals are never run from here</span>
-            <span className="font-mono text-[10px] text-fg-dim">↑↓ select · ↵ navigate · Esc close</span>
+            <span className="font-mono text-[10px] text-fg-muted">↑↓ select · ↵ navigate · Esc close</span>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

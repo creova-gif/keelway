@@ -57,8 +57,6 @@ export function buildRuntimeUrl(path: string, query?: Record<string, string | un
   }
   const search = new URLSearchParams();
   if (query) for (const [k, v] of Object.entries(query)) if (v) search.set(k, v);
-  const token = getStudioToken();
-  if (token) search.set("token", token);
   const qs = search.toString();
   return qs ? `${path}?${qs}` : path;
 }

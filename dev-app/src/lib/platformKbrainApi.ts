@@ -145,8 +145,6 @@ function buildKbrainUrl(path: string, query?: Record<string, string | undefined>
       if (v !== undefined) search.set(k, v);
     }
   }
-  const token = getStudioToken();
-  if (token) search.set("token", token);
   const qs = search.toString();
   return qs ? `${path}?${qs}` : path;
 }

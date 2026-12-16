@@ -515,7 +515,7 @@ export function SettingsPermissionsPanel({
           </div>
           <div className="flex items-center gap-3">
             {rulesLoading ? null : (
-              <span className="font-mono text-[11px] text-fg-dim">
+              <span className="font-mono text-[11px] text-fg-muted">
                 {scopedRules.length} scoped
               </span>
             )}
@@ -771,7 +771,7 @@ export function SettingsPermissionsPanel({
               Enforced in runtime code; standing rules and agent manifests cannot weaken these gates.
             </p>
           </div>
-          <span className="shrink-0 font-mono text-[11px] text-fg-dim">immutable</span>
+          <span className="shrink-0 font-mono text-[11px] text-fg-muted">immutable</span>
         </div>
 
         <ul className="mt-3 divide-y divide-border rounded-sm border border-border bg-canvas text-xs">
@@ -867,7 +867,7 @@ export function SettingsPermissionsPanel({
                         </code>
                       </div>
                       <div className="text-[11px] text-fg-muted">{item.description}</div>
-                      <div className="mt-0.5 font-mono text-[10px] text-fg-dim">
+                      <div className="mt-0.5 font-mono text-[10px] text-fg-muted">
                         <code dir="ltr" className="unicode-bidi-isolate">{item.schemaVersion}</code>
                       </div>
                       {item.securityWarnings && item.securityWarnings.length > 0 ? (
@@ -898,7 +898,7 @@ export function SettingsPermissionsPanel({
                             network allowed
                           </span>
                         ) : (
-                          <span className="text-fg-dim">· offline</span>
+                          <span className="text-fg-muted">· offline</span>
                         )}
                       </div>
                     </td>

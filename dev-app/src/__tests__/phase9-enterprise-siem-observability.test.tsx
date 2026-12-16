@@ -151,7 +151,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
   it("wires exact /v1/platform/enterprise/* and /v1/platform/observability/metrics routes with session token & X-Keelway-Role headers and surfaces HTTP 4xx errors", async () => {
     const user = userEvent.setup();
     window.history.replaceState({}, "", "/app/?token=phase9-ent-tok");
-    const calls: Array<{ pathname: string; method: string; url: string; role: string | null }> = [];
+    const calls: Array<{ pathname: string; method: string; url: string; auth: string | null; role: string | null }> = [];
     let rejectQuorum = false;
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -159,7 +159,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
       const pathname = new URL(url, "http://localhost").pathname;
       const method = (init?.method ?? "GET").toUpperCase();
       const hdrs = new Headers(init?.headers);
-      calls.push({ pathname, method, url, role: hdrs.get("X-Keelway-Role") });
+      calls.push({ pathname, method, url, auth: hdrs.get("Authorization"), role: hdrs.get("X-Keelway-Role") });
 
       if (pathname === "/v1/platform/enterprise/oidc" && method === "PUT") {
         return new Response(
@@ -216,7 +216,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
       calls.some(
         (c) =>
           c.pathname === "/v1/platform/observability/metrics" &&
-          c.url.includes("token=phase9-ent-tok") &&
+          c.auth === "Bearer phase9-ent-tok" && !c.url.includes("token=") &&
           c.role === "owner",
       ),
     ).toBe(true);
