@@ -36,12 +36,22 @@ Per `docs/roadmap/PRODUCT_RECONSTRUCTION.md` P1 items and `docs/design/INFORMATI
 - `./node_modules/.bin/vitest run`: 349 passed / 52 files.
 - Isolated stack + browser harness: grouped nav, new Home, Session context rail confirmed via snapshot + screenshots.
 
+## CONTINUATION — deeper destination merges (follow-on commit)
+
+- `dev-app/src/components/platform/DestinationTabs.tsx`: new shared in-canvas tab strip (`role="tablist"`) for merged destination groups.
+- `dev-app/src/components/platform/useUnifiedPlatformState.tsx`: `DESTINATION_TABS` map — Projects (Issues/Specs), Workflows (Automations/Builder), Settings (Trust & Security/Documentation/Admin); `renderPlatformCanvas` wraps grouped views in `DestinationTabs` + canvas.
+- `dev-app/src/App.tsx`: `ide` task detail now wraps `tasksWorkspaceEl` in `ChatWorkspaceView`'s sessions rail — IDE and Chat share the unified session shell (sessions list + workspace + Session context panel).
+- `dev-app/src/components/screens/ChatWorkspaceView.tsx`: rail aria-label "Chat sessions" → "Sessions" (test assertions updated in `chat-sessions.test.tsx`, `unified-10view-platform.test.tsx`).
+- Verified live on isolated stack (:61897): `navigation "Sessions"` + `complementary "Session context"` in ide; `tablist "Projects surfaces"` (Issues/Specs), `"Workflows surfaces"` (Automations/Builder), `"Settings surfaces"` (Trust & Security/Documentation/Admin) all switch canvases. Evidence: `docs/engineering/evidence/p1-sessions-shell.png`, `p1-projects-tabs.png`, `p1-settings-tabs.png`.
+- `tsc` clean; 349/349 vitest; `core/dev_app_dist/` rebuilt.
+- Paper.design file 01M7T488WTKN3AQNQ2K9DB40TN page "12 - App Interfaces": artboards 12.12 (Home · Start work), 12.13 (Sessions · Unified workspace), 12.14 (Projects · Issues + Specs) drawn and screenshot-verified in the file's existing grammar.
+
 ## KNOWN RISKS & BLOCKERS
 
-- R-09 is structural (grouped rail); the deeper merges (chat→session workspace, security→Settings tabs) and `?view=` redirect map remain for follow-up R-09/R-13 work.
+- `?view=` redirect map for absorbed routes remains (deep links land on the absorbed view id, which renders inside its destination tab — acceptable but un-renamed).
 - SessionContextPanel hides below `lg`; Files tab click-through needs `onOpenFile` (wired in App; tests render the workspace without it — button disables gracefully).
-- IA calls Settings children "Trust & Security/Admin/Docs"; nav keeps existing view labels pending R-13 terminology pass (deliberate — avoids doc-title/test churn mid-flight).
+- IA calls Settings children "Trust & Security/Admin/Docs"; nav keeps existing view labels pending R-13 terminology pass (deliberate — avoids doc-title/test churn mid-flight). Agents catalog relocation to Settings→Agents and docs→Help surface still open.
 
 ## NEXT RECOMMENDED ACTION
 
-Paper.design artboards for new direction (user-supplied file 01M7T488WTKN3AQNQ2K9DB40TN), then R-13 terminology pass (rename view labels + doc titles + tests together) and R-08 e2e smoke journey.
+R-13 terminology pass (rename view labels + `VIEW_TITLES` + `url-routing.test.tsx` together), agents catalog relocation to Settings→Agents, docs→Help surface, then R-08 e2e smoke journey.

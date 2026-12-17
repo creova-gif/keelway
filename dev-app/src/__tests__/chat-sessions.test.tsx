@@ -34,7 +34,7 @@ describe("ChatWorkspaceView session rail (25.7)", () => {
       </ChatWorkspaceView>,
     );
 
-    const rail = screen.getByRole("navigation", { name: "Chat sessions" });
+    const rail = screen.getByRole("navigation", { name: "Sessions" });
     const linked = within(rail).getByRole("option", { name: /Session bound to agent run/i });
     expect(linked).toHaveTextContent("sentinel-4b");
     expect(linked).toHaveTextContent("chain ✓");

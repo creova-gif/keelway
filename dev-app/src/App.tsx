@@ -1121,7 +1121,19 @@ export function App({
             {tasksWorkspaceEl}
           </ChatWorkspaceView>
         ) : activeSection === "tasks" ? (
-          taskDetailOpen ? tasksWorkspaceEl : tasksPane === "approvals" ? approvalQueueEl : taskQueueEl
+          taskDetailOpen ? (
+            <ChatWorkspaceView
+              tasks={tasks}
+              activeTaskId={activeTask?.id ?? ""}
+              onSelectTask={openTaskDetail}
+            >
+              {tasksWorkspaceEl}
+            </ChatWorkspaceView>
+          ) : tasksPane === "approvals" ? (
+            approvalQueueEl
+          ) : (
+            taskQueueEl
+          )
         ) : activeSection === "files" ? (
           <div
             className={ideGateActive ? "h-full opacity-60" : "h-full"}

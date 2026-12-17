@@ -43,6 +43,7 @@ import {
   type EnterpriseRetentionMode,
   type MarketplacePublishPayload,
 } from "@/lib/platformApi";
+import { DestinationTabs, type DestinationTab } from "@/components/platform/DestinationTabs";
 import { fetchAgentManifests, fetchAgentRegistry, fetchEntitlementsStatus, postAgentRegistryToggle } from "@/lib/api";
 import { initialAgentPool, persistCustomAgent } from "@/lib/customAgents";
 import { initialWorkspacePool, isKnownWorkspaceId, persistWorkspace } from "@/lib/workspaceLinks";
@@ -88,6 +89,61 @@ function mergeById<T extends { id: string }>(incoming: T[], existing: T[]): T[] 
   const fresh = incoming.filter((item) => !seen.has(item.id));
   return fresh.length > 0 ? [...fresh, ...existing] : existing;
 }
+
+const DESTINATION_TABS: Partial<Record<PlatformViewId, { label: string; tabs: DestinationTab[] }>> = {
+  pm: {
+    label: "Projects",
+    tabs: [
+      { id: "pm", label: "Issues" },
+      { id: "product", label: "Specs" },
+    ],
+  },
+  product: {
+    label: "Projects",
+    tabs: [
+      { id: "pm", label: "Issues" },
+      { id: "product", label: "Specs" },
+    ],
+  },
+  automation: {
+    label: "Workflows",
+    tabs: [
+      { id: "automation", label: "Automations" },
+      { id: "nocode", label: "Builder" },
+    ],
+  },
+  nocode: {
+    label: "Workflows",
+    tabs: [
+      { id: "automation", label: "Automations" },
+      { id: "nocode", label: "Builder" },
+    ],
+  },
+  security: {
+    label: "Settings",
+    tabs: [
+      { id: "security", label: "Trust & Security" },
+      { id: "docs", label: "Documentation" },
+      { id: "operations", label: "Admin" },
+    ],
+  },
+  docs: {
+    label: "Settings",
+    tabs: [
+      { id: "security", label: "Trust & Security" },
+      { id: "docs", label: "Documentation" },
+      { id: "operations", label: "Admin" },
+    ],
+  },
+  operations: {
+    label: "Settings",
+    tabs: [
+      { id: "security", label: "Trust & Security" },
+      { id: "docs", label: "Documentation" },
+      { id: "operations", label: "Admin" },
+    ],
+  },
+};
 
 export function useUnifiedPlatformState(options: {
   onJumpToIdeComposer: (prefill: string) => void;
@@ -611,7 +667,8 @@ export function useUnifiedPlatformState(options: {
     profiledAgentId?: string | null;
     onProfiledAgentChange?: (agentId: string | null) => void;
   }): React.ReactNode => {
-    switch (platformView) {
+    const canvas = (() => {
+      switch (platformView) {
       case "agents":
         return (
           <AgentsWorkspaceView
@@ -733,7 +790,21 @@ export function useUnifiedPlatformState(options: {
         );
       default:
         return null;
-    }
+      }
+    })();
+    const destination = DESTINATION_TABS[platformView];
+    if (!destination) return canvas;
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <DestinationTabs
+          ariaLabel={`${destination.label} surfaces`}
+          tabs={destination.tabs}
+          activeView={platformView}
+          onSelectView={setPlatformView}
+        />
+        <div className="min-h-0 flex-1 overflow-hidden">{canvas}</div>
+      </div>
+    );
   };
 
   return {

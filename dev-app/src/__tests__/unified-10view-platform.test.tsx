@@ -88,7 +88,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     // Visit Chat — first-class rail view (KEEL-APP-081): session switcher + thread + composer
     await user.click(within(platformNav).getByRole("button", { name: /^Chat$/i }));
     expect(await screen.findByRole("main", { name: "Chat agent thread" })).toBeInTheDocument();
-    const sessionRail = await screen.findByRole("navigation", { name: "Chat sessions" });
+    const sessionRail = await screen.findByRole("navigation", { name: "Sessions" });
     expect(within(sessionRail).getByRole("option", { name: /Harden loopback CSP/i })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("textbox", { name: /Ask agent|Instruction|Composer/i })).toBeInTheDocument();
 

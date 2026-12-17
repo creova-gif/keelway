@@ -35,7 +35,7 @@ export function ChatWorkspaceView({
   return (
     <div className="flex h-full min-h-0 overflow-hidden" data-chat-view="true">
       <nav
-        aria-label="Chat sessions"
+        aria-label="Sessions"
         className="flex w-56 shrink-0 flex-col overflow-hidden border-e border-border bg-chrome max-md:w-40"
       >
         <p className="border-b border-border px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
