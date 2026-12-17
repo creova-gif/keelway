@@ -146,17 +146,17 @@ export function applyRouteToUrl(url: URL, route: KeelwayRoute): void {
 
 const VIEW_TITLES: Record<PlatformViewId, string> = {
   home: "Home",
-  ide: "IDE",
+  ide: "Sessions",
   agents: "Agents",
-  chat: "Chat",
-  pm: "Project Manager",
-  product: "Product",
-  automation: "Automation",
-  marketplace: "Marketplace",
-  security: "Security",
-  docs: "Documentation",
-  operations: "Operations",
-  nocode: "No-Code Builder",
+  chat: "Sessions",
+  pm: "Projects",
+  product: "Projects",
+  automation: "Workflows",
+  marketplace: "Extensions",
+  security: "Trust & Security",
+  docs: "Help",
+  operations: "Admin",
+  nocode: "Workflows",
 };
 
 export function routeDocumentTitle(view: PlatformViewId): string {

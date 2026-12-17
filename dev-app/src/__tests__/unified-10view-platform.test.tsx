@@ -81,7 +81,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(await screen.findByText("Local draft")).toBeInTheDocument();
 
     // 3. Visit Project Manager
-    await user.click(within(platformNav).getByRole("button", { name: /^Project Manager$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Issues$/i }));
     expect(await screen.findByRole("heading", { name: /Project Manager · Linear-Style Issues & Sprints/i })).toBeInTheDocument();
     expect(screen.getByText("KEEL-101")).toBeInTheDocument();
 
@@ -93,12 +93,12 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(screen.getByRole("textbox", { name: /Ask agent|Instruction|Composer/i })).toBeInTheDocument();
 
     // 4. Visit Product
-    await user.click(within(platformNav).getByRole("button", { name: /^Product$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Specs$/i }));
     expect(await screen.findByRole("heading", { name: /Product Discovery, PRDs & Release Plans/i })).toBeInTheDocument();
     expect(screen.getAllByText(/PRD-01/i).length).toBeGreaterThan(0);
 
     // 5. Visit Automation
-    await user.click(within(platformNav).getByRole("button", { name: /^Automation$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Automations$/i }));
     expect(await screen.findByRole("heading", { name: /Automation · KFlow DAG & Scheduled Workflows/i })).toBeInTheDocument();
 
     // 6. Visit Marketplace
@@ -106,21 +106,21 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(await screen.findByRole("heading", { name: /Keelway Marketplace & Security Validator/i })).toBeInTheDocument();
 
     // 7. Visit Security (wraps RecordAuditLedger with RBAC/tenant/plugin posture)
-    await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Trust & Security$/i }));
     expect(await screen.findByRole("heading", { name: /Security Governance & Sovereign Posture/i })).toBeInTheDocument();
     expect(await screen.findByRole("table", { name: /Record SHA-256 audit ledger/i })).toBeInTheDocument();
 
     // 8. Visit Documentation
-    await user.click(within(platformNav).getByRole("button", { name: /^Documentation$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Help$/i }));
     expect(await screen.findByRole("heading", { name: /Documentation Knowledge Base & 9-Stage SDLC/i })).toBeInTheDocument();
     expect(screen.getAllByText(/Antigravity · Claude Code · Devin · gstack/i).length).toBeGreaterThan(0);
 
     // 9. Visit Operations
-    await user.click(within(platformNav).getByRole("button", { name: /^Operations$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Admin$/i }));
     expect(await screen.findByRole("heading", { name: /Operations · Deployments, Cost Governance & SLOs/i })).toBeInTheDocument();
 
     // 10. Visit No-Code Builder
-    await user.click(within(platformNav).getByRole("button", { name: /^No-Code Builder$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Builder$/i }));
     expect(await screen.findByRole("heading", { name: /No-Code Builder · Natural-Language Idea to Governed App/i })).toBeInTheDocument();
 
     // Return to IDE -> verify composer draft, project context, and pending P-10 approval are 100% intact
@@ -167,20 +167,20 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
 
     // Switch to Product -> newly generated PRD is live in the Product workspace
-    await user.click(within(platformNav).getByRole("button", { name: /^Product$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Specs$/i }));
     expect(
       await screen.findByRole("heading", { name: /Vendor Invoice Approval Portal with Finance Audit Trail/i }),
     ).toBeInTheDocument();
 
     // Switch to Project Manager -> newly generated Sprint Issues (KEEL-201+) are live & delegatable
-    await user.click(within(platformNav).getByRole("button", { name: /^Project Manager$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Issues$/i }));
     expect(await screen.findByText("KEEL-201")).toBeInTheDocument();
     const delegateBtns = screen.getAllByRole("button", { name: /Delegate to Agent/i });
     await user.click(delegateBtns[0]!);
     expect(screen.getAllByText(/Delegated · In Progress|In Progress/i).length).toBeGreaterThan(0);
 
     // Switch to Automation -> generated KFlow workflow is live & failed DAG nodes can be retried
-    await user.click(within(platformNav).getByRole("button", { name: /^Automation$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Automations$/i }));
     expect(await screen.findByText(/Blueprint Delivery DAG · Vendor Invoice Approval Portal/i)).toBeInTheDocument();
     const retryBtn = screen.getByRole("button", { name: /Retry failed step/i });
     await user.click(retryBtn);
@@ -274,7 +274,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(await axe(container)).toHaveNoViolations();
 
     // 2. Operations: BYOM consumer subscription compliance rejection + P-10 rollback + axe check
-    await user.click(within(platformNav).getByRole("button", { name: /^Operations$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Admin$/i }));
     expect(
       await screen.findByText(/consumer ChatGPT Plus\/Pro or Claude Pro\/Max web subscriptions never grant third-party API access/i),
     ).toBeInTheDocument();
@@ -290,8 +290,8 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(screen.getByText(/Rolled back with P-10 receipt/i)).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
 
-    // 3. Axe-core verification across No-Code Builder, Project Manager, Marketplace, Chat, and Light theme
-    for (const viewLabel of ["No-Code Builder", "Project Manager", "Marketplace", "Chat"] as const) {
+    // 3. Axe-core verification across Builder, Issues, Marketplace, Chat, and Light theme
+    for (const viewLabel of ["Builder", "Issues", "Marketplace", "Chat"] as const) {
       await user.click(within(platformNav).getByRole("button", { name: new RegExp(`^${viewLabel}$`, "i") }));
       expect(await axe(container)).toHaveNoViolations();
     }
@@ -426,7 +426,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     });
 
     // Security posture banner surfaces Enterprise Data Retention (standard_30d / regulated_365d / worm_7y) & Ed25519 + SHA-256
-    await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Trust & Security$/i }));
     const postureBanner = (await screen.findByRole("region", { name: /Security governance posture summary/i }));
     expect(within(postureBanner).getByText(/Ed25519 \+ SHA-256 Verified/i)).toBeInTheDocument();
     const retentionSelect = within(postureBanner).getByLabelText(/Enterprise data retention policy/i) as HTMLSelectElement;
@@ -455,7 +455,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
 
     // 1. Create issue -> POST /v1/platform/pm/issues
-    await user.click(within(platformNav).getByRole("button", { name: /^Project Manager$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Issues$/i }));
     await user.type(await screen.findByLabelText(/New issue title/i), "Rotate Ed25519 publisher signing keys");
     await user.click(screen.getByRole("button", { name: /\+ Create issue/i }));
     expect(screen.getByText("Rotate Ed25519 publisher signing keys")).toBeInTheDocument();
@@ -472,7 +472,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     await user.click((await screen.findAllByRole("button", { name: /Dispatch team/i }))[0]!);
 
     // 4. No-Code blueprint -> POST /v1/platform/nocode/blueprint
-    await user.click(within(platformNav).getByRole("button", { name: /^No-Code Builder$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Builder$/i }));
     await user.click(await screen.findByRole("button", { name: /Generate Project Blueprint/i }));
 
     await waitFor(() => {
@@ -494,7 +494,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
     const offlineNav = screen.getByRole("navigation", { name: "Unified platform views" });
 
-    await user.click(within(offlineNav).getByRole("button", { name: /^Project Manager$/i }));
+    await user.click(within(offlineNav).getByRole("button", { name: /^Issues$/i }));
     await user.type(await screen.findByLabelText(/New issue title/i), "Offline resilient SQLite task");
     await user.click(screen.getByRole("button", { name: /\+ Create issue/i }));
     expect(screen.getByText("Offline resilient SQLite task")).toBeInTheDocument();
@@ -504,7 +504,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     await user.click((await screen.findAllByRole("button", { name: /^Install package /i }))[0]!);
     expect(await axe(container)).toHaveNoViolations();
 
-    await user.click(within(offlineNav).getByRole("button", { name: /^Security$/i }));
+    await user.click(within(offlineNav).getByRole("button", { name: /^Trust & Security$/i }));
     expect(await axe(container)).toHaveNoViolations();
   });
 
@@ -556,7 +556,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
     const platformNav = (await screen.findByRole("navigation", { name: "Unified platform views" }));
-    await user.click(within(platformNav).getByRole("button", { name: /^Operations$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Admin$/i }));
 
     const clusterSec = (await screen.findByRole("region", { name: /Multi-node GPU cluster and model canary rollout/i }));
     expect(within(clusterSec).getByText("node-metal-local-01")).toBeInTheDocument();
@@ -600,7 +600,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
 
     // 1. Documentation: Help center is the default surface; Docs studio holds the Markdown editor
-    await user.click(within(platformNav).getByRole("button", { name: /^Documentation$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Help$/i }));
     await screen.findByRole("button", { name: /First-run checklist/i });
     await user.click(screen.getByRole("button", { name: /^Docs studio$/i }));
     const mdEditor = (await screen.findByLabelText(/Markdown document editor/i));
@@ -611,7 +611,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(await axe(container)).toHaveNoViolations();
 
     // 2. Product: Author New PRD with RICE calculator + Generate Sprint Issues + Log Customer Feedback
-    await user.click(within(platformNav).getByRole("button", { name: /^Product$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Specs$/i }));
     await user.type(await screen.findByLabelText(/^PRD title$/i), "Zero-Trust Webhook Audit Vault");
     await user.click(screen.getByRole("button", { name: /\+ Author New PRD/i }));
     expect(screen.getByRole("heading", { name: "Zero-Trust Webhook Audit Vault" })).toBeInTheDocument();
@@ -626,7 +626,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(await axe(container)).toHaveNoViolations();
 
     // 3. Project Manager: Kanban Board toggle + Issue Detail Inspector
-    await user.click(within(platformNav).getByRole("button", { name: /^Project Manager$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Issues$/i }));
     expect(await screen.findByText(/Implement Zero-Trust Webhook Audit Vault acceptance criteria/i)).toBeInTheDocument();
     const layoutGroup = screen.getByRole("group", { name: /Project Manager layout/i });
     await user.click(within(layoutGroup).getByRole("button", { name: /Kanban Board/i }));
@@ -639,7 +639,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(await axe(container)).toHaveNoViolations();
 
     // 4. Security: HIPAA Compliance Posture Evaluator + Live Workspace Secret/Injection Scanner
-    await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Trust & Security$/i }));
     const fwGroup = (await screen.findByRole("group", { name: /Compliance frameworks/i }));
     await user.click(within(fwGroup).getByRole("button", { name: "HIPAA" }));
     expect(screen.getByText(/164\.312\(a\)/i)).toBeInTheDocument();
@@ -676,20 +676,20 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(screen.getByText(/HELD FOR HUMAN P-10/i)).toBeInTheDocument();
 
     // 3. Automation: Add custom DAG step + Run workflow execution trace
-    await user.click(within(platformNav).getByRole("button", { name: /^Automation$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Automations$/i }));
     await user.type(await screen.findByLabelText(/^Step label$/i), "Sign Ed25519 Release Attestation");
     await user.click(screen.getByRole("button", { name: /\+ Add DAG Step/i }));
     expect(screen.getByText("Sign Ed25519 Release Attestation")).toBeInTheDocument();
 
     // 4. Operations: Interactive Workload Placement Scheduler + Canary Promotion
-    await user.click(within(platformNav).getByRole("button", { name: /^Operations$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Admin$/i }));
     await user.click(await screen.findByRole("button", { name: /^Schedule Workload$/i }));
     expect(screen.getByText(/Scheduled on node-metal-local-01/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Promote Canary -> 100% Stable/i }));
     expect(screen.getAllByText(/100% stable/i).length).toBeGreaterThanOrEqual(2);
 
     // 5. No-Code Builder: Interactive Live App Preview submission + P-10 entry approval
-    await user.click(within(platformNav).getByRole("button", { name: /^No-Code Builder$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Builder$/i }));
     const previewBtn = screen.queryByRole("button", { name: /Preview Starter App/i });
     if (previewBtn) await user.click(previewBtn);
     await user.type(await screen.findByLabelText(/Preview requestor name/i), "Alex Rivera");

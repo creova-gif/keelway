@@ -52,6 +52,16 @@ Per `docs/roadmap/PRODUCT_RECONSTRUCTION.md` P1 items and `docs/design/INFORMATI
 - SessionContextPanel hides below `lg`; Files tab click-through needs `onOpenFile` (wired in App; tests render the workspace without it — button disables gracefully).
 - IA calls Settings children "Trust & Security/Admin/Docs"; nav keeps existing view labels pending R-13 terminology pass (deliberate — avoids doc-title/test churn mid-flight). Agents catalog relocation to Settings→Agents and docs→Help surface still open.
 
+## CONTINUATION — R-13 terminology pass (follow-on commit)
+
+- `dev-app/src/components/platform/PlatformViewList.tsx`: nav children renamed to IA terms — Projects: Issues/Specs, Workflows: Automations/Builder, Settings: Trust & Security/Help/Admin + **Agents relocated from Sessions into Settings** (catalog = advanced surface per IA old→new map). Sessions children now just IDE/Chat.
+- `dev-app/src/components/platform/useUnifiedPlatformState.tsx`: `agents` added to the Settings `DESTINATION_TABS` group; "Documentation" tab → "Help".
+- `dev-app/src/lib/routing.ts`: `VIEW_TITLES` renamed to destination language — ide/chat→"Sessions", pm/product→"Projects", automation/nocode→"Workflows", marketplace→"Extensions", security→"Trust & Security", docs→"Help", operations→"Admin".
+- ~75 nav-button selectors updated across 11 test files + `url-routing.test.tsx` title assertions.
+- Verified live (:62631): nav renders renamed groups; `Keelway — Help`/`Keelway — Agents` doc titles; Agents catalog renders inside Settings tab strip. Evidence: `docs/engineering/evidence/p1-r13-nav-titles.png`.
+- `tsc` clean; 349/349 vitest; `core/dev_app_dist/` rebuilt.
+- Deliberately out of scope: view-internal heading/copy renames (e.g. "Automation · KFlow DAG…" page headings, P-10→"Approval required" copy pass) — tracked as a follow-up terminology sweep.
+
 ## NEXT RECOMMENDED ACTION
 
-R-13 terminology pass (rename view labels + `VIEW_TITLES` + `url-routing.test.tsx` together), agents catalog relocation to Settings→Agents, docs→Help surface, then R-08 e2e smoke journey.
+R-08 e2e smoke journey (Playwright or control-ui harness) + defect regression tests; then residual copy-level terminology sweep (P-10→"Approval required" etc.) if the user wants the full translation table applied.

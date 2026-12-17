@@ -23,7 +23,7 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
 
     const platformNav = await screen.findByRole("navigation", { name: "Unified platform views" });
-    await user.click(await within(platformNav).findByRole("button", { name: /^Documentation$/i }));
+    await user.click(await within(platformNav).findByRole("button", { name: /^Help$/i }));
 
     const kbrainSection = (await screen.findByRole("region", {
       name: /KBrain scope-governed memory graph and hybrid BM25 search/i,
@@ -282,7 +282,7 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
     const platformNav = await screen.findByRole("navigation", { name: "Unified platform views" });
 
     // Documentation -> KBrain resolve + HTTP 400 DLP error propagation
-    await user.click(await within(platformNav).findByRole("button", { name: /^Documentation$/i }));
+    await user.click(await within(platformNav).findByRole("button", { name: /^Help$/i }));
     const kbrainSection = (await screen.findByRole("region", {
       name: /KBrain scope-governed memory graph and hybrid BM25 search/i,
     }));

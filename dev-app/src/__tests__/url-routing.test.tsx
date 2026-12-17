@@ -76,7 +76,7 @@ describe("routing — deep links, history and refresh-safe state", () => {
     setUrl("/app/?view=ide&section=settings&settings=models");
     render(<App />);
     await screen.findByRole("main");
-    expect(document.title).toBe("Keelway — IDE");
+    expect(document.title).toBe("Keelway — Sessions");
     expect(window.location.search).toContain("settings=models");
   });
 
@@ -105,12 +105,12 @@ describe("routing — deep links, history and refresh-safe state", () => {
 
     await user.click(viewNav().getByRole("button", { name: "Marketplace" }));
     expect(window.location.search).toContain("view=marketplace");
-    expect(document.title).toBe("Keelway — Marketplace");
+    expect(document.title).toBe("Keelway — Extensions");
     expect(viewNav().getByRole("button", { name: "Marketplace" })).toHaveAttribute("aria-current", "page");
 
-    await user.click(viewNav().getByRole("button", { name: "Security" }));
+    await user.click(viewNav().getByRole("button", { name: "Trust & Security" }));
     expect(window.location.search).toContain("view=security");
-    expect(document.title).toBe("Keelway — Security");
+    expect(document.title).toBe("Keelway — Trust & Security");
   });
 
   it("browser back/forward replays view state from the URL", async () => {
@@ -119,7 +119,7 @@ describe("routing — deep links, history and refresh-safe state", () => {
     render(<App />);
     await viewNav().findByRole("button", { name: "IDE" });
 
-    await user.click(viewNav().getByRole("button", { name: "Documentation" }));
+    await user.click(viewNav().getByRole("button", { name: "Help" }));
     expect(window.location.search).toContain("view=docs");
 
     // jsdom dispatches popstate asynchronously for history.back()/forward()
@@ -133,7 +133,7 @@ describe("routing — deep links, history and refresh-safe state", () => {
       window.history.forward();
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    expect(viewNav().getByRole("button", { name: "Documentation" })).toHaveAttribute("aria-current", "page");
+    expect(viewNav().getByRole("button", { name: "Help" })).toHaveAttribute("aria-current", "page");
   });
 
   it("refresh-safe state: URL params written by navigation rehydrate on remount", async () => {
@@ -141,14 +141,14 @@ describe("routing — deep links, history and refresh-safe state", () => {
     const user = userEvent.setup();
     const first = render(<App />);
     await viewNav().findByRole("button", { name: "IDE" });
-    await user.click(viewNav().getByRole("button", { name: "Operations" }));
+    await user.click(viewNav().getByRole("button", { name: "Admin" }));
     const urlAfterNav = window.location.href;
     first.unmount();
 
     render(<App />);
     await viewNav().findByRole("button", { name: "IDE" });
     expect(window.location.href).toBe(urlAfterNav);
-    expect(viewNav().getByRole("button", { name: "Operations" })).toHaveAttribute("aria-current", "page");
+    expect(viewNav().getByRole("button", { name: "Admin" })).toHaveAttribute("aria-current", "page");
   });
 });
 

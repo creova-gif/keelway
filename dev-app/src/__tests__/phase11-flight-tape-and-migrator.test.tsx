@@ -80,7 +80,7 @@ describe("Phase 11C — Flight-Tape Time-Travel Debugger, OTel GenAI Wedge & Lan
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
 
     const platformNav = await screen.findByRole("navigation", { name: "Unified platform views" });
-    await user.click(await within(platformNav).findByRole("button", { name: /^Automation$/i }));
+    await user.click(await within(platformNav).findByRole("button", { name: /^Automations$/i }));
 
     const migratorSec = (await screen.findByRole("region", {
       name: /LangGraph to KFlow static AST migrator/i,
@@ -221,7 +221,7 @@ describe("Phase 11C — Flight-Tape Time-Travel Debugger, OTel GenAI Wedge & Lan
     await user.click(await within(debuggerSec).findByRole("button", { name: /^Promote Trace to Golden Eval$/i }));
     expect(await within(debuggerSec).findByRole("status")).toHaveTextContent(/evalcase-live-99/i);
 
-    await user.click(await within(platformNav).findByRole("button", { name: /^Automation$/i }));
+    await user.click(await within(platformNav).findByRole("button", { name: /^Automations$/i }));
     const migratorSec = (await screen.findByRole("region", { name: /LangGraph to KFlow static AST migrator/i }));
     await user.click(await within(migratorSec).findByRole("button", { name: /^Convert LangGraph to KFlow$/i }));
     expect(await within(migratorSec).findByRole("alert")).toHaveTextContent(/AST SyntaxError/i);

@@ -123,24 +123,36 @@ const DESTINATION_TABS: Partial<Record<PlatformViewId, { label: string; tabs: De
     label: "Settings",
     tabs: [
       { id: "security", label: "Trust & Security" },
-      { id: "docs", label: "Documentation" },
+      { id: "docs", label: "Help" },
       { id: "operations", label: "Admin" },
+      { id: "agents", label: "Agents" },
     ],
   },
   docs: {
     label: "Settings",
     tabs: [
       { id: "security", label: "Trust & Security" },
-      { id: "docs", label: "Documentation" },
+      { id: "docs", label: "Help" },
       { id: "operations", label: "Admin" },
+      { id: "agents", label: "Agents" },
     ],
   },
   operations: {
     label: "Settings",
     tabs: [
       { id: "security", label: "Trust & Security" },
-      { id: "docs", label: "Documentation" },
+      { id: "docs", label: "Help" },
       { id: "operations", label: "Admin" },
+      { id: "agents", label: "Agents" },
+    ],
+  },
+  agents: {
+    label: "Settings",
+    tabs: [
+      { id: "security", label: "Trust & Security" },
+      { id: "docs", label: "Help" },
+      { id: "operations", label: "Admin" },
+      { id: "agents", label: "Agents" },
     ],
   },
 };

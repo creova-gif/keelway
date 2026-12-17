@@ -28,7 +28,6 @@ export const NAV_DESTINATIONS: NavDestination[] = [
     views: [
       { id: "ide", label: "IDE", capability: "Tasks, Diff Review & Sandbox" },
       { id: "chat", label: "Chat", capability: "Agent Thread, Sessions & Approvals" },
-      { id: "agents", label: "Agents", capability: "Lifecycle Agents & Squads" },
     ],
   },
   {
@@ -36,8 +35,8 @@ export const NAV_DESTINATIONS: NavDestination[] = [
     label: "Projects",
     primaryView: "pm",
     views: [
-      { id: "pm", label: "Project Manager", capability: "Kanban, Sprints & Delegation" },
-      { id: "product", label: "Product", capability: "PRDs, RICE & Feedback" },
+      { id: "pm", label: "Issues", capability: "Kanban, Sprints & Delegation" },
+      { id: "product", label: "Specs", capability: "PRDs, RICE & Feedback" },
     ],
   },
   {
@@ -45,8 +44,8 @@ export const NAV_DESTINATIONS: NavDestination[] = [
     label: "Workflows",
     primaryView: "automation",
     views: [
-      { id: "automation", label: "Automation", capability: "KFlow DAGs & Triggers" },
-      { id: "nocode", label: "No-Code Builder", capability: "Plain-English App Blueprint" },
+      { id: "automation", label: "Automations", capability: "KFlow DAGs & Triggers" },
+      { id: "nocode", label: "Builder", capability: "Plain-English App Blueprint" },
     ],
   },
   {
@@ -62,9 +61,10 @@ export const NAV_DESTINATIONS: NavDestination[] = [
     label: "Settings",
     primaryView: null,
     views: [
-      { id: "security", label: "Security", capability: "Compliance, RBAC & Ledger" },
-      { id: "docs", label: "Documentation", capability: "Diataxis Editor & 9-Stage SDLC" },
-      { id: "operations", label: "Operations", capability: "GPU Fleet, Canary & BYOM" },
+      { id: "security", label: "Trust & Security", capability: "Compliance, RBAC & Ledger" },
+      { id: "docs", label: "Help", capability: "Diataxis Editor & 9-Stage SDLC" },
+      { id: "operations", label: "Admin", capability: "GPU Fleet, Canary & BYOM" },
+      { id: "agents", label: "Agents", capability: "Lifecycle Agents & Squads" },
     ],
   },
 ];

@@ -28,7 +28,7 @@ describe("Phase 5 — Live SSE Execution, Encrypted Secret Vault, Multi-Workspac
 
     // 2. Navigate to Security -> Encrypted Local Secret Vault & Signed Webhook Event Bus
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
-    await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Trust & Security$/i }));
 
     const vaultSec = (await screen.findByRole("region", { name: /Encrypted local secret vault/i }));
     expect(await within(vaultSec).findByText(/AES-256-GCM · hipaa-intake/i)).toBeInTheDocument();
@@ -109,7 +109,7 @@ describe("Phase 5 — Live SSE Execution, Encrypted Secret Vault, Multi-Workspac
     expect(await axe(container)).toHaveNoViolations();
 
     // 2. Automation View -> Stream Live DAG -> Deny & Abort Run
-    await user.click(within(platformNav).getByRole("button", { name: /^Automation$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Automations$/i }));
     await screen.findByRole("heading", { name: /Automation · KFlow DAG/i }, { timeout: 15000 });
     await user.click((await screen.findAllByRole("button", { name: /Stream Live DAG/i }, { timeout: 15000 }))[0]!);
 

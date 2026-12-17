@@ -82,7 +82,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
 
     const platformNav = await screen.findByRole("navigation", { name: "Unified platform views" });
-    await user.click(await within(platformNav).findByRole("button", { name: /^Automation$/i }));
+    await user.click(await within(platformNav).findByRole("button", { name: /^Automations$/i }));
 
     const studioSec = (await screen.findByRole("region", {
       name: "Bidirectional KFlow visual and AST code studio",
@@ -295,7 +295,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     const platformNav = await screen.findByRole("navigation", { name: "Unified platform views" });
 
     // Exercise Studio KFlow Sync + HTTP 400 alert
-    await user.click(await within(platformNav).findByRole("button", { name: /^Automation$/i }));
+    await user.click(await within(platformNav).findByRole("button", { name: /^Automations$/i }));
     const studioSec = (await screen.findByRole("region", { name: "Bidirectional KFlow visual and AST code studio" }));
     expect(await within(studioSec).findByRole("button", { name: "Select studio node live_ship" })).toBeInTheDocument();
 

@@ -23,7 +23,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
 
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
-    await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Trust & Security$/i }));
 
     const entSection = (await screen.findByRole("region", {
       name: /Enterprise OIDC, SCIM 2.0 directory and dual-human P-10 quorum/i,
@@ -104,7 +104,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
 
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
-    await user.click(within(platformNav).getByRole("button", { name: /^Operations$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Admin$/i }));
 
     const siemObsSection = (await screen.findByRole("region", {
       name: /SIEM audit streaming and OpenTelemetry observability/i,
@@ -200,13 +200,13 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
 
-    await user.click(within(platformNav).getByRole("button", { name: /^Operations$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Admin$/i }));
     const siemObsSection = (await screen.findByRole("region", { name: /SIEM audit streaming and OpenTelemetry observability/i }));
     await user.click(within(siemObsSection).getByRole("button", { name: /Refresh Telemetry Snapshot/i }));
     expect(await within(siemObsSection).findByText(/keelway_kflow_runs_total\{workspace_id="default"\} 12/)).toBeInTheDocument();
 
     rejectQuorum = true;
-    await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Trust & Security$/i }));
     const entSection = (await screen.findByRole("region", {
       name: /Enterprise OIDC, SCIM 2.0 directory and dual-human P-10 quorum/i,
     }));

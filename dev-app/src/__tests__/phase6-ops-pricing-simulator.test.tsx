@@ -21,7 +21,7 @@ describe("Phase 6D — Operations Quota, Calibrated Pricing & MiroFish 5-Persona
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
 
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
-    await user.click(within(platformNav).getByRole("button", { name: /^Operations$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Admin$/i }));
 
     const simSection = (await screen.findByRole("region", {
       name: /Calibrated pricing and MiroFish market simulator/i,
@@ -110,7 +110,7 @@ describe("Phase 6D — Operations Quota, Calibrated Pricing & MiroFish 5-Persona
     render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
-    await user.click(within(platformNav).getByRole("button", { name: /^Operations$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Admin$/i }));
 
     const simSection = (await screen.findByRole("region", { name: /Calibrated pricing and MiroFish market simulator/i }));
     await user.selectOptions(within(simSection).getByLabelText("Simulation monthly API spend"), "15000");

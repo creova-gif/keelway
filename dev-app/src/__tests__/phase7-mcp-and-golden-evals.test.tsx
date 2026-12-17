@@ -93,7 +93,7 @@ describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () 
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
 
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
-    await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Trust & Security$/i }));
 
     const evalSection = (await screen.findByRole("region", {
       name: /Golden benchmark and adversarial red-team suite/i,
@@ -211,7 +211,7 @@ describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () 
     expect(within(execResult).getByText("DLP Redacted")).toBeInTheDocument();
     expect(within(execResult).getByText("sha256:abcdef0123456789")).toBeInTheDocument();
 
-    await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Trust & Security$/i }));
     const evalSection = (await screen.findByRole("region", { name: /Golden benchmark and adversarial red-team suite/i }));
     await user.click(within(evalSection).getByRole("button", { name: /Run 16-Probe Golden Suite/i }));
     expect(await within(evalSection).findByText("100% (16/16)")).toBeInTheDocument();

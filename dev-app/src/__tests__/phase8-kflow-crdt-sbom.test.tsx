@@ -23,7 +23,7 @@ describe("Phase 8C — Live KFlow Topological Runner, KSpaces CRDT Sync & Cyclon
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
 
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
-    await user.click(within(platformNav).getByRole("button", { name: /^Automation$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Automations$/i }));
 
     const kflowSection = (await screen.findByRole("region", {
       name: /Topological KFlow DAG runner and KSpaces CRDT sync/i,
@@ -71,7 +71,7 @@ describe("Phase 8C — Live KFlow Topological Runner, KSpaces CRDT Sync & Cyclon
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
 
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
-    await user.click(within(platformNav).getByRole("button", { name: /^Automation$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Automations$/i }));
 
     const crdtRegion = (await screen.findByRole("region", { name: /KSpaces CRDT state synchronization/i }));
     const peerInput = within(crdtRegion).getByLabelText("CRDT peer ID") as HTMLInputElement;
@@ -152,7 +152,7 @@ describe("Phase 8C — Live KFlow Topological Runner, KSpaces CRDT Sync & Cyclon
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
 
-    await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Trust & Security$/i }));
     const sbomSection = (await screen.findByRole("region", {
       name: /CycloneDX 1.5 SBOM and supply-chain provenance/i,
     }));
@@ -169,7 +169,7 @@ describe("Phase 8C — Live KFlow Topological Runner, KSpaces CRDT Sync & Cyclon
 
     // Verify HTTP 400 from backend is surfaced via alert and never masked by offline fallback
     rejectNextKflow = true;
-    await user.click(within(platformNav).getByRole("button", { name: /^Automation$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Automations$/i }));
     const kflowSection = (await screen.findByRole("region", { name: /Topological KFlow DAG runner and KSpaces CRDT sync/i }));
     await user.click(within(kflowSection).getByRole("button", { name: /Execute Topological DAG/i }));
     expect(await within(kflowSection).findByRole("alert")).toHaveTextContent(/Cycle detected in workflow graph/i);

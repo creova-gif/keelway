@@ -158,9 +158,9 @@ describe("App-level fault injection — a view crash keeps the shell alive", () 
     expect(within(alert).getByRole("button", { name: /Return to IDE/i })).toBeInTheDocument();
 
     // Shell stays alive: the view rail still navigates to an unaffected view
-    await user.click(within(nav).getByRole("button", { name: "Documentation" }));
+    await user.click(within(nav).getByRole("button", { name: "Help" }));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(within(nav).getByRole("button", { name: "Documentation" })).toHaveAttribute(
+    expect(within(nav).getByRole("button", { name: "Help" })).toHaveAttribute(
       "aria-current",
       "page",
     );
