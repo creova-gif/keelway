@@ -1,0 +1,104 @@
+{
+  "ok": true,
+  "checks": [
+    {
+      "name": "shell-mounted",
+      "ok": true,
+      "detail": "main region present within 20s"
+    },
+    {
+      "name": "no-fabricated-text:Home",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "no-fabricated-text:IDE",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "no-fabricated-text:Chat",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "no-fabricated-text:Issues",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "no-fabricated-text:Specs",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "no-fabricated-text:Automations",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "no-fabricated-text:Builder",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "no-fabricated-text:Marketplace",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "no-fabricated-text:Trust & Security",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "no-fabricated-text:Help",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "no-fabricated-text:Admin",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "no-fabricated-text:Agents",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "workspaces-contract",
+      "ok": true,
+      "detail": "api workspaces: Sovereign Core Workspace"
+    },
+    {
+      "name": "no-phantom-workspaces",
+      "ok": true,
+      "detail": "clean"
+    },
+    {
+      "name": "approvals-fresh-inbox",
+      "ok": true,
+      "detail": "inbox: \"Inbox — nothing pending\""
+    },
+    {
+      "name": "run-dispatch-accepted",
+      "ok": true,
+      "detail": "status 200, run_id=run-9885c3f811"
+    },
+    {
+      "name": "run-events-real",
+      "ok": true,
+      "detail": "4 event(s) for run-9885c3f811 incl. receipt"
+    },
+    {
+      "name": "audit-chain-verified",
+      "ok": true,
+      "detail": "valid=true entries=6"
+    }
+  ],
+  "failed": [],
+  "instance": {
+    "apiBaseUrl": "http://127.0.0.1:63379"
+  }
+}

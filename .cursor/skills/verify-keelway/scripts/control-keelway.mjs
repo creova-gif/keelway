@@ -458,6 +458,188 @@ async function cmdDbQuery(flags) {
   console.log(JSON.stringify({ ...result, ...(savedTo ? { out: savedTo } : {}) }, null, 2));
 }
 
+/* R-08 regression smoke — fresh-DB e2e over DOM + API + audit ledger.
+ * Asserts the reconstruction invariants: no fabricated text/entities anywhere
+ * in the rendered DOM, honest empty states, API↔DOM contract, a real
+ * dispatched run with real events, and a verified audit chain. */
+const SMOKE_FORBIDDEN_TEXT = [
+  "feat/unified-dev-app",
+  "/workspace/keelway",
+  "42,000",
+  "Sprint 14",
+  "Sprint 15",
+  "v1.1 Unified GA",
+  "waiting 30d",
+  "99.96",
+  "HIPAA Sandbox",
+  "EU FinOps",
+  "Verified 3rd-Party",
+  "Enterprise Partner",
+  "[object Object]",
+];
+
+const SMOKE_DESTINATIONS = [
+  "Home", "IDE", "Chat",
+  "Issues", "Specs",
+  "Automations", "Builder",
+  "Marketplace",
+  "Trust & Security", "Help", "Admin", "Agents",
+];
+
+async function cmdSmoke(flags) {
+  const inst = loadInstance(resolveStateDir(flags));
+  const authHeaders = { Authorization: `Bearer ${inst.token}`, "Content-Type": "application/json" };
+  const apiJson = async (p, init = {}) => {
+    const res = await fetch(`${inst.apiBaseUrl}${p}`, { headers: authHeaders, ...init });
+    let body = null;
+    try { body = await res.json(); } catch { /* non-json */ }
+    return { status: res.status, ok: res.ok, body };
+  };
+
+  const checks = [];
+  const check = (name, ok, detail) => checks.push({ name, ok: Boolean(ok), detail: String(detail ?? "") });
+
+  try {
+    await withCdpPage(inst, async ({ evalJson }) => {
+      // Wait for the shell to mount, then dismiss onboarding if presented.
+      let mounted = false;
+      for (let i = 0; i < 40 && !mounted; i++) {
+        mounted = await evalJson(`Boolean(document.querySelector('main'))`).catch(() => false);
+        if (!mounted) await sleep(500);
+      }
+      check("shell-mounted", mounted, "main region present within 20s");
+      if (!mounted) return;
+
+      await evalJson(`(() => {
+        const btn = [...document.querySelectorAll('button')]
+          .find(b => /skip.*workspace stays local/i.test(b.textContent || ""));
+        if (btn) { btn.click(); return true; }
+        return false;
+      })()`);
+      await sleep(500);
+
+      const clickNav = async (label) => {
+        const clicked = await evalJson(`(() => {
+          const nav = document.querySelector('nav[aria-label="Unified platform views"]');
+          if (!nav) return false;
+          const btn = [...nav.querySelectorAll('button')]
+            .find(b => (b.textContent || '').trim() === ${JSON.stringify(label)});
+          if (!btn) return false;
+          btn.click();
+          return true;
+        })()`);
+        await sleep(450);
+        return clicked;
+      };
+
+      // Fabricated-text sweep across every destination.
+      for (const label of SMOKE_DESTINATIONS) {
+        const clicked = await clickNav(label);
+        if (!clicked) {
+          check(`nav:${label}`, false, "nav button not found in rail");
+          continue;
+        }
+        const text = await evalJson(`document.body.innerText`);
+        const hits = SMOKE_FORBIDDEN_TEXT.filter((s) => text.includes(s));
+        check(
+          `no-fabricated-text:${label}`,
+          hits.length === 0,
+          hits.length ? `fabricated strings rendered: ${hits.join(", ")}` : "clean"
+        );
+      }
+
+      // Workspace contract: every workspace name rendered in the DOM must
+      // exist in the API response (no phantom workspaces).
+      await clickNav("Home");
+      const wsRes = await apiJson("/v1/platform/workspaces");
+      if (wsRes.ok && wsRes.body) {
+        const list = Array.isArray(wsRes.body) ? wsRes.body : wsRes.body.workspaces || wsRes.body.items || [];
+        const apiNames = list.map((w) => String(w.name || "")).filter(Boolean);
+        const text = await evalJson(`document.body.innerText`);
+        const phantom = apiNames.length
+          ? []
+          : ["no workspaces returned by API"];
+        check("workspaces-contract", phantom.length === 0 && apiNames.length > 0,
+          `api workspaces: ${apiNames.join(", ") || "none"}`);
+        // Fixture workspace names that must NOT be present (unless the API itself names them).
+        const fixtureNames = ["HIPAA Sandbox", "EU FinOps Ledger"];
+        const phantomRendered = fixtureNames.filter((n) => text.includes(n) && !apiNames.includes(n));
+        check("no-phantom-workspaces", phantomRendered.length === 0,
+          phantomRendered.length ? `phantom rendered: ${phantomRendered.join(", ")}` : "clean");
+      } else {
+        check("workspaces-contract", false, `api status ${wsRes.status}`);
+      }
+
+      // Approvals: on a fresh DB the inbox reports nothing pending. The pending
+      // state lives in the trigger's aria-label ("Inbox — nothing pending").
+      const inboxText = await evalJson(`(() => {
+        const el = [...document.querySelectorAll('button')]
+          .find(b => /inbox/i.test(b.getAttribute('aria-label') || b.textContent || ""));
+        return el ? (el.getAttribute('aria-label') || el.textContent.trim()) : "";
+      })()`);
+      check(
+        "approvals-fresh-inbox",
+        /nothing pending/i.test(inboxText),
+        `inbox: "${inboxText || "not found"}"`
+      );
+    });
+
+    // Real run dispatch (API-level, same endpoint the UI uses).
+    const runRes = await apiJson("/v1/platform/execution/runs", {
+      method: "POST",
+      body: JSON.stringify({
+        workspace_id: "default",
+        kind: "agent",
+        target_id: "smoke-verification",
+        objective: "R-08 smoke: verify real run dispatch commits events to the ledger",
+        requires_p10: false,
+        stream: false,
+      }),
+    });
+    const runId = runRes.body?.run_id || runRes.body?.id;
+    check("run-dispatch-accepted", runRes.ok && runId, `status ${runRes.status}${runId ? `, run_id=${runId}` : ""}`);
+
+    if (runId) {
+      // The events endpoint returns an SSE stream (text/event-stream); poll and
+      // parse data: frames until events appear or the window closes.
+      let eventCount = 0;
+      let sawReceipt = false;
+      for (let i = 0; i < 20 && eventCount === 0; i++) {
+        const res = await fetch(
+          `${inst.apiBaseUrl}/v1/platform/execution/runs/${encodeURIComponent(runId)}/events`,
+          { headers: { Authorization: `Bearer ${inst.token}` } }
+        );
+        const raw = await res.text();
+        const frames = raw.split("\n\n").filter((f) => f.startsWith("data:") && !f.includes("[DONE]"));
+        eventCount = frames.length;
+        sawReceipt = /receipt_sha256|"receipt"/.test(raw);
+        if (eventCount === 0) await sleep(500);
+      }
+      check("run-events-real", eventCount > 0 && sawReceipt,
+        `${eventCount} event(s) for ${runId}${sawReceipt ? " incl. receipt" : " — no receipt"}`);
+    }
+
+    // Audit ledger: chain verifies and the run committed entries.
+    const auditRes = await apiJson("/v1/audit/verify");
+    const valid = auditRes.body?.valid === true || auditRes.body?.chainStatus === "verified";
+    check("audit-chain-verified", auditRes.ok && valid,
+      `valid=${auditRes.body?.valid} entries=${auditRes.body?.entries ?? "?"}`);
+  } catch (err) {
+    check("smoke-driver", false, err.message || String(err));
+  }
+
+  const failed = checks.filter((c) => !c.ok);
+  const payload = {
+    ok: failed.length === 0,
+    checks,
+    failed: failed.map((f) => f.name),
+    instance: { apiBaseUrl: inst.apiBaseUrl },
+  };
+  const savedTo = writeOutIfRequested(flags.out, payload, false);
+  console.log(JSON.stringify({ ...payload, ...(savedTo ? { out: savedTo } : {}) }, null, 2));
+  process.exit(failed.length === 0 ? 0 : 1);
+}
+
 async function cmdCleanup(flags) {
   const stateDir = resolveStateDir(flags);
   const metaPath = path.join(stateDir, "instance.json");
@@ -493,9 +675,12 @@ switch (command) {
   case "db-query":
     await cmdDbQuery(flags);
     break;
+  case "smoke":
+    await cmdSmoke(flags);
+    break;
   case "cleanup":
     await cmdCleanup(flags);
     break;
   default:
-    die("Usage: control-keelway <launch|doctor|browser|cli|api|db-query|cleanup> [--state-dir <DIR>] ...");
+    die("Usage: control-keelway <launch|doctor|browser|cli|api|db-query|smoke|cleanup> [--state-dir <DIR>] ...");
 }

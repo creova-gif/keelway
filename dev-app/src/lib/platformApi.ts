@@ -143,8 +143,8 @@ function decodeServerIssue(raw: unknown): PmIssueItem | null {
   return {
     id: raw.id, title: raw.title, status, priority,
     description: typeof raw.description === "string" ? raw.description : undefined,
-    sprint: typeof raw.sprint === "string" ? raw.sprint : String(raw.sprint_id ?? "Sprint 14 · Sovereign Platform"),
-    milestone: typeof raw.milestone === "string" ? raw.milestone : "v1.1 Unified GA",
+    sprint: typeof raw.sprint === "string" ? raw.sprint : String(raw.sprint_id ?? ""),
+    milestone: typeof raw.milestone === "string" ? raw.milestone : "",
     dependencies: Array.isArray(raw.dependencies) ? raw.dependencies.filter((d): d is string => typeof d === "string") : [],
     assignedAgentId: typeof raw.assignedAgentId === "string" ? raw.assignedAgentId : typeof raw.assignee_agent === "string" ? raw.assignee_agent : undefined,
     linkedPrdId: typeof raw.linkedPrdId === "string" ? raw.linkedPrdId : typeof raw.prd_id === "string" ? raw.prd_id : undefined,
@@ -222,7 +222,7 @@ function decodeServerFeedback(raw: unknown): UserFeedbackItem | null {
     persona: typeof raw.persona === "string" ? raw.persona : "Workspace Operator",
     quote: raw.quote,
     impactScore: Number(raw.impactScore ?? raw.impact_score ?? 8.5),
-    linkedPrdId: String(raw.linkedPrdId ?? raw.linked_prd_id ?? "PRD-01"),
+    linkedPrdId: String(raw.linkedPrdId ?? raw.linked_prd_id ?? ""),
   };
 }
 

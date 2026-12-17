@@ -62,6 +62,16 @@ Per `docs/roadmap/PRODUCT_RECONSTRUCTION.md` P1 items and `docs/design/INFORMATI
 - `tsc` clean; 349/349 vitest; `core/dev_app_dist/` rebuilt.
 - Deliberately out of scope: view-internal heading/copy renames (e.g. "Automation · KFlow DAG…" page headings, P-10→"Approval required" copy pass) — tracked as a follow-up terminology sweep.
 
+## CONTINUATION — R-08 e2e smoke journey (this commit)
+
+- `.cursor/skills/verify-keelway/scripts/control-keelway.mjs`: new `smoke` subcommand — 19 named checks on a fresh isolated DB: shell mounts, per-view no-fabricated-text sweep (13 views, forbidden fixture strings), workspaces contract + phantom-workspace scan, fresh inbox pending state, real run dispatch (`POST /v1/platform/execution/runs`), SSE run-events parse incl. `receipt_sha256`, `/v1/audit/verify` chain validity. Writes `docs/engineering/evidence/r08-smoke.json`.
+- First smoke run caught real residual fabrications (regression value confirmed): `platformApi.ts decodeServerIssue` synthesized `sprint`/`milestone` display names ("Sprint 14 · Sovereign Platform", "v1.1 Unified GA") from real `sprint_id`/`milestone_id` values; `PmAndProductViews` hardcoded header badges, synthesized issue descriptions ("Deliver {title} under Seatbelt isolation…"), and seeded `PRD-01`/`PRD-02` phantom ids in draft/known-PRD/feedback pickers. All removed — real backend rows (KEEL-101/PRD-101) now render verbatim; sprint/milestone badges derive from actual issue data.
+- `decodeServerFeedback` `linkedPrdId` fallback `"PRD-01"` → `""`.
+- Result: **19/19 checks PASS** on fresh isolated stack (:63379) — `run-9885c3f811` streamed 4 real events incl. receipt; audit chain `valid=true entries=6`.
+- `tsc` clean; 349/349 vitest; `core/dev_app_dist/` rebuilt.
+- Evidence: `docs/engineering/evidence/r08-smoke.json`.
+- Remaining latent fixtures (backend-gated, never render live): `platformData.ts` KEEL-102/103/104 + "Sprint 14" strings, `platformActions.ts:126-128` blueprint path synthesizing "Sprint 15 · Blueprint Delivery" issues.
+
 ## NEXT RECOMMENDED ACTION
 
-R-08 e2e smoke journey (Playwright or control-ui harness) + defect regression tests; then residual copy-level terminology sweep (P-10→"Approval required" etc.) if the user wants the full translation table applied.
+Optional residual copy-level terminology sweep (P-10→"Approval required" etc.) if the user wants the full translation table applied; purge latent fixture ids from `platformData.ts`/`platformActions.ts`; then the P1 reconstruction backlog is closed.

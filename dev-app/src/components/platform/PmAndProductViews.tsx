@@ -65,7 +65,7 @@ export function ProjectManagerView({
 
   const [draftDesc, setDraftDesc] = useState("");
   const [draftDeps, setDraftDeps] = useState("");
-  const [draftPrd, setDraftPrd] = useState("PRD-01");
+  const [draftPrd, setDraftPrd] = useState("");
 
   useEffect(() => {
     setLocalIssues(issues);
@@ -79,7 +79,7 @@ export function ProjectManagerView({
           ...iss,
           dependencies: p?.dependencies ?? iss.dependencies,
           linkedPrdId: p?.linkedPrdId ?? iss.linkedPrdId,
-          description: p?.description ?? `Deliver ${iss.title} under Seatbelt isolation with SHA-256 Record provenance.`,
+          description: p?.description ?? iss.description,
         };
       }),
     [localIssues, patchesById],
@@ -96,7 +96,7 @@ export function ProjectManagerView({
   const inspectedIssue = useMemo(() => enrichedIssues.find((i) => i.id === inspectedIssueId) ?? null, [enrichedIssues, inspectedIssueId]);
 
   const knownPrdIds = useMemo(() => {
-    const set = new Set<string>(["PRD-01", "PRD-02"]);
+    const set = new Set<string>();
     prds?.forEach((p) => set.add(p.id));
     enrichedIssues.forEach((i) => { if (i.linkedPrdId) set.add(i.linkedPrdId); });
     return Array.from(set);
@@ -108,9 +108,9 @@ export function ProjectManagerView({
       return;
     }
     setInspectedIssueId(iss.id);
-    setDraftDesc(iss.description);
+    setDraftDesc(iss.description ?? "");
     setDraftDeps(iss.dependencies.join(", "));
-    setDraftPrd(iss.linkedPrdId ?? "PRD-01");
+    setDraftPrd(iss.linkedPrdId ?? "");
     setSavedInspectId(null);
   };
 
@@ -134,8 +134,8 @@ export function ProjectManagerView({
         title: clean,
         status: "todo",
         priority: newPriority,
-        sprint: "Sprint 14 · Sovereign Platform",
-        milestone: "v1.1 Unified GA",
+        sprint: "",
+        milestone: "",
         dependencies: [],
         assignedAgentId: newAgent,
       },
@@ -169,8 +169,22 @@ export function ProjectManagerView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-fg-muted">
-          <span className="rounded-xs border border-border bg-surface px-2 py-1">Sprint 14 · Sovereign Platform</span>
-          <span className="rounded-xs border border-accent/40 bg-accent-subtle px-2 py-1 text-accent">Milestone: v1.1 Unified GA</span>
+          {(() => {
+            const sprints = [...new Set(issues.map((i) => i.sprint).filter(Boolean))];
+            const milestones = [...new Set(issues.map((i) => i.milestone).filter(Boolean))];
+            return (
+              <>
+                {sprints.length > 0 ? (
+                  <span className="rounded-xs border border-border bg-surface px-2 py-1">{sprints.join(" · ")}</span>
+                ) : null}
+                {milestones.length > 0 ? (
+                  <span className="rounded-xs border border-accent/40 bg-accent-subtle px-2 py-1 text-accent">
+                    {`Milestone: ${milestones.join(" · ")}`}
+                  </span>
+                ) : null}
+              </>
+            );
+          })()}
         </div>
       </div>
 
@@ -305,9 +319,9 @@ export function ProjectManagerView({
                   ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-fg-dim">
-                  <span>{issue.sprint}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{issue.milestone}</span>
+                  {issue.sprint ? <span>{issue.sprint}</span> : null}
+                  {issue.sprint && issue.milestone ? <span aria-hidden="true">·</span> : null}
+                  {issue.milestone ? <span>{issue.milestone}</span> : null}
                   {issue.linkedPrdId ? <span className="text-accent">{`· ${issue.linkedPrdId}`}</span> : null}
                   {issue.assignedAgentId ? <span className="text-fg-muted">{`· Agent: ${issue.assignedAgentId}`}</span> : null}
                   {issue.dependencies.length > 0 ? (
@@ -406,7 +420,7 @@ export function ProductWorkspaceView({
   const [fbPersona, setFbPersona] = useState("");
   const [fbQuote, setFbQuote] = useState("");
   const [fbImpact, setFbImpact] = useState(9.2);
-  const [fbPrdId, setFbPrdId] = useState(prds[0]?.id ?? "PRD-01");
+  const [fbPrdId, setFbPrdId] = useState(prds[0]?.id ?? "");
 
   useEffect(() => {
     setLocalPrds((prev) => {
