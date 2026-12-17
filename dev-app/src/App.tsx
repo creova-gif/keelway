@@ -910,6 +910,10 @@ export function App({
       onSubmitDecision={handleProposalDecision}
       onCreateScopedRule={handleCreateScopedRule}
       onBackToQueue={() => setTaskDetailOpen(false)}
+      onOpenFile={(path) => {
+        setFilesNavTarget({ path, line: 1, nonce: ++navNonceRef.current });
+        handleSelectSection("files");
+      }}
     />
   );
 
@@ -963,7 +967,12 @@ export function App({
         contextSidebarContent={contextSidebarContent}
         contextSidebarLabel={contextSidebarLabel}
         viewNavContent={
-          <PlatformViewList activeView={platformView} onSelectView={handleSelectPlatformView} />
+          <PlatformViewList
+            activeView={platformView}
+            onSelectView={handleSelectPlatformView}
+            onOpenSettings={() => handleSelectSection("settings")}
+            settingsActive={activeSection === "settings"}
+          />
         }
         agents={agents}
         onSelectAgent={() => handleSelectPlatformView("agents")}
@@ -1091,6 +1100,8 @@ export function App({
             onSelectView={handleSelectPlatformView}
             onJumpToApproval={handleJumpToApprovalHeading}
             onSelectTask={handleOpenTaskFromHome}
+            onNewSession={handleNewTask}
+            onOpenOnboarding={() => setOnboardingOpen(true)}
           />
         ) : platformView !== "ide" && platformView !== "chat" ? (
           renderPlatformCanvas({

@@ -44,7 +44,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
 
     // 1b. Visit Home — first-class rail entry above IDE (artboard 12.8): attention items, fleet, sovereignty, ledger
     await user.click(within(platformNav).getByRole("button", { name: /^Home$/i }));
-    expect(await screen.findByRole("heading", { name: /Home · Overview/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /^Home$/i })).toBeInTheDocument();
     expect(screen.getByRole("main", { name: "Home overview dashboard" })).toBeInTheDocument();
     const attentionSection = await screen.findByRole("region", { name: /Needs attention/i });
     expect(within(attentionSection).getByText(/waiting on a P-10 human gate/i)).toBeInTheDocument();

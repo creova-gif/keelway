@@ -1,6 +1,4 @@
 import React from "react";
-import { EmptyState } from "@/components/ui/EmptyState";
-import { StatCard } from "@/components/ui/StatCard";
 import type {
   EgressTelemetryState,
   PlatformViewId,
@@ -22,6 +20,8 @@ export interface HomeOverviewViewProps {
   onSelectView: (view: PlatformViewId) => void;
   onJumpToApproval: () => void;
   onSelectTask: (taskId: string) => void;
+  onNewSession: () => void;
+  onOpenOnboarding: () => void;
 }
 
 interface AttentionItem {
@@ -51,6 +51,24 @@ const HYDRATION_LABEL: Record<HomeOverviewViewProps["platformHydration"], string
   example: "Example data",
 };
 
+const SESSION_STATUS_LABEL: Record<TaskStatus, string> = {
+  needs_approval: "P-10 pending",
+  running: "Running",
+  queued: "Queued",
+  done: "Done",
+  ready: "Ready",
+  failed: "Failed",
+};
+
+const SESSION_STATUS_CLASS: Record<TaskStatus, string> = {
+  needs_approval: "border-ochre/60 text-ochre",
+  running: "border-status-running/60 text-status-running",
+  queued: "border-border-strong text-fg-muted",
+  done: "border-status-ok/60 text-status-ok",
+  ready: "border-border-strong text-fg-muted",
+  failed: "border-red-danger/60 text-red-danger",
+};
+
 export function HomeOverviewView({
   tasks,
   agents,
@@ -64,10 +82,12 @@ export function HomeOverviewView({
   onSelectView,
   onJumpToApproval,
   onSelectTask,
+  onNewSession,
+  onOpenOnboarding,
 }: HomeOverviewViewProps): React.JSX.Element {
   const runningTasks = tasks.filter((t) => t.status === "running").length;
-  const runningAgents = agents.filter((a) => a.status === "running").length;
   const gatedAgents = agents.filter((a) => a.status === "needs_approval");
+  const recentSessions = tasks.slice(0, 5);
 
   const attentionItems: AttentionItem[] = [];
   if (pendingApprovalCount > 0) {
@@ -118,7 +138,7 @@ export function HomeOverviewView({
     <div className="flex h-full min-h-0 flex-col overflow-y-auto" data-home-view="true">
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-5 py-4">
         <div>
-          <h1 className="text-base font-semibold text-fg">Home · Overview</h1>
+          <h1 className="text-base font-semibold text-fg">Home</h1>
           <p className="mt-0.5 font-mono text-[11px] text-fg-dim">
             {workspaceBranch} · {activeModelLabel}
           </p>
@@ -134,110 +154,172 @@ export function HomeOverviewView({
         </span>
       </header>
 
-      <div className="grid gap-3 px-5 py-4 md:grid-cols-2 xl:grid-cols-4">
-        <dl className="contents">
-          <StatCard
-            label="Needs your attention"
-            value={attentionItems.length}
-            delta={attentionItems.length === 0 ? "Fleet is clear" : "Gates & failures below"}
-            emphasis={attentionItems.length > 0}
-          />
-          <StatCard
-            label="Running sessions"
-            value={runningTasks}
-            delta={`${tasks.length} total in workspace`}
-          />
-          <StatCard
-            label="Agents active"
-            value={runningAgents}
-            delta={`${agents.length} lifecycle agents registered`}
-          />
-          <StatCard
-            label="Cloud egress calls"
-            value={egress.cloudCallsCount}
-            delta={egress.airGapLocked ? "Air-gap locked — zero egress" : `${egress.endpoints.length} endpoint(s)`}
-          />
-        </dl>
-      </div>
-
-      <section aria-labelledby="home-attention-heading" className="px-5 pb-4">
-        <h2 id="home-attention-heading" className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
-          Needs attention
+      <section aria-labelledby="home-start-heading" className="border-b border-border px-5 py-4">
+        <h2 id="home-start-heading" className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+          Start work
         </h2>
-        {attentionItems.length === 0 ? (
-          <EmptyState
-            title="Nothing needs your attention"
-            body="No P-10 gates, failed sessions, or drifted approval rules right now. New gates and failures surface here first."
-          />
-        ) : (
-          <ul className="mt-2 space-y-1.5">
-            {attentionItems.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-wrap items-center gap-3 rounded-sm border border-border bg-canvas px-3 py-2"
-              >
-                <span
-                  className={`shrink-0 rounded-xs border px-1 py-px font-mono text-[9px] uppercase tracking-wide ${ATTENTION_TONE_CLASS[item.tone]}`}
-                >
-                  {ATTENTION_TONE_LABEL[item.tone]}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-fg">{item.label}</p>
-                  <p className="truncate text-[11px] text-fg-dim">{item.detail}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={item.onAction}
-                  className="shrink-0 rounded-xs border border-border-strong px-2 py-1 text-[11px] font-medium text-fg-muted transition-colors duration-fast ease-state hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
-                >
-                  {item.actionLabel}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onNewSession}
+            className="rounded-xs border border-transparent bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink transition-colors duration-fast ease-state hover:brightness-105 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+          >
+            New agent session
+          </button>
+          <button
+            type="button"
+            onClick={onOpenOnboarding}
+            className="rounded-xs border border-border-strong px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors duration-fast ease-state hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+          >
+            Open a repository…
+          </button>
+          <button
+            type="button"
+            onClick={() => onSelectView("marketplace")}
+            className="rounded-xs border border-border-strong px-3 py-1.5 text-xs font-medium text-fg-muted transition-colors duration-fast ease-state hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+          >
+            Browse extensions
+          </button>
+        </div>
       </section>
 
-      <div className="grid gap-3 border-t border-border px-5 py-4 md:grid-cols-2">
-        <section aria-labelledby="home-sovereignty-heading" className="rounded-sm border border-border bg-canvas p-3">
-          <h2 id="home-sovereignty-heading" className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
-            Sovereignty
+      <div className="grid gap-3 px-5 py-4 lg:grid-cols-2">
+        <section aria-labelledby="home-resume-heading" className="rounded-sm border border-border bg-canvas p-3">
+          <h2 id="home-resume-heading" className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+            Resume a session
           </h2>
-          <p className="mt-2 text-xs text-fg">
-            {egress.airGapLocked ? "Air-gap locked — all inference stays local." : egress.mode === "unmeasured" ? "Air-gap posture unmeasured — check the runtime audit." : "Egress open — outbound calls are not metered yet."}
-          </p>
-          <p className="mt-1 text-[11px] text-fg-muted">
-            {sc7Total > 0
-              ? `SC-7 boundary checks: ${sc7Passed}/${sc7Total} passing`
-              : "SC-7 boundary checks not measured this session."}
-          </p>
-          <button
-            type="button"
-            onClick={() => onSelectView("security")}
-            className="mt-2 rounded-xs border border-border-strong px-2 py-1 text-[11px] font-medium text-fg-muted transition-colors duration-fast ease-state hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
-          >
-            Open security posture
-          </button>
+          {recentSessions.length === 0 ? (
+            <p className="mt-2 text-xs text-fg-muted">
+              No sessions yet — start one above and it will appear here with its live status.
+            </p>
+          ) : (
+            <ul className="mt-2 space-y-1">
+              {recentSessions.map((task) => (
+                <li key={task.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSelectTask(task.id)}
+                    className="flex w-full items-center gap-2 rounded-xs px-2 py-1.5 text-start transition-colors duration-fast ease-state hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs font-medium text-fg">{task.title}</span>
+                      <span className="block truncate font-mono text-[10px] text-fg-dim">
+                        {task.agentLabel ?? task.modelLabel ?? "unassigned"} · {task.updatedAt}
+                      </span>
+                    </span>
+                    <span
+                      className={`shrink-0 rounded-xs border px-1 py-px font-mono text-[9px] uppercase tracking-wide ${SESSION_STATUS_CLASS[task.status]}`}
+                    >
+                      {SESSION_STATUS_LABEL[task.status]}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {tasks.length > recentSessions.length ? (
+            <button
+              type="button"
+              onClick={() => onSelectView("chat")}
+              className="mt-2 text-[11px] font-medium text-accent hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+            >
+              View all {tasks.length} sessions →
+            </button>
+          ) : null}
         </section>
-        <section aria-labelledby="home-ledger-heading" className="rounded-sm border border-border bg-canvas p-3">
-          <h2 id="home-ledger-heading" className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
-            Record ledger
+
+        <section aria-labelledby="home-attention-heading" className="rounded-sm border border-border bg-canvas p-3">
+          <h2 id="home-attention-heading" className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+            Needs attention
           </h2>
-          <p className="mt-2 text-xs text-fg">
-            Merkle head at seq <code dir="ltr" className="font-mono">{recordSeqLatest}</code>
-          </p>
-          <p className="mt-1 text-[11px] text-fg-muted">
-            Append-only SHA-256 flight tape — every step receipt, gate decision, and file mutation.
-          </p>
-          <button
-            type="button"
-            onClick={() => onSelectView("security")}
-            className="mt-2 rounded-xs border border-border-strong px-2 py-1 text-[11px] font-medium text-fg-muted transition-colors duration-fast ease-state hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
-          >
-            Open record ledger
-          </button>
+          {attentionItems.length === 0 ? (
+            <p className="mt-2 text-xs text-fg-muted">
+              No P-10 gates, failed sessions, or drifted approval rules right now.
+            </p>
+          ) : (
+            <ul className="mt-2 space-y-1.5">
+              {attentionItems.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center gap-2 rounded-xs border border-border px-2 py-1.5"
+                >
+                  <span
+                    className={`shrink-0 rounded-xs border px-1 py-px font-mono text-[9px] uppercase tracking-wide ${ATTENTION_TONE_CLASS[item.tone]}`}
+                  >
+                    {ATTENTION_TONE_LABEL[item.tone]}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-medium text-fg">{item.label}</p>
+                    <p className="truncate text-[11px] text-fg-dim">{item.detail}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={item.onAction}
+                    className="shrink-0 rounded-xs border border-border-strong px-2 py-1 text-[11px] font-medium text-fg-muted transition-colors duration-fast ease-state hover:bg-surface hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+                  >
+                    {item.actionLabel}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
+
+      <section aria-labelledby="home-status-heading" className="border-t border-border px-5 py-3">
+        <h2 id="home-status-heading" className="sr-only">
+          Platform status
+        </h2>
+        <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[10px] text-fg-dim">
+          <li>
+            <button
+              type="button"
+              onClick={() => onSelectView("chat")}
+              className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+            >
+              sessions <span className="text-fg">{tasks.length}</span>
+              {runningTasks > 0 ? ` · ${runningTasks} running` : ""}
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              onClick={() => onSelectView("agents")}
+              className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+            >
+              agents <span className="text-fg">{agents.length}</span> registered
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              onClick={() => onSelectView("security")}
+              className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+              title="SC-7 boundary status"
+            >
+              egress{" "}
+              <span className="text-fg">
+                {egress.airGapLocked
+                  ? "air-gap locked"
+                  : egress.mode === "unmeasured"
+                    ? "unmeasured"
+                    : `${egress.cloudCallsCount} calls`}
+              </span>
+              {sc7Total > 0 ? ` · SC-7 ${sc7Passed}/${sc7Total}` : ""}
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              onClick={() => onSelectView("security")}
+              className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+              title="Append-only SHA-256 flight tape"
+            >
+              ledger seq <code dir="ltr" className="text-fg">{recordSeqLatest}</code>
+            </button>
+          </li>
+        </ul>
+      </section>
     </div>
   );
 }

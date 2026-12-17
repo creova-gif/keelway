@@ -11,6 +11,7 @@ import {
   type TerminalExecEntry,
 } from "@/components/screens/TasksDrawers";
 import { BosunDock } from "@/components/screens/BosunDock";
+import { SessionContextPanel } from "@/components/screens/SessionContextPanel";
 import { StepReceiptRow, TaskTimeline } from "@/components/screens/TaskTimeline";
 import { Button } from "@/components/ui/Button";
 import { CalloutBanner } from "@/components/ui/CalloutBanner";
@@ -114,6 +115,7 @@ export interface TasksWorkspaceProps {
   onEgressModeChange?: (mode: EgressBarMode, airGapEnabled: boolean) => void;
   /** Level-1 queue drill-down escape hatch (NO_CODE_TASKS_V2 §2). */
   onBackToQueue?: () => void;
+  onOpenFile?: (path: string) => void;
   execTerminalFn?: typeof execSandboxTerminal;
   toggleAirGapFn?: typeof toggleAirGap;
 }
@@ -163,6 +165,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     onCreateScopedRule,
     onEgressModeChange,
     onBackToQueue,
+    onOpenFile,
     execTerminalFn = execSandboxTerminal,
     toggleAirGapFn = toggleAirGap,
   } = props;
@@ -1138,6 +1141,13 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
           />
         ) : null}
       </div>
+
+      <SessionContextPanel
+        planSteps={livePlanSteps}
+        receipts={liveReceipts}
+        hunks={activeHunks}
+        onOpenFile={onOpenFile}
+      />
 
       {!renderReviewInShell && isReviewOpen ? (
         <aside
