@@ -46,7 +46,7 @@ describe("Settings navigation — grouped sections (artboard 25.19)", () => {
     // All prior section labels remain reachable as buttons.
     for (const label of [
       /Permissions & Manifests/i,
-      /Models & 4D Routing/i,
+      /Models & Routing/i,
       /Governance & Keys/i,
       /Network & Egress/i,
       /General & Workspace/i,

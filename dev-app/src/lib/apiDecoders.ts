@@ -624,7 +624,7 @@ export function decodeRoutingExplanation(
     const selectedProvider =
       typeof raw.selected_provider === "string" ? raw.selected_provider : null;
     const privacyCompliant = Boolean(raw.privacy_compliant) && selectedProvider !== null;
-    const rationale = asString(raw.reason, "Evaluated by 4D hybrid router.");
+    const rationale = asString(raw.reason, "Evaluated by hybrid router.");
     const fallbackChain = Array.isArray(raw.fallback_chain)
       ? raw.fallback_chain.filter((p): p is string => typeof p === "string")
       : [];

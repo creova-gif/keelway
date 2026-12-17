@@ -329,7 +329,7 @@ export function AgentComposer({
             / command
           </button>
           <span className="ms-1 text-[11px] text-fg-dim">
-            ⌘↵ sends prompt only · never approves pending P-10 gates
+            ⌘↵ sends prompt only · never approves pending approval gates
           </span>
         </div>
         <div className="flex items-center gap-2">

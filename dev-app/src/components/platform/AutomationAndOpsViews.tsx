@@ -100,7 +100,7 @@ export function AutomationWorkspaceView({
     const newNode: WorkflowNodeItem = {
       id: `n-custom-${existing.length + 1}`, label: cleanLabel, agentId: stepAgentId,
       dependsOn: prevNodeId ? [prevNodeId] : [], status: "ready", requiresP10: stepRequiresP10,
-      lastOutput: stepRequiresP10 ? "Awaiting P-10 human checkpoint on execution." : "Queued in DAG.",
+      lastOutput: stepRequiresP10 ? "Awaiting human approval checkpoint on execution." : "Queued in DAG.",
     };
     setLocalStepsByWf((prev) => ({ ...prev, [resolvedTargetWfId]: [...(prev[resolvedTargetWfId] ?? []), newNode] }));
     onAddStepToWorkflow?.(resolvedTargetWfId, { label: cleanLabel, agentId: stepAgentId, requiresP10: stepRequiresP10 });
@@ -112,7 +112,7 @@ export function AutomationWorkspaceView({
     onRunWorkflow(wf.id);
     const ts = utcStamp();
     const entries = getEffectiveNodes(wf).map(
-      (n) => `[${ts}] [${n.id} · ${n.agentId}] ${n.label} -> PASSED${n.requiresP10 ? " (P-10 gate verified)" : ""} · ${n.lastOutput ?? "Receipt committed to Record."}`,
+      (n) => `[${ts}] [${n.id} · ${n.agentId}] ${n.label} -> PASSED${n.requiresP10 ? " (approval gate verified)" : ""} · ${n.lastOutput ?? "Receipt committed to Record."}`,
     );
     setLocalStepsByWf((prev) => prev[wf.id] ? { ...prev, [wf.id]: prev[wf.id]!.map((n) => ({ ...n, status: "passed" })) } : prev);
     setTraceByWf((prev) => ({ ...prev, [wf.id]: [...(prev[wf.id] ?? []), ...entries] }));
@@ -194,14 +194,14 @@ export function AutomationWorkspaceView({
           <input type="text" aria-label="Step label" value={stepLabel} onChange={(e) => setStepLabel(e.target.value)} placeholder="e.g. Run OWASP & license gate" className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2.5 py-1 text-xs text-fg" />
         </label>
         <label className="flex flex-col gap-1 text-xs text-fg-muted">
-          <span>Lifecycle agent</span>
-          <select aria-label="Lifecycle agent" value={stepAgentId} onChange={(e) => setStepAgentId(e.target.value)} className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2 py-1 font-mono text-xs text-fg">
+          <span>Agent</span>
+          <select aria-label="Agent" value={stepAgentId} onChange={(e) => setStepAgentId(e.target.value)} className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2 py-1 font-mono text-xs text-fg">
             {INITIAL_LIFECYCLE_AGENTS.map((ag) => <option key={ag.id} value={ag.id}>{ag.id}</option>)}
           </select>
         </label>
         <label className="inline-flex min-h-ctrl-sm items-center gap-1.5 rounded-sm border border-border-control bg-canvas px-2.5 py-1 text-xs text-fg">
-          <input type="checkbox" aria-label="P-10 Human Gate" checked={stepRequiresP10} onChange={(e) => setStepRequiresP10(e.target.checked)} />
-          <span>P-10 Human Gate</span>
+          <input type="checkbox" aria-label="Human approval gate" checked={stepRequiresP10} onChange={(e) => setStepRequiresP10(e.target.checked)} />
+          <span>Human approval gate</span>
         </label>
         <Button type="submit" size="sm" variant="secondary">+ Add DAG Step</Button>
       </form>
@@ -260,7 +260,7 @@ export function AutomationWorkspaceView({
                           {node.requiresP10 ? (
                             <span className="inline-flex items-center gap-1 font-mono text-[10px] text-ochre">
                               <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-ochre" />
-                              P-10 Gate
+                              Approval Gate
                             </span>
                           ) : null}
                           <span className={`inline-flex items-center gap-1 font-mono text-[10px] ${node.status === "failed" ? "text-danger" : node.status === "passed" ? "text-ok" : "text-fg-muted"}`}>
@@ -388,7 +388,7 @@ export function OperationsWorkspaceView({
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
           <h1 className="text-base font-semibold text-fg">Operations · Deployments, Cost Governance &amp; SLOs</h1>
-          <p className="text-xs text-fg-muted">Monitor managed deployments, P-10 human-confirmed rollbacks, OpenCore $0.00 local inference vs BYOM spend, and TTFT latency SLOs.</p>
+          <p className="text-xs text-fg-muted">Monitor managed deployments, human approval-confirmed rollbacks, OpenCore $0.00 local inference vs BYOM spend, and TTFT latency SLOs.</p>
         </div>
         <span className="font-mono text-[11px] text-fg-muted">{`Active Tier · ${tier.badgeLabel}`}</span>
       </div>
@@ -459,7 +459,7 @@ export function OperationsWorkspaceView({
       </section>
 
       <section aria-label="Managed deployment environments" className="space-y-3">
-        <h2 className="text-sm font-semibold text-fg">Managed Environments &amp; P-10 Rollback</h2>
+        <h2 className="text-sm font-semibold text-fg">Managed Environments &amp; approval Rollback</h2>
         <div className="space-y-2">
           {deployments.map((dep) => {
             const isConfirming = pendingRollbackId === dep.id;
@@ -471,7 +471,7 @@ export function OperationsWorkspaceView({
                     <code className="font-mono text-xs text-accent">{dep.version}</code>
                     <span className={`inline-flex items-center gap-1.5 text-[11px] ${dep.status === "rolled_back" ? "text-warning" : dep.status === "staging_ready" ? "text-ok" : "text-fg-muted"}`}>
                       <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${dep.status === "rolled_back" ? "bg-warning" : dep.status === "staging_ready" ? "bg-ok" : "bg-fg-muted"}`} />
-                      {dep.status === "rolled_back" ? "Rolled back with P-10 receipt" : dep.status === "staging_ready" ? "Staging Verified" : "Healthy"}
+                      {dep.status === "rolled_back" ? "Rolled back with approval receipt" : dep.status === "staging_ready" ? "Staging Verified" : "Healthy"}
                     </span>
                   </div>
                   <div className="font-mono text-[11px] text-fg-dim">{`${dep.url} · Last deploy: ${dep.lastDeployedAt}${dep.rollbackReceipt ? ` · ${dep.rollbackReceipt}` : ""}`}</div>
@@ -480,10 +480,10 @@ export function OperationsWorkspaceView({
                   isConfirming ? (
                     <div className="flex items-center gap-2">
                       <Button size="sm" variant="ghost" onClick={() => setPendingRollbackId(null)}>Cancel</Button>
-                      <Button size="sm" variant="warning-cta" clickOnly onClick={() => { onConfirmP10Rollback(dep.id); setPendingRollbackId(null); }}>Confirm human P-10 rollback</Button>
+                      <Button size="sm" variant="warning-cta" clickOnly onClick={() => { onConfirmP10Rollback(dep.id); setPendingRollbackId(null); }}>Confirm human approval rollback</Button>
                     </div>
                   ) : (
-                    <Button size="sm" variant="secondary" onClick={() => setPendingRollbackId(dep.id)}>Request P-10 rollback</Button>
+                    <Button size="sm" variant="secondary" onClick={() => setPendingRollbackId(dep.id)}>Request approval rollback</Button>
                   )
                 ) : null}
               </article>

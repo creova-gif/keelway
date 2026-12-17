@@ -212,7 +212,7 @@ export function buildSampleOtelTracePayload(workspaceId = "default"): IngestOtel
         span_id: "span-critic-2", step_index: 2, name: "synthesis_critic", node_name: "synthesis_critic",
         span_kind: "llm", model_id: "gpt-4o",
         prompt: "Draft root-cause credit memo resolution from verified invoice delta INV-9042.",
-        output: "Confirmed duplicate $120.00 charge on INV-9042; stage P-10 refund approval.",
+        output: "Confirmed duplicate $120.00 charge on INV-9042; stage refund approval.",
         input_tokens: 640, output_tokens: 220, cost_usd: 0.0096, duration_ms: 310,
         attributes: { "gen_ai.system": "openai", "gen_ai.operation.name": "chat", "gen_ai.request.model": "gpt-4o", "gen_ai.usage.input_tokens": 640, "gen_ai.usage.output_tokens": 220, "gen_ai.usage.cost_usd": 0.0096 },
       },

@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mirror UI", () => {
-  it("records KBrain facts, runs hybrid BM25 + 3-gram search, blocks DLP secrets, enforces P-10 conflict resolution RBAC, and passes axe WCAG 2.2 AA on Documentation view", async () => {
+  it("records KBrain facts, runs hybrid BM25 + 3-gram search, blocks DLP secrets, enforces approval conflict resolution RBAC, and passes axe WCAG 2.2 AA on Documentation view", async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -83,7 +83,7 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
     expect(await within(factsList).findByText("conflict")).toBeInTheDocument();
 
     const resolveBtn = await within(kbrainSection).findByRole("button", {
-      name: /Resolve Conflict \(P-10 Approve\)/i,
+      name: /Resolve Conflict \(approval Approve\)/i,
     });
     expect(resolveBtn).toBeEnabled();
 
@@ -93,30 +93,30 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
     await user.selectOptions(rbacSelect, "viewer");
     expect(await within(kbrainSection).findByRole("button", { name: /Record Memory Fact/i })).toBeDisabled();
     expect(
-      await within(kbrainSection).findByRole("button", { name: /Resolve Conflict \(P-10 Approve\)/i }),
+      await within(kbrainSection).findByRole("button", { name: /Resolve Conflict \(approval Approve\)/i }),
     ).toBeDisabled();
 
     await user.selectOptions(rbacSelect, "builder");
     expect(await within(kbrainSection).findByRole("button", { name: /Record Memory Fact/i })).toBeEnabled();
     expect(
-      await within(kbrainSection).findByRole("button", { name: /Resolve Conflict \(P-10 Approve\)/i }),
+      await within(kbrainSection).findByRole("button", { name: /Resolve Conflict \(approval Approve\)/i }),
     ).toBeDisabled();
 
     await user.selectOptions(rbacSelect, "admin");
     expect(await within(kbrainSection).findByRole("button", { name: /Record Memory Fact/i })).toBeEnabled();
     expect(
-      await within(kbrainSection).findByRole("button", { name: /Resolve Conflict \(P-10 Approve\)/i }),
+      await within(kbrainSection).findByRole("button", { name: /Resolve Conflict \(approval Approve\)/i }),
     ).toBeDisabled();
 
-    // Operator can sign P-10 conflict resolution
+    // Operator can sign approval conflict resolution
     await user.selectOptions(rbacSelect, "operator");
     const operatorResolveBtn = await within(kbrainSection).findByRole("button", {
-      name: /Resolve Conflict \(P-10 Approve\)/i,
+      name: /Resolve Conflict \(approval Approve\)/i,
     });
     expect(operatorResolveBtn).toBeEnabled();
     await user.click(operatorResolveBtn);
 
-    expect(await within(kbrainSection).findByRole("status")).toHaveTextContent(/P-10 Conflict Resolved/i);
+    expect(await within(kbrainSection).findByRole("status")).toHaveTextContent(/approval Conflict Resolved/i);
     expect(within(factsList).queryByText("conflict")).not.toBeInTheDocument();
 
     const axeResults = await axe(container);
@@ -186,7 +186,7 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
                 id: "fact-conflict-42",
                 key: "arch.storage_engine",
                 scope: "project",
-                statement: "Conflicting backend statement awaiting P-10 review.",
+                statement: "Conflicting backend statement awaiting approval review.",
                 status: "conflict",
                 hybrid_score: 0.91,
                 fact_sha256: "sha256:abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
@@ -225,7 +225,7 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
               id: "fact-conflict-42",
               key: "arch.storage_engine",
               scope: "project",
-              statement: "Conflicting backend statement awaiting P-10 review.",
+              statement: "Conflicting backend statement awaiting approval review.",
               status: "approved",
               revision: 2,
               hybrid_score: 0.91,
@@ -287,10 +287,10 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
       name: /KBrain scope-governed memory graph and hybrid BM25 search/i,
     }));
     const resolveBtn = await within(kbrainSection).findByRole("button", {
-      name: /Resolve Conflict \(P-10 Approve\)/i,
+      name: /Resolve Conflict \(approval Approve\)/i,
     });
     await user.click(resolveBtn);
-    expect(await within(kbrainSection).findByRole("status")).toHaveTextContent(/P-10 Conflict Resolved/i);
+    expect(await within(kbrainSection).findByRole("status")).toHaveTextContent(/approval Conflict Resolved/i);
 
     rejectDlp = true;
     await user.type(await within(kbrainSection).findByLabelText("KBrain fact statement"), "test secret payload");

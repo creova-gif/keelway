@@ -89,7 +89,7 @@ describe("Phase 15C — Bounded Cyclic KFlow Sub-Graphs, Saga Compensation & Cos
       name: "Bounded Cyclic KFlow and Cost Privacy Autopilot",
     });
 
-    const policySelect = within(panel).getByLabelText("4D Privacy boundary policy");
+    const policySelect = within(panel).getByLabelText("Routing privacy boundary policy");
     await user.selectOptions(policySelect, "airgap_strict");
     await user.click(within(panel).getByRole("button", { name: "Simulate Pre-Run Blast & Autopilot" }));
 
@@ -226,7 +226,7 @@ describe("Phase 15C — Bounded Cyclic KFlow Sub-Graphs, Saga Compensation & Cos
       name: "Bounded Cyclic KFlow and Cost Privacy Autopilot",
     });
 
-    await user.selectOptions(within(panel).getByLabelText("4D Privacy boundary policy"), "airgap_strict");
+    await user.selectOptions(within(panel).getByLabelText("Routing privacy boundary policy"), "airgap_strict");
     await user.click(within(panel).getByRole("button", { name: "Simulate Pre-Run Blast & Autopilot" }));
     expect(within(panel).getByTestId("autopilot-simulation-sha256").textContent).toBe("c".repeat(64));
 

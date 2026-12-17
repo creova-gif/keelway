@@ -138,7 +138,7 @@ export function PlatformSidebarHeader({
           ) : null}
           {pendingApprovalCount > 0 ? (
             <span className="rounded-xs border border-ochre/40 bg-ochre-subtle px-1.5 py-0.5 text-[10px] font-semibold text-ochre">
-              {`${pendingApprovalCount} P-10 pending`}
+              {`${pendingApprovalCount} approval pending`}
             </span>
           ) : null}
         </div>

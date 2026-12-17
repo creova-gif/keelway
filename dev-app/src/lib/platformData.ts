@@ -207,7 +207,7 @@ export const SUBSCRIPTION_TIERS: Record<SubscriptionTierId, SubscriptionTierInfo
     dailyOpenWeightTokens: 2_500_000,
     rpmLimit: 120,
     maxConcurrentAgents: 12,
-    summary: "12 concurrent lifecycle agents, Multi-Agent Teams, KSpaces sync, and 2.5M daily open-weight quota.",
+    summary: "12 concurrent specialized agents, Multi-Agent Teams, KSpaces sync, and 2.5M daily open-weight quota.",
   },
   byom: {
     id: "byom",
@@ -241,7 +241,7 @@ export const INITIAL_LIFECYCLE_AGENTS: LifecycleAgentItem[] = [
   { id: "tech-writer", name: "tech-writer", roleTitle: "Diataxis Documentation Author", plainSummary: "Keeps tutorials, runbooks, and release changelogs synchronized with code.", stage: "7. Documentation", defaultModel: "keelway-core:7b", tools: ["read_file", "write_docs"], requiresP10: true, promptVersion: "p-14", status: "ready" },
   { id: "workflow-automator", name: "workflow-automator", roleTitle: "KFlow DAG & Webhook Automator", plainSummary: "Builds scheduled automations and event-driven business workflows.", stage: "5. Automation", defaultModel: "keelway-core:7b", tools: ["kflow_compile", "schedule_cron"], requiresP10: true, promptVersion: "p-14", status: "ready" },
   { id: "product-strategist", name: "product-strategist", roleTitle: "Discovery, PRD & RICE Strategist", plainSummary: "Structures user problems into PRDs, acceptance criteria, and roadmaps.", stage: "1. Requirements", defaultModel: "keelway-reasoning:14b", tools: ["prd_author", "rice_rank"], requiresP10: false, promptVersion: "p-14", status: "ready" },
-  { id: "devops-sre", name: "devops-sre", roleTitle: "Release, SLO & Rollback Engineer", plainSummary: "Supervises staged rollouts, latency SLOs, and P-10 human-confirmed rollbacks.", stage: "8. Deployment", defaultModel: "keelway-reasoning:14b", tools: ["deploy_preview", "slo_probe", "rollback_env"], requiresP10: true, promptVersion: "p-14", status: "needs_approval" },
+  { id: "devops-sre", name: "devops-sre", roleTitle: "Release, SLO & Rollback Engineer", plainSummary: "Supervises staged rollouts, latency SLOs, and human approval-confirmed rollbacks.", stage: "8. Deployment", defaultModel: "keelway-reasoning:14b", tools: ["deploy_preview", "slo_probe", "rollback_env"], requiresP10: true, promptVersion: "p-14", status: "needs_approval" },
   { id: "custom-agent-forge", name: "custom-agent-forge", roleTitle: "Custom Agent & Skill Composer", plainSummary: "Packages reusable team skills and signed keelway.agent/v1 manifests.", stage: "9. Evaluation", defaultModel: "keelway-core:7b", tools: ["manifest_sign", "skill_pack"], requiresP10: true, promptVersion: "p-14", status: "ready" },
   { id: "nocode-app-builder", name: "nocode-app-builder", roleTitle: "Natural-Language App Synthesizer", plainSummary: "Transforms plain-English business ideas into full governed apps without coding.", stage: "1–8. End-to-End", defaultModel: "keelway-reasoning:14b", tools: ["blueprint_gen", "ui_scaffold", "kflow_compile"], requiresP10: true, promptVersion: "p-14", status: "ready" },
 ];
@@ -250,15 +250,15 @@ export const INITIAL_MULTI_AGENT_TEAMS: MultiAgentTeamItem[] = [
   {
     id: "team-idea-to-prod",
     name: "Idea-to-Production Squad",
-    description: "End-to-end delivery from structured PRD to tested implementation and P-10 release gate.",
+    description: "End-to-end delivery from structured PRD to tested implementation and approval release gate.",
     memberAgentIds: ["product-strategist", "code-architect", "feature-coder", "qa-ci-runner"],
-    p10CheckpointLabel: "P-10 Human Checkpoint before workspace mutation & staging deploy",
+    p10CheckpointLabel: "Human approval Checkpoint before workspace mutation & staging deploy",
     lastRunStatus: "ready",
     executionSteps: [
       { id: "st-1", agentId: "product-strategist", action: "Lock PRD acceptance criteria & linked KEEL issues", status: "done" },
       { id: "st-2", agentId: "code-architect", action: "Emit typed module boundaries & zero-CDN contract", status: "done" },
       { id: "st-3", agentId: "feature-coder", action: "Synthesize implementation patch in Seatbelt", status: "ready" },
-      { id: "st-4", agentId: "qa-ci-runner", action: "Run Vitest + axe-core + P-10 human sign-off", status: "needs_approval" },
+      { id: "st-4", agentId: "qa-ci-runner", action: "Run Vitest + axe-core + human approval sign-off", status: "needs_approval" },
     ],
   },
   {
@@ -266,12 +266,12 @@ export const INITIAL_MULTI_AGENT_TEAMS: MultiAgentTeamItem[] = [
     name: "Security & Release Gate Squad",
     description: "Pre-landing staff code review, SPDX/vuln audit, and governed rollout supervision.",
     memberAgentIds: ["pr-reviewer", "security-auditor", "devops-sre"],
-    p10CheckpointLabel: "P-10 Human Checkpoint required on Risk C network/deploy",
+    p10CheckpointLabel: "Human approval Checkpoint required on Risk C network/deploy",
     lastRunStatus: "needs_approval",
     executionSteps: [
       { id: "sr-1", agentId: "pr-reviewer", action: "Audit diff hunks & gate integrity", status: "done" },
       { id: "sr-2", agentId: "security-auditor", action: "Verify SHA-256 Record chain & zero leaked secrets", status: "done" },
-      { id: "sr-3", agentId: "devops-sre", action: "Await human P-10 approval for production promotion", status: "needs_approval" },
+      { id: "sr-3", agentId: "devops-sre", action: "Await human approval for production promotion", status: "needs_approval" },
     ],
   },
   {
@@ -279,7 +279,7 @@ export const INITIAL_MULTI_AGENT_TEAMS: MultiAgentTeamItem[] = [
     name: "Guided App Launch Squad",
     description: "No-code app scaffolding, automated KFlow triggers, and instant user documentation.",
     memberAgentIds: ["nocode-app-builder", "workflow-automator", "tech-writer"],
-    p10CheckpointLabel: "P-10 Human Checkpoint before external webhook activation",
+    p10CheckpointLabel: "Human approval Checkpoint before external webhook activation",
     lastRunStatus: "ready",
     executionSteps: [
       { id: "nl-1", agentId: "nocode-app-builder", action: "Compile natural-language prompt into app blueprint", status: "done" },
@@ -292,8 +292,8 @@ export const INITIAL_MULTI_AGENT_TEAMS: MultiAgentTeamItem[] = [
 export const INITIAL_PM_ISSUES: PmIssueItem[] = [
   { id: "KEEL-101", title: "Enforce Marketplace pre-publish prompt-injection & shell scanner", description: "Reject guardrail-bypass directives, dynamic eval/shell=True hooks, wildcard root writes, and embedded credentials prior to registry publication.", status: "in_progress", priority: "urgent", sprint: "Sprint 14 · Sovereign Platform", milestone: "v1.1 Unified GA", dependencies: [], assignedAgentId: "security-auditor", linkedPrdId: "PRD-01" },
   { id: "KEEL-102", title: "Verify BYOM consumer-subscription fail-closed compliance notice", description: "Block ChatGPT Plus/Pro and Claude Pro/Max session cookies while routing authorized API keys and self-hosted vLLM/Ollama endpoints with $0.00 markup.", status: "in_review", priority: "high", sprint: "Sprint 14 · Sovereign Platform", milestone: "v1.1 Unified GA", dependencies: ["KEEL-101"], assignedAgentId: "pr-reviewer", linkedPrdId: "PRD-01" },
-  { id: "KEEL-103", title: "Wire Unified 12-View context bar with zero context loss", description: "Keep workspace path, git branch, active OpenCore model, composer draft, and pending P-10 approvals synchronized across all 12 views.", status: "todo", priority: "high", sprint: "Sprint 14 · Sovereign Platform", milestone: "v1.1 Unified GA", dependencies: ["KEEL-101"], assignedAgentId: "feature-coder", linkedPrdId: "PRD-02" },
-  { id: "KEEL-104", title: "Publish Diataxis onboarding guide for Guided Non-Coder studio", description: "Author step-by-step plain-English blueprint synthesis and P-10 release approval walkthrough synchronized with PRD-02.", status: "backlog", priority: "medium", sprint: "Sprint 15 · Ecosystem", milestone: "v1.1 Unified GA", dependencies: ["KEEL-103"], assignedAgentId: "tech-writer", linkedPrdId: "PRD-02" },
+  { id: "KEEL-103", title: "Wire Unified 12-View context bar with zero context loss", description: "Keep workspace path, git branch, active OpenCore model, composer draft, and pending approvals synchronized across all 12 views.", status: "todo", priority: "high", sprint: "Sprint 14 · Sovereign Platform", milestone: "v1.1 Unified GA", dependencies: ["KEEL-101"], assignedAgentId: "feature-coder", linkedPrdId: "PRD-02" },
+  { id: "KEEL-104", title: "Publish Diataxis onboarding guide for Guided Non-Coder studio", description: "Author step-by-step plain-English blueprint synthesis and release approval walkthrough synchronized with PRD-02.", status: "backlog", priority: "medium", sprint: "Sprint 15 · Ecosystem", milestone: "v1.1 Unified GA", dependencies: ["KEEL-103"], assignedAgentId: "tech-writer", linkedPrdId: "PRD-02" },
 ];
 
 export const INITIAL_PRODUCT_PRDS: ProductPrdItem[] = [
@@ -318,7 +318,7 @@ export const INITIAL_PRODUCT_PRDS: ProductPrdItem[] = [
     releaseStage: "beta",
     linkedIssueIds: ["KEEL-103", "KEEL-104"],
     acceptanceCriteria: [
-      { id: "ac-4", text: "Preserve active workspace, git branch, model, and P-10 queue across all 12 views", met: true },
+      { id: "ac-4", text: "Preserve active workspace, git branch, model, and approval queue across all 12 views", met: true },
       { id: "ac-5", text: "Compile plain-language ideas into linked PRDs, KEEL sprint issues, and KFlow DAGs", met: true },
     ],
   },
@@ -368,10 +368,10 @@ export const MARKETPLACE_CATEGORIES: Array<{ id: MarketplaceCategoryId; label: s
 
 export const INITIAL_MARKETPLACE_PACKAGES: MarketplacePackageItem[] = [
   { id: "pkg-migration-architect", name: "Zero-Downtime SQL Architect", category: "ai_agent", publisher: "Atlas Data Labs", publisherTier: "verified_third_party", revenueSplitLabel: "85% Creator / 15% Platform", priceLabel: "$19 / mo", summary: "Plans expand-contract PostgreSQL & SQLite WAL schema migrations.", manifestSha256: "sha256:4a91e802c3d1", securityVerified: true },
-  { id: "pkg-soc2-swarm", name: "SOC2 Evidence Collector Swarm", category: "multi_agent_system", publisher: "Verity Assurance", publisherTier: "verified_third_party", revenueSplitLabel: "85% Creator / 15% Platform", priceLabel: "$49 / mo", summary: "3-agent compliance squad with P-10 human sign-off on evidence exports.", manifestSha256: "sha256:8f20b714e9a4", securityVerified: true },
+  { id: "pkg-soc2-swarm", name: "SOC2 Evidence Collector Swarm", category: "multi_agent_system", publisher: "Verity Assurance", publisherTier: "verified_third_party", revenueSplitLabel: "85% Creator / 15% Platform", priceLabel: "$49 / mo", summary: "3-agent compliance squad with human approval sign-off on evidence exports.", manifestSha256: "sha256:8f20b714e9a4", securityVerified: true },
   { id: "pkg-wcag-skill", name: "WCAG 2.2 AA Accessibility Skill", category: "agent_skill", publisher: "Sorvex Labs", publisherTier: "first_party", revenueSplitLabel: "100% First-Party · $0 Fee", priceLabel: "Included", summary: "Enforces semantic landmarks, axe-core zero-violation checks, and RTL bidi safety. Backs kstack/wcag-aa.", manifestSha256: "sha256:07dd653c3f67", securityVerified: true },
   { id: "pkg-linear-bridge", name: "Linear & GitHub Issue Sync Plugin", category: "plugin_extension", publisher: "RelayWorks", publisherTier: "verified_third_party", revenueSplitLabel: "85% Creator / 15% Platform", priceLabel: "$12 / mo", summary: "Bidirectional webhook bridge scoped to issue metadata with DLP redaction.", manifestSha256: "sha256:9b34f12088cc", securityVerified: true },
-  { id: "pkg-incident-dag", name: "SEV-1 Triage & Rollback KFlow", category: "automation_template", publisher: "Sorvex Labs", publisherTier: "first_party", revenueSplitLabel: "100% First-Party · $0 Fee", priceLabel: "Included", summary: "Automated log correlation DAG gated by P-10 human rollback confirmation.", manifestSha256: "sha256:6e55a90144b2", securityVerified: true },
+  { id: "pkg-incident-dag", name: "SEV-1 Triage & Rollback KFlow", category: "automation_template", publisher: "Sorvex Labs", publisherTier: "first_party", revenueSplitLabel: "100% First-Party · $0 Fee", priceLabel: "Included", summary: "Automated log correlation DAG gated by human approval rollback confirmation.", manifestSha256: "sha256:6e55a90144b2", securityVerified: true },
   { id: "pkg-ast-boundary", name: "Monorepo Module Boundary Guard", category: "dev_tool", publisher: "CraftTooling", publisherTier: "verified_third_party", revenueSplitLabel: "85% Creator / 15% Platform", priceLabel: "$15 / mo", summary: "Deterministic AST import-cycle and 750-line file budget analyzer.", manifestSha256: "sha256:2d81c447f309", securityVerified: true },
   { id: "pkg-hipaa-vault", name: "Regional Sovereign Healthcare Pack", category: "industry_enterprise_solution", publisher: "MedShield Partner", publisherTier: "enterprise_partner", revenueSplitLabel: "80% Partner / 20% Platform", priceLabel: "Enterprise", summary: "PHISafe Harbor redaction policies, regional VPC lock, and 7-year audit retention.", manifestSha256: "sha256:7f19e663b5d8", securityVerified: true },
   { id: "pkg-finops-auditor", name: "OpenCore vs BYOM FinOps Skill", category: "agent_skill", publisher: "CloudLedger IO", publisherTier: "verified_third_party", revenueSplitLabel: "85% Creator / 15% Platform", priceLabel: "$9 / mo", summary: "Forecasts local hardware savings vs external API token spend. Backs kstack/finops-forecast.", manifestSha256: "sha256:1f32e3b54dd0", securityVerified: true },
@@ -382,7 +382,7 @@ export const INITIAL_DOC_GUIDES: DocGuideItem[] = [
     id: "doc-1", quadrant: "Tutorial", title: "Ship Your First Governed App in 5 Minutes",
     summary: "Walk from a plain-English idea in No-Code Builder to a live preview with SHA-256 Record provenance.",
     audience: "non_coder", updatedAt: "2026-11-14T12:00:00Z", linkedPrdId: "PRD-02",
-    body: "# Ship Your First Governed App in 5 Minutes\n\n## 1. Describe Your Outcome in Plain English\nSwitch the top persona toggle to **Guided Non-Coder** and open **No-Code Builder**. Describe your internal tool (e.g., *Vendor Invoice Approval Portal with Finance Audit Trail*) and select a governed template.\n\n## 2. Inspect Linked PRD, Sprint Issues & KFlow DAG\n- **Product**: Auto-generated PRD with testable acceptance criteria and RICE score.\n- **Project Manager**: Sprint-scoped `KEEL-*` issues ready for 1-click agent delegation.\n- **Automation**: Durable KFlow DAG pipeline with retryable steps.\n\n## 3. Approve at the P-10 Human Gate\nPreview your interactive app locally on `127.0.0.1:7420` and confirm promotion through the inline **P-10 Human-Only Gate**—agents can never self-approve production deploys.",
+    body: "# Ship Your First Governed App in 5 Minutes\n\n## 1. Describe Your Outcome in Plain English\nSwitch the top persona toggle to **Guided Non-Coder** and open **No-Code Builder**. Describe your internal tool (e.g., *Vendor Invoice Approval Portal with Finance Audit Trail*) and select a governed template.\n\n## 2. Inspect Linked PRD, Sprint Issues & KFlow DAG\n- **Product**: Auto-generated PRD with testable acceptance criteria and RICE score.\n- **Project Manager**: Sprint-scoped `KEEL-*` issues ready for 1-click agent delegation.\n- **Automation**: Durable KFlow DAG pipeline with retryable steps.\n\n## 3. Approve at the Human approval gate\nPreview your interactive app locally on `127.0.0.1:7420` and confirm promotion through the inline **Human-only approval gate**—agents can never self-approve production deploys.",
   },
   {
     id: "doc-2", quadrant: "How-To", title: "Configure Authorized BYOM Keys & Local OpenCore",
@@ -397,10 +397,10 @@ export const INITIAL_DOC_GUIDES: DocGuideItem[] = [
     body: "# Extension SDK & keelway.package/v1 Security Spec\n\n## Required Manifest Fields\n- `schema`: `keelway.package/v1` signed with Ed25519 + SHA-256 digest.\n- `permissions`: Explicit `read_paths`, scoped `write_paths` (never `/` or `..`), `network` (`none` | `scoped`), and `requires_p10_approval: true`.\n\n## Pre-Publication Static Guardrails\n`MarketplaceSecurityScanner` blocks prompt-injection overrides (`PROMPT_INJECTION_GUARDRAIL_BYPASS`), dynamic `eval`/`shell=True` (`DANGEROUS_EXECUTION_HOOK`), and embedded API secrets (`EMBEDDED_SECRET_DETECTED`).",
   },
   {
-    id: "doc-4", quadrant: "Explanation", title: "Why P-10 Human-Only Gates & Air-Gap Isolation Matter",
+    id: "doc-4", quadrant: "Explanation", title: "Why Human-only approval gates & Air-Gap Isolation Matter",
     summary: "How Seatbelt sandboxing, prompt-bound scopes, and hash-chained receipts prevent silent exfiltration.",
     audience: "all", updatedAt: "2026-11-14T12:15:00Z", linkedPrdId: "PRD-02",
-    body: "# Why P-10 Human-Only Gates & Air-Gap Isolation Matter\n\n## Defense-in-Depth Autonomy\nKeelway separates **read/analysis (Tier 1)**, **workspace-scoped edits (Tier 2)**, and **network/deploy actions (Tier 3 / Variant C)**. Standing `Allow always` rules bind to both `modelId` and `promptVersion`, pausing automatically on drift.\n\n## Cryptographic Flight Recorder\nEvery tool call, 4D routing decision, and human P-10 approval appends to the SHA-256 hash-chained **Record** ledger under NIST SP 800-53 SC-7 air-gap enforcement.",
+    body: "# Why Human-only approval gates & Air-Gap Isolation Matter\n\n## Defense-in-Depth Autonomy\nKeelway separates **read/analysis (Tier 1)**, **workspace-scoped edits (Tier 2)**, and **network/deploy actions (Tier 3 / Variant C)**. Standing `Allow always` rules bind to both `modelId` and `promptVersion`, pausing automatically on drift.\n\n## Cryptographic Flight Recorder\nEvery tool call, model routing decision, and human approval appends to the SHA-256 hash-chained **Record** ledger under NIST SP 800-53 SC-7 air-gap enforcement.",
   },
 ];
 
@@ -410,10 +410,10 @@ export const SDLC_STAGES: SdlcStageItem[] = [
   { stageNumber: 3, title: "Issue Tracking & Sprint Assignment", leadAgent: "issue-triager", crossAgentHarness: "Keelway PM Hub · Devin", gateStatus: "verified" },
   { stageNumber: 4, title: "Implementation & Staff Diff Review", leadAgent: "feature-coder", crossAgentHarness: "Antigravity · Claude Code · /review", gateStatus: "active" },
   { stageNumber: 5, title: "Automated QA, Accessibility & Security", leadAgent: "qa-ci-runner", crossAgentHarness: "Vitest + axe-core + MarketplaceScanner", gateStatus: "verified" },
-  { stageNumber: 6, title: "Human Approval Checkpoint (P-10)", leadAgent: "human-operator", crossAgentHarness: "Inline P-10 Keyboard/Pointer Gate", gateStatus: "p10_human_gate" },
+  { stageNumber: 6, title: "Human Approval Checkpoint (approval)", leadAgent: "human-operator", crossAgentHarness: "Inline approval Keyboard/Pointer Gate", gateStatus: "p10_human_gate" },
   { stageNumber: 7, title: "Diataxis Documentation & Changelog", leadAgent: "tech-writer", crossAgentHarness: "gstack /document-release · KBrain", gateStatus: "verified" },
   { stageNumber: 8, title: "Managed Deployment, SLOs & Rollback", leadAgent: "devops-sre", crossAgentHarness: "Keelway Operations · /canary", gateStatus: "p10_human_gate" },
-  { stageNumber: 9, title: "Continuous Evaluation & FinOps", leadAgent: "custom-agent-forge", crossAgentHarness: "4D Router & Record Audit Ledger", gateStatus: "verified" },
+  { stageNumber: 9, title: "Continuous Evaluation & FinOps", leadAgent: "custom-agent-forge", crossAgentHarness: "Model router & Record Audit Ledger", gateStatus: "verified" },
 ];
 
 export const INITIAL_DEPLOYMENTS: DeploymentEnvItem[] = [

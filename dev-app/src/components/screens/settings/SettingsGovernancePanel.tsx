@@ -371,7 +371,7 @@ export function SettingsGovernancePanel({
             Data Residency &amp; DLP Policy (<code dir="ltr" className="unicode-bidi-isolate font-mono">/v1/governance/tenants/default</code>)
           </h3>
           <p className="mt-0.5 text-xs text-fg-muted">
-            Restricts eligible 4D routing boundaries by jurisdiction and scrubs secrets prior to any approved cloud call.
+            Restricts eligible model routing boundaries by jurisdiction and scrubs secrets prior to any approved cloud call.
           </p>
         </div>
 

@@ -133,7 +133,7 @@ export function SettingsModelsPanel({
   return (
     <div className="space-y-5 text-ui text-fg">
       <SettingsPanelHeader
-        title="Models & 4D Hybrid Routing"
+        title="Models & Hybrid Routing"
         status={loadingWeights ? undefined : `${weights.length} local weights`}
         purpose={
           <>
@@ -343,7 +343,7 @@ export function SettingsModelsPanel({
 
       {/* Card 3: Zero-Token 4D Dry-Run Simulator */}
       <section
-        aria-label="4D hybrid routing dry-run simulator"
+        aria-label="hybrid routing dry-run simulator"
         className="space-y-4 rounded-md border border-border-strong bg-surface p-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -535,7 +535,7 @@ export function SettingsModelsPanel({
 
             {explainResult.evaluatedCandidates.length > 0 ? (
               <div className="overflow-x-auto rounded-xs border border-border bg-surface">
-                <table aria-label="Evaluated 4D routing candidates" className="w-full border-collapse text-start text-xs">
+                <table aria-label="Evaluated model routing candidates" className="w-full border-collapse text-start text-xs">
                   <thead className="border-b border-border bg-chrome text-fg-muted">
                     <tr>
                       <th scope="col" className="px-2.5 py-1.5 text-start font-semibold">Candidate</th>

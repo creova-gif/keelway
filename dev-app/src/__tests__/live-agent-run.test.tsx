@@ -120,7 +120,7 @@ describe("TasksWorkspace live agent run lane", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("pending_approval maps to a P-10 card and Allow once posts approved:true", async () => {
+  it("pending_approval maps to an approval card and Allow once posts approved:true", async () => {
     const heldState = {
       ...BASE_STATE,
       status: "awaiting_approval",
@@ -264,7 +264,7 @@ describe("TasksWorkspace live agent run lane", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("Auto-advance pauses at the P-10 gate and resumes after approval", async () => {
+  it("Auto-advance pauses at the approval gate and resumes after approval", async () => {
     const s1Done = {
       ...BASE_STATE,
       events_count: 3,

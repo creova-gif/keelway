@@ -22,10 +22,10 @@ type RichDocItem = DocGuideItem & { body: string; updatedAt: string; linkedPrdId
 type EditorViewMode = "split" | "preview" | "source";
 
 const SEED_DOC_BODIES: Record<string, string> = {
-  "doc-1": `# Ship Your First Governed App in 5 Minutes\n\nWelcome to the Guided Non-Coder & Builder unified studio. Follow this checklist to ship safely.\n\n- [x] Open No-Code Builder and describe your business workflow\n- [x] Review auto-generated PRD and KEEL sprint tasks\n- [ ] Approve the P-10 human checkpoint before production promotion\n\n\`\`\`bash\nkeelway record verify --workspace /workspace/keelway\n\`\`\``,
+  "doc-1": `# Ship Your First Governed App in 5 Minutes\n\nWelcome to the Guided Non-Coder & Builder unified studio. Follow this checklist to ship safely.\n\n- [x] Open No-Code Builder and describe your business workflow\n- [x] Review auto-generated PRD and KEEL sprint tasks\n- [ ] Approve the human approval checkpoint before production promotion\n\n\`\`\`bash\nkeelway record verify --workspace /workspace/keelway\n\`\`\``,
   "doc-2": `# Configure Authorized BYOM Keys & Local OpenCore\n\nConnect vendor API credentials with $0.00 Keelway markup while keeping local OpenCore models ready.\n\n- [x] Select keelway-core:7b for $0 local Seatbelt execution\n- [x] Bind authorized OpenAI, Anthropic, or Gemini API keys\n- [x] Enforce fail-closed rejection of consumer web session cookies\n\n\`\`\`json\n{\n  "routingPolicy": "4d-sovereign",\n  "localFallback": "keelway-core:7b",\n  "tokenMarkupPct": 0\n}\n\`\`\``,
-  "doc-3": `# Extension SDK & keelway.package/v1 Security Spec\n\nEvery Marketplace skill, agent, and webhook plugin must declare deterministic read/write scopes.\n\n- [x] Declare explicit write_paths (wildcard "/" is blocked)\n- [x] Omit eval(), shell=True, and prompt-override directives\n- [x] Sign manifest digest with Ed25519 + SHA-256\n\n\`\`\`json\n{\n  "schema": "keelway.package/v1",\n  "write_paths": ["reports/*"],\n  "requires_p10_approval": true\n}\n\`\`\``,
-  "doc-4": `# Why P-10 Human-Only Gates & Air-Gap Isolation Matter\n\nAutonomous agents accelerate delivery, while destructive mutations require cryptographic human authority.\n\n- Seatbelt sandboxing confines file mutations to the active repository root\n- Prompt-bound permission rules trigger re-confirmation on model drift\n- Every human P-10 approval appends a tamper-evident SHA-256 Record entry`,
+  "doc-3": `# Extension SDK & keelway.package/v1 Security Spec\n\nEvery Marketplace skill, agent, and webhook plugin must declare deterministic read/write scopes.\n\n- [x] Declare explicit write_paths (wildcard "/" is blocked)\n- [x] Omit eval(), shell=True, and prompt-override directives\n- [x] Sign the package manifest with Ed25519 + SHA-256\n\n\`\`\`json\n{\n  "schema": "keelway.package/v1",\n  "write_paths": ["reports/*"],\n  "requires_p10_approval": true\n}\n\`\`\``,
+  "doc-4": `# Why Human-only approval gates & Air-Gap Isolation Matter\n\nAutonomous agents accelerate delivery, while destructive mutations require cryptographic human authority.\n\n- Seatbelt sandboxing confines file mutations to the active repository root\n- Prompt-bound permission rules trigger re-confirmation on model drift\n- Every human approval appends a tamper-evident SHA-256 Record entry`,
 };
 
 function buildDefaultBody(guide: DocGuideItem): string {
@@ -119,7 +119,7 @@ export function DocumentationWorkspaceView({
       audience: "all",
       linkedPrdId: "PRD-ACTIVE",
       updatedAt: `Synced ${stamp}`,
-      body: `# Release & Onboarding Guide: ${prdLabel}\n\nSynchronized at ${stamp} from active workspace specifications.\n\n## Operator Checklist\n- [x] Validate PRD acceptance criteria and RICE scope\n- [x] Verify SHA-256 Record provenance and zero-CDN bundle\n- [ ] Complete P-10 human sign-off prior to rollout\n\n\`\`\`bash\nkeelway release verify --prd "${prdLabel}"\n\`\`\``,
+      body: `# Release & Onboarding Guide: ${prdLabel}\n\nSynchronized at ${stamp} from active workspace specifications.\n\n## Operator Checklist\n- [x] Validate PRD acceptance criteria and RICE scope\n- [x] Verify SHA-256 Record provenance and zero-CDN bundle\n- [ ] Complete human approval sign-off prior to rollout\n\n\`\`\`bash\nkeelway release verify --prd "${prdLabel}"\n\`\`\``,
     };
     setDocs((prev) => [synced, ...prev]);
     setQuadrant("all");
@@ -354,7 +354,7 @@ export function DocumentationWorkspaceView({
                 <span className="font-mono font-semibold text-accent">{`Stage ${st.stageNumber}`}</span>
                 <SemanticBadge
                   kind={st.gateStatus === "p10_human_gate" ? "needs-approval" : "passed"}
-                  labelOverride={st.gateStatus === "p10_human_gate" ? "P-10 Gate" : "Verified"}
+                  labelOverride={st.gateStatus === "p10_human_gate" ? "Approval Gate" : "Verified"}
                 />
               </div>
               <div className="mt-1 font-medium text-fg">{st.title}</div>

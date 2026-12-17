@@ -26,7 +26,7 @@ describe("AgentsWorkspaceView — 4-step agent creation wizard (25.5)", () => {
     const user = userEvent.setup();
     renderAgents();
 
-    const section = screen.getByRole("region", { name: /Create custom lifecycle agent/i });
+    const section = screen.getByRole("region", { name: /Create custom specialized agent/i });
     const stepsNav = within(section).getByRole("navigation", { name: "Agent creation steps" });
 
     // Step 1 renders; forward jump and Next are gated on name+role
@@ -59,7 +59,7 @@ describe("AgentsWorkspaceView — 4-step agent creation wizard (25.5)", () => {
     const review = within(section).getByRole("table", { name: "Grant review" });
     expect(within(review).getByText("migration-guardian · Zero-Downtime Schema Reviewer")).toBeInTheDocument();
     expect(within(review).getByText("read_file")).toBeInTheDocument();
-    expect(within(review).getByText(/P-10 human gate on mutations/)).toBeInTheDocument();
+    expect(within(review).getByText(/human approval on mutations/)).toBeInTheDocument();
     expect(within(review).getByText(/\$0\.50 \/ run · 50 max steps/)).toBeInTheDocument();
 
     await user.click(within(section).getByRole("button", { name: /^Create custom agent$/i }));
@@ -71,7 +71,7 @@ describe("AgentsWorkspaceView — 4-step agent creation wizard (25.5)", () => {
   it("supports Back navigation without losing entered values", async () => {
     const user = userEvent.setup();
     renderAgents();
-    const section = screen.getByRole("region", { name: /Create custom lifecycle agent/i });
+    const section = screen.getByRole("region", { name: /Create custom specialized agent/i });
 
     await user.type(within(section).getByLabelText("Custom agent name"), "keeper");
     await user.type(within(section).getByLabelText("Custom agent role"), "Custodian");

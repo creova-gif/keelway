@@ -100,7 +100,7 @@ export async function postExecuteKflowDag(params: {
   }, undefined, role);
   if (res.ok && isRecord(res.data)) return decodeDagRun(res.data, ws, params.workflowId, budget);
   if (!canRbacRunKflowOrCrdt(role)) throw new PlatformKflowHttpError(403, `Role "${role}" cannot execute KFlow DAGs.`);
-  if (approved.length > 0 && !canRbacApproveP10Dag(role)) throw new PlatformKflowHttpError(403, `Role "${role}" cannot approve P-10 DAG checkpoints.`);
+  if (approved.length > 0 && !canRbacApproveP10Dag(role)) throw new PlatformKflowHttpError(403, `Role "${role}" cannot approve approval DAG checkpoints.`);
   const byId = new Map(params.nodes.map((n) => [n.id, n]));
   const inDeg = new Map(params.nodes.map((n) => [n.id, n.depends_on.filter((d) => byId.has(d)).length]));
   const waves: string[][] = [], topo: string[] = [];

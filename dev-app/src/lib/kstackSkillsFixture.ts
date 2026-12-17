@@ -98,7 +98,7 @@ export const KSTACK_SKILLS_FIXTURE: readonly KstackSkillFixture[] = [
     "name": "kstack/flight-tape-verify",
     "version": "1.0.0",
     "role": "auditor",
-    "description": "Verify Merkle hash-chain integrity of flight recorder tapes and produce sealed verification receipts for agent executions.",
+    "description": "Verify Merkle hash-chain integrity of audit records and produce sealed verification receipts for agent executions.",
     "permissions": [
       "read"
     ],
@@ -187,7 +187,7 @@ export const KSTACK_SKILLS_FIXTURE: readonly KstackSkillFixture[] = [
       "workflow_id": "Optional registered KFlow workflow to run directly"
     },
     "outputs": {
-      "run_id": "Execution run identifier recorded on the flight tape",
+      "run_id": "Execution run identifier recorded in the audit record",
       "nodes_executed": "Count of DAG nodes that ran to completion",
       "proof_packet_sha256": "Sealed proof packet hash attesting to the run",
       "duration_ms": "Wall-clock execution time"
@@ -238,7 +238,7 @@ export const KSTACK_SKILLS_FIXTURE: readonly KstackSkillFixture[] = [
     "name": "kstack/p10-gate",
     "version": "1.0.0",
     "role": "gatekeeper",
-    "description": "Evaluate and record P-10 human approval decisions for Tier-3 agent actions through the governed approval endpoint with sealed receipts.",
+    "description": "Evaluate and record human approval decisions for Tier-3 agent actions through the governed approval endpoint with sealed receipts.",
     "permissions": [
       "execute_restricted"
     ],
@@ -247,7 +247,7 @@ export const KSTACK_SKILLS_FIXTURE: readonly KstackSkillFixture[] = [
       "decision": "approve, deny, or allow_always grant scope"
     },
     "outputs": {
-      "receipt_id": "Sealed approval receipt identifier recorded on the flight tape",
+      "receipt_id": "Sealed approval receipt identifier recorded in the audit record",
       "rule_id": "Standing approval rule id when allow_always persisted a rule",
       "decision_recorded": "Boolean confirming the decision reached the ledger"
     }
@@ -390,7 +390,7 @@ export const KSTACK_SKILLS_FIXTURE: readonly KstackSkillFixture[] = [
     "name": "kstack/ship",
     "version": "1.0.0",
     "role": "release_lead",
-    "description": "Release qualification, test gate verification, signed flight tape sealing, and release receipt generation.",
+    "description": "Release qualification, test gate verification, signed audit-record sealing, and release receipt generation.",
     "permissions": [
       "read",
       "execute_restricted"
@@ -402,7 +402,7 @@ export const KSTACK_SKILLS_FIXTURE: readonly KstackSkillFixture[] = [
     "outputs": {
       "qualified": "Boolean release readiness decision",
       "passed_gates": "List of successfully completed verification gates",
-      "flight_tape_sha256": "Cryptographic hash of sealed flight tape",
+      "flight_tape_sha256": "Cryptographic hash of the sealed audit record",
       "receipt_id": "Unique signed release receipt ID"
     }
   },

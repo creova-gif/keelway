@@ -62,7 +62,7 @@ export function SecurityPostureBanner({
             </select>
           </label>
           <span className="rounded-xs border border-ochre/40 bg-ochre-subtle px-2 py-0.5 text-ochre">
-            P-10 Human-Only Gate Active
+            Human-only approval gate Active
           </span>
         </div>
       </div>
@@ -113,9 +113,9 @@ function buildFrameworkControls(
     },
     {
       id: c[2],
-      title: `${c[2]} · Human-in-the-Loop P-10 Gate on External Webhooks & Mutations`,
+      title: `${c[2]} · Human-in-the-Loop Approval Gate on External Webhooks & Mutations`,
       passed: policies.requireP10Webhooks,
-      remediation: "Enable 'Require P-10 on External Webhooks' to block autonomous outbound calls.",
+      remediation: "Enable 'Require approval on External Webhooks' to block autonomous outbound calls.",
     },
     {
       id: c[3],
@@ -270,7 +270,7 @@ export function SecurityWorkspaceView({
               </label>
               <label className="inline-flex items-center gap-1.5">
                 <input type="checkbox" checked={requireP10Webhooks} onChange={(e) => setRequireP10Webhooks(e.target.checked)} />
-                <span>Require P-10 on External Webhooks</span>
+                <span>Require approval on External Webhooks</span>
               </label>
               <label className="inline-flex items-center gap-1.5">
                 <input type="checkbox" checked={airGapSovereign} onChange={(e) => setAirGapSovereign(e.target.checked)} />

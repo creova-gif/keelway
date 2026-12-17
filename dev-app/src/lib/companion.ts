@@ -1,5 +1,5 @@
 /**
- * Bosun companion state machine.
+ * assistant companion state machine.
  *
  * Design contract (docs/design/CHARACTER_ENGINEERING.md):
  * - The companion is a deterministic projection of real runtime state.
@@ -122,26 +122,26 @@ export const COMPANION_LABEL: Record<CompanionState, string> = {
 export function companionAnnouncement(state: CompanionState, rawStatus?: string): string {
   switch (state) {
     case "awaiting_approval":
-      return "Bosun: task awaiting your approval. Nothing runs until you approve.";
+      return "Assistant: task awaiting your approval. Nothing runs until you approve.";
     case "executing":
     case "running":
-      return "Bosun: task executing.";
+      return "Assistant: task executing.";
     case "verifying":
-      return "Bosun: verifying results.";
+      return "Assistant: verifying results.";
     case "completed":
-      return "Bosun: task completed. Receipt sealed.";
+      return "Assistant: task completed. Receipt sealed.";
     case "failed":
-      return "Bosun: task failed. Review the error and recovery options.";
+      return "Assistant: task failed. Review the error and recovery options.";
     case "blocked":
-      return "Bosun: task blocked. A reason is shown in the workspace.";
+      return "Assistant: task blocked. A reason is shown in the workspace.";
     case "timed_out":
-      return "Bosun: task timed out.";
+      return "Assistant: task timed out.";
     case "offline":
-      return "Bosun: local runtime unreachable. Status is stale.";
+      return "Assistant: local runtime unreachable. Status is stale.";
     case "unknown":
-      return `Bosun: unrecognized runtime status${rawStatus ? ` (${rawStatus})` : ""}.`;
+      return `Assistant: unrecognized runtime status${rawStatus ? ` (${rawStatus})` : ""}.`;
     default:
-      return `Bosun: ${COMPANION_LABEL[state].toLowerCase()}.`;
+      return `Assistant: ${COMPANION_LABEL[state].toLowerCase()}.`;
   }
 }
 

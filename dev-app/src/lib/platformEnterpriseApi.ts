@@ -413,7 +413,7 @@ function decodeQuorumState(raw: Record<string, unknown>, ws: string, fallbackPro
     approvers,
     status: met ? "quorum_approved" : "awaiting_quorum",
     quorum_met: met,
-    reason: String(raw.reason ?? "Production deployment P-10 dual-human quorum attestation"),
+    reason: String(raw.reason ?? "Production deployment approval dual-human quorum attestation"),
     quorum_receipt_sha256: toSha(String(raw.quorum_receipt_sha256 ?? raw.receipt_sha256 ?? `${h1}${h2}`)),
     updated_at: String(raw.updated_at ?? new Date().toISOString()),
   };
@@ -435,7 +435,7 @@ export async function approveP10Quorum(
   const approverId = payload.approver_id.trim();
   const initiatorId = (payload.initiator_id ?? "ci-initiator@keelway.local").trim();
   const required = Math.max(2, payload.required_approvals ?? 2);
-  const reason = (payload.reason ?? "Dual-human P-10 production release sign-off").trim();
+  const reason = (payload.reason ?? "Dual-human approval production release sign-off").trim();
 
   const res = await requestEnterpriseEndpoint(
     "/v1/platform/enterprise/p10-quorum/approve",
@@ -461,7 +461,7 @@ export async function approveP10Quorum(
   if (!canRbacApproveP10Quorum(role)) {
     throw new PlatformEnterpriseHttpError(
       403,
-      `RBAC Denied (${role}): Only owner or operator can sign P-10 quorum approvals.`,
+      `RBAC Denied (${role}): Only owner or operator can sign approval quorum approvals.`,
     );
   }
   if (!proposalId || !approverId) {

@@ -49,7 +49,7 @@ export function LangGraphMigratorPanel({
             LangGraph / LangChain Static AST Importer (<code>keelway migrate</code>)
           </h2>
           <p className="text-xs text-fg-muted">
-            Zero-<code>eval</code> static AST parser converting <code>StateGraph</code> nodes, conditional cycles, and <code>interrupt()</code> pauses into bounded KFlow + P-10 human-gated blueprints.
+            Zero-<code>eval</code> static AST parser converting <code>StateGraph</code> nodes, conditional cycles, and <code>interrupt()</code> pauses into bounded KFlow + human approval-gated blueprints.
           </p>
         </div>
         <SemanticBadge kind="opencore" labelOverride="Zero-Eval Static AST" />
@@ -147,7 +147,7 @@ export function LangGraphMigratorPanel({
             </div>
           ) : (
             <p className="rounded-xs border border-border bg-canvas px-3 py-4 text-xs text-fg-muted">
-              Click <strong>Convert LangGraph to KFlow</strong> to statically analyze <code>StateGraph</code> nodes, inject P-10 checkpoints for <code>interrupt()</code> calls, bound cyclic edges with <code>max_iterations</code>, and emit KFlow SDK code.
+              Click <strong>Convert LangGraph to KFlow</strong> to statically analyze <code>StateGraph</code> nodes, inject approval checkpoints for <code>interrupt()</code> calls, bound cyclic edges with <code>max_iterations</code>, and emit KFlow SDK code.
             </p>
           )}
         </div>

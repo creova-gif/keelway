@@ -95,7 +95,7 @@ export function GoldenEvalScorecardPanel({
             Golden Benchmark &amp; Adversarial Red-Team Scorecard
           </h2>
           <p className="text-xs text-fg-muted">
-            Deterministic 16-probe runtime verification across AST isolation, P-10 governance, SSRF/DLP red-team defenses, and calibrated unit economics.
+            Deterministic 16-probe runtime verification across AST isolation, approval governance, SSRF/DLP red-team defenses, and calibrated unit economics.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -109,7 +109,7 @@ export function GoldenEvalScorecardPanel({
             >
               <option value="all">all (16 Probes)</option>
               <option value="workspace_ast">workspace_ast (Workspace &amp; AST)</option>
-              <option value="governance_p10">governance_p10 (Governance &amp; P-10)</option>
+              <option value="governance_p10">governance_p10 (Governance &amp; approval)</option>
               <option value="security_redteam">security_redteam (Security Red-Team)</option>
               <option value="routing_pricing">routing_pricing (Routing &amp; Pricing)</option>
             </select>
@@ -205,7 +205,7 @@ export function GoldenEvalScorecardPanel({
         </div>
       ) : (
         <div className="rounded-xs border border-border bg-chrome px-3 py-2.5 font-mono text-xs text-fg-muted">
-          Ready to execute 16 deterministic golden &amp; adversarial probes across workspace AST, P-10 governance, SSRF/DLP security, and calibrated pricing.
+          Ready to execute 16 deterministic golden &amp; adversarial probes across workspace AST, approval governance, SSRF/DLP security, and calibrated pricing.
         </div>
       )}
     </section>

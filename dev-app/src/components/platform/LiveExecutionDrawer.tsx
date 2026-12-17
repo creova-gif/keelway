@@ -48,7 +48,7 @@ export function LiveExecutionDrawer({
   const canApprove = canRbacApproveP10(activeRbacRole);
   const rbacTooltip = canApprove
     ? undefined
-    : `RBAC Policy: role "${activeRbacRole}" cannot resolve P-10 human checkpoints (requires owner, admin, or operator).`;
+    : `RBAC Policy: role "${activeRbacRole}" cannot resolve human approval checkpoints (requires owner, admin, or operator).`;
 
   const roleAtLaunchRef = useRef<RbacRoleId>(activeRbacRole);
   roleAtLaunchRef.current = activeRbacRole;
@@ -107,7 +107,7 @@ export function LiveExecutionDrawer({
 
   const badgeLabel =
     status === "awaiting_p10_approval"
-      ? "Held · P-10 Human Gate"
+      ? "Held · Human approval gate"
       : status === "completed"
         ? "Completed · Receipt Signed"
         : status === "aborted"
@@ -149,7 +149,7 @@ export function LiveExecutionDrawer({
       {status === "awaiting_p10_approval" ? (
         <div className="sticky top-0 z-sticky space-y-2 rounded-sm border border-ochre/45 bg-ochre-subtle p-3">
           <div className="text-xs font-semibold text-fg">
-            P-10 Human-Only Checkpoint Active — Explicit pointer/touch confirmation required to mutate workspace or resume DAG.
+            Human approval-Only Checkpoint Active — Explicit pointer/touch confirmation required to mutate workspace or resume DAG.
           </div>
           {!canApprove ? (
             <div role="status" className="font-mono text-[11px] text-fg-muted">
@@ -163,17 +163,17 @@ export function LiveExecutionDrawer({
               clickOnly
               loading={resolvingP10}
               disabled={!canApprove}
-              title={rbacTooltip ?? "Explicit human P-10 approval"}
+              title={rbacTooltip ?? "Explicit human approval"}
               onClick={() => { void handleP10Decision("approve"); }}
             >
-              Approve P-10 &amp; Resume Stream
+              Approve approval &amp; Resume Stream
             </Button>
             <Button
               size="sm"
               variant="danger"
               clickOnly
               disabled={!canApprove || resolvingP10}
-              title={rbacTooltip ?? "Explicit human P-10 denial"}
+              title={rbacTooltip ?? "Explicit human approval denial"}
               onClick={() => { void handleP10Decision("deny"); }}
             >
               Deny &amp; Abort Run

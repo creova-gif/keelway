@@ -3,7 +3,7 @@ import type { CompanionState } from "@/lib/companion";
 import { motionClass, type BosunMotionClass } from "@/lib/companion";
 
 /**
- * Bosun terminal variant — ANSI/ASCII projection of the same identity.
+ * Assistant terminal variant — ANSI/ASCII projection of the same identity.
  *
  * Single-line glyph built from box-drawing characters; the aperture slot
  * carries the state. Colors map to the same status tokens as the SVG
@@ -56,8 +56,8 @@ export function BosunAscii({ state, rawStatus, className }: BosunAsciiProps): Re
   const motion = motionClass(state);
   const label =
     state === "unknown" && rawStatus
-      ? `Bosun terminal status — unrecognized runtime status ${rawStatus}`
-      : `Bosun terminal status — ${state.replace(/_/g, " ")}`;
+      ? `Assistant terminal status — unrecognized runtime status ${rawStatus}`
+      : `Assistant terminal status — ${state.replace(/_/g, " ")}`;
   return (
     <code
       role="img"

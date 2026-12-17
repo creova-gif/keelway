@@ -139,12 +139,12 @@ export async function interceptAgentToolCall(req: InterceptAgentToolCallRequest 
     const found = wsTickets.find((t) => t.ticket_id === ticketId);
     if (!found) return buildRec("DENY", "ticket_not_found", `Approval ticket '${ticketId}' not found in workspace '${ws}'.`, ticketId);
     if (found.command_sha256 !== cmdSha) return buildRec("DENY", "ticket_command_mismatch", "Submitted command SHA-256 does not match ticket command binding.", ticketId);
-    if (found.status === "CONSUMED") return buildRec("DENY", "ticket_already_consumed", "Single-use P-10 approval ticket has already been consumed.", ticketId);
-    if (found.status === "DENIED") return buildRec("DENY", "ticket_denied", "P-10 approval ticket was explicitly denied.", ticketId);
-    if (found.status === "PENDING") return buildRec("HOLD_TICKET", "ticket_pending_approval", "P-10 ticket awaits human approval before replay.", ticketId);
+    if (found.status === "CONSUMED") return buildRec("DENY", "ticket_already_consumed", "Single-use approval ticket has already been consumed.", ticketId);
+    if (found.status === "DENIED") return buildRec("DENY", "ticket_denied", "approval ticket was explicitly denied.", ticketId);
+    if (found.status === "PENDING") return buildRec("HOLD_TICKET", "ticket_pending_approval", "approval ticket awaits human approval before replay.", ticketId);
     const updated: ApprovalTicketRecord = { ...found, status: "CONSUMED", consumed_at: now, ticket_sha256: shaDigest(`${found.ticket_id}:CONSUMED:${now}`) };
     ticketsByWs.set(ws, wsTickets.map((t) => (t.ticket_id === ticketId ? updated : t)));
-    return buildRec("ALLOW_WITH_TICKET", "p10_ticket_verified_consumed", "Single-use SHA-256 P-10 ticket verified and atomically consumed.", ticketId);
+    return buildRec("ALLOW_WITH_TICKET", "p10_ticket_verified_consumed", "Single-use SHA-256 approval ticket verified and atomically consumed.", ticketId);
   }
   if (SENSITIVE_MUTATION_TOKENS.some((tok) => lower.includes(tok))) {
     const newTicketId = `tkt-${computeLocalFingerprintHex(`${ws}:tkt:${localSeq}:${cmdSha}`).slice(0, 12)}`;
@@ -153,7 +153,7 @@ export async function interceptAgentToolCall(req: InterceptAgentToolCallRequest 
       status: "PENDING", reviewer: null, decision_reason: null, created_at: now, decided_at: null, consumed_at: null, ticket_sha256: shaDigest(`${newTicketId}:PENDING:${cmdSha}`),
     };
     ticketsByWs.set(ws, [ticket, ...wsTickets]);
-    return buildRec("HOLD_TICKET", "p10_approval_required", "Sensitive mutation held pending single-use P-10 human approval ticket.", newTicketId);
+    return buildRec("HOLD_TICKET", "p10_approval_required", "Sensitive mutation held pending single-use human approval ticket.", newTicketId);
   }
   return buildRec("ALLOW", "safe_readonly_or_test_command", "Read-only or local test command cleared PreToolUse co-harness.", null);
 }

@@ -36,7 +36,7 @@ const INITIAL_PYTHON_STUDIO_CODE = [
   "",
   "studio.node(",
   '    id="p10_release_gate",',
-  '    label="P-10 Sovereign Release Gate",',
+  '    label="Sovereign Release Gate",',
   '    agent_id="security-auditor",',
   '    depends_on=["patch_synth"],',
   "    requires_p10=True,",
@@ -48,7 +48,7 @@ const INITIAL_PYTHON_STUDIO_CODE = [
 const INITIAL_STUDIO_NODES: StudioKflowNode[] = [
   { id: "spec_ingest", label: "Parse PRD & Threat Scope", agent_id: "product-strategist", depends_on: [], requires_p10: false, line_start: 5, line_end: 11, wave: 0, x: 76, y: 86 },
   { id: "patch_synth", label: "Synthesize & Test Patch", agent_id: "feature-coder", depends_on: ["spec_ingest"], requires_p10: false, line_start: 13, line_end: 19, wave: 1, x: 290, y: 86 },
-  { id: "p10_release_gate", label: "P-10 Sovereign Release Gate", agent_id: "security-auditor", depends_on: ["patch_synth"], requires_p10: true, line_start: 21, line_end: 27, wave: 2, x: 504, y: 86 },
+  { id: "p10_release_gate", label: "Sovereign Release Gate", agent_id: "security-auditor", depends_on: ["patch_synth"], requires_p10: true, line_start: 21, line_end: 27, wave: 2, x: 504, y: 86 },
 ];
 
 const INITIAL_STUDIO_EDGES: StudioKflowEdge[] = [
@@ -134,7 +134,7 @@ export function BidirectionalKflowStudioPanel({
       applySyncResult(res);
       setSelectedNodeId(targetNodeId);
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "Failed to sync P-10 lock to code.");
+      setErrorBanner(err instanceof Error ? err.message : "Failed to sync approval lock to code.");
     } finally {
       setSyncing(false);
     }
@@ -218,11 +218,11 @@ export function BidirectionalKflowStudioPanel({
             ) : null}
           </div>
           <p className="text-xs text-fg-muted">
-            Direct-manipulation SVG wave blueprint paired with a live AST-synced Python &amp; TypeScript KFlow SDK editor. Click any node to illuminate its exact source span or toggle P-10 human locks.
+            Direct-manipulation SVG wave blueprint paired with a live AST-synced Python &amp; TypeScript KFlow SDK editor. Click any node to illuminate its exact source span or toggle human approval locks.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <SemanticBadge kind={p10LockedCount > 0 ? "needs-approval" : "passed"} labelOverride={`${p10LockedCount} P-10 Gate${p10LockedCount === 1 ? "" : "s"}`} />
+          <SemanticBadge kind={p10LockedCount > 0 ? "needs-approval" : "passed"} labelOverride={`${p10LockedCount} Approval Gate${p10LockedCount === 1 ? "" : "s"}`} />
           <code title={syncSha256} className="max-w-[240px] truncate rounded-xs border border-border bg-canvas px-2 py-0.5 font-mono text-[11px] text-accent">
             {syncSha256}
           </code>
@@ -231,7 +231,7 @@ export function BidirectionalKflowStudioPanel({
 
       {!canMutate ? (
         <div className="rounded-xs border border-warning/45 bg-warning-subtle px-3 py-1.5 font-mono text-xs text-fg">
-          {`Studio Read-Only Mode (${activeRbacRole}): Read-only code_to_graph inspection is enabled; graph_to_code mutations (P-10 lock toggles and adding studio nodes) are locked for viewer role.`}
+          {`Studio Read-Only Mode (${activeRbacRole}): Read-only code_to_graph inspection is enabled; graph_to_code mutations (approval lock toggles and adding studio nodes) are locked for viewer role.`}
         </div>
       ) : null}
 
@@ -309,7 +309,7 @@ export function BidirectionalKflowStudioPanel({
                   <g key={`svg-node-${node.id}`} transform={`translate(${node.x}, ${node.y})`}>
                     <rect x="0" y="0" width={NODE_W} height={NODE_H} rx="6" fill={isSelected ? "var(--accent-subtle)" : "var(--bg-chrome)"} stroke={strokeColor} strokeWidth={isSelected ? "2.2" : "1.2"} />
                     <text x="8" y="16" fill="var(--accent)" fontSize="9.5" fontFamily="monospace" fontWeight="bold">{`W${node.wave} · L${node.line_start}–L${node.line_end}`}</text>
-                    {node.requires_p10 ? <text x={NODE_W - 8} y="16" textAnchor="end" fill="var(--fg-primary)" fontSize="9.5" fontFamily="monospace">⚿ P-10</text> : null}
+                    {node.requires_p10 ? <text x={NODE_W - 8} y="16" textAnchor="end" fill="var(--fg-primary)" fontSize="9.5" fontFamily="monospace">⚿ approval</text> : null}
                     <text x="8" y="34" fill="var(--fg-primary)" fontSize="10.5" fontFamily="monospace" fontWeight="600">{node.id.slice(0, 18)}</text>
                     <text x="8" y="50" fill="var(--fg-muted)" fontSize="9.5" fontFamily="sans-serif">{node.agent_id.slice(0, 20)}</text>
                   </g>
@@ -337,11 +337,11 @@ export function BidirectionalKflowStudioPanel({
                     <span className="font-mono text-[10px] text-fg-dim">{`agent: ${node.agent_id}`}</span>
                   </button>
                   <button
-                    type="button" aria-label={`Toggle P-10 lock for ${node.id}`} aria-pressed={node.requires_p10}
+                    type="button" aria-label={`Toggle approval lock for ${node.id}`} aria-pressed={node.requires_p10}
                     disabled={!canMutate || syncing} onClick={() => { void handleToggleP10Lock(node.id); }}
                     className={`shrink-0 rounded-xs border px-2 py-1 font-mono text-[10px] font-semibold transition-colors duration-fast ease-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55 ${node.requires_p10 ? "border-ochre/55 bg-ochre-subtle text-ochre" : "border-border-control bg-canvas text-fg-muted hover:text-fg"}`}
                   >
-                    {node.requires_p10 ? "⚿ P-10 Locked" : "○ Lock P-10"}
+                    {node.requires_p10 ? "⚿ approval Locked" : "○ Lock approval"}
                   </button>
                 </div>
               );

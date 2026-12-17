@@ -427,7 +427,7 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
     expect(onGoOffline).toHaveBeenCalledTimes(1);
   });
 
-  it("supports Cmd+K CommandPalette prefix modes (>, #, @, /), keyboard selection, partial/total empty states, and enforces P-10 no-approval safety invariant", async () => {
+  it("supports Cmd+K CommandPalette prefix modes (>, #, @, /), keyboard selection, partial/total empty states, and enforces approval no-approval safety invariant", async () => {
     const user = userEvent.setup();
     const onRunCommand = vi.fn();
     const onSelectTask = vi.fn();
@@ -449,7 +449,7 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
     fireEvent.keyDown(window, { key: "k", metaKey: true });
     const dialog = await screen.findByRole("dialog", { name: /Command palette/i });
 
-    // P-10 permanent safety footer & zero approval actions
+    // approval permanent safety footer & zero approval actions
     expect(within(dialog).getByText("Approvals are never run from here")).toBeInTheDocument();
     expect(within(dialog).queryByRole("button", { name: /Allow once/i })).toBeNull();
     expect(within(dialog).queryByRole("button", { name: /Allow always/i })).toBeNull();
@@ -457,7 +457,7 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
 
     const searchInput = within(dialog).getByRole("combobox");
 
-    // Mixed mode: pending P-10 gates outrank commands — first option must be a needs_approval task
+    // Mixed mode: pending approval gates outrank commands — first option must be a needs_approval task
     const firstOption = within(dialog).getAllByRole("option")[0];
     expect(within(firstOption).getByText("Needs approval")).toBeInTheDocument();
 
@@ -666,7 +666,7 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
 });
 
 describe("InboxPopover — what needs you (Paper 19.3)", () => {
-  it("lists needs_approval P-10 rows and run outcomes from real task state, Review jumps to gate, Tape opens Record", async () => {
+  it("lists needs_approval rows and run outcomes from real task state, Review jumps to gate, Tape opens Record", async () => {
     const user = userEvent.setup();
     const onSelectTask = vi.fn();
     const onJump = vi.fn();
@@ -685,7 +685,7 @@ describe("InboxPopover — what needs you (Paper 19.3)", () => {
     await user.click(trigger);
     const dialog = screen.getByRole("dialog", { name: /Inbox — what needs you/i });
 
-    const p10Rows = within(dialog).getAllByText(/^P-10 · /);
+    const p10Rows = within(dialog).getAllByText(/^approval · /);
     expect(p10Rows).toHaveLength(2);
     expect(within(dialog).getByText(/Run finished — Refactor loopback token middleware/i)).toBeInTheDocument();
     expect(within(dialog).getByText(/No marketing pings, ever/i)).toBeInTheDocument();
@@ -706,7 +706,7 @@ describe("InboxPopover — what needs you (Paper 19.3)", () => {
     await user.click(screen.getByRole("button", { name: /Inbox — nothing pending/i }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText(/Nothing needs you/i)).toBeInTheDocument();
-    expect(within(dialog).queryByText(/^P-10 · /)).toBeNull();
+    expect(within(dialog).queryByText(/^approval · /)).toBeNull();
   });
 
   it("lists recent denied actions from the Record as security events, newest first, with a Tape link", async () => {

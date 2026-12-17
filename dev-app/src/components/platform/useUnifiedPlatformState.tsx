@@ -224,7 +224,7 @@ export function useUnifiedPlatformState(options: {
               id: m.id,
               name: m.name,
               roleTitle: m.name,
-              plainSummary: m.description || "Registered lifecycle agent manifest.",
+              plainSummary: m.description || "Registered specialized agent manifest.",
               stage: "lifecycle",
               defaultModel: "",
               tools: m.tools,

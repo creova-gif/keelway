@@ -456,7 +456,7 @@ export function SettingsPermissionsPanel({
         status={manifestsLoading ? undefined : `${manifests.length} manifests`}
         purpose={
           <>
-            Scoped human-granted P-10 standing rules, immutable gate invariants, and{" "}
+            Scoped human-granted approval standing rules, immutable gate invariants, and{" "}
             <code dir="ltr" className="unicode-bidi-isolate font-mono">
               keelway.agent/v1
             </code>{" "}
@@ -759,13 +759,13 @@ export function SettingsPermissionsPanel({
 
       {/* Card 2: Immutable Always ask & Who can approve Invariants */}
       <section
-        aria-label="Immutable P-10 governance invariants"
+        aria-label="Immutable approval governance invariants"
         className="rounded-md border border-border-strong bg-surface p-4"
       >
         <div className="flex items-baseline justify-between gap-3">
           <div>
             <h3 className="text-[15px] font-semibold text-fg">
-              Immutable P-10 approval invariants
+              Immutable approval invariants
             </h3>
             <p className="mt-0.5 text-xs text-fg-muted">
               Enforced in runtime code; standing rules and agent manifests cannot weaken these gates.
@@ -800,7 +800,7 @@ export function SettingsPermissionsPanel({
               <div className="font-semibold text-fg">Who can approve</div>
               <div className="mt-0.5 font-medium text-fg">Only a person, at this keyboard</div>
               <div className="text-fg-muted">
-                Agents and CLI scripts cannot approve P-10 gates; synthetic untrusted events are rejected.
+                Agents and CLI scripts cannot approve approval gates; synthetic untrusted events are rejected.
               </div>
             </div>
             <SemanticBadge kind="locked" />
@@ -967,7 +967,7 @@ export function SettingsPermissionsPanel({
                 </span>
                 <span className="font-mono text-fg-muted">
                   {inspectResult.requiresHumanP10
-                    ? "P-10 human gate required"
+                    ? "human approval required"
                     : "Read-only Tier 1"}
                 </span>
               </div>

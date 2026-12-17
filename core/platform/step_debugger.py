@@ -43,7 +43,7 @@ _DEFAULT_STEPS: Tuple[Dict[str, Any], ...] = (
 _DEFAULT_CODELENS_SPECS: Tuple[Dict[str, Any], ...] = (
     {"symbol": "triage_claim", "line_start": 8, "model_checkpoint": "keelway-core:7b", "p50_ms": 142, "avg_cost_usd": 0.0, "provenance_4d": "Apache-2.0 · Local Metal · Self-Operated · Zero-Egress"},
     {"symbol": "verify_ledger", "line_start": 14, "model_checkpoint": "keelway-core:7b", "p50_ms": 218, "avg_cost_usd": 0.0, "provenance_4d": "Apache-2.0 · Local Metal · Seatbelt-Confined · Zero-Egress"},
-    {"symbol": "approve_payout", "line_start": 21, "model_checkpoint": "claude-3-7-sonnet", "p50_ms": 390, "avg_cost_usd": 0.009, "provenance_4d": "Commercial · Frontier Cloud · Audited · P-10-Gated"},
+    {"symbol": "approve_payout", "line_start": 21, "model_checkpoint": "claude-3-7-sonnet", "p50_ms": 390, "avg_cost_usd": 0.009, "provenance_4d": "Commercial · Frontier Cloud · Audited · Approval-Gated"},
 )
 _DEBUGGER_SCHEMA_SQL = (
     "CREATE TABLE IF NOT EXISTS debugger_breakpoints ("
@@ -449,7 +449,7 @@ class SQLiteStepDebuggerEngine:
             for sym, line_no, raw_line in extracted:
                 lower = f"{sym} {raw_line}".lower()
                 if any(tok in lower for tok in ("p10", "approve", "payout", "escalat")):
-                    raw_specs.append({"symbol": sym, "line_start": line_no, "model_checkpoint": "claude-3-7-sonnet", "p50_ms": 390, "avg_cost_usd": 0.009, "provenance_4d": "Commercial · Frontier Cloud · Audited · P-10-Gated"})
+                    raw_specs.append({"symbol": sym, "line_start": line_no, "model_checkpoint": "claude-3-7-sonnet", "p50_ms": 390, "avg_cost_usd": 0.009, "provenance_4d": "Commercial · Frontier Cloud · Audited · Approval-Gated"})
                 elif any(tok in lower for tok in ("shell", "ledger", "exec", "audit")):
                     raw_specs.append({"symbol": sym, "line_start": line_no, "model_checkpoint": "keelway-core:7b", "p50_ms": 218, "avg_cost_usd": 0.0, "provenance_4d": "Apache-2.0 · Local Metal · Seatbelt-Confined · Zero-Egress"})
                 else:

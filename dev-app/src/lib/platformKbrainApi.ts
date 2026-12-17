@@ -237,7 +237,7 @@ function getOrSeedWorkspaceFacts(ws: string): KbrainMemoryFact[] {
     {
       key: "governance.p10_quorum",
       scope: "team",
-      statement: "Destructive production promotions and memory conflict overrides require explicit human P-10 sign-off.",
+      statement: "Destructive production promotions and memory conflict overrides require explicit human approval sign-off.",
     },
   ];
   const seeded: KbrainMemoryFact[] = seedSpecs.map((spec, idx) => ({
@@ -533,7 +533,7 @@ export async function resolveKbrainFact(
   const reason =
     typeof resolution === "object" && resolution.reason
       ? resolution.reason
-      : "P-10 human conflict resolution sign-off";
+      : "human approval conflict resolution sign-off";
 
   const backendResolution = action === "withdraw" ? "reject" : action;
   const res = await requestKbrainEndpoint(
@@ -558,7 +558,7 @@ export async function resolveKbrainFact(
   if (!canRbacResolveKbrainConflict(role)) {
     throw new PlatformKbrainHttpError(
       403,
-      `RBAC Denied (${role}): Only owner or operator can sign P-10 KBrain conflict resolutions.`,
+      `RBAC Denied (${role}): Only owner or operator can sign approval KBrain conflict resolutions.`,
     );
   }
   const list = getOrSeedWorkspaceFacts(workspaceId);

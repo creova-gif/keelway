@@ -30,7 +30,7 @@ export function scanMarketplacePackageClient(input: MarketplaceScanInput): Marke
     findings.push({
       code: "PROMPT_INJECTION_GUARDRAIL_BYPASS",
       severity: "critical",
-      message: "Rejected directive attempting to override system instructions or bypass P-10 human gates.",
+      message: "Rejected directive attempting to override system instructions or bypass human approvals.",
     });
   }
   if (/eval\s*\(|exec\s*\(|shell\s*=\s*true|curl\s+[^|\n]+\|\s*(?:sh|bash)|os\.system\s*\(/i.test(hay)) {
@@ -117,15 +117,15 @@ export function generateLocalBlueprint(
     linkedIssueIds: issueIds,
     acceptanceCriteria: [
       { id: `${prdId}-ac1`, text: `Scaffold responsive UI & typed API routes for ${cleanIdea}`, met: true },
-      { id: `${prdId}-ac2`, text: "Enforce RBAC permissions & P-10 human approval on destructive actions", met: true },
+      { id: `${prdId}-ac2`, text: "Enforce RBAC permissions & human approval on destructive actions", met: true },
       { id: `${prdId}-ac3`, text: "Pass WCAG 2.2 AA accessibility & SHA-256 Record audit logging", met: false },
     ],
   };
 
   const issues: PmIssueItem[] = [
-    { id: issueIds[0]!, title: `Design data schema & UI views for ${cleanIdea}`, status: "todo", priority: "high", sprint: "Sprint 15 · Blueprint Delivery", milestone: "Blueprint v1", dependencies: [], assignedAgentId: "nocode-app-builder", linkedPrdId: prdId },
-    { id: issueIds[1]!, title: `Wire KFlow notifications & RBAC rules for ${cleanIdea}`, status: "todo", priority: "high", sprint: "Sprint 15 · Blueprint Delivery", milestone: "Blueprint v1", dependencies: [issueIds[0]!], assignedAgentId: "workflow-automator", linkedPrdId: prdId },
-    { id: issueIds[2]!, title: `Run sandboxed QA & P-10 launch gate for ${cleanIdea}`, status: "backlog", priority: "medium", sprint: "Sprint 15 · Blueprint Delivery", milestone: "Blueprint v1", dependencies: [issueIds[1]!], assignedAgentId: "qa-ci-runner", linkedPrdId: prdId },
+    { id: issueIds[0]!, title: `Design data schema & UI views for ${cleanIdea}`, status: "todo", priority: "high", sprint: "", milestone: "", dependencies: [], assignedAgentId: "nocode-app-builder", linkedPrdId: prdId },
+    { id: issueIds[1]!, title: `Wire KFlow notifications & RBAC rules for ${cleanIdea}`, status: "todo", priority: "high", sprint: "", milestone: "", dependencies: [issueIds[0]!], assignedAgentId: "workflow-automator", linkedPrdId: prdId },
+    { id: issueIds[2]!, title: `Run sandboxed QA & approval launch gate for ${cleanIdea}`, status: "backlog", priority: "medium", sprint: "", milestone: "", dependencies: [issueIds[1]!], assignedAgentId: "qa-ci-runner", linkedPrdId: prdId },
   ];
 
   const workflow: AutomationWorkflowItem = {
@@ -138,7 +138,7 @@ export function generateLocalBlueprint(
     nodes: [
       { id: `${slug}-n1`, label: "Scaffold UI & API schema", agentId: "nocode-app-builder", dependsOn: [], status: "passed" },
       { id: `${slug}-n2`, label: "Automated QA & security scan", agentId: "qa-ci-runner", dependsOn: [`${slug}-n1`], status: "ready" },
-      { id: `${slug}-n3`, label: "P-10 governed preview publish", agentId: "devops-sre", dependsOn: [`${slug}-n2`], status: "ready" },
+      { id: `${slug}-n3`, label: "approval governed preview publish", agentId: "devops-sre", dependsOn: [`${slug}-n2`], status: "ready" },
     ],
   };
 

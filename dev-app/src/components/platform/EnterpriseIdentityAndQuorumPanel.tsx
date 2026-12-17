@@ -93,7 +93,7 @@ export function EnterpriseIdentityAndQuorumPanel({
 
   const handleSignQuorum = async () => {
     if (!canSignQuorum) {
-      setErrorBanner(`RBAC Denied (${activeRbacRole}): Only owner or operator can sign P-10 quorum approvals.`);
+      setErrorBanner(`RBAC Denied (${activeRbacRole}): Only owner or operator can sign approval quorum approvals.`);
       return;
     }
     const cleanProposal = proposalId.trim();
@@ -112,13 +112,13 @@ export function EnterpriseIdentityAndQuorumPanel({
           approver_id: cleanApprover,
           initiator_id: "ci-initiator@keelway.local",
           required_approvals: 2,
-          reason: "Dual-human P-10 production release sign-off",
+          reason: "Dual-human approval production release sign-off",
         },
         activeRbacRole,
       );
       setQuorumByProposal((prev) => ({ ...prev, [cleanProposal]: next }));
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "Failed to record P-10 quorum approval.");
+      setErrorBanner(err instanceof Error ? err.message : "Failed to record approval quorum approval.");
     } finally {
       setQuorumBusy(false);
     }
@@ -133,16 +133,16 @@ export function EnterpriseIdentityAndQuorumPanel({
 
   return (
     <section
-      aria-label="Enterprise OIDC, SCIM 2.0 directory and dual-human P-10 quorum"
+      aria-label="Enterprise OIDC, SCIM 2.0 directory and dual-human approval quorum"
       className="space-y-3 rounded-md border border-border-strong bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div>
           <h2 className="text-sm font-semibold text-fg">
-            Enterprise OIDC Federation, SCIM 2.0 Directory &amp; Dual-Human P-10 Quorum
+            Enterprise OIDC Federation, SCIM 2.0 Directory &amp; Dual-Human approval Quorum
           </h2>
           <p className="text-xs text-fg-muted">
-            Federate enterprise OIDC + PKCE issuers, provision SCIM 2.0 IdP groups into least-privilege RBAC roles, and enforce 2-of-2 separation-of-duties on P-10 gates.
+            Federate enterprise OIDC + PKCE issuers, provision SCIM 2.0 IdP groups into least-privilege RBAC roles, and enforce 2-of-2 separation-of-duties on approval gates.
           </p>
         </div>
         <SemanticBadge kind="opencore" detail={`Workspace · ${workspaceId}`} />
@@ -231,7 +231,7 @@ export function EnterpriseIdentityAndQuorumPanel({
         <div className="space-y-3 rounded-sm border border-border bg-chrome p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-xs font-semibold text-fg">Dual-Human P-10 Quorum Gate (2-of-2)</h3>
+              <h3 className="text-xs font-semibold text-fg">Dual-Human approval Quorum Gate (2-of-2)</h3>
               <p className="font-mono text-[11px] text-fg-muted">
                 Enforces 2 distinct human signers · Separation-of-duties verified
               </p>
@@ -269,7 +269,7 @@ export function EnterpriseIdentityAndQuorumPanel({
             <span className="font-mono text-[10px] text-fg-muted">
               {canSignQuorum
                 ? `Active signer role: ${activeRbacRole}`
-                : `RBAC Lock (${activeRbacRole}): Only owner or operator can sign P-10 quorum`}
+                : `RBAC Lock (${activeRbacRole}): Only owner or operator can sign approval quorum`}
             </span>
             <Button
               size="sm"
@@ -279,7 +279,7 @@ export function EnterpriseIdentityAndQuorumPanel({
               disabled={!canSignQuorum}
               onClick={() => { void handleSignQuorum(); }}
             >
-              Sign P-10 Quorum Approval
+              Sign approval Quorum Approval
             </Button>
           </div>
 

@@ -114,7 +114,7 @@ function SafetyVerifierSubCard({
           Verify State-Machine Safety
         </Button>
         <Button type="button" size="sm" variant="primary" loading={busyAction === "inject_verify"} disabled={!canMutate || busyAction !== null} onClick={() => onVerify(true)}>
-          Inject P-10 Guard &amp; Re-Verify
+          Inject approval Guard &amp; Re-Verify
         </Button>
       </div>
 

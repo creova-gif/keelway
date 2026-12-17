@@ -10,9 +10,9 @@ import type {
 
 /* ==========================================================================
    Orchestration map — Paper artboard 25.8 / IMPLEMENTATION_TRACEABILITY §3 #6
-   Delegation graph derived from real catalog data: nodes are lifecycle agents
+   Delegation graph derived from real catalog data: nodes are specialized agents
    grouped by SDLC stage column; edges are team execution-step handoffs. Edge
-   envelope = the receiving agent's declared tool scopes + P-10 gate flag —
+   envelope = the receiving agent's declared tool scopes + approval gate flag —
    never fabricated. The edge list is the semantic equivalent of the graph;
    the SVG is decorative (aria-hidden) and every node is a real button.
    ========================================================================== */
@@ -25,7 +25,7 @@ export interface OrchestrationEdge {
   toAgentId: string;
   action: string;
   status: MultiAgentTeamStep["status"];
-  /** Receiving agent declares a P-10 human gate — edge passes through it. */
+  /** Receiving agent declares a human approval — edge passes through it. */
   heldForP10: boolean;
   /** Delegation envelope: tool scopes the receiving agent may exercise. */
   envelopeTools: string[];
@@ -235,7 +235,7 @@ export function OrchestrationMap({
 
       <p className="text-xs text-fg-muted">
         Agents grouped by SDLC stage. Edges are team handoffs — the receiving agent&apos;s tool
-        envelope and P-10 gate apply. {edges.length} delegation{edges.length === 1 ? "" : "s"} across{" "}
+        envelope and approval gate apply. {edges.length} delegation{edges.length === 1 ? "" : "s"} across{" "}
         {teams.length} team{teams.length === 1 ? "" : "s"}.
       </p>
 
@@ -293,7 +293,7 @@ export function OrchestrationMap({
                   key={agent.id}
                   type="button"
                   aria-pressed={isSelected}
-                  aria-label={`${agent.name} — ${agent.roleTitle}. ${agent.status.replace("_", " ")}${agent.requiresP10 ? ", P-10 human gate" : ""}`}
+                  aria-label={`${agent.name} — ${agent.roleTitle}. ${agent.status.replace("_", " ")}${agent.requiresP10 ? ", human approval" : ""}`}
                   onClick={() => selectAgent(agent.id)}
                   className={`absolute flex items-center gap-2 rounded-sm border px-2 py-1.5 text-start transition-colors duration-fast ease-state ${
                     isSelected
@@ -340,7 +340,7 @@ export function OrchestrationMap({
                   <span>{edge.teamName}</span>
                   <span className="uppercase">{edge.status.replace("_", " ")}</span>
                   {edge.envelopeTools.length > 0 ? <span>{edge.envelopeTools.length} tools</span> : null}
-                  {edge.heldForP10 ? <span className="text-ochre">P-10 gate</span> : null}
+                  {edge.heldForP10 ? <span className="text-ochre">approval gate</span> : null}
                 </span>
               </li>
             );
@@ -382,7 +382,7 @@ export function OrchestrationMap({
               <dt className="text-fg-dim">Delegation envelope</dt>
               <dd className="font-mono text-fg">
                 {selectedAgent.tools.length} tool{selectedAgent.tools.length === 1 ? "" : "s"}
-                {selectedAgent.requiresP10 ? " · P-10 gated" : ""}
+                {selectedAgent.requiresP10 ? " · approval gated" : ""}
               </dd>
             </div>
             <div className="flex gap-2 sm:col-span-2">

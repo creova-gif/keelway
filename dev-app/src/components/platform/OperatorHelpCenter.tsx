@@ -72,9 +72,9 @@ Every paired device is listed under **Paired devices** with its last-seen time. 
   {
     id: "guide-p10",
     section: "Governance",
-    title: "P-10 approval model",
+    title: "approval model",
     summary: "Tiered autonomy: safe reads run free, governed writes queue, external sends need a human.",
-    body: `# P-10 approval model
+    body: `# approval model
 
 Keelway sorts every agent action into three tiers before it runs.
 
@@ -228,7 +228,7 @@ Don't paste secrets into prompts, doc bodies, or issue descriptions. The vault e
 
 ## What install grants
 
-An installed package gets scoped write paths you configure — never wildcard root access. Publishing your own package runs the same scan first and requires P-10 approval.
+An installed package gets scoped write paths you configure — never wildcard root access. Publishing your own package runs the same scan first and requires approval.
 
 ## Air-gap mirror
 
@@ -238,7 +238,7 @@ For fully offline environments, the K-Hub air-gap mirror panel replicates verifi
 
 const QUICK_TOPICS: ReadonlyArray<{ label: string; guideId: string }> = [
   { label: "First run", guideId: "guide-first-run" },
-  { label: "P-10 approvals", guideId: "guide-p10" },
+  { label: "approvals", guideId: "guide-p10" },
   { label: "Air-gap setup", guideId: "guide-airgap-setup" },
   { label: "Receipts explained", guideId: "guide-receipts" },
 ];
@@ -379,7 +379,7 @@ export function OperatorHelpCenter(): React.JSX.Element {
           })}
           {filteredGuides.length === 0 ? (
             <p className="rounded-sm border border-border bg-chrome px-3 py-2 text-xs text-fg-muted">
-              No guides match “{searchQuery}”. Try a policy term like <em>air-gap</em>, <em>P-10</em>, or{" "}
+              No guides match “{searchQuery}”. Try a policy term like <em>air-gap</em>, <em>approval</em>, or{" "}
               <em>receipt</em>.
             </p>
           ) : null}

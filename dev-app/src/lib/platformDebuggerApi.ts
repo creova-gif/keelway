@@ -84,7 +84,7 @@ export function formatBreakpointLabel(cond: DebuggerConditionType, threshold: nu
     case "cost_usd_gt": return `Pause when step spend > $${threshold.toFixed(2)}`;
     case "hybrid_score_lt": return `Pause when hybrid score < ${threshold.toFixed(2)}`;
     case "before_shell_tool": return "Pause before shell_exec tool";
-    case "before_p10_gate": return "Pause before P-10 human gate";
+    case "before_p10_gate": return "Pause before human approval";
     case "line_match": return `Pause on line matching "${pattern || "ledger"}"`;
     default: { const _exhaustive: never = cond; return _exhaustive; }
   }

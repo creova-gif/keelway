@@ -180,7 +180,7 @@ class LiveExecutionStreamer:
                     "type": "p10.held",
                     "run_id": run_id,
                     "status": "awaiting_p10_approval",
-                    "message": "Held at P-10 human-only checkpoint",
+                    "message": "Held at human-only approval checkpoint",
                     "timestamp": now,
                 }
             )

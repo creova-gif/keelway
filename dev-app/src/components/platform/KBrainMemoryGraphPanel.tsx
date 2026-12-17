@@ -92,7 +92,7 @@ export function KBrainMemoryGraphPanel({
       setFactStatement("");
       if (created.status === "conflict") {
         setAlertMessage(
-          `Conflict detected on "${created.key}" (${created.scope}): Existing statement diverges — P-10 human conflict resolution required.`,
+          `Conflict detected on "${created.key}" (${created.scope}): Existing statement diverges — human approval conflict resolution required.`,
         );
       } else {
         setStatusMessage(`Recorded ${created.key} (${created.scope}) · ${created.status}`);
@@ -121,7 +121,7 @@ export function KBrainMemoryGraphPanel({
   const handleResolveConflict = async (fact: KbrainMemoryFact) => {
     if (!canResolveP10) {
       setAlertMessage(
-        `RBAC Denied (${activeRbacRole}): Only owner or operator can sign P-10 conflict resolutions.`,
+        `RBAC Denied (${activeRbacRole}): Only owner or operator can sign approval conflict resolutions.`,
       );
       return;
     }
@@ -140,7 +140,7 @@ export function KBrainMemoryGraphPanel({
           })
           .filter((item) => item.status !== "corrected" && item.status !== "withdrawn"),
       );
-      setStatusMessage(`P-10 Conflict Resolved · Approved "${resolved.key}" (rev ${resolved.revision})`);
+      setStatusMessage(`approval Conflict Resolved · Approved "${resolved.key}" (rev ${resolved.revision})`);
     } catch (err) {
       setAlertMessage(err instanceof Error ? err.message : "Failed to resolve KBrain conflict.");
     } finally {
@@ -161,14 +161,14 @@ export function KBrainMemoryGraphPanel({
             KBrain Scope-Governed Memory Graph &amp; Hybrid BM25 + 3-Gram Search
           </h2>
           <p className="text-xs text-fg-muted">
-            Enforce hierarchical ACL boundaries (local_session &rarr; project &rarr; team &rarr; org), pre-storage DLP secret blocking, and P-10 conflict resolution.
+            Enforce hierarchical ACL boundaries (local_session &rarr; project &rarr; team &rarr; org), pre-storage DLP secret blocking, and approval conflict resolution.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <SemanticBadge kind="opencore" detail={`Workspace · ${workspaceId}`} />
           <SemanticBadge
             kind={conflictCount > 0 ? "needs-approval" : "passed"}
-            labelOverride={conflictCount > 0 ? `${conflictCount} Conflict Pending P-10` : `${facts.length} Scoped Facts`}
+            labelOverride={conflictCount > 0 ? `${conflictCount} Conflict Pending approval` : `${facts.length} Scoped Facts`}
           />
         </div>
       </div>
@@ -344,7 +344,7 @@ export function KBrainMemoryGraphPanel({
                             void handleResolveConflict(fact);
                           }}
                         >
-                          Resolve Conflict (P-10 Approve)
+                          Resolve Conflict (approval Approve)
                         </Button>
                       ) : null}
                     </div>

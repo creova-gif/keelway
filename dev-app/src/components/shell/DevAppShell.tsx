@@ -456,7 +456,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
       pushNotification({
         kind: "approval",
         title: `${added} new approval${added === 1 ? "" : "s"} waiting`,
-        detail: `${effectivePendingCount} P-10 gate${effectivePendingCount === 1 ? "" : "s"} pending a human decision.`,
+        detail: `${effectivePendingCount} approval gate${effectivePendingCount === 1 ? "" : "s"} pending a human decision.`,
         target: { type: "approvals" },
       });
     }
@@ -976,7 +976,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
           {statusBarCompanion ? (
             <span
               className="flex items-center gap-1"
-              title={`Bosun — ${COMPANION_LABEL[statusBarCompanion]}`}
+              title={`Assistant — ${COMPANION_LABEL[statusBarCompanion]}`}
             >
               <span
                 aria-hidden="true"
@@ -986,7 +986,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
               >
                 {bosunGlyph(statusBarCompanion)}
               </span>
-              <span className="sr-only">{`Bosun: ${COMPANION_LABEL[statusBarCompanion]}`}</span>
+              <span className="sr-only">{`Assistant: ${COMPANION_LABEL[statusBarCompanion]}`}</span>
             </span>
           ) : null}
           <button

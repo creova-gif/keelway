@@ -141,7 +141,7 @@ export function SettingsDangerPanel({
           <div className="space-y-1">
             <h3 className="text-sm font-semibold text-danger">Revoke all approval rules</h3>
             <p className="text-xs text-fg-muted">
-              Deletes every standing P-10 approval rule in this workspace&apos;s{" "}
+              Deletes every standing approval rule in this workspace&apos;s{" "}
               <code className="font-mono text-fg">.keelway/</code> directory. Agents will ask
               again for every gated action.
             </p>

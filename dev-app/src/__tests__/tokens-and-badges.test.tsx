@@ -289,7 +289,7 @@ describe("Tokens Rev 4 — SemanticBadge, Button & CalloutBanner primitives", ()
     expect(airgap.mode).toBe("unmeasured");
     expect(airgap.bytesSent).toBeNull();
 
-    // Fail-closed 4D routing dry-run fallback
+    // Fail-closed model routing dry-run fallback
     const blocked = await explainRouting({
       taskKind: "code_edit",
       privacy: "private",

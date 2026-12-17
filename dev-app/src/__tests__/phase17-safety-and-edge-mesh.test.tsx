@@ -27,7 +27,7 @@ afterEach(() => {
 });
 
 describe("Phase 17C — Formal Safety State-Machine Verifier & Federated Edge Mesh", () => {
-  it("Test 1: loads initial mesh nodes, verifies state-machine safety (VIOLATION_FOUND + counterexample path), and injects P-10 guard to reach VERIFIED_SAFE", async () => {
+  it("Test 1: loads initial mesh nodes, verifies state-machine safety (VIOLATION_FOUND + counterexample path), and injects approval guard to reach VERIFIED_SAFE", async () => {
     const user = userEvent.setup();
     render(<FormalSafetyAndEdgeMeshPanel workspaceId="default" activeRbacRole="owner" />);
 
@@ -76,8 +76,8 @@ describe("Phase 17C — Formal Safety State-Machine Verifier & Federated Edge Me
     );
     expect(within(panel).getByTestId("safety-proof-sha256").textContent).toMatch(/^sha256:[0-9a-f]+/);
 
-    // 2. Trigger Inject P-10 Guard & Re-Verify -> VERIFIED_SAFE
-    await user.click(within(panel).getByRole("button", { name: "Inject P-10 Guard & Re-Verify" }));
+    // 2. Trigger Inject approval Guard & Re-Verify -> VERIFIED_SAFE
+    await user.click(within(panel).getByRole("button", { name: "Inject approval Guard & Re-Verify" }));
 
     expect((await within(panel).findAllByText("VERIFIED_SAFE")).length).toBeGreaterThanOrEqual(1);
     expect(within(panel).getByText(/p10_guards_injected: execute_wire_transfer/)).toBeInTheDocument();
@@ -157,7 +157,7 @@ describe("Phase 17C — Formal Safety State-Machine Verifier & Federated Edge Me
     expect((await within(panel).findAllByText("VERIFIED_SAFE")).length).toBeGreaterThanOrEqual(1);
 
     expect(within(panel).getByRole("button", { name: "Verify State-Machine Safety" })).toBeDisabled();
-    expect(within(panel).getByRole("button", { name: "Inject P-10 Guard & Re-Verify" })).toBeDisabled();
+    expect(within(panel).getByRole("button", { name: "Inject approval Guard & Re-Verify" })).toBeDisabled();
     expect(within(panel).getByRole("button", { name: "Dispatch Attested Edge-to-Cluster Handoff" })).toBeDisabled();
 
     await expect(verifyWorkflowSafety({ workspace_id: "default" }, "auditor")).rejects.toMatchObject({

@@ -76,7 +76,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     expect((await axe(container)).violations).toHaveLength(0);
   });
 
-  it("bidirectional KFlow ↔ Code Split Studio highlights AST line spans, syncs P-10 locks graph->code, parses edited SDK code->graph, enforces viewer RBAC, and passes axe WCAG 2.2 AA", async () => {
+  it("bidirectional KFlow ↔ Code Split Studio highlights AST line spans, syncs approval locks graph->code, parses edited SDK code->graph, enforces viewer RBAC, and passes axe WCAG 2.2 AA", async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -99,8 +99,8 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     const codeArea = await within(studioSec).findByLabelText("Bidirectional studio source code") as HTMLTextAreaElement;
     const shaBefore = (await within(studioSec).findByText(/^sha256:[0-9a-f]+/i)).textContent;
 
-    // Toggling P-10 lock on patch_synth triggers graph_to_code sync & updates code + SHA-256
-    const toggleP10Btn = await within(studioSec).findByRole("button", { name: "Toggle P-10 lock for patch_synth" });
+    // Toggling approval lock on patch_synth triggers graph_to_code sync & updates code + SHA-256
+    const toggleP10Btn = await within(studioSec).findByRole("button", { name: "Toggle approval lock for patch_synth" });
     expect(toggleP10Btn).toHaveAttribute("aria-pressed", "false");
     await user.click(toggleP10Btn);
     expect(toggleP10Btn).toHaveAttribute("aria-pressed", "true");
@@ -128,7 +128,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     // Viewer RBAC locks graph_to_code mutations while preserving read-only inspection
     await user.selectOptions(await screen.findByLabelText(/Active RBAC role/i), "viewer");
     expect(await within(studioSec).findByText(/Studio Read-Only Mode \(viewer\)/i)).toBeInTheDocument();
-    expect(await within(studioSec).findByRole("button", { name: "Toggle P-10 lock for patch_synth" })).toBeDisabled();
+    expect(await within(studioSec).findByRole("button", { name: "Toggle approval lock for patch_synth" })).toBeDisabled();
     expect(await within(studioSec).findByRole("button", { name: /\+ Add Studio Node/i })).toBeDisabled();
     expect(await within(studioSec).findByRole("button", { name: "Sync code to visual KFlow graph" })).toBeEnabled();
 

@@ -122,7 +122,7 @@ export interface TasksWorkspaceProps {
 
 const DEFAULT_PLAN_STEPS: PlanStepItem[] = [
   { id: "plan-1", label: "Inspect loopback CSP and token middleware", done: true },
-  { id: "plan-2", label: "Prepare minimal diff with P-10 human gate", done: false },
+  { id: "plan-2", label: "Prepare minimal diff with human approval", done: false },
 ];
 const EMPTY_PLAN_STEPS: PlanStepItem[] = [];
 
@@ -276,7 +276,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   // not steppable until explicitly resumed via `/v1/agent/resume/{id}`.
   const liveRunIsLive = liveRun ? liveRun.state.live !== false : true;
   const livePending = liveRunIsLive ? (liveRun?.state.pending_approval ?? null) : null;
-  // Bosun companion: deterministic projection of the live run status (or
+  // assistant companion: deterministic projection of the live run status (or
   // idle/offline when no run exists). Never fabricates execution state.
   const companionState = mapAgentLoopStatus(liveRun?.state.status, runtimeReachable);
   const liveQuorumPending = livePending?.requires_quorum === true ? livePending : null;
@@ -294,7 +294,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
 
   // D-013 auto-advance driver: walks pending plan steps in order, each with a
   // deterministic suggested tool. Every step still goes through the backend
-  // autonomy policy — mutating tools pause at the P-10 gate, and the loop
+  // autonomy policy — mutating tools pause at the approval gate, and the loop
   // resumes once a human approves. Halts on failure, denial, cancel, or a
   // step with no suggested tool (manual stepping takes over).
   useEffect(() => {
@@ -347,7 +347,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
           ...prev,
           `[agent] auto-step ${next.id} → ${tool}${
             status === "paused_for_approval"
-              ? " · held at P-10 gate"
+              ? " · held at approval gate"
               : ` (${typeof status === "string" ? status : "executed"})`
           }`,
         ]);
@@ -1015,7 +1015,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                   <span role="status" className="text-[11px] text-fg-muted">
                     {livePending
                       ? "Waiting for you — approve the pending step to continue"
-                      : "Auto-advance on · read steps run freely, mutations hold at P-10"}
+                      : "Auto-advance on · read steps run freely, mutations hold at approval"}
                   </span>
                 ) : null}
                   </>

@@ -75,7 +75,7 @@ export function BosunDock({ state, rawStatus, onAsk, className }: BosunDockProps
     if (!text || !onAsk) return;
     onAsk(text);
     setAskText("");
-    setAnnouncement("Bosun: draft added to the governed composer. Nothing runs until you send it.");
+    setAnnouncement("Assistant: draft added to the governed composer. Nothing runs until you send it.");
   }, [askText, onAsk]);
 
   const toggleAnimated = useCallback(() => {
@@ -98,7 +98,7 @@ export function BosunDock({ state, rawStatus, onAsk, className }: BosunDockProps
         <button
           type="button"
           onClick={toggleVisible}
-          aria-label="Show Bosun companion"
+          aria-label="Show assistant companion"
           className="rounded-xs border border-border px-2 py-1 text-[10px] font-medium text-fg-muted hover:bg-surface-elevated hover:text-fg"
         >
           Show Bosun
@@ -119,7 +119,7 @@ export function BosunDock({ state, rawStatus, onAsk, className }: BosunDockProps
         <Bosun state={state} rawStatus={rawStatus} variant="compact" animated={animated} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <div className="text-[11px] font-semibold text-fg">Bosun</div>
+            <div className="text-[11px] font-semibold text-fg">Assistant</div>
             <BosunAscii state={state} rawStatus={rawStatus} />
           </div>
           <div className="truncate text-[10px] text-fg-muted" data-testid="bosun-label">
@@ -131,7 +131,7 @@ export function BosunDock({ state, rawStatus, onAsk, className }: BosunDockProps
             type="button"
             onClick={toggleAnimated}
             aria-pressed={animated}
-            aria-label={animated ? "Pause Bosun animation" : "Resume Bosun animation"}
+            aria-label={animated ? "Pause assistant animation" : "Resume assistant animation"}
             title={animated ? "Animation on" : "Animation off"}
             className="rounded-xs border border-border px-1.5 py-0.5 text-[10px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
           >
@@ -140,7 +140,7 @@ export function BosunDock({ state, rawStatus, onAsk, className }: BosunDockProps
           <button
             type="button"
             onClick={toggleVisible}
-            aria-label="Hide Bosun companion"
+            aria-label="Hide assistant companion"
             title="Hide companion"
             className="rounded-xs border border-border px-1.5 py-0.5 text-[10px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
           >
@@ -157,14 +157,14 @@ export function BosunDock({ state, rawStatus, onAsk, className }: BosunDockProps
           }}
         >
           <label htmlFor="bosun-ask" className="sr-only">
-            Ask Bosun
+            Ask the assistant
           </label>
           <input
             id="bosun-ask"
             type="text"
             value={askText}
             onChange={(e) => setAskText(e.target.value)}
-            placeholder="Ask Bosun — drafts into the composer; Bosun runs nothing itself"
+            placeholder="Ask the assistant — drafts into the composer; it runs nothing itself"
             className="min-h-ctrl-sm flex-1 rounded-xs border border-border bg-canvas px-2 py-1 font-mono text-[11px] text-fg placeholder:text-fg-dim focus:outline-none"
           />
           <button

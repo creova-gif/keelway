@@ -16,14 +16,14 @@ export interface AgentProfilePanelProps {
 const TEAM_RUN_LABEL: Record<MultiAgentTeamItem["lastRunStatus"], string> = {
   ready: "Ready",
   running: "Running",
-  needs_approval: "P-10 held",
+  needs_approval: "approval held",
   done: "Done",
 };
 
 const STEP_STATUS_LABEL: Record<MultiAgentTeamItem["executionSteps"][number]["status"], string> = {
   done: "Done",
   running: "Running",
-  needs_approval: "P-10 held",
+  needs_approval: "approval held",
   ready: "Queued",
 };
 
@@ -79,7 +79,7 @@ export function AgentProfilePanel({
           <StatCard
             label="Prompt version"
             value={agent.promptVersion}
-            delta={agent.requiresP10 ? "P-10 human gate required" : "Read/plan scope only"}
+            delta={agent.requiresP10 ? "human approval required" : "Read/plan scope only"}
           />
           <StatCard
             label="Registry"
@@ -104,7 +104,7 @@ export function AgentProfilePanel({
           </div>
           <p className="mt-2 text-[11px] text-fg-muted">
             {agent.requiresP10
-              ? "Mutation steps hold at the P-10 human gate — no workspace writes without explicit approval."
+              ? "Mutation steps hold at the human approval — no workspace writes without explicit approval."
               : "Read/plan envelope — cannot mutate the workspace."}
           </p>
           {agent.instructions ? (

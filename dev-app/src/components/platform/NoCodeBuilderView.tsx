@@ -167,7 +167,7 @@ export function NoCodeBuilderView({
         </label>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-mono text-[11px] text-fg-dim">
-            {`Template: ${selectedTemplate} · Production publish gated by P-10 human sign-off`}
+            {`Template: ${selectedTemplate} · Production publish gated by human approval sign-off`}
           </span>
           <Button type="submit" variant="primary">Generate Project Blueprint</Button>
         </div>
@@ -219,7 +219,7 @@ export function NoCodeBuilderView({
               </div>
               <div className="text-xs text-fg">{activeBlueprint.assignedTeamName}</div>
               <div className="font-mono text-[11px] text-accent">{`Preview: ${activeBlueprint.previewUrl}`}</div>
-              <div className="font-mono text-[10px] text-ochre">P-10 Human Approval Required before external production promotion</div>
+              <div className="font-mono text-[10px] text-ochre">Human approval Approval Required before external production promotion</div>
             </article>
           </div>
         </section>
@@ -320,7 +320,7 @@ export function NoCodeBuilderView({
                     <td className="px-3 py-2 text-fg">{rec.requestor}</td>
                     <td className="px-3 py-2 text-fg-muted">{`${rec.summary} (${rec.extraMeta})`}</td>
                     <td className="px-3 py-2 font-mono text-[11px]">
-                      {rec.approved ? <span className="text-ok">Approved · Record Logged</span> : <span className="text-ochre">Pending P-10 Approval</span>}
+                      {rec.approved ? <span className="text-ok">Approved · Record Logged</span> : <span className="text-ochre">Pending approval Approval</span>}
                     </td>
                     <td className="px-3 py-2">
                       {!rec.approved ? (

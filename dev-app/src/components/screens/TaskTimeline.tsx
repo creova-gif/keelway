@@ -2,7 +2,7 @@
  * Receipt-joined timeline renderer (IMPLEMENTATION_TRACEABILITY §3-4).
  *
  * Canonical chronological layout for a live agent run: conversation
- * messages, the plan, P-10 approval gates (interactive cards inline at the
+ * messages, the plan, approval gates (interactive cards inline at the
  * moment they were requested), tool receipts, and lifecycle/gate events —
  * all merged by `buildTaskTimeline` in lib/taskTimeline.ts.
  */
@@ -150,7 +150,7 @@ function TimelinePlanBlock({
 
 export interface TaskTimelineProps {
   entries: TaskTimelineEntry[];
-  /** Undecided P-10 proposals — collapses the embedded plan block. */
+  /** Undecided approval proposals — collapses the embedded plan block. */
   pendingApprovalCount?: number;
   /** Renders the interactive/read-only approval card for a proposal entry. */
   renderApprovalCard?: (proposal: P10ApprovalProposal) => React.ReactNode;

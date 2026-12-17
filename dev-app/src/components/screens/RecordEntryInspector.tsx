@@ -289,7 +289,7 @@ export function RecordEntryInspector({
 
         <div className="space-y-1.5 rounded-sm border border-border bg-canvas p-2.5">
           <h3 className="text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
-            Event & P-10 Provenance
+            Event & approval Provenance
           </h3>
           <dl className="space-y-1">
             <div className="flex items-baseline justify-between gap-2">
@@ -325,7 +325,7 @@ export function RecordEntryInspector({
               <dd className="text-end text-fg">
                 <span className="font-medium">{entry.approvalLabel}</span>
                 <span className="ms-1.5 font-mono text-[10px] text-fg-muted">
-                  {entry.approvedByHuman ? "· Human P-10" : "· Policy"}
+                  {entry.approvedByHuman ? "· Human approval" : "· Policy"}
                 </span>
               </dd>
             </div>
@@ -401,7 +401,7 @@ export function RecordEntryInspector({
               </div>
             </dl>
           ) : (
-            <p className="text-fg-muted">No 4D routing tuple attached to this entry.</p>
+            <p className="text-fg-muted">No model routing tuple attached to this entry.</p>
           )}
         </div>
 

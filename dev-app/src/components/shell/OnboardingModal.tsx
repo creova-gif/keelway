@@ -256,7 +256,7 @@ export function OnboardingModal({
                 </p>
               </div>
 
-              {/* Card 2: P-10 Human-Only Approvals */}
+              {/* Card 2: Human approval-Only Approvals */}
               <div className="rounded-md border border-border-strong bg-canvas/70 p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs font-semibold uppercase tracking-wide text-fg-muted">

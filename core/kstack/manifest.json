@@ -2,7 +2,7 @@
   "version": "1.0.0",
   "format": "kstack_skills_manifest_v1",
   "skills_count": 22,
-  "generated_at_utc": 1795118658.670075,
+  "generated_at_utc": 1797534720.9499002,
   "skills": [
     {
       "name": "kstack/airgap-verify",
@@ -29,7 +29,7 @@
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.6693609
+      "created_at_utc": 1797534720.9490728
     },
     {
       "name": "kstack/approval-grant",
@@ -58,7 +58,7 @@
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.668919
+      "created_at_utc": 1797534720.948662
     },
     {
       "name": "kstack/cost-ledger",
@@ -86,7 +86,7 @@
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.669046
+      "created_at_utc": 1797534720.948798
     },
     {
       "name": "kstack/finops-forecast",
@@ -114,13 +114,13 @@
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.669548
+      "created_at_utc": 1797534720.949236
     },
     {
       "name": "kstack/flight-tape-verify",
       "version": "1.0.0",
       "role": "auditor",
-      "description": "Verify Merkle hash-chain integrity of flight recorder tapes and produce sealed verification receipts for agent executions.",
+      "description": "Verify Merkle hash-chain integrity of audit records and produce sealed verification receipts for agent executions.",
       "permissions": [
         "read"
       ],
@@ -134,13 +134,13 @@
           "receipt_sha256": "Sealed verification receipt hash"
         }
       },
-      "instructions": "# KStack Flight-Tape Verify Skill (Auditor Role)\n\n## Overview\nVerifies the append-only Merkle chain backing the flight recorder via `/v1/audit/verify`, and fetches Merkle proofs for individual entries. Any truncation or mutation breaks verification \u2014 that break is the finding.\n\n## Execution Rules\n1. Verification failure is a security finding, not an error to retry: report the first bad sequence verbatim and stop.\n2. Secrets, tokens, and private key material must never appear in skill output, even when present in tape records \u2014 surface redacted forms only.\n3. A verification receipt is evidence of what was checked at a point in time; include chain length and timestamp so the receipt cannot be replayed as proof of a different chain.\n4. If the tape store is unreachable, report UNVERIFIED rather than claiming the chain is valid.",
+      "instructions": "# KStack Audit Record Verify Skill (Auditor Role)\n\n## Overview\nVerifies the append-only Merkle chain backing the audit record via `/v1/audit/verify`, and fetches Merkle proofs for individual entries. Any truncation or mutation breaks verification \u2014 that break is the finding.\n\n## Execution Rules\n1. Verification failure is a security finding, not an error to retry: report the first bad sequence verbatim and stop.\n2. Secrets, tokens, and private key material must never appear in skill output, even when present in audit records \u2014 surface redacted forms only.\n3. A verification receipt is evidence of what was checked at a point in time; include chain length and timestamp so the receipt cannot be replayed as proof of a different chain.\n4. If the audit record store is unreachable, report UNVERIFIED rather than claiming the chain is valid.",
       "source_uri": "core/kstack/skills/flight-tape-verify/SKILL.md",
-      "digest_sha256": "44df03478b4d9a6b7b48f1eb28dc3e606b8b1f4a433590f9049415e0ef433fcb",
+      "digest_sha256": "0db16c911835ec1c855cf8e6441fdf7d476359e26174a9be45fb233478c1d3cf",
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.668837
+      "created_at_utc": 1797534720.94857
     },
     {
       "name": "kstack/golden-eval",
@@ -168,7 +168,7 @@
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.6693969
+      "created_at_utc": 1797534720.94912
     },
     {
       "name": "kstack/investigate",
@@ -191,13 +191,13 @@
           "minimal_repro": "Minimal reproducer script or test command"
         }
       },
-      "instructions": "# KStack Investigate Skill (Debugger Role)\n\n## Overview\nPerforms systematic root-cause diagnosis of defects, test failures, and unexpected behaviors. Never propose mutations before reproducing the failure.\n\n## Investigation Discipline\n1. Reproduce with the smallest relevant test or script before touching code.\n2. Distinguish product defect, invalid test expectation, and environment failure.\n3. Inspect stack traces, variable values, and error output inside the verified sandbox.\n4. Formulate the minimal repair plan with explicit verification assertions.\n4. Prefer flight-tape replay and sealed trace inspection over speculative re-execution \u2014 the recorded run is the ground truth.\n5. When a reproduction requires a Tier-3 action (network egress, push, deploy), record the need and stop for approval rather than executing it.\n6. Preserve Merkle-chain evidence: never truncate or rewrite tape records to make a reproduction cleaner.",
+      "instructions": "# KStack Investigate Skill (Debugger Role)\n\n## Overview\nPerforms systematic root-cause diagnosis of defects, test failures, and unexpected behaviors. Never propose mutations before reproducing the failure.\n\n## Investigation Discipline\n1. Reproduce with the smallest relevant test or script before touching code.\n2. Distinguish product defect, invalid test expectation, and environment failure.\n3. Inspect stack traces, variable values, and error output inside the verified sandbox.\n4. Formulate the minimal repair plan with explicit verification assertions.\n4. Prefer audit-record replay and sealed trace inspection over speculative re-execution \u2014 the recorded run is the ground truth.\n5. When a reproduction requires a Tier-3 action (network egress, push, deploy), record the need and stop for approval rather than executing it.\n6. Preserve Merkle-chain evidence: never truncate or rewrite audit records to make a reproduction cleaner.",
       "source_uri": "core/kstack/skills/investigate/SKILL.md",
-      "digest_sha256": "35b6d3792739060e7a5cc9b73ffe2ee685b573db03ee0f15191b4aafe342f2e8",
+      "digest_sha256": "397ce0d23a61ed6f5c391454e16c57e7e3c5f1987ab0f7336af15480d0e310d3",
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.668878
+      "created_at_utc": 1797534720.948611
     },
     {
       "name": "kstack/kbrain-fact",
@@ -220,13 +220,13 @@
           "matched": "Matching facts returned on query operations"
         }
       },
-      "instructions": "# KStack KBrain Fact Skill (Knowledge Curator Role)\n\n## Overview\nRecords and queries workspace knowledge via `/v1/kbrain/fact` and `/v1/kbrain/facts` \u2014 scope-governed facts enforced by an ACL boundary (agent \u2264 project \u2264 org) with pre-storage DLP secret blocking and P-10 conflict resolution.\n\n## Execution Rules\n1. A `SecretLeakDetectedError` (HTTP 422) is a hard stop \u2014 never retry the same statement with secrets merely obfuscated.\n2. Facts are scope-governed: a caller may only read facts at or below its max scope, and write at its declared scope. Do not report facts beyond the caller's boundary.\n3. A conflicting fact requires P-10 resolution \u2014 surface the conflict, never silently overwrite.\n4. Record provenance (`provenance_uri`, `provenance_reason`) on every fact; a fact without provenance is weaker evidence.",
+      "instructions": "# KStack KBrain Fact Skill (Knowledge Curator Role)\n\n## Overview\nRecords and queries workspace knowledge via `/v1/kbrain/fact` and `/v1/kbrain/facts` \u2014 scope-governed facts enforced by an ACL boundary (agent \u2264 project \u2264 org) with pre-storage DLP secret blocking and human-approval conflict resolution.\n\n## Execution Rules\n1. A `SecretLeakDetectedError` (HTTP 422) is a hard stop \u2014 never retry the same statement with secrets merely obfuscated.\n2. Facts are scope-governed: a caller may only read facts at or below its max scope, and write at its declared scope. Do not report facts beyond the caller's boundary.\n3. A conflicting fact requires human approval \u2014 surface the conflict, never silently overwrite.\n4. Record provenance (`provenance_uri`, `provenance_reason`) on every fact; a fact without provenance is weaker evidence.",
       "source_uri": "core/kstack/skills/kbrain-fact/SKILL.md",
-      "digest_sha256": "e90923b604e4cd17870aa7bea76c6f58914a46ef1ee3748d736915222c6328dc",
+      "digest_sha256": "aff79b227b485b96ed264addf75714dfd7368b549b84f4a9f0a72ec41c5c13fe",
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.6692128
+      "created_at_utc": 1797534720.948917
     },
     {
       "name": "kstack/kflow-orchestrate",
@@ -242,19 +242,19 @@
           "workflow_id": "Optional registered KFlow workflow to run directly"
         },
         "outputs": {
-          "run_id": "Execution run identifier recorded on the flight tape",
+          "run_id": "Execution run identifier recorded in the audit record",
           "nodes_executed": "Count of DAG nodes that ran to completion",
           "proof_packet_sha256": "Sealed proof packet hash attesting to the run",
           "duration_ms": "Wall-clock execution time"
         }
       },
-      "instructions": "# KStack KFlow Orchestrate Skill (Orchestrator Role)\n\n## Overview\nDrives the KFlow execution engine \u2014 `/v1/orchestration/team/plan` decomposes a goal into a role-specialized agent DAG, and `/execute` runs it through the governed pipeline with per-node approvals and sealed proof output.\n\n## Execution Rules\n1. Every run must produce a sealed proof packet; a run that cannot seal is reported as unverified, not successful.\n2. Long-running executions (multi-minute node work, real test suites) are normal \u2014 poll to completion rather than declaring a timeout failure early.\n3. Node-level gates still apply: a DAG may pause for P-10 approval mid-run, and that pause is expected orchestration behavior, not a stall.\n4. Multi-agent plans never bypass individual human approval \u2014 role-specialized nodes inherit the principal's permission envelope.\n5. Schedule state is process-scoped; represent intervals and run counts as live registry state, not durable history.",
+      "instructions": "# KStack KFlow Orchestrate Skill (Orchestrator Role)\n\n## Overview\nDrives the KFlow execution engine \u2014 `/v1/orchestration/team/plan` decomposes a goal into a role-specialized agent DAG, and `/execute` runs it through the governed pipeline with per-node approvals and sealed proof output.\n\n## Execution Rules\n1. Every run must produce a sealed proof packet; a run that cannot seal is reported as unverified, not successful.\n2. Long-running executions (multi-minute node work, real test suites) are normal \u2014 poll to completion rather than declaring a timeout failure early.\n3. Node-level gates still apply: a DAG may pause for human approval mid-run, and that pause is expected orchestration behavior, not a stall.\n4. Multi-agent plans never bypass individual human approval \u2014 role-specialized nodes inherit the principal's permission envelope.\n5. Schedule state is process-scoped; represent intervals and run counts as live registry state, not durable history.",
       "source_uri": "core/kstack/skills/kflow-orchestrate/SKILL.md",
-      "digest_sha256": "c0d7e497df8e40820a911bd4496205884708689eb90ee53035e451e1b5839867",
+      "digest_sha256": "fa2dab5afe803db5e1422d2f91a3b3ab344874790175d4f0418ca0a7dc3a84db",
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.669251
+      "created_at_utc": 1797534720.948957
     },
     {
       "name": "kstack/mesh-verify",
@@ -282,7 +282,7 @@
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.669583
+      "created_at_utc": 1797534720.9492748
     },
     {
       "name": "kstack/modernize",
@@ -304,19 +304,19 @@
           "migration_steps": "Ordered steps to update imports and invocations"
         }
       },
-      "instructions": "# KStack Modernize Skill (Engineer Role)\n\n## Overview\nAnalyzes package and library dependencies, identifies deprecated AST call sites across the codebase, and drafts an atomic migration path.\n\n## Workflow\n1. Inspect `pyproject.toml`, `package.json`, or requirements files for current pinned version.\n2. Analyze AST call sites and import statements using the target library.\n3. Compare against target version breaking changes and deprecations.\n4. Draft the minimal, backward-compatible migration plan adhering to `outputs`.\n4. Migration plans must preserve durable state: approval rules, governance policy, flight tapes, and vault records survive dependency changes.\n5. Version drift that invalidates model/prompt-bound approval rules must trigger reconfirm steps in the migration plan.",
+      "instructions": "# KStack Modernize Skill (Engineer Role)\n\n## Overview\nAnalyzes package and library dependencies, identifies deprecated AST call sites across the codebase, and drafts an atomic migration path.\n\n## Workflow\n1. Inspect `pyproject.toml`, `package.json`, or requirements files for current pinned version.\n2. Analyze AST call sites and import statements using the target library.\n3. Compare against target version breaking changes and deprecations.\n4. Draft the minimal, backward-compatible migration plan adhering to `outputs`.\n4. Migration plans must preserve durable state: approval rules, governance policy, audit records, and vault records survive dependency changes.\n5. Version drift that invalidates model/prompt-bound approval rules must trigger reconfirm steps in the migration plan.",
       "source_uri": "core/kstack/skills/modernize/SKILL.md",
-      "digest_sha256": "d63f33e1eacd4a9552e17aa3868dc0625c7fb8c29592a868806cb58623c42f4e",
+      "digest_sha256": "f0da82b70da4be5e716eaf5bf2c62a30bc395c5e08aa61136ce0b03c8849ad70",
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.668632
+      "created_at_utc": 1797534720.94835
     },
     {
       "name": "kstack/p10-gate",
       "version": "1.0.0",
       "role": "gatekeeper",
-      "description": "Evaluate and record P-10 human approval decisions for Tier-3 agent actions through the governed approval endpoint with sealed receipts.",
+      "description": "Evaluate and record human approval decisions for Tier-3 agent actions through the governed approval endpoint with sealed receipts.",
       "permissions": [
         "execute_restricted"
       ],
@@ -326,18 +326,18 @@
           "decision": "approve, deny, or allow_always grant scope"
         },
         "outputs": {
-          "receipt_id": "Sealed approval receipt identifier recorded on the flight tape",
+          "receipt_id": "Sealed approval receipt identifier recorded in the audit record",
           "rule_id": "Standing approval rule id when allow_always persisted a rule",
           "decision_recorded": "Boolean confirming the decision reached the ledger"
         }
       },
-      "instructions": "# KStack P-10 Gate Skill (Gatekeeper Role)\n\n## Overview\nRoutes Tier-3 (high-risk) agent actions through the human approval gate. A P-10 decision is a governance event: it is recorded on the Merkle flight tape, produces a sealed receipt, and \u2014 when scoped \u2014 persists a standing approval rule bound to the granting model and prompt version.\n\n## Execution Rules\n1. Never auto-approve. The skill may only carry a human's explicit decision to the gate; it cannot manufacture one.\n2. A missing, revoked, or model/prompt-mismatched standing rule must resolve to \"requires approval\" \u2014 fail closed, never fail open.\n3. `allow_always` persists via `POST /v1/approval-rules` and binds the rule to the current `model_id` and `prompt_version`; drift pauses the rule until reconfirm.\n4. Every decision emits an audit event and returns its receipt. If the API rejects the decision (RBAC, unsafe scope), surface the denial \u2014 do not retry as a different principal.\n5. On API unavailability, report the action as still pending. Never represent an unrecorded decision as granted.",
+      "instructions": "# KStack Approval Gate Skill (Gatekeeper Role)\n\n## Overview\nRoutes Tier-3 (high-risk) agent actions through the human approval gate. An approval decision is a governance event: it is recorded on the Merkle audit record, produces a sealed receipt, and \u2014 when scoped \u2014 persists a standing approval rule bound to the granting model and prompt version.\n\n## Execution Rules\n1. Never auto-approve. The skill may only carry a human's explicit decision to the gate; it cannot manufacture one.\n2. A missing, revoked, or model/prompt-mismatched standing rule must resolve to \"requires approval\" \u2014 fail closed, never fail open.\n3. `allow_always` persists via `POST /v1/approval-rules` and binds the rule to the current `model_id` and `prompt_version`; drift pauses the rule until reconfirm.\n4. Every decision emits an audit event and returns its receipt. If the API rejects the decision (RBAC, unsafe scope), surface the denial \u2014 do not retry as a different principal.\n5. On API unavailability, report the action as still pending. Never represent an unrecorded decision as granted.",
       "source_uri": "core/kstack/skills/p10-gate/SKILL.md",
-      "digest_sha256": "39cc9b23f5bed1de57d47cef21d70063401df21c8cce65b42c5ed6055e04cdb0",
+      "digest_sha256": "77758215be7a18558ed71f4dbecef6de5f37580467d70d91bed36cad92a63338",
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.668739
+      "created_at_utc": 1797534720.948479
     },
     {
       "name": "kstack/plan",
@@ -358,13 +358,13 @@
           "blast_radius": "Low, Medium, or High"
         }
       },
-      "instructions": "# KStack Plan Skill (Architect Role)\n\n## Overview\nDecomposes an engineering objective into minimal, deterministic file-level steps without applying mutations.\n\n## Workflow\n1. Read the target workspace and examine symbols and imports related to `goal`.\n2. Formulate ordered steps: target path, purpose, constraints, and test commands.\n3. Compute blast radius based on import graph depth and shared library touched.\n4. Output structured plan JSON adhering to `outputs`.\n4. Plans must declare the autonomy tier each step requires and which steps need P-10 human approval before they may execute.\n5. A plan that requires cloud egress for classified or private payloads must route those steps to local open-weight models or mark them blocked \u2014 plans respect the air-gap invariant.\n6. Steps that mutate the workspace must name their isolation boundary (worktree + checkpoint) before execution begins.",
+      "instructions": "# KStack Plan Skill (Architect Role)\n\n## Overview\nDecomposes an engineering objective into minimal, deterministic file-level steps without applying mutations.\n\n## Workflow\n1. Read the target workspace and examine symbols and imports related to `goal`.\n2. Formulate ordered steps: target path, purpose, constraints, and test commands.\n3. Compute blast radius based on import graph depth and shared library touched.\n4. Output structured plan JSON adhering to `outputs`.\n4. Plans must declare the autonomy tier each step requires and which steps need human approval before they may execute.\n5. A plan that requires cloud egress for classified or private payloads must route those steps to local open-weight models or mark them blocked \u2014 plans respect the air-gap invariant.\n6. Steps that mutate the workspace must name their isolation boundary (worktree + checkpoint) before execution begins.",
       "source_uri": "core/kstack/skills/plan/SKILL.md",
-      "digest_sha256": "5cec2dd7ab3a4b151475e933415584511db0b626e5156598ac5a2db0acbc981b",
+      "digest_sha256": "8ca119f6414dcb4ab356cc70761baf5af4c5a3f78b08328a8500162ce9169d1f",
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.668781
+      "created_at_utc": 1797534720.948528
     },
     {
       "name": "kstack/qa",
@@ -386,13 +386,13 @@
           "stdout_summary": "Truncated test output"
         }
       },
-      "instructions": "# KStack QA Skill (QA Lead Role)\n\n## Overview\nExecutes test suites within restricted workspace sandboxes, captures exit status, and certifies reproduction or resolution.\n\n## Execution Rules\n1. Never invoke network egress unless explicitly configured.\n2. Terminate immediately upon test failure when in fail-fast mode.\n3. Record duration, exit code, and test stdout in sealed execution proof.\n4. Test output and failure traces may enter the flight tape; secrets and credentials in output must be flagged, never reproduced.\n5. A run that leaves the workspace dirty must report the residue; silent cleanup hides state the next run will inherit.",
+      "instructions": "# KStack QA Skill (QA Lead Role)\n\n## Overview\nExecutes test suites within restricted workspace sandboxes, captures exit status, and certifies reproduction or resolution.\n\n## Execution Rules\n1. Never invoke network egress unless explicitly configured.\n2. Terminate immediately upon test failure when in fail-fast mode.\n3. Record duration, exit code, and test stdout in sealed execution proof.\n4. Test output and failure traces may enter the audit record; secrets and credentials in output must be flagged, never reproduced.\n5. A run that leaves the workspace dirty must report the residue; silent cleanup hides state the next run will inherit.",
       "source_uri": "core/kstack/skills/qa/SKILL.md",
-      "digest_sha256": "dc4db5a69b89def93f87d1d45bf62505512cddb70ca9dee8e69fbf9ea95a4433",
+      "digest_sha256": "4fc480ff939508760800c0e4ca590d9d7c536cae68939a1966277e3109ebdc32",
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.668958
+      "created_at_utc": 1797534720.948707
     },
     {
       "name": "kstack/repomap-sync",
@@ -418,7 +418,7 @@
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.669106
+      "created_at_utc": 1797534720.948838
     },
     {
       "name": "kstack/review",
@@ -445,7 +445,7 @@
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.669325
+      "created_at_utc": 1797534720.949034
     },
     {
       "name": "kstack/sbom-audit",
@@ -472,7 +472,7 @@
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.6689951
+      "created_at_utc": 1797534720.9487581
     },
     {
       "name": "kstack/schedule-ops",
@@ -493,13 +493,13 @@
           "schedule_id": "Persisted schedule identifier on create"
         }
       },
-      "instructions": "# KStack Schedule Ops Skill (Automation Operator Role)\n\n## Overview\nOperates `/v1/schedules` \u2014 listing registered cron and webhook triggers and creating new schedules bound to governed workflow executions.\n\n## Execution Rules\n1. A schedule that mutates workspace state runs under the same P-10 policy as a manual run \u2014 automation does not bypass the gate.\n2. Webhook triggers are an egress surface; creating one against an unverified endpoint is a finding, not a convenience.\n3. Report the persisted `schedule_id` verbatim on create; an unacknowledged create is reported as unconfirmed.\n4. Inventory reads reflect the live registry \u2014 never answer from a cached list when asked for current schedules.",
+      "instructions": "# KStack Schedule Ops Skill (Automation Operator Role)\n\n## Overview\nOperates `/v1/schedules` \u2014 listing registered cron and webhook triggers and creating new schedules bound to governed workflow executions.\n\n## Execution Rules\n1. A schedule that mutates workspace state runs under the same approval policy as a manual run \u2014 automation does not bypass the gate.\n2. Webhook triggers are an egress surface; creating one against an unverified endpoint is a finding, not a convenience.\n3. Report the persisted `schedule_id` verbatim on create; an unacknowledged create is reported as unconfirmed.\n4. Inventory reads reflect the live registry \u2014 never answer from a cached list when asked for current schedules.",
       "source_uri": "core/kstack/skills/schedule-ops/SKILL.md",
-      "digest_sha256": "d7cfb1c568b75cd2f361bcb26a7b80b37818913146e0389690b058168e3506a0",
+      "digest_sha256": "fa814810d077640081768f0b15e1399273c0a74237aba637dfc18e8590adea3e",
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.66917
+      "created_at_utc": 1797534720.9488761
     },
     {
       "name": "kstack/security",
@@ -526,13 +526,13 @@
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.668679
+      "created_at_utc": 1797534720.948428
     },
     {
       "name": "kstack/ship",
       "version": "1.0.0",
       "role": "release_lead",
-      "description": "Release qualification, test gate verification, signed flight tape sealing, and release receipt generation.",
+      "description": "Release qualification, test gate verification, signed audit-record sealing, and release receipt generation.",
       "permissions": [
         "read",
         "execute_restricted"
@@ -545,17 +545,17 @@
         "outputs": {
           "qualified": "Boolean release readiness decision",
           "passed_gates": "List of successfully completed verification gates",
-          "flight_tape_sha256": "Cryptographic hash of sealed flight tape",
+          "flight_tape_sha256": "Cryptographic hash of the sealed audit record",
           "receipt_id": "Unique signed release receipt ID"
         }
       },
-      "instructions": "# KStack Ship Skill (Release Lead Role)\n\n## Overview\nValidates release readiness against fail-closed engineering gates, seals cryptographic flight tapes, and generates signed release receipts.\n\n## Release Gates\n1. Full test suite execution in verified OS sandbox.\n2. Zero-secret and zero-leakage DLP audit across modified files.\n3. Flight tape tamper detection and SHA-256 seal verification.\n4. Gate integrity check: verify all mutating actions obtained human approval.\n4. The manifest digest check, ruff, pytest, and frontend suites are gate requirements \u2014 a skipped gate is a release blocker, not a warning.\n5. Every ship decision references the sealed execution proof; a release without a verifiable run record is not shippable.",
+      "instructions": "# KStack Ship Skill (Release Lead Role)\n\n## Overview\nValidates release readiness against fail-closed engineering gates, seals cryptographic audit records, and generates signed release receipts.\n\n## Release Gates\n1. Full test suite execution in verified OS sandbox.\n2. Zero-secret and zero-leakage DLP audit across modified files.\n3. Audit record tamper detection and SHA-256 seal verification.\n4. Gate integrity check: verify all mutating actions obtained human approval.\n4. The manifest digest check, ruff, pytest, and frontend suites are gate requirements \u2014 a skipped gate is a release blocker, not a warning.\n5. Every ship decision references the sealed execution proof; a release without a verifiable run record is not shippable.",
       "source_uri": "core/kstack/skills/ship/SKILL.md",
-      "digest_sha256": "a22a69ddac494eb8936e3ceb7532375524e449fbba9790d158f537f1d65ddda7",
+      "digest_sha256": "bb1d7d3f31d88c2c938ae8629efe57865fdf304ce0d3d4d1e7d1d0bfc2762d6e",
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.669512
+      "created_at_utc": 1797534720.9491992
     },
     {
       "name": "kstack/wcag-aa",
@@ -583,7 +583,7 @@
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.669461
+      "created_at_utc": 1797534720.9491599
     },
     {
       "name": "kstack/worktree-isolate",
@@ -610,7 +610,7 @@
       "pinned": true,
       "revoked": false,
       "revocation_reason": null,
-      "created_at_utc": 1795118658.669287
+      "created_at_utc": 1797534720.948997
     }
   ]
 }

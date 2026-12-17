@@ -160,8 +160,8 @@ function AutopilotPlannerColumn({
 
       <div className="grid gap-2 sm:grid-cols-3">
         <label className="flex flex-col gap-1 text-xs text-fg-muted sm:col-span-2">
-          <span>4D Privacy boundary policy</span>
-          <select aria-label="4D Privacy boundary policy" value={privacyPolicy} onChange={(e) => onChangePrivacyPolicy(e.target.value as AutopilotPrivacyPolicy)} className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2 py-1 font-mono text-xs text-fg">
+          <span>Routing privacy boundary policy</span>
+          <select aria-label="Routing privacy boundary policy" value={privacyPolicy} onChange={(e) => onChangePrivacyPolicy(e.target.value as AutopilotPrivacyPolicy)} className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2 py-1 font-mono text-xs text-fg">
             {PRIVACY_POLICIES.map((pol) => (
               <option key={pol} value={pol}>{formatPrivacyPolicyOption(pol)}</option>
             ))}

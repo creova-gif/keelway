@@ -165,7 +165,7 @@ export function ProjectManagerView({
           <p className="text-xs text-fg-muted">
             {experienceMode === "non_coder"
               ? "Guided mode: Track every milestone in plain English and click 'Delegate to Agent' to assign work automatically."
-              : "Shared issue board synchronized with PRDs, git branches, lifecycle agents, and P-10 verification gates."}
+              : "Shared issue board synchronized with PRDs, git branches, specialized agents, and approval verification gates."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-fg-muted">
@@ -250,8 +250,8 @@ export function ProjectManagerView({
           </select>
         </label>
         <label className="flex flex-col gap-1 text-xs text-fg-muted">
-          <span>Assign lifecycle agent</span>
-          <select aria-label="Assign lifecycle agent" value={newAgent} onChange={(e) => setNewAgent(e.target.value)} className={`${CTRL_CLS} font-mono`}>
+          <span>Assign specialized agent</span>
+          <select aria-label="Assign specialized agent" value={newAgent} onChange={(e) => setNewAgent(e.target.value)} className={`${CTRL_CLS} font-mono`}>
             {agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
         </label>
@@ -411,7 +411,7 @@ export function ProductWorkspaceView({
   const [prdTitle, setPrdTitle] = useState("");
   const [prdProblem, setPrdProblem] = useState("");
   const [prdStage, setPrdStage] = useState<ProductPrdItem["releaseStage"]>("discovery");
-  const [prdCriteriaRaw, setPrdCriteriaRaw] = useState("Pass WCAG 2.2 AA accessibility\nRequire P-10 approval on mutations");
+  const [prdCriteriaRaw, setPrdCriteriaRaw] = useState("Pass WCAG 2.2 AA accessibility\nRequire approval on mutations");
   const [riceReach, setRiceReach] = useState(600);
   const [riceImpact, setRiceImpact] = useState(3);
   const [riceConfidence, setRiceConfidence] = useState(90);

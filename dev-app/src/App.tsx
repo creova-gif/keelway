@@ -204,7 +204,7 @@ export function App({
   // workspace "← Queue" escape hatch. `?task=` deep links open the workspace.
   const [taskDetailOpen, setTaskDetailOpen] = useState<boolean>(true);
   // Level-1 pane within the Tasks section: the task queue (default) or the
-  // consolidated P-10 approval queue (artboard 25.9). Serialized as ?pane=.
+  // consolidated approval queue (artboard 25.9). Serialized as ?pane=.
   const [tasksPane, setTasksPane] = useState<"queue" | "approvals">(
     urlInit.pane === "approvals" ? "approvals" : "queue",
   );
@@ -678,7 +678,7 @@ export function App({
       );
       pushToast(
         payload.decision === "deny" ? "danger" : "ok",
-        payload.decision === "deny" ? "P-10 denied — run aborted" : "P-10 approved — receipt sealed",
+        payload.decision === "deny" ? "Denied — run aborted" : "Approved — receipt sealed",
         `seq ${nextSeq} · ${payload.decision}`,
       );
       return receipt;
@@ -816,7 +816,7 @@ export function App({
         : [],
     [activeTask, isTestEnv],
   );
-  // Consolidated P-10 queue (25.9): every proposal not yet decided, across
+  // Consolidated approval queue (25.9): every proposal not yet decided, across
   // all tasks — the workspace card decides per-task, the queue decides the set.
   const pendingProposals = useMemo(
     () =>
@@ -1017,7 +1017,7 @@ export function App({
           if (ideGateActive && !next) return;
           setReviewOpen(next);
         }}
-        reviewDrawerTitle={ideGateActive ? "P-10 gate — decision required" : "Review changes"}
+        reviewDrawerTitle={ideGateActive ? "approval gate — decision required" : "Review changes"}
         reviewDrawerContent={
           <>
             {ideGateActive && pendingGateProposal ? (

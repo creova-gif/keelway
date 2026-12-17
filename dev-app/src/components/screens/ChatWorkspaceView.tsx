@@ -9,7 +9,7 @@ export interface ChatWorkspaceViewProps {
 }
 
 const SESSION_STATUS_LABEL: Record<TaskStatus, string> = {
-  needs_approval: "P-10 pending",
+  needs_approval: "approval pending",
   running: "Running",
   queued: "Queued",
   done: "Done",

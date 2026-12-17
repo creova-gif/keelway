@@ -17,7 +17,7 @@ export interface BosunProps {
 const SIZE: Record<BosunVariant, number> = { dock: 40, compact: 28, pip: 12 };
 
 /**
- * Bosun — the Keelway engineering companion.
+ * Assistant — the Keelway engineering companion.
  *
  * Abstract brass instrument entity: rounded-square dial housing, horizontal
  * keel beam, single aperture eye. No face, no limbs — anthropomorphism is
@@ -56,8 +56,8 @@ export function Bosun({ state, rawStatus, variant = "dock", animated = true, cla
   }, [state, animated, variant]);
   const ariaLabel =
     state === "unknown" && rawStatus
-      ? `Bosun status indicator — unrecognized runtime status ${rawStatus}`
-      : `Bosun status indicator — ${state.replace(/_/g, " ")}`;
+      ? `Assistant status indicator — unrecognized runtime status ${rawStatus}`
+      : `Assistant status indicator — ${state.replace(/_/g, " ")}`;
 
   if (variant === "pip") {
     return (

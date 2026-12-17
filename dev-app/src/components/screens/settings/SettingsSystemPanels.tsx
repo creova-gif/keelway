@@ -35,7 +35,7 @@ const DENSITY_CARDS: ReadonlyArray<{
   note: string;
 }> = [
   { mode: "compact", title: "Compact · 24px", rowPx: 24, note: "High-density diff & ledger scan" },
-  { mode: "default", title: "Default · 28px", rowPx: 28, note: "Balanced IDE & P-10 review" },
+  { mode: "default", title: "Default · 28px", rowPx: 28, note: "Balanced IDE & approval review" },
   { mode: "comfortable", title: "Comfortable · 32px", rowPx: 32, note: "Relaxed reading & coarse pointer" },
 ];
 
@@ -65,7 +65,7 @@ const INITIAL_LABS_CARDS: LabsCardRecord[] = [
     epistemicStatus: "simulated",
     metricLabel: "Quorum dry-run",
     metricValue: "3-agent local sandbox",
-    methodologyNote: "Multi-agent deliberation never bypasses individual human P-10 approval.",
+    methodologyNote: "Multi-agent deliberation never bypasses individual human approval.",
     actionLabel: "Run swarm eval",
     runKind: "swarm",
   },
@@ -767,9 +767,9 @@ const SHORTCUT_ROWS: ReadonlyArray<{ keys: string; scope: string; behavior: stri
   { keys: "F6 / Shift+F6", scope: "Global shell", behavior: "Cycle landmark panes (Sidebar → Workspace → Review → Logs → Status bar)" },
   { keys: "⌘1 / ⌘2 / ⌘3", scope: "Global shell", behavior: "Focus Sidebar (⌘1), Main workspace (⌘2), or focus open Review drawer (⌘3)" },
   { keys: "⌘J / Ctrl+J", scope: "Global shell", behavior: "Toggle Logs, Sandbox Terminal & Network drawer" },
-  { keys: "⌘⇧A / Ctrl+Shift+A", scope: "Pending P-10 gate", behavior: "Jump focus directly to active P-10 approval heading" },
-  { keys: "⌘↵ / Ctrl+Enter", scope: "Composer only", behavior: "Send prompt from AgentComposer (strictly isolated from P-10 gates)" },
-  { keys: "⌘⇧Y / ⌘⇧N", scope: "Local P-10 Variants A/B", behavior: "Allow once / Deny local edit or command (disabled on Variant C network gates)" },
+  { keys: "⌘⇧A / Ctrl+Shift+A", scope: "Pending approval gate", behavior: "Jump focus directly to active approval heading" },
+  { keys: "⌘↵ / Ctrl+Enter", scope: "Composer only", behavior: "Send prompt from AgentComposer (strictly isolated from approval gates)" },
+  { keys: "⌘⇧Y / ⌘⇧N", scope: "Local approval variants A/B", behavior: "Allow once / Deny local edit or command (disabled on Variant C network gates)" },
   { keys: "Alt+A", scope: "Non-input shell", behavior: "Toggle Tier-3 Air-Gap socket lock (ignored while typing in inputs)" },
   { keys: "⌘⇧R", scope: "Desktop shell only", behavior: "Open Record SHA-256 ledger (yielded to browser reload in web tabs)" },
 ];
@@ -779,7 +779,7 @@ export function SettingsKeyboardPanel(): React.JSX.Element {
     <div className="space-y-5 text-ui text-fg">
       <SettingsPanelHeader
         title="Keyboard Shortcuts"
-        purpose="Collision-free landmark navigation and P-10 human-only approval gesture boundaries."
+        purpose="Collision-free landmark navigation and human-only approval gesture boundaries."
       />
 
       <div className="overflow-x-auto rounded-md border border-border-strong bg-surface">

@@ -96,7 +96,7 @@ _METRIC_SPECS: Tuple[Tuple[str, str, str], ...] = (
     ("keelway_crdt_entries_total", "gauge", "Total KSpaces LWW-Element-Set CRDT entries stored for workspace."),
     ("keelway_mcp_servers_total", "gauge", "Total external MCP servers registered in workspace."),
     ("keelway_scim_active_users", "gauge", "Active SCIM 2.0 provisioned enterprise users in workspace."),
-    ("keelway_p10_quorum_approved_total", "counter", "Total Dual-Human P-10 proposals that achieved quorum approval."),
+    ("keelway_p10_quorum_approved_total", "counter", "Total dual-human proposals that achieved quorum approval."),
     ("keelway_siem_exports_total", "counter", "Total tamper-evident SIEM audit export batches generated."),
 )
 
@@ -763,18 +763,18 @@ class EnterpriseIdentitySiemManager:
     ) -> Dict[str, Any]:
         ws, clean_prop = self._clean_ws(workspace_id), str(proposal_id or "").strip()
         if not clean_prop:
-            raise ValueError("P-10 quorum 'proposal_id' must be non-empty.")
+            raise ValueError("Approval quorum 'proposal_id' must be non-empty.")
         if isinstance(required_approvals, bool) or not isinstance(required_approvals, int) or required_approvals < 2:
-            raise ValueError("Dual-human P-10 quorum requires 'required_approvals' >= 2.")
+            raise ValueError("Dual-human approval quorum requires 'required_approvals' >= 2.")
         clean_role = str(approver_role or "").strip().lower()
         if clean_role not in {"owner", "operator"}:
-            raise PermissionError(f"Dual-human P-10 quorum requires 'owner' or 'operator' role; role '{clean_role or 'none'}' is denied.")
+            raise PermissionError(f"Dual-human approval quorum requires 'owner' or 'operator' role; role '{clean_role or 'none'}' is denied.")
         clean_approver = str(approver_id or "").strip()
         if not clean_approver or clean_approver.lower().startswith(_AUTONOMOUS_PRINCIPAL_PREFIXES):
-            raise PermissionError(f"Autonomous or empty principal '{clean_approver}' cannot approve human-only P-10 quorum.")
+            raise PermissionError(f"Autonomous or empty principal '{clean_approver}' cannot approve human-only approval quorum.")
         clean_init = str(initiator_id or "").strip()
         if clean_init and clean_approver == clean_init:
-            raise PermissionError("Self-approval is forbidden: proposal initiator cannot approve own P-10 quorum.")
+            raise PermissionError("Self-approval is forbidden: proposal initiator cannot approve own approval quorum.")
 
         clean_reason, now = str(redact_secrets(str(reason or "").strip())), _utc_now()
         with self._lock:
@@ -819,7 +819,7 @@ class EnterpriseIdentitySiemManager:
                 "SELECT * FROM platform_p10_quorums WHERE workspace_id=? AND proposal_id=?", (ws, clean_prop)
             ).fetchone()
         if row is None:
-            raise KeyError(f"P-10 quorum proposal '{clean_prop}' not found in workspace '{ws}'.")
+            raise KeyError(f"Approval quorum proposal '{clean_prop}' not found in workspace '{ws}'.")
         return {
             "workspace_id": str(row["workspace_id"]), "proposal_id": str(row["proposal_id"]),
             "initiator_id": str(row["initiator_id"]), "required_approvals": int(row["required_approvals"]),
@@ -853,7 +853,7 @@ class EnterpriseIdentitySiemManager:
         with self._lock:
             conn = self._ensure_conn()
             for r in self._safe_query(conn, "SELECT proposal_id, status, approval_count, required_approvals, approvals_json, updated_at FROM platform_p10_quorums WHERE workspace_id=? ORDER BY updated_at DESC LIMIT ?", (ws, limit)):
-                raw_events.append({"time": str(r["updated_at"]), "class_uid": 3001, "category_name": "Identity & Access Management", "severity_id": 2 if str(r["status"]) == "quorum_approved" else 3, "event_type": "governance.p10_quorum", "activity_name": str(r["status"]), "message": f"P-10 proposal={r['proposal_id']} status={r['status']} approvals={r['approval_count']}/{r['required_approvals']} details={r['approvals_json']}"})
+                raw_events.append({"time": str(r["updated_at"]), "class_uid": 3001, "category_name": "Identity & Access Management", "severity_id": 2 if str(r["status"]) == "quorum_approved" else 3, "event_type": "governance.p10_quorum", "activity_name": str(r["status"]), "message": f"Approval proposal={r['proposal_id']} status={r['status']} approvals={r['approval_count']}/{r['required_approvals']} details={r['approvals_json']}"})
             for r in self._safe_query(conn, "SELECT user_name, display_name, active, mapped_role, updated_at FROM platform_scim_users WHERE workspace_id=? ORDER BY updated_at DESC LIMIT ?", (ws, limit)):
                 raw_events.append({"time": str(r["updated_at"]), "class_uid": 3001, "category_name": "Identity & Access Management", "severity_id": 2, "event_type": "identity.scim_user", "activity_name": "provision" if int(r["active"]) else "deactivate", "message": f"SCIM user={r['user_name']} display={r['display_name']} role={r['mapped_role']} active={bool(int(r['active']))}"})
             for r in self._safe_query(conn, "SELECT run_id, workflow_id, status, payload_json, created_at FROM platform_kflow_runs WHERE workspace_id=? ORDER BY created_at DESC LIMIT ?", (ws, limit)):

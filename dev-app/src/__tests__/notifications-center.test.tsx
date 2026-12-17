@@ -80,13 +80,13 @@ describe("notifications store — persistent local history (25.20)", () => {
   });
 
   it("bridges every toast into the persistent center with mapped kind", () => {
-    pushToast("ok", "P-10 approved — receipt sealed", "seq 12");
-    pushToast("danger", "P-10 denied — run aborted");
+    pushToast("ok", "Approved — receipt sealed", "seq 12");
+    pushToast("danger", "Denied — run aborted");
 
     const items = getNotificationsSnapshot();
     expect(items).toHaveLength(2);
-    expect(items[0]).toMatchObject({ kind: "error", title: "P-10 denied — run aborted" });
-    expect(items[1]).toMatchObject({ kind: "success", title: "P-10 approved — receipt sealed", detail: "seq 12" });
+    expect(items[0]).toMatchObject({ kind: "error", title: "Denied — run aborted" });
+    expect(items[1]).toMatchObject({ kind: "success", title: "Approved — receipt sealed", detail: "seq 12" });
   });
 });
 
@@ -95,7 +95,7 @@ describe("NotificationCenterDrawer — artboard 25.20", () => {
     pushNotification({
       kind: "approval",
       title: "2 new approvals waiting",
-      detail: "P-10 gates pending",
+      detail: "approval gates pending",
       target: { type: "approvals" },
     });
     pushNotification({ kind: "error", title: "API request failed — /v1/tasks", detail: "network error" });
@@ -183,11 +183,11 @@ describe("OS-level notifications — opt-in Web Notifications bridge (25.20)", (
 
     // Opted in + granted: mirrors with a keelway tag
     window.localStorage.setItem(OS_PREF_KEY, "on");
-    pushNotification({ kind: "approval", title: "Approval waiting", detail: "P-10 gate" });
+    pushNotification({ kind: "approval", title: "Approval waiting", detail: "approval gate" });
     expect(ctor).toHaveBeenCalledTimes(1);
     expect(ctor).toHaveBeenCalledWith(
       "Approval waiting",
-      expect.objectContaining({ body: "P-10 gate", tag: expect.stringContaining("keelway-") }),
+      expect.objectContaining({ body: "approval gate", tag: expect.stringContaining("keelway-") }),
     );
   });
 

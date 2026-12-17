@@ -476,6 +476,10 @@ const SMOKE_FORBIDDEN_TEXT = [
   "Verified 3rd-Party",
   "Enterprise Partner",
   "[object Object]",
+  // IA terminology translation: internal codenames must not leak to chrome copy.
+  "P-10",
+  "flight tape",
+  "Flight tape",
 ];
 
 const SMOKE_DESTINATIONS = [

@@ -1,5 +1,5 @@
 {
-  "ok": true,
+  "ok": false,
   "checks": [
     {
       "name": "shell-mounted",
@@ -43,8 +43,8 @@
     },
     {
       "name": "no-fabricated-text:Marketplace",
-      "ok": true,
-      "detail": "clean"
+      "ok": false,
+      "detail": "fabricated strings rendered: P-10"
     },
     {
       "name": "no-fabricated-text:Trust & Security",
@@ -58,13 +58,13 @@
     },
     {
       "name": "no-fabricated-text:Admin",
-      "ok": true,
-      "detail": "clean"
+      "ok": false,
+      "detail": "fabricated strings rendered: P-10"
     },
     {
       "name": "no-fabricated-text:Agents",
-      "ok": true,
-      "detail": "clean"
+      "ok": false,
+      "detail": "fabricated strings rendered: P-10"
     },
     {
       "name": "workspaces-contract",
@@ -84,12 +84,12 @@
     {
       "name": "run-dispatch-accepted",
       "ok": true,
-      "detail": "status 200, run_id=run-9885c3f811"
+      "detail": "status 200, run_id=run-86559e00f4"
     },
     {
       "name": "run-events-real",
       "ok": true,
-      "detail": "4 event(s) for run-9885c3f811 incl. receipt"
+      "detail": "4 event(s) for run-86559e00f4 incl. receipt"
     },
     {
       "name": "audit-chain-verified",
@@ -97,8 +97,12 @@
       "detail": "valid=true entries=6"
     }
   ],
-  "failed": [],
+  "failed": [
+    "no-fabricated-text:Marketplace",
+    "no-fabricated-text:Admin",
+    "no-fabricated-text:Agents"
+  ],
   "instance": {
-    "apiBaseUrl": "http://127.0.0.1:63379"
+    "apiBaseUrl": "http://127.0.0.1:49884"
   }
 }

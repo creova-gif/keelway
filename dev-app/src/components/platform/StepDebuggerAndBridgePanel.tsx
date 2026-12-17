@@ -23,7 +23,7 @@ function formatConditionOptionLabel(cond: DebuggerConditionType): string {
     case "cost_usd_gt": return "cost_usd_gt — Step spend exceeds USD threshold";
     case "hybrid_score_lt": return "hybrid_score_lt — Hybrid confidence below threshold";
     case "before_shell_tool": return "before_shell_tool — Before Seatbelt shell_exec call";
-    case "before_p10_gate": return "before_p10_gate — Before P-10 human approval gate";
+    case "before_p10_gate": return "before_p10_gate — Before human approval gate";
     case "always": return "always — Unconditional step boundary";
     case "line_match": return "line_match — AST source line / node match";
     default: { const _exhaustive: never = cond; return _exhaustive; }
@@ -341,7 +341,7 @@ export function StepDebuggerAndBridgePanel({
               </div>
             </div>
 
-            <ul aria-label="4D routing CodeLens items" className="space-y-1.5">
+            <ul aria-label="model routing CodeLens items" className="space-y-1.5">
               {lenses.map((lens) => (
                 <li key={`${lens.file_path}:${lens.symbol}`} className="rounded-xs border border-border bg-canvas px-2.5 py-1.5 font-mono text-[11px]">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">

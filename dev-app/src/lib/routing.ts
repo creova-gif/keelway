@@ -69,7 +69,7 @@ export interface KeelwayRoute {
   taskPriority?: string;
   taskBranch?: string;
   taskQ?: string;
-  /** Level-1 tasks-section pane — "approvals" selects the P-10 queue (25.9);
+  /** Level-1 tasks-section pane — "approvals" selects the approval queue (25.9);
    *  absent/"queue" is the default task queue. */
   pane?: string;
 }

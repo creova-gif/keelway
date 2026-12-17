@@ -63,7 +63,7 @@ describe("Phase 18C — Universal Coding-Agent Co-Harness & Worktree CI Gate", (
 
     await user.click(approveReplayBtn);
     expect((await within(panel).findAllByText("ALLOW_WITH_TICKET")).length).toBeGreaterThanOrEqual(1);
-    const ticketList = within(panel).getByRole("list", { name: "Single-use P-10 approval tickets" });
+    const ticketList = within(panel).getByRole("list", { name: "Single-use approval tickets" });
     expect(within(ticketList).getByText("CONSUMED")).toBeInTheDocument();
     expect(approveReplayBtn).toBeDisabled();
 
@@ -104,7 +104,7 @@ describe("Phase 18C — Universal Coding-Agent Co-Harness & Worktree CI Gate", (
     render(<AgentCoharnessAndCiGatePanel workspaceId="default" activeRbacRole="owner" />);
     const hydratedPanel = screen.getByRole("region", { name: "Universal coding-agent co-harness and worktree CI gate" });
     expect(await within(hydratedPanel).findByText("winner_model: keelway-core:7b")).toBeInTheDocument();
-    expect((await within(hydratedPanel).findByRole("list", { name: "Single-use P-10 approval tickets" }))).toBeInTheDocument();
+    expect((await within(hydratedPanel).findByRole("list", { name: "Single-use approval tickets" }))).toBeInTheDocument();
   });
 
   it("Test 2: enforces DENY + DLP secret redaction on secret exfiltration and surfaces HTTP error role='alert' banner with auth/RBAC headers", async () => {

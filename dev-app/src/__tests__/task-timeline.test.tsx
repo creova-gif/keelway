@@ -84,7 +84,7 @@ describe("buildTaskTimeline", () => {
     }
   });
 
-  it("places the interactive P-10 card at its approval_requested event", () => {
+  it("places the interactive approval card at its approval_requested event", () => {
     const pending = {
       task_id: "task-1",
       tool_name: "edit_file",

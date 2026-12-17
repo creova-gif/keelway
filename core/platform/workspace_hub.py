@@ -3,7 +3,7 @@ Keelway Unified Workspace Hub & External Extension SDK.
 
 Connects all 10 sovereign workspace views (`agents`, `ide`, `pm`, `product`, `automation`,
 `marketplace`, `security`, `docs`, `operations`, `nocode`), 12 specialized lifecycle agents,
-coordinated multi-agent teams with mandatory P-10 human approval checkpoints, the 9-stage
+coordinated multi-agent teams with mandatory human-approval checkpoints, the 9-stage
 cross-agent SDLC (`Antigravity` / `Claude` / `Devin` / `gstack`), No-Code natural-language
 blueprint compilation, and a security-validated Extension SDK.
 """
@@ -24,16 +24,16 @@ from core.security.redact import redact_text
 
 
 PLATFORM_VIEWS: List[Dict[str, str]] = [
-    {"id": "agents", "name": "Agents", "summary": "12 specialized lifecycle agents, multi-agent teams, and P-10 supervision."},
+    {"id": "agents", "name": "Agents", "summary": "12 specialized agents, multi-agent teams, and human-approval supervision."},
     {"id": "ide", "name": "IDE", "summary": "AI-assisted Tasks & Files workspace, AST symbol jump, diff review, and sandboxed shell."},
-    {"id": "pm", "name": "Project Manager", "summary": "Linear-inspired issues, sprint boards, milestones, and 1-click agent delegation."},
-    {"id": "product", "name": "Product", "summary": "Discovery, structured PRDs, acceptance criteria, RICE scoring, and release plans."},
-    {"id": "automation", "name": "Automation", "summary": "Visual KFlow DAG & cron/webhook workflow builder with retry diagnostics."},
-    {"id": "marketplace", "name": "Marketplace", "summary": "Security-verified 1st/3rd-party agents, skills, plugins, and enterprise packs."},
-    {"id": "security", "name": "Security", "summary": "SHA-256 hash-chained Record ledger, RBAC, P-10 gates, and vulnerability posture."},
-    {"id": "docs", "name": "Documentation", "summary": "Diataxis technical docs, onboarding runbooks, and cross-agent AGENTS.md contract."},
-    {"id": "operations", "name": "Operations", "summary": "Deployments, rollback controls, OpenCore vs BYOM spend ledger, and latency SLOs."},
-    {"id": "nocode", "name": "No-Code Builder", "summary": "Plain-language idea to linked PRD, sprint issues, DAG workflow, and governed deploy."},
+    {"id": "pm", "name": "Issues", "summary": "Linear-inspired issues, sprint boards, milestones, and 1-click agent delegation."},
+    {"id": "product", "name": "Specs", "summary": "Discovery, structured PRDs, acceptance criteria, RICE scoring, and release plans."},
+    {"id": "automation", "name": "Automations", "summary": "Visual KFlow DAG & cron/webhook workflow builder with retry diagnostics."},
+    {"id": "marketplace", "name": "Extensions", "summary": "Security-verified 1st/3rd-party agents, skills, plugins, and enterprise packs."},
+    {"id": "security", "name": "Trust & Security", "summary": "SHA-256 hash-chained Record ledger, RBAC, approval gates, and vulnerability posture."},
+    {"id": "docs", "name": "Help", "summary": "Diataxis technical docs, onboarding runbooks, and cross-agent AGENTS.md contract."},
+    {"id": "operations", "name": "Admin", "summary": "Deployments, rollback controls, OpenCore vs BYOM spend ledger, and latency SLOs."},
+    {"id": "nocode", "name": "Builder", "summary": "Plain-language idea to linked PRD, sprint issues, DAG workflow, and governed deploy."},
 ]
 
 
@@ -68,7 +68,7 @@ LIFECYCLE_AGENTS: List[Dict[str, Any]] = [
     _agent_spec("workflow-automator", "Workflow & Event Automation Architect", "workflow_automation", ["kflow.compile_dag", "cron.schedule", "webhook.bind"], "B", "Designs durable multi-step DAGs, retries, and event-driven automation pipelines."),
     _agent_spec("product-strategist", "Product Management & Roadmap Agent", "pm_roadmap_planning", ["product.write_prd", "pm.plan_sprint", "metrics.rice_score"], "A", "Drafts structured PRDs, acceptance criteria, RICE prioritizations, and milestone roadmaps."),
     _agent_spec("code-architect", "Systems Architecture & ADR Advisor", "architecture_decisions", ["repo.dependency_graph", "docs.write_adr", "scale.model_slo"], "A", "Defines shared-infrastructure boundaries, data schemas, ADRs, and latency/cost budgets."),
-    _agent_spec("devops-sre", "DevOps, Release & Incident Responder", "devops_sre_incident", ["ops.deploy_preview", "ops.rollback", "ops.slo_inspect"], "C", "Manages staged rollouts, canary health checks, incident runbooks, and P-10 gated production deploys."),
+    _agent_spec("devops-sre", "DevOps, Release & Incident Responder", "devops_sre_incident", ["ops.deploy_preview", "ops.rollback", "ops.slo_inspect"], "C", "Manages staged rollouts, canary health checks, incident runbooks, and approval-gated production deploys."),
     _agent_spec("custom-agent-forge", "Custom Agent & Skill Builder", "custom_agent_builder", ["agent.compose_manifest", "marketplace.scan", "sdk.register_skill"], "B", "Helps developers author, sign, and security-scan custom agents, skills, and MCP extensions."),
     _agent_spec("nocode-app-builder", "Guided Business & App Builder", "non_coder_app_builder", ["nocode.compile_blueprint", "product.write_prd", "ops.managed_deploy"], "B", "Translates plain-language business ideas from non-coders into governed full-stack workflows and apps."),
 ]
@@ -88,7 +88,7 @@ MULTI_AGENT_TEAMS: List[Dict[str, Any]] = [
             "devops-sre",
         ],
         "p10_checkpoints": ["schema_migration_apply", "production_deployment"],
-        "description": "End-to-end delivery from PRD and architecture to tested implementation and P-10 gated release.",
+        "description": "End-to-end delivery from PRD and architecture to tested implementation and approval-gated release.",
     },
     {
         "id": "security-release-gate-squad",
@@ -115,7 +115,7 @@ SDLC_WORKFLOW_STAGES: List[Dict[str, Any]] = [
     {"stage": 3, "id": "issue_tracking", "name": "Issue Tracking & Sprint Assignment", "owner_agent": "issue-triager", "compatible_harnesses": ["Antigravity", "Claude", "Devin", "gstack"]},
     {"stage": 4, "id": "implementation", "name": "Implementation & Peer Diff Review", "owner_agent": "feature-coder", "compatible_harnesses": ["Antigravity", "Claude", "Devin", "gstack"]},
     {"stage": 5, "id": "verification", "name": "Automated Testing & Security Scanning", "owner_agent": "qa-ci-runner", "compatible_harnesses": ["Antigravity", "Claude", "Devin", "gstack"]},
-    {"stage": 6, "id": "p10_approval", "name": "Human Governance Checkpoint (P-10)", "owner_agent": "human-operator", "compatible_harnesses": ["Antigravity", "Claude", "Devin", "gstack"]},
+    {"stage": 6, "id": "p10_approval", "name": "Human Approval Checkpoint", "owner_agent": "human-operator", "compatible_harnesses": ["Antigravity", "Claude", "Devin", "gstack"]},
     {"stage": 7, "id": "documentation", "name": "Documentation & Change Management", "owner_agent": "tech-writer", "compatible_harnesses": ["Antigravity", "Claude", "Devin", "gstack"]},
     {"stage": 8, "id": "deployment", "name": "Deployment, SLO Monitoring & Rollback", "owner_agent": "devops-sre", "compatible_harnesses": ["Antigravity", "Claude", "Devin", "gstack"]},
     {"stage": 9, "id": "evaluation", "name": "Continuous Evaluation & Retro", "owner_agent": "pr-reviewer", "compatible_harnesses": ["Antigravity", "Claude", "Devin", "gstack"]},
@@ -232,7 +232,7 @@ class UnifiedWorkspaceHub:
                 "title": "Unified Sovereign Agent Workspace",
                 "summary": "Single local-first operating environment spanning 10 integrated engineering and business views.",
                 "status": "approved",
-                "acceptance_criteria": ["10 unified views share state", "P-10 human-only gates enforced"],
+                "acceptance_criteria": ["10 unified views share state", "human-only approval gates enforced"],
                 "created_at": now,
             }],
             "issues": [{
@@ -253,18 +253,18 @@ class UnifiedWorkspaceHub:
                 "nodes": [
                     {"id": "n1", "label": "Static & Secret Scan", "agent": "security-auditor"},
                     {"id": "n2", "label": "Pytest + Vitest Matrix", "agent": "qa-ci-runner"},
-                    {"id": "n3", "label": "P-10 Human Release Signoff", "agent": "human-operator"},
+                    {"id": "n3", "label": "Human Release Approval", "agent": "human-operator"},
                 ],
                 "created_at": now,
             }],
             "docs": [
-                {"id": "DOC-101", "title": "Cross-Agent Engineering Contract (AGENTS.md)", "diataxis_kind": "reference", "summary": "Shared workflow across Antigravity, Claude Code, Devin, and gstack.", "body": "# Cross-Agent Contract\n\n```bash\n./scripts/verify_engineering_gates.sh\n```\n\n- [x] P-10 human-only gates enforced\n- [x] Deterministic file-size caps verified", "linked_prd_id": "PRD-101", "updated_at": now},
-                {"id": "DOC-102", "title": "Quickstart: Launch a Local-First Multi-Agent Squad", "diataxis_kind": "tutorial", "summary": "Step-by-step walkthrough from plain-language PRD to P-10 gated team execution.", "body": "# Local-First Squad Tutorial\n\n```python\nrun = hub.dispatch_agent_team('idea-to-production-squad', 'Stage preview build')\n```\n\n- [x] Select workspace & active model\n- [ ] Approve P-10 release checkpoint", "linked_prd_id": "PRD-101", "updated_at": now},
+                {"id": "DOC-101", "title": "Cross-Agent Engineering Contract (AGENTS.md)", "diataxis_kind": "reference", "summary": "Shared workflow across Antigravity, Claude Code, Devin, and gstack.", "body": "# Cross-Agent Contract\n\n```bash\n./scripts/verify_engineering_gates.sh\n```\n\n- [x] human-only approval gates enforced\n- [x] Deterministic file-size caps verified", "linked_prd_id": "PRD-101", "updated_at": now},
+                {"id": "DOC-102", "title": "Quickstart: Launch a Local-First Multi-Agent Squad", "diataxis_kind": "tutorial", "summary": "Step-by-step walkthrough from plain-language PRD to approval-gated team execution.", "body": "# Local-First Squad Tutorial\n\n```python\nrun = hub.dispatch_agent_team('idea-to-production-squad', 'Stage preview build')\n```\n\n- [x] Select workspace & active model\n- [ ] Approve the release checkpoint", "linked_prd_id": "PRD-101", "updated_at": now},
                 {"id": "DOC-103", "title": "How-To: Configure BYOM API Keys & DLP Guardrails", "diataxis_kind": "how_to", "summary": "Operational runbook for commercial API keys and zero-consumer-cookie enforcement.", "body": "# Configure BYOM & DLP\n\n```json\n{\"provider\": \"openai\", \"credential_kind\": \"api_key\"}\n```\n\n- [x] Reject consumer web cookies\n- [x] Run `/v1/platform/security/scan` preflight", "linked_prd_id": "PRD-101", "updated_at": now},
                 {"id": "DOC-104", "title": "Architecture: SQLite WAL Store & Hash-Chained Record Ledger", "diataxis_kind": "explanation", "summary": "Design rationale behind crash-safe WAL persistence and Ed25519 manifest verification.", "body": "# Sovereign Persistence Architecture\n\n```sql\nPRAGMA journal_mode=WAL;\nPRAGMA synchronous=NORMAL;\n```\n\n- [x] Zero duplicate seed hydration\n- [x] Ed25519 tamper-evident manifests", "linked_prd_id": "PRD-101", "updated_at": now},
             ],
-            "feedback": [{"id": "FB-101", "persona": "Staff Platform Engineer", "quote": "Linking PRDs, Diataxis runbooks, and P-10 gated KFlow pipelines in one sovereign hub eliminated release drift.", "impact_score": 9.2, "linked_prd_id": "PRD-101", "created_at": now}],
-            "deployments": [{"id": "DEP-101", "environment": "local-sovereign", "status": "healthy", "ttft_p95_ms": 185, "slo_met": True}],
+            "feedback": [{"id": "FB-101", "persona": "Staff Platform Engineer", "quote": "Linking PRDs, Diataxis runbooks, and approval-gated KFlow pipelines in one sovereign hub eliminated release drift.", "impact_score": 9.2, "linked_prd_id": "PRD-101", "created_at": now}],
+            "deployments": [{"id": "DEapproval1", "environment": "local-sovereign", "status": "healthy", "ttft_p95_ms": 185, "slo_met": True}],
             "team_runs": [],
         }
 
@@ -412,12 +412,12 @@ class UnifiedWorkspaceHub:
             "requested_by": requested_by,
             "status": "awaiting_p10_approval" if requires_p10 else "completed",
             "p10_checkpoint": {
-                "gate": "P-10",
+                "gate": "human_approval",
                 "human_approval_required": requires_p10,
                 "agent_self_approval_permitted": False,
                 "checkpoints": team["p10_checkpoints"],
                 "reason": (
-                    "Sensitive mutation or production deployment requires explicit human P-10 approval."
+                    "Sensitive mutation or production deployment requires explicit human approval."
                     if requires_p10
                     else "Read-only analysis completed within Risk A envelope."
                 ),
@@ -497,7 +497,7 @@ class UnifiedWorkspaceHub:
             "title": title.strip(),
             "summary": summary.strip(),
             "status": "draft",
-            "acceptance_criteria": list(acceptance_criteria or ["Deterministic test coverage", "P-10 review"]),
+            "acceptance_criteria": list(acceptance_criteria or ["Deterministic test coverage", "approval review"]),
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
         ws["prds"].append(prd)
@@ -618,7 +618,7 @@ class UnifiedWorkspaceHub:
         experience_mode: str = "non_coder",
         target_stack: str = "fastapi_react_sqlite",
     ) -> Dict[str, Any]:
-        """Compiles a plain-language idea into linked PRD + 4 Sprint Issues + Workflow DAG + P-10 Team Run."""
+        """Compiles a plain-language idea into linked PRD + 4 Sprint Issues + Workflow DAG + approval-gated team run."""
         clean_idea = idea.strip()
         if not clean_idea:
             raise ValueError("Blueprint 'idea' must be non-empty.")
@@ -633,7 +633,7 @@ class UnifiedWorkspaceHub:
             acceptance_criteria=[
                 "Accessible responsive UI with guided validation states",
                 "Typed API & SQLite/PostgreSQL persistence with RBAC",
-                "Automated test & security verification before P-10 launch",
+                "Automated test & security verification before approval-gated launch",
             ],
         )
 
@@ -662,7 +662,7 @@ class UnifiedWorkspaceHub:
                 {"id": "intake", "label": "Validate Input & RBAC", "agent": "nocode-app-builder"},
                 {"id": "process", "label": "Execute Business Logic & Persist", "agent": "workflow-automator"},
                 {"id": "audit", "label": "Append Hash-Chained Record Entry", "agent": "security-auditor"},
-                {"id": "publish", "label": "Managed App Deploy (P-10 Gate)", "agent": "devops-sre"},
+                {"id": "publish", "label": "Managed App Deploy (Approval Gate)", "agent": "devops-sre"},
             ],
         )
 
@@ -690,7 +690,7 @@ class UnifiedWorkspaceHub:
                     "Durable Local-First SQLite / Postgres Store",
                     "KFlow Event & Approval DAG",
                 ],
-                "security_controls": ["RBAC Role Guard", "DLP Secret Redaction", "P-10 Human Deploy Approval"],
+                "security_controls": ["RBAC Role Guard", "DLP Secret Redaction", "Human Deploy Approval"],
             },
         }
 

@@ -9,7 +9,7 @@ import type { AgentRegistryRecord } from "@/lib/types";
 import "@/styles/tokens.css";
 
 /* ==========================================================================
-   KEEL-APP-101 design-conformance guards.
+   KEEL-APapproval1 design-conformance guards.
    Brass #c9a45c / #a8854a is the CANONICAL accent (docs/design/tokens.json,
    KEEL-APP-075). These tests fail on silent drift FROM canonical values and
    on retired teal literals — never on the canonical values themselves.
@@ -103,7 +103,7 @@ function resolve(theme: Map<string, string>, name: string): string {
   return normalizeColor(raw);
 }
 
-describe("KEEL-APP-101 token conformance — canonical brass, drift guard", () => {
+describe("KEEL-APapproval1 token conformance — canonical brass, drift guard", () => {
   const fixture = loadTokenFixture();
   const { dark, light } = parseThemeBlocks(readFileSync(TOKENS_CSS_PATH, "utf8"));
 
@@ -157,7 +157,7 @@ describe("KEEL-APP-101 token conformance — canonical brass, drift guard", () =
   }
 });
 
-describe("KEEL-APP-101 call-site drift scan — retired teal literal", () => {
+describe("KEEL-APapproval1 call-site drift scan — retired teal literal", () => {
   const ALLOWLIST = new Set([path.join("components", "ui", "BrandMark.tsx")]);
   const SELF = path.join("__tests__", "design-conformance.test.tsx");
   // Patterns assembled so this file does not match its own scan.
@@ -192,7 +192,7 @@ describe("KEEL-APP-101 call-site drift scan — retired teal literal", () => {
   });
 });
 
-describe("KEEL-APP-101 home layout ratchet — no mt-auto on posture grid", () => {
+describe("KEEL-APapproval1 home layout ratchet — no mt-auto on posture grid", () => {
   it("HomeOverviewView posture grid flows in normal order (no mt-auto pin)", () => {
     const src = readFileSync(
       path.join(SRC_ROOT, "components/screens/HomeOverviewView.tsx"),
@@ -240,7 +240,7 @@ function makeTeam(overrides: Partial<MultiAgentTeamItem> = {}): MultiAgentTeamIt
     name: "Team X",
     description: "desc",
     memberAgentIds: ["agent-a", "agent-b"],
-    p10CheckpointLabel: "P-10 checkpoint",
+    p10CheckpointLabel: "approval checkpoint",
     lastRunStatus: "ready",
     executionSteps: [
       { id: "s1", agentId: "agent-a", action: "do thing", status: "done" },
@@ -269,7 +269,7 @@ function renderAgents(props: {
   );
 }
 
-describe("KEEL-APP-101 agents badge precedence + collapsed hierarchy", () => {
+describe("KEEL-APapproval1 agents badge precedence + collapsed hierarchy", () => {
   it("registered agent: Live badge label-only + muted digest span (manifestDigest first)", () => {
     renderAgents({
       agents: [makeAgent({ registration: "registered", manifestDigest: "sha256:aaaa1111bbbb" })],

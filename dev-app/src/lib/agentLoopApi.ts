@@ -290,7 +290,7 @@ const LIVE_TOOL_P10_KIND: Record<string, P10ApprovalKind> = {
 };
 
 /**
- * Maps a live pending_approval to the P-10 proposal shape so it flows through
+ * Maps a live pending_approval to the approval proposal shape so it flows through
  * the existing approval card UX (keyboard shortcuts, scoped-rule grants).
  */
 export function pendingToProposal(
@@ -348,7 +348,7 @@ export type StepableTool = (typeof STEPABLE_TOOLS)[number];
  * auto-advance. Backend plan steps are keyword-formulated descriptions (not
  * model-bound tool calls), so this mirrors the planner's own intent words.
  * Whatever it picks still executes through `/v1/agent/step`, so the autonomy
- * policy gates mutating tools at the P-10 approval boundary.
+ * policy gates mutating tools at the approval boundary.
  */
 export function suggestedToolForPlanStep(description: string): StepableTool | null {
   const d = description.toLowerCase();

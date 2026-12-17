@@ -132,7 +132,7 @@ export async function verifyWorkflowSafety(req: VerifyWorkflowSafetyRequest = {}
     const n = nodes[i]!; const destructive = n.tool_kind === "destructive_shell" || n.tool_kind === "external_transfer";
     if (destructive && !n.requires_p10) { invDestructive = false; violations.push({ invariant_id: "no_unguarded_destructive_tool", severity: "CRITICAL", offending_node: n.node_id, counterexample_path: pathIds.slice(0, i + 1), remediation: `Inject requires_p10=true human approval gate before '${n.node_id}' (${n.tool_kind}).` }); }
     const prev = i > 0 ? nodes[i - 1] : undefined;
-    if (prev && (prev.role === "viewer" || prev.role === "untrusted_tool") && destructive && !n.requires_p10) { invPriv = false; violations.push({ invariant_id: "no_privilege_escalation", severity: "CRITICAL", offending_node: n.node_id, counterexample_path: [prev.node_id, n.node_id], remediation: `Insert P-10 boundary between '${prev.node_id}' and '${n.node_id}'.` }); }
+    if (prev && (prev.role === "viewer" || prev.role === "untrusted_tool") && destructive && !n.requires_p10) { invPriv = false; violations.push({ invariant_id: "no_privilege_escalation", severity: "CRITICAL", offending_node: n.node_id, counterexample_path: [prev.node_id, n.node_id], remediation: `Insert approval boundary between '${prev.node_id}' and '${n.node_id}'.` }); }
     const iters = n.max_iterations ?? 1;
     if (iters < 1 || iters > 10) { invBounded = false; violations.push({ invariant_id: "bounded_termination", severity: "HIGH", offending_node: n.node_id, counterexample_path: pathIds.slice(0, i + 1), remediation: `Clamp max_iterations on '${n.node_id}' within [1, 10].` }); }
     if ((airgap || n.data_classification === "restricted_pii") && n.tool_kind === "cloud_egress") { invAirgap = false; violations.push({ invariant_id: "airgap_zero_egress", severity: "CRITICAL", offending_node: n.node_id, counterexample_path: pathIds.slice(0, i + 1), remediation: `Pin '${n.node_id}' to local loopback OpenCore runtime with zero cloud egress.` }); }
@@ -140,7 +140,7 @@ export async function verifyWorkflowSafety(req: VerifyWorkflowSafetyRequest = {}
   localSeq += 1; const verId = `sver-${computeLocalFingerprintHex(`${ws}:${wfId}:${localSeq}`).slice(0, 12)}`;
   const status: SafetyVerificationStatus = violations.length === 0 ? "VERIFIED_SAFE" : "VIOLATION_FOUND";
   const invariants: SafetyInvariantCheck[] = [
-    { invariant_id: "no_unguarded_destructive_tool", passed: invDestructive, description: "Destructive or external transfer tools require P-10 human gate." },
+    { invariant_id: "no_unguarded_destructive_tool", passed: invDestructive, description: "Destructive or external transfer tools require human approval." },
     { invariant_id: "no_privilege_escalation", passed: invPriv, description: "Untrusted or viewer nodes cannot invoke destructive tools directly." },
     { invariant_id: "bounded_termination", passed: invBounded, description: "All cyclic transitions satisfy 1 <= max_iterations <= 10." },
     { invariant_id: "airgap_zero_egress", passed: invAirgap, description: "Air-gap and restricted_pii nodes prohibit raw cloud_egress." },

@@ -16,8 +16,8 @@ afterEach(() => {
   window.history.replaceState({}, "", "/app/");
 });
 
-describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & OpenTelemetry Observability", () => {
-  it("provisions SCIM 2.0 users, enforces Dual-Human P-10 Quorum (2-of-2 + duplicate signer block + RBAC), and passes axe WCAG 2.2 AA on Security view", async () => {
+describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human approval Quorum, SIEM & OpenTelemetry Observability", () => {
+  it("provisions SCIM 2.0 users, enforces Dual-Human approval Quorum (2-of-2 + duplicate signer block + RBAC), and passes axe WCAG 2.2 AA on Security view", async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -26,7 +26,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     await user.click(within(platformNav).getByRole("button", { name: /^Trust & Security$/i }));
 
     const entSection = (await screen.findByRole("region", {
-      name: /Enterprise OIDC, SCIM 2.0 directory and dual-human P-10 quorum/i,
+      name: /Enterprise OIDC, SCIM 2.0 directory and dual-human approval quorum/i,
     }));
     expect(within(entSection).getByText("No issuer configured")).toBeInTheDocument();
     expect(within(entSection).getByText("OIDC Not Configured")).toBeInTheDocument();
@@ -46,10 +46,10 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     expect(within(scimList).getByText("operator")).toBeInTheDocument();
     expect(within(scimList).getAllByText("active").length).toBeGreaterThanOrEqual(1);
 
-    // Dual-Human P-10 Quorum Gate (2-of-2)
+    // Dual-Human approval Quorum Gate (2-of-2)
     const proposalInput = within(entSection).getByLabelText("Quorum proposal ID") as HTMLInputElement;
     const approverInput = within(entSection).getByLabelText("Human approver identity") as HTMLInputElement;
-    const signBtn = within(entSection).getByRole("button", { name: /Sign P-10 Quorum Approval/i });
+    const signBtn = within(entSection).getByRole("button", { name: /Sign approval Quorum Approval/i });
 
     expect(proposalInput.value).toBe("prop-prod-deploy-001");
     expect(approverInput.value).toBe("alice@keelway.local");
@@ -70,20 +70,20 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
 
     await user.selectOptions(rbacSelect, "viewer");
     expect(within(entSection).getByRole("button", { name: /Provision SCIM 2\.0 User/i })).toBeDisabled();
-    expect(within(entSection).getByRole("button", { name: /Sign P-10 Quorum Approval/i })).toBeDisabled();
+    expect(within(entSection).getByRole("button", { name: /Sign approval Quorum Approval/i })).toBeDisabled();
 
     await user.selectOptions(rbacSelect, "builder");
     expect(within(entSection).getByRole("button", { name: /Provision SCIM 2\.0 User/i })).toBeDisabled();
-    expect(within(entSection).getByRole("button", { name: /Sign P-10 Quorum Approval/i })).toBeDisabled();
+    expect(within(entSection).getByRole("button", { name: /Sign approval Quorum Approval/i })).toBeDisabled();
 
     await user.selectOptions(rbacSelect, "admin");
     expect(within(entSection).getByRole("button", { name: /Provision SCIM 2\.0 User/i })).toBeEnabled();
-    expect(within(entSection).getByRole("button", { name: /Sign P-10 Quorum Approval/i })).toBeDisabled();
+    expect(within(entSection).getByRole("button", { name: /Sign approval Quorum Approval/i })).toBeDisabled();
 
-    // Operator is allowed to sign P-10 Quorum (2nd distinct human signer: bob@keelway.local -> quorum_approved)
+    // Operator is allowed to sign approval Quorum (2nd distinct human signer: bob@keelway.local -> quorum_approved)
     await user.selectOptions(rbacSelect, "operator");
     expect(within(entSection).getByRole("button", { name: /Provision SCIM 2\.0 User/i })).toBeDisabled();
-    const operatorSignBtn = within(entSection).getByRole("button", { name: /Sign P-10 Quorum Approval/i });
+    const operatorSignBtn = within(entSection).getByRole("button", { name: /Sign approval Quorum Approval/i });
     expect(operatorSignBtn).toBeEnabled();
 
     await user.clear(approverInput);
@@ -185,7 +185,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
         );
       }
       if (pathname === "/v1/platform/enterprise/p10-quorum/approve" && method === "POST" && rejectQuorum) {
-        return new Response(JSON.stringify({ detail: "Initiator cannot self-approve P-10 proposal." }), {
+        return new Response(JSON.stringify({ detail: "Initiator cannot self-approve approval proposal." }), {
           status: 409,
           headers: { "Content-Type": "application/json" },
         });
@@ -208,10 +208,10 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     rejectQuorum = true;
     await user.click(within(platformNav).getByRole("button", { name: /^Trust & Security$/i }));
     const entSection = (await screen.findByRole("region", {
-      name: /Enterprise OIDC, SCIM 2.0 directory and dual-human P-10 quorum/i,
+      name: /Enterprise OIDC, SCIM 2.0 directory and dual-human approval quorum/i,
     }));
-    await user.click(within(entSection).getByRole("button", { name: /Sign P-10 Quorum Approval/i }));
-    expect(await within(entSection).findByRole("alert")).toHaveTextContent(/Initiator cannot self-approve P-10 proposal/i);
+    await user.click(within(entSection).getByRole("button", { name: /Sign approval Quorum Approval/i }));
+    expect(await within(entSection).findByRole("alert")).toHaveTextContent(/Initiator cannot self-approve approval proposal/i);
 
     expect(
       calls.some(

@@ -15,7 +15,7 @@ describe("OperatorHelpCenter — Paper 25.21 help browser", () => {
       expect(screen.getByRole("heading", { name: section })).toBeInTheDocument();
     }
     expect(screen.getByRole("button", { name: /first-run checklist/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /p-10 approval model/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /approval model/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /install signed packs/i })).toBeInTheDocument();
     expect(HELP_GUIDES.length).toBeGreaterThanOrEqual(10);
     expect(await axe(document.body)).toHaveNoViolations();

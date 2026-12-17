@@ -101,7 +101,7 @@ export function AgentsWorkspaceView({
   const [customName, setCustomName] = useState("");
   const [customRole, setCustomRole] = useState("");
   const [customInstructions, setCustomInstructions] = useState(
-    "Review database migrations and require human P-10 approval before destructive DDL.",
+    "Review database migrations and require human approval before destructive DDL.",
   );
   const [customTools, setCustomTools] = useState("read_file, ast_graph, run_tests");
   const [customModel, setCustomModel] = useState("keelway-reasoning:14b");
@@ -149,7 +149,7 @@ export function AgentsWorkspaceView({
       id: m.id,
       name: m.name,
       roleTitle: m.name,
-      plainSummary: m.description || "Registered lifecycle agent manifest.",
+      plainSummary: m.description || "Registered specialized agent manifest.",
       stage: "lifecycle",
       defaultModel: "",
       tools: m.tools,
@@ -238,8 +238,8 @@ export function AgentsWorkspaceView({
       supervisedAgent.requiresP10
         ? {
             id: "step-3",
-            label: "3. Mutation Gate [HELD FOR HUMAN P-10]",
-            detail: "Paused prior to workspace mutation — explicit human P-10 sign-off required.",
+            label: "3. Mutation Gate [HELD FOR HUMAN APPROVAL]",
+            detail: "Paused prior to workspace mutation — explicit human approval sign-off required.",
             heldForP10: true,
           }
         : {
@@ -340,7 +340,7 @@ export function AgentsWorkspaceView({
           <p className="text-xs text-fg-muted">
             {experienceMode === "non_coder"
               ? "Guided mode: Pick a ready-made specialist squad below to plan, build, test, and document your project with human approval safety."
-              : "Builder mode: 12 built-in keelway.agent/v1 lifecycle agents + coordinated multi-agent swarms with scoped tool envelopes and P-10 gates."}
+              : "Builder mode: 12 built-in keelway.agent/v1 specialized agents + coordinated multi-agent swarms with scoped tool envelopes and approval gates."}
           </p>
         </div>
         <SemanticBadge
@@ -395,13 +395,13 @@ export function AgentsWorkspaceView({
         </>
       ) : (
         <>
-      <section aria-label="Lifecycle agents catalog" className="space-y-3">
+      <section aria-label="Agents catalog" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-fg">{`Lifecycle Agents (${filteredAgents.length})`}</h2>
           <SearchField
             className="w-64"
-            label="Filter lifecycle agents"
-            aria-label="Filter lifecycle agents"
+            label="Filter specialized agents"
+            aria-label="Filter specialized agents"
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
             placeholder="Filter by agent, role, or SDLC stage…"
@@ -501,7 +501,7 @@ export function AgentsWorkspaceView({
                     <SemanticBadge kind="live" labelOverride="Local alias" />
                   ) : null}
                   <span className="font-mono text-[10px] text-fg-dim">
-                    {agent.requiresP10 ? "P-10 Human Gate" : "Read/Plan Scope"}
+                    {agent.requiresP10 ? "Human approval gate" : "Read/Plan Scope"}
                   </span>
                 </div>
                 <div className="flex gap-2">
@@ -712,7 +712,7 @@ export function AgentsWorkspaceView({
       ) : null}
 
 
-      <section aria-label="Create custom lifecycle agent" className="rounded-md border border-border-strong bg-surface p-4">
+      <section aria-label="Create custom specialized agent" className="rounded-md border border-border-strong bg-surface p-4">
         <h2 className="text-sm font-semibold text-fg">Create Custom Agent</h2>
         <p className="mt-1 text-xs text-fg-muted">
           Four-step wizard compiles an AgentSpec v1 manifest — grant review happens before
@@ -890,7 +890,7 @@ export function AgentsWorkspaceView({
               </label>
               <label className="inline-flex items-center gap-1.5 text-xs text-fg md:col-span-2">
                 <input type="checkbox" checked={customP10} onChange={(e) => setCustomP10(e.target.checked)} />
-                <span>Require P-10 human gate on mutations</span>
+                <span>Require human approval on mutations</span>
               </label>
             </fieldset>
           ) : null}
@@ -923,7 +923,7 @@ export function AgentsWorkspaceView({
                   <tr className="border-b border-border">
                     <th scope="row" className="py-1.5 pr-3 font-medium text-fg-muted">Autonomy</th>
                     <td className="py-1.5 font-mono text-fg">
-                      {customP10 ? "P-10 human gate on mutations" : "autonomous"}
+                      {customP10 ? "human approval on mutations" : "autonomous"}
                     </td>
                   </tr>
                   <tr className="border-b border-border">

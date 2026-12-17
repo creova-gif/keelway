@@ -189,22 +189,22 @@ describe("BosunDock", () => {
   it("hide toggle persists and shows a restore affordance", async () => {
     const user = userEvent.setup();
     const { rerender } = render(<BosunDock state="idle" />);
-    await user.click(screen.getByRole("button", { name: /Hide Bosun companion/i }));
+    await user.click(screen.getByRole("button", { name: /Hide assistant companion/i }));
     expect(screen.queryByTestId("bosun")).not.toBeInTheDocument();
     expect(window.localStorage.getItem("keelway.companion.visible")).toBe("false");
 
     // Remount honors persisted preference.
     rerender(<BosunDock state="idle" />);
     expect(screen.queryByTestId("bosun")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Show Bosun companion/i }));
+    await user.click(screen.getByRole("button", { name: /Show assistant companion/i }));
     expect(screen.getByTestId("bosun")).toBeInTheDocument();
   });
 
-  it("Ask Bosun drafts into the governed composer — Bosun runs nothing", async () => {
+  it("Ask the assistant drafts into the governed composer — Bosun runs nothing", async () => {
     const onAsk = vi.fn();
     const user = userEvent.setup();
     render(<BosunDock state="idle" onAsk={onAsk} />);
-    const input = screen.getByRole("textbox", { name: /Ask Bosun/i });
+    const input = screen.getByRole("textbox", { name: /Ask the assistant/i });
     await user.type(input, "What does awaiting approval mean?");
     await user.click(screen.getByRole("button", { name: "Draft" }));
     expect(onAsk).toHaveBeenCalledWith("What does awaiting approval mean?");
@@ -220,7 +220,7 @@ describe("BosunDock", () => {
   it("animation toggle persists and reflects pressed state", async () => {
     const user = userEvent.setup();
     render(<BosunDock state="executing" />);
-    const animBtn = screen.getByRole("button", { name: /Pause Bosun animation/i });
+    const animBtn = screen.getByRole("button", { name: /Pause assistant animation/i });
     expect(animBtn).toHaveAttribute("aria-pressed", "true");
     await user.click(animBtn);
     expect(window.localStorage.getItem("keelway.companion.motion")).toBe("false");

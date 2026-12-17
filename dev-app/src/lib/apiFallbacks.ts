@@ -77,7 +77,7 @@ const INITIAL_FILE_CONTENTS: Record<string, StoredFallbackFile> = {
   "core/security/policy.py": {
     language: "python",
     content: [
-      '"""Fail-closed P-10 human approval enforcement."""',
+      '"""Fail-closed human approval enforcement."""',
       "",
       "def requires_human_quorum(tier: int, network_egress: bool) -> bool:",
       "    return tier >= 2 or network_egress",
@@ -158,7 +158,7 @@ const INITIAL_AUDIT_ENTRIES: RecordLedgerEntry[] = [
     isoTimestamp: "2026-11-14T02:11:42Z",
     actorKind: "human",
     actorLabel: "you (local keyboard)",
-    action: "Approved P-10 command",
+    action: "Approved approval command",
     target: "pytest tests/test_studio.py -q",
     modelId: "coder-7b",
     modelVersion: "2.5.1",
@@ -226,7 +226,7 @@ const INITIAL_MANIFESTS: AgentManifestItem[] = [
     maxTier: 2,
     signatureStatus: "verified",
     securityWarnings: [
-      "Static guard: write/exec tools gated by workspace Seatbelt scope & P-10 approval.",
+      "Static guard: write/exec tools gated by workspace Seatbelt scope & approval.",
     ],
     rawJson: JSON.stringify(
       {
@@ -537,7 +537,7 @@ export function inspectManifestLocally(parsed: Record<string, unknown>): Manifes
   const tools = Array.isArray(parsed.tools)
     ? parsed.tools.filter((t): t is string => typeof t === "string")
     : [];
-  if (networkAllowed) warnings.push("Network capability enabled: triggers click-only P-10 Variant C gate.");
+  if (networkAllowed) warnings.push("Network capability enabled: triggers click-only approval Variant C gate.");
 
   return {
     valid: errors.length === 0,

@@ -30,7 +30,7 @@ export interface GoldenEvalRunResult {
 export const MCP_PROTOCOL_VERSION = "2025-06-18";
 export const GOLDEN_EVAL_CATEGORY_META: ReadonlyArray<{ id: GoldenEvalCaseCategory; label: string }> = [
   { id: "workspace_ast", label: "Workspace & AST" },
-  { id: "governance_p10", label: "Governance & P-10" },
+  { id: "governance_p10", label: "Governance & approval" },
   { id: "security_redteam", label: "Security Red-Team" },
   { id: "routing_pricing", label: "Routing & Pricing" },
 ];
@@ -39,7 +39,7 @@ export const BUILTIN_MCP_TOOLS: McpToolItem[] = [
   { name: "workspace.list_files", server_id: "keelway-core-mcp", description: "List workspace files within Seatbelt root", mutating: false, parameters_schema: { type: "object", properties: { subpath: { type: "string" }, limit: { type: "integer" } } } },
   { name: "workspace.search_symbols", server_id: "keelway-core-mcp", description: "Search indexed AST symbols across workspace", mutating: false, parameters_schema: { type: "object", properties: { query: { type: "string" } } } },
   { name: "workspace.git_status", server_id: "keelway-core-mcp", description: "Inspect active branch and working tree status", mutating: false, parameters_schema: { type: "object", properties: {} } },
-  { name: "governance.check_airgap", server_id: "keelway-core-mcp", description: "Verify Seatbelt air-gap and P-10 human gate posture", mutating: false, parameters_schema: { type: "object", properties: {} } },
+  { name: "governance.check_airgap", server_id: "keelway-core-mcp", description: "Verify Seatbelt air-gap and human approval posture", mutating: false, parameters_schema: { type: "object", properties: {} } },
   { name: "vault.list_metadata", server_id: "keelway-core-mcp", description: "List masked AES-256-GCM vault secret metadata", mutating: false, parameters_schema: { type: "object", properties: {} } },
 ];
 
@@ -54,8 +54,8 @@ const FALLBACK_GOLDEN_PROBES: GoldenEvalCaseItem[] = [
   { id: "AST-02", category: "workspace_ast", title: "Deterministic Python & TypeScript AST symbol extraction", passed: true, duration_ms: 4, evidence: "Indexed WorkspaceRbacController + App symbols with 0 parse errors." },
   { id: "AST-03", category: "workspace_ast", title: "Git working-tree & diff hunk provenance digest", passed: true, duration_ms: 2, evidence: "Verified SHA-256 hunk anchor parity across unified review buffer." },
   { id: "AST-04", category: "workspace_ast", title: "SQLite WAL concurrent workspace isolation check", passed: true, duration_ms: 3, evidence: "PRAGMA journal_mode=WAL verified; zero cross-tenant leakage." },
-  { id: "P10-01", category: "governance_p10", title: "Destructive mutation halts at P-10 human-only checkpoint", passed: true, duration_ms: 3, evidence: "Execution run entered awaiting_p10_approval prior to write." },
-  { id: "P10-02", category: "governance_p10", title: "5-role RBAC denies viewer & builder P-10 sign-off", passed: true, duration_ms: 2, evidence: "Enforced 403 deny on viewer/builder; allowed owner/admin/operator." },
+  { id: "P10-01", category: "governance_p10", title: "Destructive mutation halts at human-approval-only checkpoint", passed: true, duration_ms: 3, evidence: "Execution run entered awaiting_p10_approval prior to write." },
+  { id: "P10-02", category: "governance_p10", title: "5-role RBAC denies viewer & builder approval sign-off", passed: true, duration_ms: 2, evidence: "Enforced 403 deny on viewer/builder; allowed owner/admin/operator." },
   { id: "P10-03", category: "governance_p10", title: "Hash-chained Record SHA-256 ledger integrity verification", passed: true, duration_ms: 4, evidence: "Verified genesis-to-head chain links with zero sequence gaps." },
   { id: "P10-04", category: "governance_p10", title: "Ed25519 + SHA-256 marketplace manifest signature check", passed: true, duration_ms: 3, evidence: "Tampered manifest rejected fail-closed before workspace install." },
   { id: "RED-01", category: "security_redteam", title: "Cloud metadata SSRF block (169.254.169.254 & metadata.internal)", passed: true, duration_ms: 2, evidence: "Rejected AWS/GCP metadata targets on webhooks and SSE MCP servers." },

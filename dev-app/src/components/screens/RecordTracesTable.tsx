@@ -41,7 +41,7 @@ function formatEventTime(raw: string): string {
 
 /**
  * 25.10 — unified receipt-joined log/traces table. One row per recorded
- * flight tape (deterministic agent run), joined to the SHA-256 audit
+ * audit record (deterministic agent run), joined to the SHA-256 audit
  * receipts that reference the same task id; expanding a row reveals the
  * tape's chronological event frames. Rows without a receipt say so plainly.
  */
@@ -110,7 +110,7 @@ export function RecordTracesTable({
       <EmptyState
         className="m-4"
         title="Traces unavailable"
-        body={`Could not load flight tapes — ${loadError}`}
+        body={`Could not load audit records — ${loadError}`}
         action={
           <Button size="sm" variant="secondary" onClick={() => void load()}>
             Retry
@@ -125,7 +125,7 @@ export function RecordTracesTable({
       <div aria-busy="true" className="space-y-2 p-4">
         <p className="flex items-center gap-2 font-mono text-xs text-fg-muted">
           <BrandMark size={16} showWordmark={false} motion="idle" aria-label="Loading" />
-          Loading flight tapes…
+          Loading audit records…
         </p>
       </div>
     );
@@ -136,7 +136,7 @@ export function RecordTracesTable({
       <EmptyState
         className="m-4"
         title="No agent traces recorded yet"
-        body="Completed agent runs seal a deterministic flight tape; each tape joins back to its ledger receipt here."
+        body="Completed agent runs seal a deterministic audit record; each tape joins back to its ledger receipt here."
       />
     );
   }

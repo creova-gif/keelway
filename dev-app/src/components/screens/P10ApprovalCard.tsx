@@ -22,7 +22,7 @@ export const NETWORK_ESCALATION_PATTERN =
  *  queue) that need queue-level shortcuts. Every method re-checks the same
  *  guards as the pointer/keyboard paths — preview lock, click-only gates,
  *  in-flight submits, and recorded receipts — so callers cannot bypass
- *  P-10 safety semantics. */
+ *  approval safety semantics. */
 export interface P10ApprovalCardActions {
   /** allow_once, or opens the external-send confirm region for click-only gates. */
   allowOnce: () => void;
@@ -412,13 +412,13 @@ export function P10ApprovalCard({
             .catch((err: unknown) => {
               if (latestProposalIdRef.current !== proposal.id) return;
               setSubmitting(false);
-              setSubmitError(err instanceof Error ? err.message : "Failed to record P-10 decision.");
+              setSubmitError(err instanceof Error ? err.message : "Failed to record approval decision.");
             });
         } else {
           setInternalReceipt(result ?? fallback);
         }
       } catch (err: unknown) {
-        setSubmitError(err instanceof Error ? err.message : "Failed to record P-10 decision.");
+        setSubmitError(err instanceof Error ? err.message : "Failed to record approval decision.");
       }
     },
     [

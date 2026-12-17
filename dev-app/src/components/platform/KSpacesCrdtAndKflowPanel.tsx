@@ -109,7 +109,7 @@ export function KSpacesCrdtAndKflowPanel({
         <div>
           <h2 className="text-sm font-semibold text-fg">Live KFlow Topological DAG Runner &amp; KSpaces CRDT Sync</h2>
           <p className="text-xs text-fg-muted">
-            Execute dependency-ordered wave graphs with P-10 human-only gates alongside multi-peer LWW-Element-Set CRDT state replication.
+            Execute dependency-ordered wave graphs with human-approval-only gates alongside multi-peer LWW-Element-Set CRDT state replication.
           </p>
         </div>
         <SemanticBadge kind="opencore" detail={`Workspace · ${workspaceId}`} />
@@ -136,8 +136,8 @@ export function KSpacesCrdtAndKflowPanel({
 
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-border bg-canvas px-2.5 py-2 text-xs text-fg">
             <label className="inline-flex items-center gap-1.5">
-              <input type="checkbox" aria-label="Require P-10 gate on final DAG step" checked={requireFinalP10} onChange={(e) => setRequireFinalP10(e.target.checked)} />
-              <span>Require P-10 gate on final DAG step</span>
+              <input type="checkbox" aria-label="Require approval gate on final DAG step" checked={requireFinalP10} onChange={(e) => setRequireFinalP10(e.target.checked)} />
+              <span>Require approval gate on final DAG step</span>
             </label>
             <Button size="sm" variant="primary" loading={dagBusy} disabled={!canMutate} onClick={() => { void runDagWithApprovals([]); }}>
               Execute Topological DAG
@@ -158,7 +158,7 @@ export function KSpacesCrdtAndKflowPanel({
               {dagRun.status === "awaiting_p10" && dagRun.held_node_id ? (
                 <div role="status" className="space-y-2 rounded-xs border border-ochre/45 bg-ochre-subtle p-2.5 text-xs text-fg">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono font-semibold text-ochre">{`Held at P-10 node: ${dagRun.held_node_id}`}</span>
+                    <span className="font-mono font-semibold text-ochre">{`Held at approval node: ${dagRun.held_node_id}`}</span>
                     <Button
                       size="sm" variant="warning-cta" clickOnly loading={dagBusy} disabled={!canApproveP10}
                       onClick={() => { void runDagWithApprovals(Array.from(new Set([...approvedNodeIds, dagRun.held_node_id!]))); }}
@@ -168,7 +168,7 @@ export function KSpacesCrdtAndKflowPanel({
                   </div>
                   {!canApproveP10 ? (
                     <p className="font-mono text-[11px] text-fg-muted">
-                      {`RBAC Lock (${activeRbacRole}): Only owner or operator can approve P-10 DAG checkpoints (builder, admin, and viewer are denied).`}
+                      {`RBAC Lock (${activeRbacRole}): Only owner or operator can approve approval DAG checkpoints (builder, admin, and viewer are denied).`}
                     </p>
                   ) : null}
                 </div>

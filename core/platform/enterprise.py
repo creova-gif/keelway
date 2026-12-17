@@ -237,9 +237,9 @@ class EnterpriseGovernanceManager:
             )
             _check(
                 "SOC2-CC8.1",
-                "Human P-10 External Webhook Gate",
+                "Human-Approval External Webhook Gate",
                 pol["require_p10_for_external_webhooks"] is True,
-                "Require human P-10 approval for external webhooks (`require_p10_for_external_webhooks=True`).",
+                "Require human approval for external webhooks (`require_p10_for_external_webhooks=True`).",
             )
         elif fw == "HIPAA":
             _check(
@@ -262,10 +262,10 @@ class EnterpriseGovernanceManager:
             )
             _check(
                 "HIPAA-164.308(a)",
-                "Isolated VPC / Air-Gapped Topology & P-10 Egress Gate",
+                "Isolated VPC / Air-Gapped Topology & Approval Egress Gate",
                 pol["deployment_topology"] in {"dedicated_vpc", "on_prem_airgapped"}
                 and pol["require_p10_for_external_webhooks"] is True,
-                "Deploy in `dedicated_vpc` or `on_prem_airgapped` topology with P-10 webhook gating.",
+                "Deploy in `dedicated_vpc` or `on_prem_airgapped` topology with human-approval webhook gating.",
             )
         elif fw == "ISO27001":
             _check(
@@ -276,7 +276,7 @@ class EnterpriseGovernanceManager:
             )
             _check(
                 "ISO-A.8.12",
-                "Data Leakage Prevention & P-10 Egress Control",
+                "Data Leakage Prevention & Approval Egress Control",
                 pol["pii_redaction_enforced"] is True and pol["require_p10_for_external_webhooks"] is True,
                 "Enforce `pii_redaction_enforced=True` and `require_p10_for_external_webhooks=True`.",
             )
@@ -307,9 +307,9 @@ class EnterpriseGovernanceManager:
             )
             _check(
                 "GDPR-ART32",
-                "Security of Processing & P-10 Egress Gate",
+                "Security of Processing & Approval Egress Gate",
                 pol["require_p10_for_external_webhooks"] is True,
-                "Require human P-10 approval before external webhook data transfers.",
+                "Require human approval before external webhook data transfers.",
             )
             _check(
                 "GDPR-ART44",

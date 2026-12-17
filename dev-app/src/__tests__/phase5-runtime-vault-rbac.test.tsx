@@ -82,7 +82,7 @@ describe("Phase 5 — Live SSE Execution, Encrypted Secret Vault, Multi-Workspac
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("streams live SSE execution in Agents & Automation, holds at P-10 human checkpoints, enforces RBAC on P-10 approval, and resumes on human sign-off with 0 axe violations", async () => {
+  it("streams live SSE execution in Agents & Automation, holds at human approval checkpoints, enforces RBAC on approval, and resumes on human sign-off with 0 axe violations", async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -95,14 +95,14 @@ describe("Phase 5 — Live SSE Execution, Encrypted Secret Vault, Multi-Workspac
     const execConsole = await screen.findByRole("region", { name: /Live streaming execution console/i });
     expect(await within(execConsole).findByText("[p10.held]")).toBeInTheDocument();
 
-    // Builder role cannot approve P-10 human checkpoint
+    // Builder role cannot approve human approval checkpoint
     const rbacSelect = (await screen.findByLabelText(/Active RBAC role/i));
     await user.selectOptions(rbacSelect, "builder");
-    expect(within(execConsole).getByRole("button", { name: /Approve P-10 & Resume Stream/i })).toBeDisabled();
+    expect(within(execConsole).getByRole("button", { name: /Approve approval & Resume Stream/i })).toBeDisabled();
 
-    // Operator / Owner role approves P-10 & resumes stream to [run.completed · sha256:...]
+    // Operator / Owner role approves approval & resumes stream to [run.completed · sha256:...]
     await user.selectOptions(rbacSelect, "operator");
-    const approveBtn = within(execConsole).getByRole("button", { name: /Approve P-10 & Resume Stream/i });
+    const approveBtn = within(execConsole).getByRole("button", { name: /Approve approval & Resume Stream/i });
     expect(approveBtn).toBeEnabled();
     await user.click(approveBtn);
     expect(await within(execConsole).findByText(/\[run\.completed · sha256:/i)).toBeInTheDocument();

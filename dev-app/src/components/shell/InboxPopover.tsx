@@ -111,7 +111,7 @@ export function InboxPopover({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-ochre" />
-                      <span className="truncate font-semibold text-fg">{`P-10 · ${task.title}`}</span>
+                      <span className="truncate font-semibold text-fg">{`approval · ${task.title}`}</span>
                     </div>
                     <p className="mt-0.5 truncate font-mono text-[10px] text-fg-dim">
                       {task.branch ? `${task.branch} · ` : ""}human gate — never auto-approved
@@ -201,7 +201,7 @@ export function InboxPopover({
             </p>
           ) : null}
           <p className="border-t border-border px-3 py-2 text-[10px] text-fg-dim">
-            P-10 requests (actionable), run outcomes and denied actions (tape links). No marketing pings, ever.
+            approval requests (actionable), run outcomes and denied actions (tape links). No marketing pings, ever.
           </p>
         </div>
       ) : null}

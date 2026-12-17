@@ -319,7 +319,7 @@ export async function startExecutionRunStream(params: {
         { seq: 2, runId: fallbackRunId, type: "step.tool_call", label: "Scoped AST & policy preflight", detail: `Executed read-only context inspection on ${params.targetId}`, timestamp: ts },
         { seq: 3, runId: fallbackRunId, type: "step.completed", label: "Synthesized deterministic execution plan", detail: "Diff & invariants verified in isolated sandbox", timestamp: ts },
         requiresP10
-          ? { seq: 4, runId: fallbackRunId, type: "p10.held", label: "Held at P-10 Human-Only Checkpoint", detail: "Stream paused awaiting explicit human P-10 Approve or Deny gesture.", timestamp: ts, status: "awaiting_p10_approval" }
+          ? { seq: 4, runId: fallbackRunId, type: "p10.held", label: "Held at Human approval-Only Checkpoint", detail: "Stream paused awaiting explicit human approval Approve or Deny gesture.", timestamp: ts, status: "awaiting_p10_approval" }
           : { seq: 4, runId: fallbackRunId, type: "run.completed", label: "Execution stream completed", detail: "Committed hash-chained receipt to Record ledger.", timestamp: ts, receiptSha256: sha, status: "completed" },
       ];
       fallbackEvents.forEach((ev) => { collected.push(ev); params.onEvent(ev); });
@@ -352,8 +352,8 @@ export async function postExecutionP10Decision(params: { runId: string; decision
     const ts = `${new Date().toISOString().slice(11, 19)} UTC`;
     const events: LiveExecutionEvent[] = [{
       seq: 5, runId: params.runId, type: "run.unreachable",
-      label: "P-10 decision could not be committed",
-      detail: "The runtime did not confirm this decision — no approval, denial, or mutation was recorded. The run remains held at the P-10 checkpoint; retry when the service is reachable.",
+      label: "approval decision could not be committed",
+      detail: "The runtime did not confirm this decision — no approval, denial, or mutation was recorded. The run remains held at the approval checkpoint; retry when the service is reachable.",
       timestamp: ts, status: "unreachable",
     }];
     return { ok: false, status: "awaiting_p10_approval", events };
@@ -361,9 +361,9 @@ export async function postExecutionP10Decision(params: { runId: string; decision
   const ts = `${new Date().toISOString().slice(11, 19)} UTC`, role = params.role ?? "owner";
   const sha = `sha256:${computeLocalFingerprintHex(`${params.runId}:p10:${params.decision}`).slice(0, 16)}`;
   const events: LiveExecutionEvent[] = params.decision === "approve"
-    ? [{ seq: 5, runId: params.runId, type: "p10.approved", label: "Human P-10 Checkpoint Approved", detail: `Verified explicit ${role} approval gesture · resuming stream.`, timestamp: ts },
+    ? [{ seq: 5, runId: params.runId, type: "p10.approved", label: "Human approval Checkpoint Approved", detail: `Verified explicit ${role} approval gesture · resuming stream.`, timestamp: ts },
        { seq: 6, runId: params.runId, type: "run.completed", label: "Execution stream completed", detail: "Mutation applied & signed Record receipt committed.", timestamp: ts, receiptSha256: sha, status: "completed" }]
-    : [{ seq: 5, runId: params.runId, type: "p10.denied", label: "Human P-10 Checkpoint Denied", detail: `Explicit ${role} denial · sandbox rolled back cleanly.`, timestamp: ts },
+    : [{ seq: 5, runId: params.runId, type: "p10.denied", label: "Human approval Checkpoint Denied", detail: `Explicit ${role} denial · sandbox rolled back cleanly.`, timestamp: ts },
        { seq: 6, runId: params.runId, type: "run.aborted", label: "Execution stream aborted", detail: "Zero workspace mutations persisted.", timestamp: ts, status: "aborted" }];
   return { ok: res.ok || res.status === 0, status: params.decision === "approve" ? "completed" : "aborted", events };
 }
@@ -378,7 +378,7 @@ export async function postSimulatePricing(params: {
     { name: "Amara Diallo", role: "Indie OSS Developer", recommendedTier: "Community ($0/mo)", stance: "supportive", wtpMonthlyUsd: 0, rationale: "Apache-2.0 local OpenCore stays $0.00 forever with 150K tok/day hosted open-weight fair-use pool." },
     { name: "Marcus Vance", role: "Heavy-BYOM Startup CTO", recommendedTier: "BYOM ($15/mo · 0% Markup)", stance: "supportive", wtpMonthlyUsd: 19, rationale: `$15/seat annual BYOM at 0% token markup saves +$${proxySavings}/mo vs 20% proxy gateways on $${spend}/mo API spend.` },
     { name: "Elena Rostova", role: "Product & Ops Non-Coder Lead", recommendedTier: "Keelway Pro ($29/mo)", stance: "supportive", wtpMonthlyUsd: 35, rationale: `Full 11-view workspace, No-Code Builder, and 2.5M tok/day hosted pool at $${29 * seats}/mo (${seats} seats) with zero credit jargon.` },
-    { name: "David Okafor", role: "Enterprise CISO & FinOps", recommendedTier: "Enterprise Custom VPC", stance: "supportive", wtpMonthlyUsd: 95, rationale: "Dedicated Sovereign VPC, air-gapped Seatbelt isolation, P-10 human quorum, and fail-closed credential compliance." },
+    { name: "David Okafor", role: "Enterprise CISO & FinOps", recommendedTier: "Enterprise Custom VPC", stance: "supportive", wtpMonthlyUsd: 95, rationale: "Dedicated Sovereign VPC, air-gapped Seatbelt isolation, human approval quorum, and fail-closed credential compliance." },
     { name: "Priya Nair", role: "Marketplace Skill Creator", recommendedTier: "Creator Marketplace (85/15)", stance: "supportive", wtpMonthlyUsd: 29, rationale: "Verified 85% creator / 15% platform payout split with Ed25519 + SHA-256 manifest signing and zero listing fees." },
   ];
   const res = await requestRuntimeJson("/v1/platform/pricing/simulate", {

@@ -17,7 +17,7 @@ import {
 } from "@/lib/types";
 
 /* ==========================================================================
-   Approval Queue — consolidated P-10 gate surface (artboard 25.9,
+   Approval Queue — consolidated approval gate surface (artboard 25.9,
    ACCESSIBILITY_V2 "Approval queue")
    --------------------------------------------------------------------------
    Aggregates every pending proposal across tasks into one decision queue.
@@ -26,7 +26,7 @@ import {
    every decision flows through the same guarded path as the workspace:
    preview locks, click-only external-send confirmation, scoped-rule grants,
    and receipts are identical. There is intentionally no bulk approve —
-   P-10 is per-decision by design.
+   approval is per-decision by design.
 
    Keyboard map (footer hints mirror these bindings):
      j/k or ↑/↓  move selection      Enter/v  focus the decision card

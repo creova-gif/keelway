@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 describe("Phase 8C — Live KFlow Topological Runner, KSpaces CRDT Sync & CycloneDX 1.5 SBOM", () => {
-  it("executes Topological KFlow DAG, holds at P-10 checkpoint, enforces RBAC (blocks builder/admin/viewer, allows owner), completes DAG, and passes axe WCAG 2.2 AA", async () => {
+  it("executes Topological KFlow DAG, holds at approval checkpoint, enforces RBAC (blocks builder/admin/viewer, allows owner), completes DAG, and passes axe WCAG 2.2 AA", async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -28,7 +28,7 @@ describe("Phase 8C — Live KFlow Topological Runner, KSpaces CRDT Sync & Cyclon
     const kflowSection = (await screen.findByRole("region", {
       name: /Topological KFlow DAG runner and KSpaces CRDT sync/i,
     }));
-    const p10Checkbox = within(kflowSection).getByLabelText("Require P-10 gate on final DAG step") as HTMLInputElement;
+    const p10Checkbox = within(kflowSection).getByLabelText("Require approval gate on final DAG step") as HTMLInputElement;
     if (!p10Checkbox.checked) await user.click(p10Checkbox);
     expect(p10Checkbox.checked).toBe(true);
 
@@ -37,7 +37,7 @@ describe("Phase 8C — Live KFlow Topological Runner, KSpaces CRDT Sync & Cyclon
 
     expect(await within(kflowSection).findByText("awaiting_p10")).toBeInTheDocument();
     expect(within(kflowSection).getByText("Wave 0 -> Wave 1")).toBeInTheDocument();
-    expect(within(kflowSection).getByText("Held at P-10 node: n-2")).toBeInTheDocument();
+    expect(within(kflowSection).getByText("Held at approval node: n-2")).toBeInTheDocument();
     expect(within(kflowSection).getAllByText(/^sha256:/i).length).toBeGreaterThan(0);
 
     const rbacSelect = screen.getByLabelText(/Active RBAC role/i);
@@ -59,7 +59,7 @@ describe("Phase 8C — Live KFlow Topological Runner, KSpaces CRDT Sync & Cyclon
     await user.click(approveBtn);
 
     expect(await within(kflowSection).findByText("completed")).toBeInTheDocument();
-    expect(within(kflowSection).queryByText("Held at P-10 node: n-2")).toBeNull();
+    expect(within(kflowSection).queryByText("Held at approval node: n-2")).toBeNull();
 
     const axeResults = await axe(container);
     expect(axeResults.violations).toHaveLength(0);

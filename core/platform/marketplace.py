@@ -216,7 +216,7 @@ CURATED_SEED_PACKAGES: List[Dict[str, Any]] = [
         "publisher_tier": "first_party",
         "pricing_model": "monthly",
         "price_usd": 29.0,
-        "description": "Coordinated Architect + QA + Security Auditor swarm with mandatory P-10 deploy checkpoints.",
+        "description": "Coordinated Architect + QA + Security Auditor swarm with mandatory human-approval deploy checkpoints.",
         "permissions": {"read_paths": ["./"], "write_paths": ["artifacts/"], "network": "scoped", "requires_p10_approval": True},
     },
     {

@@ -170,12 +170,12 @@ function PreToolUseCoharnessSubCard({
         </div>
       ) : (
         <div className="rounded-xs border border-border bg-canvas p-2.5 font-mono text-[11px] text-fg-muted">
-          Intercept PreToolUse shell calls from Claude Code, Cursor, or Codex CLI in &lt;10ms with pre-storage DLP scrubbing and single-use SHA-256 P-10 approval tickets.
+          Intercept PreToolUse shell calls from Claude Code, Cursor, or Codex CLI in &lt;10ms with pre-storage DLP scrubbing and single-use SHA-256 approval tickets.
         </div>
       )}
 
       {tickets.length > 0 ? (
-        <ul aria-label="Single-use P-10 approval tickets" className="space-y-1 rounded-xs border border-border bg-canvas p-2 font-mono text-[10px]">
+        <ul aria-label="Single-use approval tickets" className="space-y-1 rounded-xs border border-border bg-canvas p-2 font-mono text-[10px]">
           {tickets.slice(0, 3).map((tkt) => {
             const stSpec = resolveTicketStatusBadge(tkt.status);
             return (
@@ -313,7 +313,7 @@ export function AgentCoharnessAndCiGatePanel({
       const replayed = await interceptAgentToolCall({ workspace_id: workspaceId, agent_host: replayHost, tool_name: "Bash", command: replayCmd, ticket_id: activeTicketId }, activeRbacRole);
       setInterception(replayed);
       setTickets(await listHarnessTickets(workspaceId, undefined, 10, activeRbacRole));
-    } catch (err) { setErrorAlert(formatErr(err, "Failed to approve and replay single-use P-10 ticket.")); }
+    } catch (err) { setErrorAlert(formatErr(err, "Failed to approve and replay single-use approval ticket.")); }
     finally { setBusyAction(null); }
   };
 
@@ -340,7 +340,7 @@ export function AgentCoharnessAndCiGatePanel({
             ) : null}
           </div>
           <p className="text-xs text-fg-muted">
-            Enforce PreToolUse DLP scrubbing and single-use SHA-256 P-10 tickets across Claude Code, Cursor, and Codex CLI, and gate parallel git worktrees on OpenCore $0.00 cost parity.
+            Enforce PreToolUse DLP scrubbing and single-use SHA-256 approval tickets across Claude Code, Cursor, and Codex CLI, and gate parallel git worktrees on OpenCore $0.00 cost parity.
           </p>
         </div>
       </div>

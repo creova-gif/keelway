@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 describe("Screen 08 — SettingsPermissionsPanel (Permissions & Agent Manifests)", () => {
-  it("renders p-13 -> p-14 prompt-drift banner, clears drift on Re-confirm, and preserves immutable P-10 invariants", async () => {
+  it("renders p-13 -> p-14 prompt-drift banner, clears drift on Re-confirm, and preserves immutable approval invariants", async () => {
     const user = userEvent.setup();
     render(
       <React.StrictMode>
@@ -36,7 +36,7 @@ describe("Screen 08 — SettingsPermissionsPanel (Permissions & Agent Manifests)
     expect(screen.getByText(/Domain-regulated actions CRE-231 \/ CRE-42/i)).toBeInTheDocument();
     expect(screen.getAllByText("Always ask").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Only a person, at this keyboard")).toBeInTheDocument();
-    expect(screen.getByText(/Agents and CLI scripts cannot approve P-10 gates/i)).toBeInTheDocument();
+    expect(screen.getByText(/Agents and CLI scripts cannot approve approval gates/i)).toBeInTheDocument();
 
     // Re-confirm one row first -> banner updates to 1 rule
     const rulesTable = screen.getByRole("table", { name: /Scoped Allow always rules/i });
@@ -153,7 +153,7 @@ describe("Screen 08 — SettingsPermissionsPanel (Permissions & Agent Manifests)
     await user.click(screen.getByRole("button", { name: /Validate manifest/i }));
     const inspectRegion = await screen.findByTestId("manifest-inspect-result");
     expect(within(inspectRegion).getByText("Valid")).toBeInTheDocument();
-    expect(within(inspectRegion).getByText(/P-10 human gate required/i)).toBeInTheDocument();
+    expect(within(inspectRegion).getByText(/human approval required/i)).toBeInTheDocument();
 
     fireEvent.change(inspectorInput, {
       target: {
@@ -176,7 +176,7 @@ describe("Screen 08 — SettingsPermissionsPanel (Permissions & Agent Manifests)
   });
 });
 
-describe("Screen 09 — SettingsModelsPanel (Models & 4D Hybrid Routing)", () => {
+describe("Screen 09 — SettingsModelsPanel (Models & Hybrid Routing)", () => {
   it("loads OpenCore weights, pauses Allow always rules on active model switch, and fail-closes private prompts to external cloud", async () => {
     const user = userEvent.setup();
     render(<SettingsWorkspace defaultSubSection="permissions" />);
@@ -185,9 +185,9 @@ describe("Screen 09 — SettingsModelsPanel (Models & 4D Hybrid Routing)", () =>
     await user.click(await screen.findByRole("button", { name: /Re-confirm all/i }));
     expect(screen.queryByText(/Allow always rules are paused/i)).toBeNull();
 
-    // Navigate to Models & 4D Routing
+    // Navigate to Models & Routing
     const nav = screen.getByRole("navigation", { name: /Settings sections/i });
-    await user.click(within(nav).getByRole("button", { name: /Models & 4D Routing/i }));
+    await user.click(within(nav).getByRole("button", { name: /Models & Routing/i }));
 
     expect(
       await screen.findByText("Changing the active model pauses standing Allow always rules until re-confirmed."),
@@ -546,7 +546,7 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
       </React.StrictMode>,
     );
 
-    // 1. Starts on Tasks with seeded pending P-10 approval & 0 axe violations
+    // 1. Starts on Tasks with seeded pending approval & 0 axe violations
     const rail = screen.getByRole("navigation", { name: /Primary navigation/i });
     expect(within(rail).getByRole("button", { name: /^Tasks$/i })).toHaveAttribute("aria-current", "page");
     expect(await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i })).toBeInTheDocument();
@@ -646,7 +646,7 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
       });
       expect(await screen.findByText("Record #1290")).toBeInTheDocument();
 
-      // Open ⌘K CommandPalette and select the Needs approval task -> navigates to Tasks & focuses P-10 heading without approving
+      // Open ⌘K CommandPalette and select the Needs approval task -> navigates to Tasks & focuses approval heading without approving
       fireEvent.keyDown(window, { key: "k", metaKey: true });
       const combo = await screen.findByRole("combobox", {
         name: /Search commands, tasks, files, symbols, and settings/i,
@@ -740,7 +740,7 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
     expect(await screen.findByText("2 Allow always rules are paused until you re-confirm them.")).toBeInTheDocument();
 
     const settingsSidebar = screen.getByRole("complementary", { name: /Settings navigation/i });
-    await user.click(within(settingsSidebar).getByRole("button", { name: /Models & 4D Routing/i }));
+    await user.click(within(settingsSidebar).getByRole("button", { name: /Models & Routing/i }));
     const weightsTable = await screen.findByRole("table", { name: /OpenCore local weights/i });
     const reasonerRow = within(weightsTable).getByText("keelway-reasoning:14b").closest("tr");
     expect(reasonerRow).not.toBeNull();

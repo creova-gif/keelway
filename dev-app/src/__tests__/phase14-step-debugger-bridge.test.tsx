@@ -257,7 +257,7 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
     });
 
     // Verify 4D Routing CodeLens items normalized from live FastAPI schema (p50_ms + bridge.*_attach_uri)
-    const lensList = within(panel).getByRole("list", { name: "4D routing CodeLens items" });
+    const lensList = within(panel).getByRole("list", { name: "model routing CodeLens items" });
     expect(await within(lensList).findByText("verify_ledger")).toBeInTheDocument();
     expect(within(lensList).getByText(/keelway-core:7b · P50 218ms · \$0\.31/)).toBeInTheDocument();
     expect(within(lensList).queryByText(/undefinedms/i)).not.toBeInTheDocument();

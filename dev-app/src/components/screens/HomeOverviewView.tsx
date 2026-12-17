@@ -40,7 +40,7 @@ const ATTENTION_TONE_CLASS: Record<AttentionItem["tone"], string> = {
 };
 
 const ATTENTION_TONE_LABEL: Record<AttentionItem["tone"], string> = {
-  gate: "P-10 gate",
+  gate: "approval gate",
   failed: "Failed",
   drift: "Drift",
 };
@@ -52,7 +52,7 @@ const HYDRATION_LABEL: Record<HomeOverviewViewProps["platformHydration"], string
 };
 
 const SESSION_STATUS_LABEL: Record<TaskStatus, string> = {
-  needs_approval: "P-10 pending",
+  needs_approval: "approval pending",
   running: "Running",
   queued: "Queued",
   done: "Done",
@@ -93,7 +93,7 @@ export function HomeOverviewView({
   if (pendingApprovalCount > 0) {
     attentionItems.push({
       id: "pending-approvals",
-      label: `${pendingApprovalCount} task${pendingApprovalCount === 1 ? "" : "s"} waiting on a P-10 human gate`,
+      label: `${pendingApprovalCount} task${pendingApprovalCount === 1 ? "" : "s"} waiting on a human approval`,
       detail: "Approval decisions belong to you — agents stay parked until you decide.",
       actionLabel: "Jump to approval",
       tone: "gate",
@@ -123,7 +123,7 @@ export function HomeOverviewView({
   for (const agent of gatedAgents) {
     attentionItems.push({
       id: `agent-gate-${agent.id}`,
-      label: `${agent.name} requires P-10 approval before acting`,
+      label: `${agent.name} requires approval before acting`,
       detail: agent.plainSummary,
       actionLabel: "Open agents",
       tone: "gate",
@@ -234,7 +234,7 @@ export function HomeOverviewView({
           </h2>
           {attentionItems.length === 0 ? (
             <p className="mt-2 text-xs text-fg-muted">
-              No P-10 gates, failed sessions, or drifted approval rules right now.
+              No approval gates, failed sessions, or drifted approval rules right now.
             </p>
           ) : (
             <ul className="mt-2 space-y-1.5">
@@ -313,7 +313,7 @@ export function HomeOverviewView({
               type="button"
               onClick={() => onSelectView("security")}
               className="hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
-              title="Append-only SHA-256 flight tape"
+              title="Append-only SHA-256 audit record"
             >
               ledger seq <code dir="ltr" className="text-fg">{recordSeqLatest}</code>
             </button>

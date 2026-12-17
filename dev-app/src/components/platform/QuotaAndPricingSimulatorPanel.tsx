@@ -50,7 +50,7 @@ const CALIBRATED_TIER_CARDS: CalibratedTierCardSpec[] = [
     badgeKind: "locked",
     badgeText: "SOVEREIGN VPC & SLA",
     headline: "Enterprise Custom VPC · 50M+ tok/day",
-    subline: () => "Dedicated VPC · Air-Gap · SLA · Dual-human P-10 quorum",
+    subline: () => "Dedicated VPC · Air-Gap · SLA · Dual-human approval quorum",
   },
 ];
 

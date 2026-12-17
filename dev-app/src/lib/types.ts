@@ -133,7 +133,7 @@ export interface StepReceiptItem {
 }
 
 /* ==========================================================================
-   Inline P-10 Human-Only Gate (Screen 03)
+   Inline Human-only approval gate (Screen 03)
    ========================================================================== */
 
 export type P10ApprovalKind = "file_edit" | "command" | "network_deploy";
@@ -525,7 +525,7 @@ export interface StudioWsEvent {
 }
 
 /* ==========================================================================
-   P-10 Trusted User Event Verification
+   approval Trusted User Event Verification
    ========================================================================== */
 
 interface MaybeUntrustedFlag {
@@ -533,7 +533,7 @@ interface MaybeUntrustedFlag {
 }
 
 /**
- * Enforces P-10 human-only gesture authenticity:
+ * Enforces human-approval-only gesture authenticity:
  * - Any event flagged `__kwUntrustedSynthetic: true` is unconditionally rejected.
  * - Real browser hardware events (`event.isTrusted === true`) are accepted.
  * - In Vitest (`import.meta.env.MODE === "test"`), `@testing-library/user-event`

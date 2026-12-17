@@ -21,7 +21,7 @@ function makeProposal(overrides: Partial<P10ApprovalProposal> = {}): P10Approval
     kind: "command",
     title: "Run Vitest unit suite in Seatbelt",
     summary: "Execute unit tests inside workspace-scoped sandbox.",
-    whyReason: "Verify P-10 approval invariants before patching main.py.",
+    whyReason: "Verify approval invariants before patching main.py.",
     command: "npm test",
     workingDir: "/workspace/keelway/dev-app",
     previewStatus: "ready",
@@ -69,7 +69,7 @@ const SAMPLE_DIFF_HUNKS: FileDiffHunk[] = [
   },
 ];
 
-describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invariants", () => {
+describe("Task 3 — Inline Human-only approval gate & TasksWorkspace Safety Invariants", () => {
   it("Gate 1: enforces Zero Focus-Steal on incoming P10ApprovalCard, announces politely, and isolates Cmd+Enter to composer", async () => {
     const user = userEvent.setup();
     const onSendPrompt = vi.fn();
@@ -105,7 +105,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
     await user.type(composer, "Verify script-src self header");
     expect(composer).toHaveFocus();
 
-    // Dynamically inject a newly arrived P-10 proposal while user is typing in composer
+    // Dynamically inject a newly arrived approval proposal while user is typing in composer
     const incomingProposal = makeProposal({
       id: "prop-edit-201",
       kind: "file_edit",
@@ -122,13 +122,13 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
     const politeRegion = screen.getByTestId("shell-polite-announcer");
     expect(politeRegion).toHaveTextContent(/Patch CSP policy in core\/main\.py/i);
 
-    // Pressing Meta+Enter inside composer submits ONLY the composer message, NEVER approving P-10
+    // Pressing Meta+Enter inside composer submits ONLY the composer message, NEVER approving approval
     fireEvent.keyDown(composer, { key: "Enter", metaKey: true });
     expect(onSendPrompt).toHaveBeenCalledTimes(1);
     expect(onSendPrompt).toHaveBeenCalledWith("Verify script-src self header");
     expect(onSubmitDecision).not.toHaveBeenCalled();
 
-    // Slash "/" menu filtering + ArrowDown/Escape/Enter insertion inserts "/qa " without submitting or approving P-10
+    // Slash "/" menu filtering + ArrowDown/Escape/Enter insertion inserts "/qa " without submitting or approving approval
     await user.type(composer, "/");
     const fullSlashListbox = screen.getByRole("listbox", { name: /Slash skills/i });
     expect(within(fullSlashListbox).getAllByRole("option").length).toBeGreaterThanOrEqual(5);
@@ -167,7 +167,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
     offlineView.unmount();
   });
 
-  it("Gate 2: Cmd+Shift+A jumps focus strictly to the P-10 <h3 tabIndex={-1} data-programmatic-focus='true'> heading, never to Allow once", () => {
+  it("Gate 2: Cmd+Shift+A jumps focus strictly to the approval <h3 tabIndex={-1} data-programmatic-focus='true'> heading, never to Allow once", () => {
     const headingRef = React.createRef<HTMLHeadingElement>();
     const proposal = makeProposal({ title: "Approve sandboxed pytest execution" });
 
@@ -520,7 +520,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
       />,
     );
 
-    // 1. PlanCard auto-collapsed to 1-line summary when pending P-10 proposal exists, still manually toggleable
+    // 1. PlanCard auto-collapsed to 1-line summary when pending approval proposal exists, still manually toggleable
     const planToggle = screen.getByRole("button", { name: /^Plan ·/i });
     expect(planToggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("Inspect core/main.py headers")).toBeNull();

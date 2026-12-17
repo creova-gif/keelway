@@ -216,7 +216,7 @@ def test_codelens_ast_symbols_breakpoint_counts_and_bridge_uris(tmp_path: Path) 
         assert [item["symbol"] for item in parsed_cl["lenses"]] == [
             "ingest_claim", "shell_audit_step", "approve_p10_wire"
         ]
-        assert "P-10-Gated" in parsed_cl["lenses"][2]["provenance_4d"]
+        assert "Approval-Gated" in parsed_cl["lenses"][2]["provenance_4d"]
     finally:
         eng.close()
 

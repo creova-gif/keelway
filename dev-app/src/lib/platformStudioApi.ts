@@ -158,7 +158,7 @@ async function requestStudioEndpoint(
 const DEFAULT_STUDIO_NODES: ReadonlyArray<StudioKflowNodeInput> = [
   { id: "spec_ingest", label: "Parse PRD & Threat Scope", agent_id: "product-strategist", depends_on: [], requires_p10: false },
   { id: "patch_synth", label: "Synthesize & Test Patch", agent_id: "feature-coder", depends_on: ["spec_ingest"], requires_p10: false },
-  { id: "p10_release_gate", label: "P-10 Sovereign Release Gate", agent_id: "security-auditor", depends_on: ["patch_synth"], requires_p10: true },
+  { id: "p10_release_gate", label: "Sovereign Release Gate", agent_id: "security-auditor", depends_on: ["patch_synth"], requires_p10: true },
 ];
 const DEFAULT_CYCLES: ReadonlyArray<StudioCycleBackEdge> = [{ from: "p10_release_gate", to: "patch_synth" }];
 

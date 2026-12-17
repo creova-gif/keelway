@@ -72,7 +72,7 @@ function rowTitles(): string[] {
     .map((el) => el.querySelector("span.truncate")?.textContent ?? "");
 }
 
-describe("ApprovalQueueView — P-10 queue (artboard 25.9, ACCESSIBILITY_V2)", () => {
+describe("ApprovalQueueView — approval queue (artboard 25.9, ACCESSIBILITY_V2)", () => {
   it("sorts Tier-3 external gates above Tier-2, oldest waiting first within a tier", () => {
     renderQueue([
       makeProposal({ id: "p-t2-new", title: "Workspace edit", kind: "file_edit", createdAt: "2026-11-14T03:00:00Z" }),

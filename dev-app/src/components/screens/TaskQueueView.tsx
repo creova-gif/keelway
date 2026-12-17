@@ -38,7 +38,7 @@ export interface TaskQueueViewProps {
   offline?: boolean;
   filters: TaskQueueFilters;
   onFiltersChange: (next: TaskQueueFilters) => void;
-  /** Pending P-10 gate count — shows the Approvals queue entry point. */
+  /** Pending approval gate count — shows the Approvals queue entry point. */
   approvalsCount?: number;
   onOpenApprovals?: () => void;
 }

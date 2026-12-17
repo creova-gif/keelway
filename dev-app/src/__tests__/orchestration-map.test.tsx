@@ -38,7 +38,7 @@ describe("OrchestrationMap — artboard 25.8 delegation graph", () => {
     expect(await axe(section)).toHaveNoViolations();
   });
 
-  it("switches to the accessible delegation edge list with real handoffs, envelopes, and P-10 gates", async () => {
+  it("switches to the accessible delegation edge list with real handoffs, envelopes, and approval gates", async () => {
     const user = userEvent.setup();
     renderMap();
 
@@ -48,13 +48,13 @@ describe("OrchestrationMap — artboard 25.8 delegation graph", () => {
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(7);
 
-    // Known edge: feature-coder -> qa-ci-runner inside Idea-to-Production Squad, held at P-10
+    // Known edge: feature-coder -> qa-ci-runner inside Idea-to-Production Squad, held at approval
     const gated = items.find((li) => li.textContent?.includes("qa-ci-runner"));
     expect(gated).toBeDefined();
     expect(gated!.textContent).toContain("feature-coder");
     expect(gated!.textContent).toContain("Idea-to-Production Squad");
     expect(gated!.textContent).toContain("needs approval");
-    expect(gated!.textContent).toContain("P-10 gate");
+    expect(gated!.textContent).toContain("approval gate");
     expect(gated!.textContent).toContain("2 tools"); // qa-ci-runner envelope
 
     // Security squad handoff into devops-sre (needs_approval agent)
@@ -73,7 +73,7 @@ describe("OrchestrationMap — artboard 25.8 delegation graph", () => {
 
     const detail = screen.getByRole("region", { name: "devops-sre delegation detail" });
     expect(within(detail).getByText(/3 tool/)).toBeInTheDocument();
-    expect(within(detail).getByText(/P-10 gated/)).toBeInTheDocument();
+    expect(within(detail).getByText(/approval gated/)).toBeInTheDocument();
     expect(within(detail).getByText(/security-auditor/)).toBeInTheDocument(); // receives from
     expect(within(detail).getByText(/terminal \/ no outbound delegations/)).toBeInTheDocument();
 

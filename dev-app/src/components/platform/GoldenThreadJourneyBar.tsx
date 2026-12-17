@@ -48,7 +48,7 @@ const GOLDEN_STAGES: ReadonlyArray<GoldenStageSpec> = [
     stepNumber: "04",
     shortLabel: "Govern & Ship",
     fullLabel: "04 Govern & Ship",
-    subtitle: "P-10 · SBOM · Fleet",
+    subtitle: "approval · SBOM · Fleet",
     views: ["security", "marketplace", "operations", "docs"],
   },
 ];

@@ -516,7 +516,7 @@ export function RecordAuditLedger({
               </div>
             </div>
             <p className="text-xs text-fg-muted">
-              Append-only SHA-256 hash-chained audit ledger · local P-10 & 4D routing provenance
+              Append-only SHA-256 hash-chained audit ledger · local approval & model routing provenance
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -591,7 +591,7 @@ export function RecordAuditLedger({
           ) : entries.length === 0 ? (
             <EmptyState
               title="No entries recorded yet"
-              body="Approved P-10 actions, sandbox test runs, and 4D routing decisions are appended here with SHA-256 chain links."
+              body="Approved approval actions, sandbox test runs, and model routing decisions are appended here with SHA-256 chain links."
             />
           ) : filteredEntries.length === 0 ? (
             <EmptyState

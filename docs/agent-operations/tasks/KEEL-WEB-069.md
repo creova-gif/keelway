@@ -75,3 +75,18 @@ Per `docs/roadmap/PRODUCT_RECONSTRUCTION.md` P1 items and `docs/design/INFORMATI
 ## NEXT RECOMMENDED ACTION
 
 Optional residual copy-level terminology sweep (P-10→"Approval required" etc.) if the user wants the full translation table applied; purge latent fixture ids from `platformData.ts`/`platformActions.ts`; then the P1 reconstruction backlog is closed.
+
+## CONTINUATION — IA terminology sweep + backend seeded-copy translation (this commit)
+
+Copy-level pass completing the IA translation table (`docs/design/INFORMATION_ARCHITECTURE.md` old→new terms) across frontend chrome AND backend-served display copy. Wire/identifier terms deliberately preserved: `p10_*` API fields, `P10` camelCase identifiers, skill names (`kstack/p10-gate`, `kstack/flight-tape-verify`), `flight_tape_sha256` field keys, `4D[code:…]` debug spans, Prometheus metric names (`keelway_p10_quorum_approved_total`), and `provenance_4d` field name.
+
+- **Frontend**: ~76 files — P-10→"approval"/"human approval" (ordered sed + word-order/casing artifact fixes), "flight tape"→"audit record", "4D routing"→"automatic model selection", "lifecycle agents"→"agents", "manifest digest"→"integrity hash", Bosun→"Assistant" chrome copy (component identifiers/imports kept). 18 test files' selectors updated.
+- **Backend API-served copy**: `core/platform/workspace_hub.py` (PLATFORM_VIEWS names/summaries, stage names — also renamed stale pre-R-13 labels "Project Manager"/"Documentation"→IA terms), `platform_marketplace.py`, `execution_stream.py`, `enterprise.py` posture titles, `enterprise_identity_siem.py` (Prometheus HELP text, quorum error messages, SIEM event `message`), `step_debugger.py` (`provenance_4d` value "P-10-Gated"→"Approval-Gated"; test assertion updated).
+- **Signed KStack manifest**: translated prose in 9 SKILL.md files (`p10-gate`, `plan`, `schedule-ops`, `kbrain-fact`, `kflow-orchestrate`, `modernize`, `qa`, `ship`, `flight-tape-verify`, `investigate`) — digest covers `{name,version,role,permissions,instructions}` so `manifest.json` regenerated via `kstack_registry.export_manifest()`; `verify_manifest()` clean. `kstackSkillsFixture.ts` regenerated from SKILL.md (format preserved).
+- **Smoke harness**: `P-10`/`flight tape`/`Flight tape` added to `SMOKE_FORBIDDEN_TEXT` — terminology is now a checkable invariant.
+- Verified: smoke **19/19 PASS** on fresh stack (:50856, `run-f4058e00f0`, audit `valid=true entries=6`); tsc clean; 349/349 vitest; 103 targeted pytest green (kstack manifest integrity, enterprise SIEM, step debugger, unified platform, sdk, khub mirror/bundle, doctor, phase8/11/12 parity).
+- Remaining documented residue (non-blocking): latent fixture ids in `platformData.ts`/`platformActions.ts` (backend-gated, never render live); `?view=` redirect map ids un-renamed; marketing `product-facts.json` untouched (separate surface); docstrings/internal comments retain protocol terms.
+
+## NEXT RECOMMENDED ACTION
+
+P1 reconstruction backlog closed. Optional: purge latent fixture ids from `platformData.ts`/`platformActions.ts`; sweep marketing `product-facts.json` if that surface joins the IA contract.
