@@ -97,3 +97,10 @@ Copy-level pass completing the IA translation table (`docs/design/INFORMATION_AR
 ## NEXT RECOMMENDED ACTION
 
 P1 reconstruction backlog fully closed — audit, defect register, R-01..R-13, Paper screens, e2e smoke harness, terminology sweep, fixture purge all committed. Optional: sweep marketing `product-facts.json` if that surface joins the IA contract.
+
+## FINAL GATE — full-suite pytest + residual scope decisions
+
+- Full `pytest tests/` (224 files): **1612 passed, 9 skipped**. Two non-code findings:
+  - `test_early_access_node_security_suite` fails under Node v24.11.1 — `api/early-access.js` (untouched, CJS) loses its default export under Node-24 ESM resolution. Pre-existing environment issue, unrelated to this branch.
+  - `test_mcp_remote_dispatch.py` (6 tests) fails only when pytest is invoked via a relative interpreter path (`../../keelway/.venv/bin/python` → `sys.executable` contains `..`, tripping the MCP stdio traversal guard — the guard working as designed). All 11 pass with an absolute interpreter path.
+- Scope decisions recorded: `?view=` legacy ids (`pm`, `product`, …) kept — stable contract identifiers, like wire field names; `web-next/product-facts.json` kept — deliberately test-pinned marketing surface where P-10/Flight-Tape are feature nomenclature (`test_webnext_facts.py:248` asserts `"P-10"` on the homepage).
