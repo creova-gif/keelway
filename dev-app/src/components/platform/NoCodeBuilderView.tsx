@@ -226,14 +226,14 @@ export function NoCodeBuilderView({
       ) : null}
 
       {previewVisible ? (
-        <section aria-label="Interactive live app preview" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
+        <section aria-label="Simulated app preview" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <div>
               <h2 className="text-sm font-semibold text-fg">
-                {`Interactive Live App Preview · ${activeBlueprint?.prd.title ?? selectedTemplate}`}
+                {`Simulated App Preview · ${activeBlueprint?.prd.title ?? selectedTemplate}`}
               </h2>
               <p className="font-mono text-[11px] text-accent">
-                {activeBlueprint?.previewUrl ?? "http://127.0.0.1:7420/preview/starter-sandbox"}
+                {activeBlueprint?.previewUrl ?? "sandbox://preview/starter-sandbox"}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">

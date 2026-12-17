@@ -85,8 +85,15 @@ Copy-level pass completing the IA translation table (`docs/design/INFORMATION_AR
 - **Signed KStack manifest**: translated prose in 9 SKILL.md files (`p10-gate`, `plan`, `schedule-ops`, `kbrain-fact`, `kflow-orchestrate`, `modernize`, `qa`, `ship`, `flight-tape-verify`, `investigate`) — digest covers `{name,version,role,permissions,instructions}` so `manifest.json` regenerated via `kstack_registry.export_manifest()`; `verify_manifest()` clean. `kstackSkillsFixture.ts` regenerated from SKILL.md (format preserved).
 - **Smoke harness**: `P-10`/`flight tape`/`Flight tape` added to `SMOKE_FORBIDDEN_TEXT` — terminology is now a checkable invariant.
 - Verified: smoke **19/19 PASS** on fresh stack (:50856, `run-f4058e00f0`, audit `valid=true entries=6`); tsc clean; 349/349 vitest; 103 targeted pytest green (kstack manifest integrity, enterprise SIEM, step debugger, unified platform, sdk, khub mirror/bundle, doctor, phase8/11/12 parity).
-- Remaining documented residue (non-blocking): latent fixture ids in `platformData.ts`/`platformActions.ts` (backend-gated, never render live); `?view=` redirect map ids un-renamed; marketing `product-facts.json` untouched (separate surface); docstrings/internal comments retain protocol terms.
+- Remaining documented residue (non-blocking): `?view=` redirect map ids un-renamed; marketing `product-facts.json` untouched (separate surface); docstrings/internal comments retain protocol terms.
+
+## CONTINUATION — latent fixture purge + blueprint honesty (this commit)
+
+- `platformData.ts` (test-gated fixtures): fabricated-brand strings neutralized to clearly-sample values — "Sprint 14 · Sovereign Platform"→"Sprint 1 · Sample Backlog", "Sprint 15 · Ecosystem"→"Sprint 2 · Sample Backlog", "v1.1 Unified GA"→"v0.1 Sample Milestone". Ids (KEEL-10x/PRD-0x) kept — arbitrary fixture keys; one test asserts `PRD-01`.
+- `platformActions.ts generateLocalBlueprint` (live prod path): generated draft PRDs no longer claim unearned state — acceptance criteria `met: true`→`false` (generated criteria are proposed, not verified), `riceScore: 89`→`0` (unscored draft), `releaseStage: "in_delivery"`→`"discovery"`, `previewUrl` `http://127.0.0.1:7420/preview/…`→`sandbox://preview/…` (non-navigable scheme — the preview is a simulated form, not a served app).
+- `NoCodeBuilderView.tsx`: "Interactive Live App Preview" → "Simulated App Preview" + region aria-label — simulation labeled per epistemic-honesty invariant. Verified live: region renders "Simulated App Preview · Invoice Approval & Audit Portal".
+- Verified: smoke 19/19 PASS fresh stack (:51461); tsc clean; 349/349 vitest; dist rebuilt.
 
 ## NEXT RECOMMENDED ACTION
 
-P1 reconstruction backlog closed. Optional: purge latent fixture ids from `platformData.ts`/`platformActions.ts`; sweep marketing `product-facts.json` if that surface joins the IA contract.
+P1 reconstruction backlog fully closed — audit, defect register, R-01..R-13, Paper screens, e2e smoke harness, terminology sweep, fixture purge all committed. Optional: sweep marketing `product-facts.json` if that surface joins the IA contract.

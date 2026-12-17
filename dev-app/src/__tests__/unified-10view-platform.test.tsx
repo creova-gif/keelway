@@ -688,7 +688,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     await user.click(screen.getByRole("button", { name: /Promote Canary -> 100% Stable/i }));
     expect(screen.getAllByText(/100% stable/i).length).toBeGreaterThanOrEqual(2);
 
-    // 5. No-Code Builder: Interactive Live App Preview submission + entry approval
+    // 5. No-Code Builder: Simulated App Preview submission + entry approval
     await user.click(within(platformNav).getByRole("button", { name: /^Builder$/i }));
     const previewBtn = screen.queryByRole("button", { name: /Preview Starter App/i });
     if (previewBtn) await user.click(previewBtn);

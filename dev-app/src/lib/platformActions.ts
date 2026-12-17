@@ -112,12 +112,12 @@ export function generateLocalBlueprint(
     id: prdId,
     title: cleanIdea,
     problemStatement: `Deliver "${cleanIdea}" (${templateLabel}) with governed permissions, audit receipts, and zero context loss between non-coders and engineers.`,
-    riceScore: 89,
-    releaseStage: "in_delivery",
+    riceScore: 0,
+    releaseStage: "discovery",
     linkedIssueIds: issueIds,
     acceptanceCriteria: [
-      { id: `${prdId}-ac1`, text: `Scaffold responsive UI & typed API routes for ${cleanIdea}`, met: true },
-      { id: `${prdId}-ac2`, text: "Enforce RBAC permissions & human approval on destructive actions", met: true },
+      { id: `${prdId}-ac1`, text: `Scaffold responsive UI & typed API routes for ${cleanIdea}`, met: false },
+      { id: `${prdId}-ac2`, text: "Enforce RBAC permissions & human approval on destructive actions", met: false },
       { id: `${prdId}-ac3`, text: "Pass WCAG 2.2 AA accessibility & SHA-256 Record audit logging", met: false },
     ],
   };
@@ -150,7 +150,7 @@ export function generateLocalBlueprint(
     workflow,
     assignedTeamId: "team-idea-to-prod",
     assignedTeamName: "Idea-to-Production Squad",
-    previewUrl: `http://127.0.0.1:7420/preview/${slug}`,
+    previewUrl: `sandbox://preview/${slug}`,
     generatedAt: "just now",
   };
 }

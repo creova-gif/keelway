@@ -290,10 +290,10 @@ export const INITIAL_MULTI_AGENT_TEAMS: MultiAgentTeamItem[] = [
 ];
 
 export const INITIAL_PM_ISSUES: PmIssueItem[] = [
-  { id: "KEEL-101", title: "Enforce Marketplace pre-publish prompt-injection & shell scanner", description: "Reject guardrail-bypass directives, dynamic eval/shell=True hooks, wildcard root writes, and embedded credentials prior to registry publication.", status: "in_progress", priority: "urgent", sprint: "Sprint 14 · Sovereign Platform", milestone: "v1.1 Unified GA", dependencies: [], assignedAgentId: "security-auditor", linkedPrdId: "PRD-01" },
-  { id: "KEEL-102", title: "Verify BYOM consumer-subscription fail-closed compliance notice", description: "Block ChatGPT Plus/Pro and Claude Pro/Max session cookies while routing authorized API keys and self-hosted vLLM/Ollama endpoints with $0.00 markup.", status: "in_review", priority: "high", sprint: "Sprint 14 · Sovereign Platform", milestone: "v1.1 Unified GA", dependencies: ["KEEL-101"], assignedAgentId: "pr-reviewer", linkedPrdId: "PRD-01" },
-  { id: "KEEL-103", title: "Wire Unified 12-View context bar with zero context loss", description: "Keep workspace path, git branch, active OpenCore model, composer draft, and pending approvals synchronized across all 12 views.", status: "todo", priority: "high", sprint: "Sprint 14 · Sovereign Platform", milestone: "v1.1 Unified GA", dependencies: ["KEEL-101"], assignedAgentId: "feature-coder", linkedPrdId: "PRD-02" },
-  { id: "KEEL-104", title: "Publish Diataxis onboarding guide for Guided Non-Coder studio", description: "Author step-by-step plain-English blueprint synthesis and release approval walkthrough synchronized with PRD-02.", status: "backlog", priority: "medium", sprint: "Sprint 15 · Ecosystem", milestone: "v1.1 Unified GA", dependencies: ["KEEL-103"], assignedAgentId: "tech-writer", linkedPrdId: "PRD-02" },
+  { id: "KEEL-101", title: "Enforce Marketplace pre-publish prompt-injection & shell scanner", description: "Reject guardrail-bypass directives, dynamic eval/shell=True hooks, wildcard root writes, and embedded credentials prior to registry publication.", status: "in_progress", priority: "urgent", sprint: "Sprint 1 · Sample Backlog", milestone: "v0.1 Sample Milestone", dependencies: [], assignedAgentId: "security-auditor", linkedPrdId: "PRD-01" },
+  { id: "KEEL-102", title: "Verify BYOM consumer-subscription fail-closed compliance notice", description: "Block ChatGPT Plus/Pro and Claude Pro/Max session cookies while routing authorized API keys and self-hosted vLLM/Ollama endpoints with $0.00 markup.", status: "in_review", priority: "high", sprint: "Sprint 1 · Sample Backlog", milestone: "v0.1 Sample Milestone", dependencies: ["KEEL-101"], assignedAgentId: "pr-reviewer", linkedPrdId: "PRD-01" },
+  { id: "KEEL-103", title: "Wire Unified 12-View context bar with zero context loss", description: "Keep workspace path, git branch, active OpenCore model, composer draft, and pending approvals synchronized across all 12 views.", status: "todo", priority: "high", sprint: "Sprint 1 · Sample Backlog", milestone: "v0.1 Sample Milestone", dependencies: ["KEEL-101"], assignedAgentId: "feature-coder", linkedPrdId: "PRD-02" },
+  { id: "KEEL-104", title: "Publish Diataxis onboarding guide for Guided Non-Coder studio", description: "Author step-by-step plain-English blueprint synthesis and release approval walkthrough synchronized with PRD-02.", status: "backlog", priority: "medium", sprint: "Sprint 2 · Sample Backlog", milestone: "v0.1 Sample Milestone", dependencies: ["KEEL-103"], assignedAgentId: "tech-writer", linkedPrdId: "PRD-02" },
 ];
 
 export const INITIAL_PRODUCT_PRDS: ProductPrdItem[] = [
@@ -350,7 +350,7 @@ export const INITIAL_AUTOMATION_WORKFLOWS: AutomationWorkflowItem[] = [
     lastRunStatus: "failed",
     tokenBudget: 40_000,
     nodes: [
-      { id: "n-3", label: "Classify changed AST modules", agentId: "issue-triager", dependsOn: [], status: "passed", requiresP10: false, lastOutput: "3 modified modules mapped to Sprint 14 scope." },
+      { id: "n-3", label: "Classify changed AST modules", agentId: "issue-triager", dependsOn: [], status: "passed", requiresP10: false, lastOutput: "3 modified modules mapped to Sprint 1 scope." },
       { id: "n-4", label: "Warm staging preview sandbox", agentId: "devops-sre", dependsOn: ["n-3"], status: "failed", requiresP10: true, errorDetail: "Sandbox port 7429 busy; retry allocates clean ephemeral port." },
     ],
   },
