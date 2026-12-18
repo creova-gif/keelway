@@ -248,6 +248,7 @@ export function DocumentationWorkspaceView({
                   </div>
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-fg">
                     {doc.title}
+                    {doc.seeded ? <SemanticBadge kind="seeded" /> : null}
                     {dirtyDocIds.has(doc.id) ? (
                       <span aria-hidden="true" title="Unsaved edits" className="text-accent">●</span>
                     ) : null}

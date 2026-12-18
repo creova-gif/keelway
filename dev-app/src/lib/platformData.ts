@@ -66,6 +66,7 @@ export interface PmIssueItem {
   dependencies: string[];
   assignedAgentId?: string;
   linkedPrdId?: string;
+  seeded?: boolean;
 }
 
 export interface ProductPrdItem {
@@ -76,6 +77,7 @@ export interface ProductPrdItem {
   releaseStage: "discovery" | "in_delivery" | "beta" | "ga";
   linkedIssueIds: string[];
   acceptanceCriteria: Array<{ id: string; text: string; met: boolean }>;
+  seeded?: boolean;
 }
 
 export interface UserFeedbackItem {
@@ -84,6 +86,7 @@ export interface UserFeedbackItem {
   quote: string;
   impactScore: number;
   linkedPrdId: string;
+  seeded?: boolean;
 }
 
 export interface WorkflowNodeItem {
@@ -105,6 +108,7 @@ export interface AutomationWorkflowItem {
   lastRunStatus: "passed" | "failed" | "running" | "ready";
   tokenBudget: number;
   nodes: WorkflowNodeItem[];
+  seeded?: boolean;
 }
 
 export interface MarketplacePackageItem {
@@ -147,6 +151,7 @@ export interface DocGuideItem {
   body?: string;
   updatedAt?: string;
   linkedPrdId?: string;
+  seeded?: boolean;
 }
 
 export interface SdlcStageItem {

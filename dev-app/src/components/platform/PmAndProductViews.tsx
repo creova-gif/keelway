@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import type {
   ExperienceMode,
   LifecycleAgentItem,
@@ -297,6 +298,7 @@ export function ProjectManagerView({
                   <span className="font-mono text-xs font-semibold text-accent">{issue.id}</span>
                   <h3 className="text-xs font-semibold text-fg">{issue.title}</h3>
                   <span className="font-mono text-[10px] uppercase text-fg-muted">{issue.priority}</span>
+                  {issue.seeded ? <SemanticBadge kind="seeded" /> : null}
                   {issue.status === "in_progress" ? (
                     <span className="inline-flex items-center gap-1.5 text-[11px] text-running">
                       <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-running" />
@@ -347,7 +349,10 @@ export function ProjectManagerView({
                     <article key={issue.id} className="space-y-2 rounded-sm border border-border bg-surface p-2.5 text-xs">
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-mono font-semibold text-accent">{issue.id}</span>
-                        <span className="font-mono text-[10px] uppercase text-fg-muted">{issue.priority}</span>
+                        <span className="flex items-center gap-1.5">
+                          <span className="font-mono text-[10px] uppercase text-fg-muted">{issue.priority}</span>
+                          {issue.seeded ? <SemanticBadge kind="seeded" /> : null}
+                        </span>
                       </div>
                       <h3 className="font-medium text-fg">{issue.title}</h3>
                       <select aria-label={`Status for ${issue.id}`} value={issue.status} onChange={(e) => handleStatusChange(issue.id, e.target.value as PmIssueStatus)} className="min-h-ctrl-sm w-full rounded-xs border border-border-control bg-canvas px-1.5 py-0.5 text-[11px] text-fg">
@@ -568,6 +573,7 @@ export function ProductWorkspaceView({
                     <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 font-mono text-[10px] uppercase text-accent">
                       {prd.releaseStage.replace("_", " ")}
                     </span>
+                    {prd.seeded ? <SemanticBadge kind="seeded" /> : null}
                   </div>
                 </div>
                 <h3 className="text-sm font-semibold text-fg">{prd.title}</h3>
@@ -636,7 +642,10 @@ export function ProductWorkspaceView({
           {localFeedback.map((item) => (
             <article key={item.id} className="rounded-md border border-border bg-surface p-3">
               <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-fg">{item.persona}</span>
+                <span className="flex items-center gap-1.5 font-semibold text-fg">
+                  {item.persona}
+                  {item.seeded ? <SemanticBadge kind="seeded" /> : null}
+                </span>
                 <span className="font-mono text-[11px] text-accent">{`Impact ${item.impactScore}/10 · ${item.linkedPrdId}`}</span>
               </div>
               <p className="mt-1.5 text-xs text-fg-muted">{`“${item.quote}”`}</p>

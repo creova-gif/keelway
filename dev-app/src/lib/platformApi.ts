@@ -146,6 +146,7 @@ function decodeServerIssue(raw: unknown): PmIssueItem | null {
     dependencies: Array.isArray(raw.dependencies) ? raw.dependencies.filter((d): d is string => typeof d === "string") : [],
     assignedAgentId: typeof raw.assignedAgentId === "string" ? raw.assignedAgentId : typeof raw.assignee_agent === "string" ? raw.assignee_agent : undefined,
     linkedPrdId: typeof raw.linkedPrdId === "string" ? raw.linkedPrdId : typeof raw.prd_id === "string" ? raw.prd_id : undefined,
+    seeded: raw.seeded === true || undefined,
   };
 }
 
@@ -164,6 +165,7 @@ function decodeServerPrd(raw: unknown): ProductPrdItem | null {
         ? { id: String(ac.id ?? `${raw.id}-ac-${i}`), text: ac.text, met: Boolean(ac.met) }
         : { id: `${raw.id}-ac-${i}`, text: String(ac), met: true },
     ),
+    seeded: raw.seeded === true || undefined,
   };
 }
 
@@ -188,6 +190,7 @@ function decodeServerWorkflow(raw: unknown): AutomationWorkflowItem | null {
       requiresP10: typeof n.requiresP10 === "boolean" ? n.requiresP10 : typeof n.requires_p10 === "boolean" ? n.requires_p10 : undefined,
       lastOutput: typeof n.lastOutput === "string" ? n.lastOutput : typeof n.last_output === "string" ? n.last_output : undefined,
     })),
+    seeded: raw.seeded === true || undefined,
   };
 }
 
@@ -234,6 +237,7 @@ function decodeServerDoc(raw: unknown): DocGuideItem | null {
     body: typeof raw.body === "string" ? raw.body : undefined,
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : typeof raw.updated_at === "string" ? raw.updated_at : undefined,
     linkedPrdId: typeof raw.linkedPrdId === "string" ? raw.linkedPrdId : typeof raw.linked_prd_id === "string" ? raw.linked_prd_id : undefined,
+    seeded: raw.seeded === true || undefined,
   };
 }
 
@@ -245,6 +249,7 @@ function decodeServerFeedback(raw: unknown): UserFeedbackItem | null {
     quote: raw.quote,
     impactScore: Number(raw.impactScore ?? raw.impact_score ?? 8.5),
     linkedPrdId: String(raw.linkedPrdId ?? raw.linked_prd_id ?? "PRD-01"),
+    seeded: raw.seeded === true || undefined,
   };
 }
 
