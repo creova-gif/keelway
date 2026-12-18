@@ -46,3 +46,37 @@ Ordered per the P0→P3 directive. Each item links its defect(s)/audit finding; 
 - No new agent types, model providers, or Sorvex-infra integrations.
 - No marketing-site changes.
 - No weakening of P-10/air-gap/sandbox invariants — enforcement identical at every tier.
+
+## Wave 2 Scope — CEO Review Amendments (HOLD SCOPE, 2025-12-14)
+
+Full review record: `docs/roadmap/WHOLE_PRODUCT_REVIEW.md`. Tasks: `.gstack/tmp/tasks-ceo-review-rows.jsonl` (registered via `gstack-tasks add --phase ceo-review`).
+
+**Accepted scope:**
+- **R-15 Workflows view** — observe-only on real `/v1/kflow/dags` + `/v1/workflows/*` routes (D3/D16/D18). No authoring; no trigger (run path fabricates execution without a real executor — OV-1 → T6 guard).
+- **R-17 Parallel sessions** — per-task `WorkspaceFilesystem` bound to real git worktree, sandboxed exec, silent-copy → hard error, orphan sweep + resume semantics (D5/D19).
+- **R-19 Approvals UX** — in-session approval cards, receipt bound to real tape seq, `approve_pending` expected-action binding (D7/D20).
+- **R-20 Admin floor** — bounded read-mostly surface: identity/quorum status, real SLO telemetry, topology (D8/D17). SCIM/OIDC writes deferred.
+- **R-23 Performance** — measure-first p95 probe before optimization (D11).
+- **W-1 Installer convergence** — canonical `web-next/public/install.sh` → `~/.keelway/runtime`; verify against signed `SHA256SUMS.txt` release chain (D12/D15/OV-6).
+- **W-3 Pilot checkpoint** — BLOCKING: ≥2/5 committed pilot leads + clean-machine install before R-20/R-23 proceed (D14/D22).
+- **Quorum fix (standalone)** — `quorum-approve` derives `principal_id` from authenticated principal, role validated vs entitlements (D21).
+
+**Deferred to TODOS.md:** R-16 extensions UX · R-18 PM+Product merge · R-21 experience tiers · R-22 accessibility · W-2 desktop signing/bundling.
+
+**Verification baseline:** 1612 pytest / 349 vitest / smoke 19-19 / tsc clean.
+
+## GSTACK REVIEW REPORT
+
+| Review | Trigger | Why | Runs | Status | Findings |
+|--------|---------|-----|------|--------|----------|
+| CEO Review | `/plan-ceo-review` | Scope & strategy (whole-product, YC rejection) | 1 | CLEAR | HOLD_SCOPE: 5 kept + 3 added + 2 fixes; 6 deferred; 0 critical gaps |
+| Outside Review | codex CLI (`gpt-6.1-sol`), default-on | Independent 2nd opinion | 1 | completed | 6 findings; 6 resolved; 0 unresolved |
+| Eng Review | `/plan-eng-review` | Architecture & tests (required) | 0 | — | not run |
+| Design Review | `/plan-design-review` | UI/UX gaps | 0 | — | not run |
+| DX Review | `/plan-devex-review` | Developer experience gaps | 0 | — | not run |
+
+- **OUTSIDE COVERAGE:** codex (`gpt-6.1-sol`), plan-review phase, completed — 6 High findings, all verified against cited source and resolved via D18–D22 (5 applied, 1 mechanism refinement).
+- **CROSS-MODEL:** Native Sections 1–11 and Codex converge on the same load-bearing weaknesses — worktree isolation reality (native F1.2/F2 GAPs ↔ OV-2), approval binding (native async-ordering GAPs ↔ OV-3/OV-4), installer integrity (native F1.3/W-4 ↔ OV-6). Codex uniquely caught the fabricated `execute_dag` proof packets (OV-1) and the non-gating W-3 schedule (OV-5).
+- **VERDICT:** CEO CLEARED — wave-2 scope locked (observe-only workflows, real worktree binding, approval/quorum identity fixes, canonical installer + signed-chain verify, blocking pilot checkpoint). Eng review required before implementation.
+
+NO UNRESOLVED DECISIONS
