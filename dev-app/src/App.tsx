@@ -23,7 +23,7 @@ import {
 import {
   connectStudioWebSocket, createApprovalRule, execSandboxTerminal, fetchAirGapAudit,
   fetchApprovalRules, fetchAuditEntries, fetchCodebaseSymbols,
-  fetchFilesTree, fetchOpenCoreWeights, fetchStudioDiff, toggleAirGap,
+  fetchFilesTree, fetchOpenCoreWeights, fetchStudioDiff, fetchWorkspaceRegistry, toggleAirGap,
 } from "@/lib/api";
 import { listAgentRuns, runSummaryToTaskItem } from "@/lib/agentLoopApi";
 import { getFallbackDiffHunks } from "@/lib/apiFallbacks";
@@ -158,7 +158,9 @@ export function App({
     return undefined;
   }, [themeMode]);
 
-  const [workspacePath, setWorkspacePath] = useState("/workspace/keelway");
+  const [workspacePath, setWorkspacePath] = useState(
+    import.meta.env.MODE === "test" ? "/workspace/keelway" : "",
+  );
   const [workspaceBranch, setWorkspaceBranch] = useState("feat/unified-dev-app");
   const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() => {
     if (initialOnboardingOpen !== undefined) return initialOnboardingOpen;
@@ -395,6 +397,21 @@ export function App({
   }, [setPlatformView, tasks, agents, workspaces, setActiveWorkspaceId]);
 
   useEffect(() => installGlobalDiagnostics(), []);
+
+  // Adopt the server's real workspace root (filesystem registry auto-registers
+  // the launch cwd) instead of a fabricated default path.
+  useEffect(() => {
+    if (isTestEnv) return;
+    void fetchWorkspaceRegistry()
+      .then((items) => {
+        const active = items.find((w) => w.isActive) ?? items[0];
+        if (!active) return;
+        setWorkspacePath((prev) => prev || active.path);
+        if (active.gitBranch) setWorkspaceBranch(active.gitBranch);
+      })
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const urlSyncMountedRef = useRef(false);
   useEffect(() => {

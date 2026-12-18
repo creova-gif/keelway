@@ -129,7 +129,7 @@ export async function fetchWorkspacesList(): Promise<WorkspaceDirectoryItem[] | 
   if (!res.ok || !isRecord(res.data) || !Array.isArray(res.data.workspaces)) return null;
   const items = res.data.workspaces.filter(isRecord).map((w): WorkspaceDirectoryItem | null =>
     typeof w.id === "string" && typeof w.name === "string"
-      ? { id: w.id, name: w.name, branch: typeof w.branch === "string" ? w.branch : "main", path: typeof w.path === "string" ? w.path : `/workspace/${w.id}` }
+      ? { id: w.id, name: w.name, branch: typeof w.branch === "string" ? w.branch : "main", path: typeof w.path === "string" ? w.path : "" }
       : null,
   ).filter((w): w is WorkspaceDirectoryItem => w !== null);
   return items.length > 0 ? items : null;
@@ -139,7 +139,7 @@ export async function postCreateWorkspace(payload: { id: string; name: string; b
   const res = await requestRuntimeJson("/v1/platform/workspaces", {
     method: "POST", body: JSON.stringify({ id: payload.id, name: payload.name, branch: payload.branch, isolation_mode: payload.isolationMode ?? "sqlite_wal_local" }),
   });
-  return { ok: res.ok, workspace: { id: payload.id, name: payload.name, branch: payload.branch, path: `/workspace/${payload.id}` } };
+  return { ok: res.ok, workspace: { id: payload.id, name: payload.name, branch: payload.branch, path: "" } };
 }
 
 export async function postRbacCheck(payload: { workspaceId: string; actorId?: string; role: RbacRoleId; permission: string }): Promise<{ allowed: boolean; role: RbacRoleId; permission: string; reason: string }> {
