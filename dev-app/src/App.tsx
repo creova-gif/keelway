@@ -825,8 +825,11 @@ export function App({
   // Consolidated P-10 queue (25.9): every proposal not yet decided, across
   // all tasks — the workspace card decides per-task, the queue decides the set.
   const pendingProposals = useMemo(
-    () => INITIAL_PROPOSALS.filter((p) => receiptsByProposalId[p.id] === undefined),
-    [receiptsByProposalId],
+    () =>
+      isTestEnv
+        ? INITIAL_PROPOSALS.filter((p) => receiptsByProposalId[p.id] === undefined)
+        : [],
+    [receiptsByProposalId, isTestEnv],
   );
   const pendingGateProposal = useMemo(
     () => activeTaskProposals.find((p) => receiptsByProposalId[p.id] === undefined),
