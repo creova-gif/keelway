@@ -59,32 +59,51 @@ Fix: `handleNewTask` now opens the Level-2 workspace bound to a draft sentinel
 `?task=`. Covered by a new url-routing test; verified live (draft opens,
 composer submits, governed run starts). 356/356 vitest pass.
 
-### D2 — IA confusion: "IDE" nav renders "Tasks"
+### D2 — IA confusion: "IDE" nav renders "Tasks" (FIXED, `ac19b128`)
 
 Sidebar "IDE" lands on a view titled **Tasks**. The Tasks section under IDE is
-designed (NO_CODE_TASKS_V2 §2), but the label mismatch reads as a bug to a
-first-time user. Decide: rename nav to "Workspace", or title the pane to match
-"IDE".
+designed (NO_CODE_TASKS_V2 §2), but the label mismatch read as a bug to a
+first-time user. Resolution: nav label renamed to "Workspace" (the view spans
+Tasks, Files, Record, Settings — "IDE" undersold it). Verified live: title is
+"Keelway — Workspace", nav button reads "Workspace".
 
-### D3 — Two parallel task concepts
+### D3 — Two parallel task concepts (FIXED, `a76f953a`)
 
 `POST /v1/tasks` (durable tasks store, returns 201) is invisible to the UI,
 which lists `/v1/agent/runs` exclusively. A durable task created via API
-silently never appears anywhere. Either surface durable tasks in the queue or
-document/deprecate `/v1/tasks` — as-is it is an API footgun.
+silently never appeared anywhere. Resolution: labeled rather than merged —
+`/v1/tasks` is the SDK's durable work-item ledger (`core/sdk/client.py` consumes
+it), `/v1/agent/runs` is the execution surface the UI renders. Route docs in
+`core/api/routes.py` and SDK docs in `core/sdk/client.py` now state the split
+explicitly. `tests/test_tasks`: 31 passed.
 
-### D4 — Seeded fixtures on fresh install
+### D4 — Seeded fixtures on fresh install (FIXED, `3167a4a7` + `1d10303a`)
 
-Fresh isolated install ships: issue KEEL-101 "In Progress" on Sprint 14,
-PRD-101 "IN DELIVERY", and a pending P-10 approval "waiting 34d". On a product
-whose stated policy is zero-demo-data, seeded sprint/PRD/approval state blurs
-the trust line the product sells on. Recommend gating seeds behind a
-`--demo` flag.
+Fresh isolated install shipped: issue KEEL-101 "In Progress" on Sprint 14,
+PRD-101 "IN DELIVERY", and a pending P-10 approval "waiting 34d". Root cause
+split in two:
 
-### D5 — Minor: onboarding workspace prefill
+- **D4a — leaked test fixture.** The consolidated approvals queue used
+  `INITIAL_PROPOSALS` without the `isTestEnv` gate every other fixture path
+  already had — the "Run pytest Studio CSP suite" card was a dev fixture
+  rendering in production. Now gated (`3167a4a7`). Verified live: approvals
+  pane shows only the P-10 model explainer, no fixture.
+- **D4b — unmarked seeds.** Backend seed templates in
+  `core/platform/workspace_hub.py` now carry `seeded: true`; the frontend
+  decodes the flag and renders a "Seed" `SemanticBadge` on seeded records
+  (`1d10303a`). Verified live after a server restart: PM, Product, Automation,
+  and Docs-studio views all show Seed badges; `GET /v1/platform/pm/issues`
+  returns `"seeded": true`.
 
-Step 3 prefills `/workspace/keelway`, which does not exist in the runtime.
-Harmless (bind succeeds anyway) but reads careless on first run.
+Seeds remain for first-run orientation, but are now honest about what they
+are. If zero-demo posture is ever made strict, gate seeding behind a flag —
+the marker makes that a one-line change.
+
+### D5 — Minor: onboarding workspace prefill (FIXED, `428dd9eb`)
+
+Step 3 prefilled `/workspace/keelway`, which did not exist in the runtime.
+Onboarding now binds the real active workspace path from `GET /v1/workspaces`.
+Verified live: context bar shows `/private/tmp/keelway-ui-run/workspace`.
 
 ## 4. Correction to CEO_HOLD_SCOPE_REVIEW_2026-12-18
 
@@ -106,14 +125,12 @@ that.
 
 ## 6. What to change before more building
 
-1. **Land `fix/new-task-draft-composer`** — restores the core action.
-2. **Resolve D3** (task-store duality) — small API decision, large confusion
-   surface.
-3. **D4 demo-gate** — cheap, protects the product's central honesty claim.
-4. Density is the real frontend complaint: Home should become the "start work"
+1. **Land `fix/new-task-draft-composer` + `fix/stress-test-remaining-findings`** —
+   restores the core action and clears D2–D5.
+2. Density is the real frontend complaint: Home should become the "start work"
    surface (Paper 12.12 intent) with one dominant action, not a metrics wall.
    That is a design decision, not a bug — bring it to /design-review.
-5. Then D1–D4 from the CEO review remain the real gates — especially T10/pilot
+3. Then D1–D4 from the CEO review remain the real gates — especially T10/pilot
    leads. No amount of UI polish substitutes for the first pilot.
 
 ## 7. Not tested this pass
