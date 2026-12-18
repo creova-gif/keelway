@@ -19,7 +19,8 @@
 **The product direction is legitimate — the category is real and funded — but
 Keelway's current shape does not yet match either of its two stated identities,
 and the gap is now the primary risk, not opportunity.** As enterprise software it
-is missing the table stakes enterprises buy on (SSO/SCIM, hosted or supported
+is missing the table stakes enterprises buy on (an IdP-verified SSO deployment,
+hosted or supported
 deployment, SOC 2 posture, one blessed install path, reference customers). As the
 charter's stated wedge (governed coding-agent changes with evals + human gates +
 verifiable receipts, customer-custody execution) it is over-built — the v79
@@ -45,7 +46,7 @@ current direction coherent, not changing it.
 |---|---|---|---|
 | C1 | "Desktop-downloadable product" goal | Unsigned macOS-arm64 feasibility build; no bundled Python, no installer, no published artifact | High — a published download button pointing at a feasibility build is a truthfulness problem |
 | C2 | Three installers | `bin/install.sh`, `scripts/install.sh`, `web-next/public/install.sh` diverge in targets/flow | High — enterprise buyers expect one blessed path |
-| C3 | Enterprise positioning | SSO/SCIM deferred, no hosted offering, no SOC 2 posture, zero pilots | High — "enterprise software" is currently a claim, not a deliverable tier |
+| C3 | Enterprise positioning | OIDC+PKCE, SCIM v2, 2-of-2 P-10 quorum and SIEM export exist as real backends (`core/api/platform_enterprise_routes.py`, JWKS verify + SSRF-guarded discovery) but are unvalidated against a real IdP; no hosted offering, no SOC 2 posture, zero pilots | High — "enterprise software" is currently a claim, not a deliverable tier — though narrower than first assessed |
 | C4 | Demand evidence | Charter calls for 15–20 ICP interviews; the assigned Rigel St. Pierre interview has no recorded evidence; no external users on record | Critical — every scope decision below rests on an unvalidated demand hypothesis |
 | C5 | Roadmap premise | R-15 assumed `/v1/workflows/catalog`; actual surfaces are `/v1/kflow/dags` + specific `/v1/workflows/...` | Medium — stale premise, easy fix |
 | C6 | Sovereignty tier vs stage | v79 specifies PIV smart cards, dual customer WORM appliances, measured-boot attestation — defense-grade, years of qualification, aimed at the longest procurement cycle in software | High — inventory, not product, without a funded qualifying customer |
@@ -94,8 +95,10 @@ current direction coherent, not changing it.
 Ordered by what a first pilot would demand, not by platform ambition:
 
 1. One install/deploy path, documented and tested end-to-end (C2).
-2. SSO/OIDC at minimum (SCIM can wait for the second enterprise) — currently
-   deferred; this is now the top product gap given the enterprise framing.
+2. Prove the SSO path against a real IdP (Okta or Entra sandbox). The code
+   exists — OIDC+PKCE exchange, SCIM v2 provisioning, dual-human P-10 quorum —
+   verified in repo during the 2026-12-18 UI stress test; what is missing is an
+   end-to-end validated deployment, not the feature itself.
 3. Supportable deployment shape: either hosted control plane or a clean
    customer-VPC/self-hosted story — LiteLLM's "your VPC, SOC 2" is the
    benchmark buyers will quote.
