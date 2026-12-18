@@ -155,7 +155,7 @@ describe("App-level fault injection — a view crash keeps the shell alive", () 
 
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText(/hit a rendering error/i)).toBeInTheDocument();
-    expect(within(alert).getByRole("button", { name: /Return to IDE/i })).toBeInTheDocument();
+    expect(within(alert).getByRole("button", { name: /Return to Workspace/i })).toBeInTheDocument();
 
     // Shell stays alive: the view rail still navigates to an unaffected view
     await user.click(within(nav).getByRole("button", { name: "Documentation" }));
@@ -173,8 +173,8 @@ describe("App-level fault injection — a view crash keeps the shell alive", () 
     setFaultView("marketplace");
     render(<App />);
     const alert = await screen.findByRole("alert");
-    await user.click(within(alert).getByRole("button", { name: /Return to IDE/i }));
+    await user.click(within(alert).getByRole("button", { name: /Return to Workspace/i }));
     const nav = screen.getByRole("navigation", { name: "Unified platform views" });
-    expect(within(nav).getByRole("button", { name: "IDE" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("button", { name: "Workspace" })).toHaveAttribute("aria-current", "page");
   });
 });

@@ -40,7 +40,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(composer).toHaveValue("Preserve this draft across all 12 platform views");
 
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
-    expect(within(platformNav).getByRole("button", { name: /^IDE$/i })).toHaveAttribute("aria-current", "page");
+    expect(within(platformNav).getByRole("button", { name: /^Workspace$/i })).toHaveAttribute("aria-current", "page");
 
     // 1b. Visit Home — first-class rail entry above IDE (artboard 12.8): attention items, fleet, sovereignty, ledger
     await user.click(within(platformNav).getByRole("button", { name: /^Home$/i }));
@@ -124,7 +124,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(await screen.findByRole("heading", { name: /No-Code Builder · Natural-Language Idea to Governed App/i })).toBeInTheDocument();
 
     // Return to IDE -> verify composer draft, project context, and pending P-10 approval are 100% intact
-    await user.click(within(platformNav).getByRole("button", { name: /^IDE$/i }));
+    await user.click(within(platformNav).getByRole("button", { name: /^Workspace$/i }));
     const restoredComposer = (await screen.findByRole("textbox", { name: /Ask agent|Instruction|Composer/i }));
     expect(restoredComposer).toHaveValue("Preserve this draft across all 12 platform views");
     expect(screen.getByRole("heading", { name: /Run pytest Studio CSP suite/i })).toBeInTheDocument();
