@@ -201,7 +201,13 @@ class AsyncKeelwayClient:
 
     # --- Tasks & Agent Workflow ---
     async def create_task(self, goal: str, policy: str = "ask_before_changes", model: Optional[str] = None, role: Optional[str] = None) -> Dict[str, Any]:
-        """Create a new governed agent task."""
+        """Create a durable work-item in the server-side TaskRecord ledger.
+
+        This registers an intent/work-item for tracking; it does not
+        start an agent execution. To run an agent loop with steppable
+        tool calls and P-10 approval gates, use the agent-run API
+        (`/v1/agent/run`).
+        """
         body = {"title": goal, "description": goal, "policy": policy}
         if model:
             body["model"] = model
@@ -214,7 +220,7 @@ class AsyncKeelwayClient:
         return await self._req("GET", f"/v1/tasks/{task_id}")
 
     async def list_tasks(self) -> List[Dict[str, Any]]:
-        """List all active and completed tasks."""
+        """List durable work-items (TaskRecord ledger, not agent runs)."""
         res = await self._req("GET", "/v1/tasks")
         return res if isinstance(res, list) else res.get("tasks", [])
 
