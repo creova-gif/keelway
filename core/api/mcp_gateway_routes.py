@@ -25,7 +25,6 @@ standard JSON-RPC 2.0. Inbound calls are gated, not free:
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 from typing import Any, Dict, List, Optional
@@ -38,11 +37,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from core.api.routes import _broadcast_task_state
 from core.api.schemas import TaskResponse
 from core.config import settings
-from core.orchestration.mcp import (
-    MCPJSONRPCError,
-    MCPProtocolServer,
-    PROTOCOL_VERSION,
-)
+from core.orchestration.mcp import MCPJSONRPCError, MCPProtocolServer
 from core.orchestration.state import TaskState
 from core.security.auth import Principal, current_principal, record_audit
 from core.security.rbac import Permission
