@@ -296,6 +296,36 @@ export async function fetchSystemDoctor(): Promise<DoctorCheckItem[]> {
   );
 }
 
+export interface WorkspaceRegistryItem {
+  id: string;
+  name: string;
+  path: string;
+  gitBranch: string | null;
+  isActive: boolean;
+}
+
+export async function fetchWorkspaceRegistry(): Promise<WorkspaceRegistryItem[]> {
+  return requestSameOriginDecoded(
+    "/v1/workspaces",
+    { method: "GET" },
+    (raw) => {
+      if (!isRecord(raw) || !Array.isArray(raw.workspaces)) return null;
+      const activeId = typeof raw.active_workspace_id === "string" ? raw.active_workspace_id : null;
+      return raw.workspaces
+        .filter(isRecord)
+        .filter((w) => typeof w.id === "string" && typeof w.path === "string")
+        .map((w) => ({
+          id: w.id as string,
+          name: asString(w.name, w.id as string),
+          path: w.path as string,
+          gitBranch: typeof w.git_branch === "string" ? w.git_branch : null,
+          isActive: w.is_active === true || w.id === activeId,
+        }));
+    },
+    () => [],
+  );
+}
+
 export async function openWorkspace(
   path: string,
 ): Promise<{ ok: boolean; path: string; branch: string; filesCount: number }> {
@@ -305,7 +335,7 @@ export async function openWorkspace(
     (raw) => {
       if (!isRecord(raw)) return null;
       const project = isRecord(raw.project) ? raw.project : {};
-      const resolvedPath = asString(raw.path || raw.root, path.trim() || "/workspace/keelway");
+      const resolvedPath = asString(raw.path || raw.root, path.trim());
       const ok =
         typeof raw.ok === "boolean" ? raw.ok : raw.status === "opened" || resolvedPath.length > 0;
       return {
@@ -317,7 +347,7 @@ export async function openWorkspace(
     },
     () => ({
       ok: path.trim().length > 0,
-      path: path.trim() || "/workspace/keelway",
+      path: path.trim(),
       branch: "feat/unified-dev-app",
       filesCount: 42,
     }),

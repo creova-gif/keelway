@@ -100,7 +100,7 @@ export class ViewErrorBoundary extends React.Component<ViewErrorBoundaryProps, B
               onClick={this.props.onRecoverNavigation}
               className="rounded-sm border border-border-control bg-surface px-3 py-1.5 text-xs font-medium text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
             >
-              Return to IDE
+              Return to Workspace
             </button>
           ) : null}
           <button

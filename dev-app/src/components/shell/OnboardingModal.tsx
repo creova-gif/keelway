@@ -54,7 +54,7 @@ export function OnboardingModal({
   onComplete,
   onOpenSettingsLater,
   initialStep = 1,
-  defaultWorkspacePath = "/workspace/keelway",
+  defaultWorkspacePath = "",
   openWorkspaceFn = openWorkspace,
   fetchDoctorFn = fetchSystemDoctor,
 }: OnboardingModalProps): React.JSX.Element {
@@ -508,7 +508,7 @@ export function OnboardingModal({
                 <li className="p-2.5">model: {defaultModel}</li>
                 <li className="p-2.5">routing: {routingPolicy}</li>
                 <li className="p-2.5">
-                  workspace: {openedWorkspaceInfo?.path ?? workspacePath.trim() ?? "—"}
+                  workspace: {openedWorkspaceInfo?.path ?? (workspacePath.trim() || "—")}
                 </li>
                 <li className="p-2.5">
                   doctor: {doctorChecks.length} checks ·{" "}

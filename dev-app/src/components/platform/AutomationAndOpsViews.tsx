@@ -10,6 +10,7 @@ import { QuotaAndPricingSimulatorPanel } from "@/components/platform/QuotaAndPri
 import { SchedulesPanel } from "@/components/platform/SchedulesPanel";
 import { SiemAndObservabilityPanel } from "@/components/platform/SiemAndObservabilityPanel";
 import { Button } from "@/components/ui/Button";
+import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import { CalloutBanner } from "@/components/ui/CalloutBanner";
 import {
   fetchClusterAndSettlementSnapshot, postClusterNodeAction, postClusterSchedule, postModelLifecycleAction,
@@ -238,6 +239,7 @@ export function AutomationWorkspaceView({
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs font-semibold text-accent">{wf.id}</span>
                     <h3 className="text-sm font-semibold text-fg">{wf.name}</h3>
+                    {wf.seeded ? <SemanticBadge kind="seeded" /> : null}
                     <span className={`inline-flex items-center gap-1.5 text-[11px] ${wfStatus.text}`}>
                       <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${wfStatus.dot}`} />
                       {wfStatus.label}

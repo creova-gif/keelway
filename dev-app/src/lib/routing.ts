@@ -146,7 +146,7 @@ export function applyRouteToUrl(url: URL, route: KeelwayRoute): void {
 
 const VIEW_TITLES: Record<PlatformViewId, string> = {
   home: "Home",
-  ide: "IDE",
+  ide: "Workspace",
   agents: "Agents",
   chat: "Chat",
   pm: "Project Manager",

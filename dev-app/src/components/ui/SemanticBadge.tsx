@@ -12,12 +12,13 @@ export type SemanticBadgeKind =
   | "failed"
   | "reconfirm"
   | "not-saved"
-  // Epistemic (5)
+  // Epistemic (6)
   | "live"
   | "estimated"
   | "simulated"
   | "prototype"
   | "unmeasured"
+  | "seeded"
   // Provenance (4)
   | "ai"
   | "opencore"
@@ -109,6 +110,11 @@ const BADGE_SPECS: Record<SemanticBadgeKind, BadgeSpec> = {
     glyph: "∅",
     label: "No counter yet",
     classes: "text-fg-muted bg-surface-elevated border-border-strong",
+  },
+  seeded: {
+    glyph: "❄",
+    label: "Seed",
+    classes: "text-fg-muted bg-surface-elevated border-border-control/60",
   },
 
   // Provenance badges

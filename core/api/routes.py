@@ -393,7 +393,13 @@ async def create_task(
     db: AsyncSession = Depends(get_db),
     principal: Principal = Depends(require(Permission.EXECUTE_AGENT)),
 ) -> TaskResponse:
-    """Create a new durable task."""
+    """Create a durable work-item record (SDK TaskRecord ledger).
+
+    This store is the programmatic work-item API used by the Keelway SDKs.
+    It is intentionally distinct from `/v1/agent/runs`, which tracks live
+    agent loop executions — the dev-app task queue renders agent runs,
+    not TaskRecords.
+    """
     task = TaskRecord(
         title=request.title,
         description=request.description,
@@ -415,7 +421,7 @@ async def list_tasks(
     offset: int = 0,
     db: AsyncSession = Depends(get_db),
 ) -> List[TaskResponse]:
-    """List recent tasks."""
+    """List recent durable work-items (SDK ledger, not agent runs)."""
     query = select(TaskRecord).order_by(TaskRecord.created_at.desc()).limit(limit).offset(offset)
     result = await db.execute(query)
     tasks = result.scalars().all()
@@ -427,7 +433,7 @@ async def get_task(
     task_id: str,
     db: AsyncSession = Depends(get_db),
 ) -> TaskResponse:
-    """Get single task details."""
+    """Get a single durable work-item (SDK ledger, not an agent run)."""
     query = select(TaskRecord).where(TaskRecord.id == task_id)
     result = await db.execute(query)
     task = result.scalar_one_or_none()

@@ -3,7 +3,7 @@ import type { PlatformViewId } from "@/lib/types";
 
 export const PLATFORM_VIEWS: Array<{ id: PlatformViewId; label: string; capability: string }> = [
   { id: "home", label: "Home", capability: "Attention Items, Gates & Fleet Overview" },
-  { id: "ide", label: "IDE", capability: "Tasks, Diff Review & Sandbox" },
+  { id: "ide", label: "Workspace", capability: "Tasks, Diff Review & Sandbox" },
   { id: "agents", label: "Agents", capability: "12 Lifecycle Agents & Squads" },
   { id: "chat", label: "Chat", capability: "Agent Thread, Sessions & Approvals" },
   { id: "pm", label: "Project Manager", capability: "Kanban, Sprints & Delegation" },
