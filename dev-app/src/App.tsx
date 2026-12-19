@@ -564,14 +564,6 @@ export function App({
     [handleSelectPlatformView, openTaskDetail, setPlatformView],
   );
 
-  const handleOpenTaskFromHome = useCallback(
-    (taskId: string) => {
-      setActiveTaskId(taskId);
-      handleSelectPlatformView("chat");
-    },
-    [handleSelectPlatformView],
-  );
-
   const handleSelectSettingsSubSection = useCallback(
     (nextSub: SettingsSubSection) => {
       setPlatformView("ide");
@@ -1112,8 +1104,9 @@ export function App({
             workspaceBranch={workspaceBranch}
             activeModelLabel={activeModelLabel}
             onSelectView={handleSelectPlatformView}
-            onJumpToApproval={handleJumpToApprovalHeading}
-            onSelectTask={handleOpenTaskFromHome}
+            onNewTask={handleNewTask}
+            onSetupWorkspace={() => handleSelectSettingsSubSection("models")}
+            onOpenSession={openTaskDetail}
           />
         ) : platformView !== "ide" && platformView !== "chat" ? (
           renderPlatformCanvas({
