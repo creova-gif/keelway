@@ -82,6 +82,11 @@ function FaultThrower({ view }: { view: string }): never {
 
 const lazyScreenFallback = <BrandLoader motion="assemble" />;
 
+// Sentinel for "New agent run" draft state: no real task bound, so the
+// workspace renders the composer instead of a run detail. Never serialized
+// to ?task= and never matched against /v1/agent/runs ids.
+const NEW_RUN_DRAFT_ID = "__new_run__";
+
 export interface AppProps {
   initialSection?: RailSection;
   initialSettingsSubSection?: SettingsSubSection;
@@ -285,7 +290,11 @@ export function App({
           return [...mapped, ...prev.filter((t) => !realIds.has(t.id))];
         });
         setActiveTaskId((prev) =>
-          prev && mapped.some((t) => t.id === prev) ? prev : (mapped[0]?.id ?? prev),
+          prev === NEW_RUN_DRAFT_ID
+            ? prev
+            : prev && mapped.some((t) => t.id === prev)
+              ? prev
+              : (mapped[0]?.id ?? prev),
         );
       });
     };
@@ -397,11 +406,13 @@ export function App({
         section: activeSection,
         settings: settingsSubSection,
         task:
-          platformView === "chat"
-            ? activeTaskId
-            : platformView === "ide" && (activeSection !== "tasks" || taskDetailOpen)
+          activeTaskId === NEW_RUN_DRAFT_ID
+            ? undefined
+            : platformView === "chat"
               ? activeTaskId
-              : undefined,
+              : platformView === "ide" && (activeSection !== "tasks" || taskDetailOpen)
+                ? activeTaskId
+                : undefined,
         taskStatus: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.status || undefined : undefined,
         taskAgent: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.agent || undefined : undefined,
         taskPriority: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.priority || undefined : undefined,
@@ -491,9 +502,10 @@ export function App({
 
   const handleNewTask = useCallback(() => {
     // A task only exists once a real `/v1/agent/run` is submitted —
-    // "New task" takes the user to the composer instead of fabricating
-    // a local-only row.
-    setTaskDetailOpen(false);
+    // "New task" opens the Level-2 workspace composer in draft state
+    // (no task bound) instead of fabricating a local-only row.
+    setActiveTaskId(NEW_RUN_DRAFT_ID);
+    setTaskDetailOpen(true);
     setTasksPane("queue");
     handleSelectSection("tasks");
     setTimeout(() => composerTextareaRef.current?.focus(), 60);
@@ -797,7 +809,10 @@ export function App({
   );
 
   const activeTask = useMemo(
-    () => tasks.find((t) => t.id === activeTaskId) ?? tasks[0],
+    () =>
+      activeTaskId === NEW_RUN_DRAFT_ID
+        ? undefined
+        : (tasks.find((t) => t.id === activeTaskId) ?? tasks[0]),
     [activeTaskId, tasks],
   );
   const activeTaskProposals = useMemo(
