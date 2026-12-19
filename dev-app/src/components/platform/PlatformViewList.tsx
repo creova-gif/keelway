@@ -16,6 +16,19 @@ export const PLATFORM_VIEWS: Array<{ id: PlatformViewId; label: string; capabili
   { id: "nocode", label: "No-Code Builder", capability: "Plain-English App Blueprint" },
 ];
 
+// Artboard 12.12 — twelve flat views collapse into six destinations:
+// Home stands alone at the top; the remaining views group under bold headers.
+const PLATFORM_VIEW_GROUPS: Array<{ label: string | null; ids: PlatformViewId[] }> = [
+  { label: null, ids: ["home"] },
+  { label: "Sessions", ids: ["ide", "chat", "agents"] },
+  { label: "Projects", ids: ["pm", "product"] },
+  { label: "Workflows", ids: ["automation", "nocode"] },
+  { label: "Extensions", ids: ["marketplace"] },
+  { label: "Settings", ids: ["security", "docs", "operations"] },
+];
+
+const VIEW_BY_ID = new Map(PLATFORM_VIEWS.map((v) => [v.id, v]));
+
 export interface PlatformViewListProps {
   activeView: PlatformViewId;
   onSelectView: (view: PlatformViewId) => void;
@@ -24,29 +37,50 @@ export interface PlatformViewListProps {
 export function PlatformViewList({ activeView, onSelectView }: PlatformViewListProps): React.JSX.Element {
   return (
     <nav aria-label="Unified platform views" className="shrink-0 border-b border-border px-2 py-2">
-      <p className="px-1 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">Views</p>
+      <p className="px-1 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
+        Destinations
+      </p>
       <ul className="space-y-0.5">
-        {PLATFORM_VIEWS.map((view) => {
-          const isActive = activeView === view.id;
-          return (
-            <li key={view.id}>
-              <button
-                type="button"
-                title={`${view.label} — ${view.capability}`}
-                aria-current={isActive ? "page" : undefined}
-                onClick={() => onSelectView(view.id)}
-                className={`flex w-full items-center rounded-xs border-s-2 px-2 py-1 text-xs transition-colors duration-fast ease-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${
-                  isActive
-                    ? "border-s-accent font-semibold text-accent"
-                    : "border-s-transparent font-medium text-fg-muted hover:bg-surface hover:text-fg"
-                }`}
-              >
-                {view.label}
-              </button>
-            </li>
-          );
-        })}
+        {PLATFORM_VIEW_GROUPS.map((group) => (
+          <li key={group.label ?? "home"}>
+            {group.label === null ? (
+              <ul className="space-y-0.5">
+                {group.ids.map((id) => renderViewItem(id))}
+              </ul>
+            ) : (
+              <div className="pt-1.5">
+                <p className="px-2 pb-0.5 text-xs font-semibold text-fg">{group.label}</p>
+                <ul className="space-y-0.5 ps-2">
+                  {group.ids.map((id) => renderViewItem(id))}
+                </ul>
+              </div>
+            )}
+          </li>
+        ))}
       </ul>
     </nav>
   );
+
+  function renderViewItem(id: PlatformViewId): React.JSX.Element | null {
+    const view = VIEW_BY_ID.get(id);
+    if (!view) return null;
+    const isActive = activeView === view.id;
+    return (
+      <li key={view.id}>
+        <button
+          type="button"
+          title={`${view.label} — ${view.capability}`}
+          aria-current={isActive ? "page" : undefined}
+          onClick={() => onSelectView(view.id)}
+          className={`flex w-full items-center rounded-xs border-s-2 px-2 py-1 text-xs transition-colors duration-fast ease-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${
+            isActive
+              ? "border-s-accent font-semibold text-accent"
+              : "border-s-transparent font-medium text-fg-muted hover:bg-surface hover:text-fg"
+          }`}
+        >
+          {view.label}
+        </button>
+      </li>
+    );
+  }
 }
