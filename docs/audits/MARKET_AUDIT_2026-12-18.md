@@ -89,6 +89,39 @@ Capability-by-capability map against Keelway's claimed pillars:
 - **Dell AI Factory with NVIDIA** (~4,000 customers), **HPE Private Cloud AI**, **IBM watsonx** (governance + compliance for regulated industries), **Cisco Secure AI Factory**, NVIDIA AI Enterprise.
 - The v79 package (dual customer-owned WORM appliances, PIV/PKI smart-card dual-human recovery quorum, measured-boot attestation) competes in the *deepest* end of this segment — where buyers demand certifications, references, and years of qualification that a pre-pilot startup cannot supply.
 
+### 3.7 Competitor stack intelligence — what they actually run on (Wappalyzer, Dec 18)
+
+Public-site technology detection across the competitive set and adjacent labs
+(cognition.com, devin.ai, factory.com, linear.app, conductor.build, capy.ai,
+paper.design, plus adjacent labs: langchain.com, higgsfield.ai, academy-claude.com,
+altari.ai, gbrain.io, graphify.com, hyperresearch.ai, narrativexpr.com,
+onemethod.com, explee.com, donprod.uk, getpurple.sh, rybbit.com).
+
+- **The marketing-site stack is a monoculture.** Nearly every competitor's
+  public domain is the same build: **Next.js + React + Tailwind + Vercel**,
+  frequently with Radix/shadcn and GSAP or Framer for motion. This says nothing
+  about their product internals — it does say the *surface* buyers compare on
+  is cheap and converged. Keelway's differentiator cannot be "better site."
+- **Linear is the only domain leaking product-grade signals** through its
+  marketing site: **MobX** (client state), **PostHog** (product analytics),
+  **Sentry** (error tracking), **Algolia** (search), **GCP IaaS + Google Cloud
+  CDN**, PWA, styled-components. Everyone else's detection is marketing tools
+  (pixels, tag managers, Vercel Analytics).
+- **The agent companies hide their product behind the marketing domain** —
+  Devin/Cognition, Factory, Conductor, Capy show only the Next.js shell. Their
+  real product surface (app.*, behind auth) is not detectable this way; product
+  teardown has to come from usage, not fingerprinting.
+- **Notable outliers**: gbrain.io runs Phoenix LiveView/Elixir+Erlang;
+  higgsfield.ai shows Clerk auth + S3 (a real product surface on the marketing
+  domain); langchain.com is GSAP + Google Hosted Libraries (heavier custom
+  front-end); hyperresearch.ai uses Astro.
+- **Implication for Keelway**: competitors invest in the same commodity frontend
+  stack and differentiate in product depth, not site tech. The attach rate
+  signal that matters (PostHog/Sentry-grade instrumentation on the *product*)
+  is only visible on Linear — meaning Keelway's own telemetry posture should
+  match that bar (product analytics + error tracking wired into the real app),
+  not the marketing-shell bar the rest set.
+
 ## 4. Differentiation analysis (inference)
 
 Keelway's existing `COMPETITIVE_FEATURE_MATRIX.md` compares only against agent
