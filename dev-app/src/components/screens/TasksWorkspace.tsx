@@ -11,6 +11,14 @@ import {
   type TerminalExecEntry,
 } from "@/components/screens/TasksDrawers";
 import { BosunDock } from "@/components/screens/BosunDock";
+import {
+  buildSessionTapeRows,
+  SessionContextPanel,
+  SessionPlanList,
+  SessionsRail,
+  SessionTapeList,
+  type SessionReceiptSummary,
+} from "@/components/screens/SessionContextPanel";
 import { StepReceiptRow, TaskTimeline } from "@/components/screens/TaskTimeline";
 import { Button } from "@/components/ui/Button";
 import { CalloutBanner } from "@/components/ui/CalloutBanner";
@@ -39,6 +47,7 @@ import type {
   P10ApprovalProposal,
   P10ApprovalReceipt,
   P10ScopedRuleSpec,
+  SidebarTaskItem,
   StepReceiptItem,
 } from "@/lib/types";
 
@@ -113,6 +122,10 @@ export interface TasksWorkspaceProps {
   onEgressModeChange?: (mode: EgressBarMode, airGapEnabled: boolean) => void;
   /** Level-1 queue drill-down escape hatch (NO_CODE_TASKS_V2 §2). */
   onBackToQueue?: () => void;
+  /** Real session rows for the left rail (Paper 12.13); shared with the queue. */
+  sessions?: SidebarTaskItem[];
+  /** Picks a session in the rail — same task drill-down as the queue rows. */
+  onSelectSession?: (taskId: string) => void;
   execTerminalFn?: typeof execSandboxTerminal;
   toggleAirGapFn?: typeof toggleAirGap;
 }
@@ -162,6 +175,8 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     onCreateScopedRule,
     onEgressModeChange,
     onBackToQueue,
+    sessions,
+    onSelectSession,
     execTerminalFn = execSandboxTerminal,
     toggleAirGapFn = toggleAirGap,
   } = props;
@@ -232,9 +247,14 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   // Reopen/hydrate: when the selected sidebar task changes, load its real
   // `/v1/agent/status/{id}` state — live loops and persisted sessions alike
   // (COL-002). A fetch failure clears the panel rather than showing stale run
-  // state for the wrong task.
+  // state for the wrong task. The draft sentinel has no task — stale state is
+  // cleared so the workspace never shows a previous session's run.
   useEffect(() => {
-    if (!taskId || liveRunTaskIdRef.current === taskId) return;
+    if (!taskId) {
+      if (liveRunTaskIdRef.current !== null) setLiveRun(null);
+      return;
+    }
+    if (liveRunTaskIdRef.current === taskId) return;
     let cancelled = false;
     void getAgentStatus(taskId).then((res) => {
       if (cancelled) return;
@@ -291,6 +311,9 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     setActiveHunks(diffHunks ?? getFallbackDiffHunks());
     setReviewStatus("pending");
     setFocusedPendingId(null);
+    // Drop the previous session's run synchronously — the hydrate effect
+    // refetches; until it resolves this session must show no stale tape.
+    setLiveRun(null);
   } else if (trackedDiffHunks !== diffHunks) {
     setTrackedDiffHunks(diffHunks);
     setActiveHunks(diffHunks ?? getFallbackDiffHunks());
@@ -686,6 +709,49 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     [liveRun, messages, livePending, liveProposals, proposals],
   );
 
+  // §12.13 STREAM / Activity tape — the real event record only: live-loop
+  // events when a run exists, static receipts + pending gates otherwise, plus
+  // session log lines. No fabricated rows.
+  const streamRows = useMemo(
+    () =>
+      buildSessionTapeRows({
+        liveEvents: liveRun?.state.recent_events,
+        receipts: liveRun ? [] : liveReceipts,
+        logLines,
+        pendingApproval: livePending,
+        pendingProposals: liveRun ? [] : undecidedProposals,
+        limit: 24,
+      }),
+    [liveRun, liveReceipts, logLines, livePending, undecidedProposals],
+  );
+
+  // LAST RECEIPT card — newest real step receipt, else the latest decided
+  // P-10 receipt; omitted entirely when neither exists.
+  const lastReceipt = useMemo<SessionReceiptSummary | null>(() => {
+    const newestStep = liveReceipts[liveReceipts.length - 1];
+    if (newestStep) {
+      return {
+        seqLabel:
+          typeof newestStep.recordSeq === "number"
+            ? `Record #${newestStep.recordSeq}`
+            : `${newestStep.kind} receipt`,
+        detail: `step.${newestStep.status}`,
+      };
+    }
+    const decided = [
+      ...Object.values(receipts ?? {}),
+      ...Object.values(decidedReceipts),
+    ];
+    if (decided.length === 0) return null;
+    const newest = decided.reduce((a, b) =>
+      Date.parse(b.decidedAt) > Date.parse(a.decidedAt) ? b : a,
+    );
+    return {
+      seqLabel: `Record #${newest.recordSeq}`,
+      detail: `gate.${newest.decision}`,
+    };
+  }, [liveReceipts, receipts, decidedReceipts]);
+
   const renderProposalCard = useCallback(
     (proposal: P10ApprovalProposal) => {
       const effectiveReceipt =
@@ -726,6 +792,14 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
         </div>
       ) : null}
 
+      {sessions && !isCompanion ? (
+        <SessionsRail
+          sessions={sessions}
+          activeTaskId={taskId}
+          onSelectSession={onSelectSession}
+        />
+      ) : null}
+
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <section
           aria-labelledby={workspaceHeadingId}
@@ -738,13 +812,20 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                   ← Queue
                 </Button>
               ) : null}
-              <h1 id={workspaceHeadingId} className="truncate text-sm font-semibold text-fg">
-                {taskTitle}
-              </h1>
-              <code dir="ltr" className="unicode-bidi-isolate font-mono text-xs text-fg-muted">
-                {workspaceBranch}
-              </code>
-              <SemanticBadge kind="opencore" detail={activeModelLabel} />
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+                  {`Session · ${activeModelLabel}`}
+                </p>
+                <div className="flex min-w-0 items-center gap-2">
+                  <h1 id={workspaceHeadingId} className="truncate text-sm font-semibold text-fg">
+                    {taskTitle}
+                  </h1>
+                  <code dir="ltr" className="unicode-bidi-isolate font-mono text-xs text-fg-muted">
+                    {workspaceBranch}
+                  </code>
+                  <SemanticBadge kind="opencore" detail={activeModelLabel} />
+                </div>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {effectiveRunning ? (
@@ -917,19 +998,9 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                 </span>
               </button>
               {isPlanExpanded ? (
-                <ol className="space-y-1 border-t border-border px-3 py-2 text-xs">
-                  {livePlanSteps.map((step) => (
-                    <li key={step.id} className="flex items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className={`font-mono ${step.done ? "text-ok" : "text-fg-dim"}`}
-                      >
-                        {step.done ? "✓" : "○"}
-                      </span>
-                      <span className={step.done ? "text-fg-muted" : "text-fg"}>{step.label}</span>
-                    </li>
-                  ))}
-                </ol>
+                <div className="border-t border-border px-3 py-2">
+                  <SessionPlanList steps={livePlanSteps} />
+                </div>
               ) : null}
             </div>
           ) : null}
@@ -974,6 +1045,17 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
           </div>
           )}
 
+          <section aria-label="Session event stream" className="mt-4">
+            <h2 className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+              Stream
+            </h2>
+            {streamRows.length === 0 ? (
+              <p className="text-xs text-fg-muted">No events recorded.</p>
+            ) : (
+              <SessionTapeList rows={streamRows} />
+            )}
+          </section>
+
           {isCompanion ? (
             <p className="border-t border-border px-2 py-2 text-[11px] text-fg-dim">
               Authoring stays on the desktop — the watch is for gates and reads.
@@ -1009,6 +1091,16 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
           />
         ) : null}
       </div>
+
+      {!isCompanion ? (
+        <SessionContextPanel
+          hunks={activeHunks}
+          activity={streamRows}
+          planSteps={livePlanSteps}
+          lastReceipt={lastReceipt}
+          onOpenReview={() => toggleReviewPane(true)}
+        />
+      ) : null}
 
       {!renderReviewInShell && isReviewOpen ? (
         <aside
