@@ -32,3 +32,26 @@
 ## External research (Phase A/B — pending; starting points from master prompt)
 - StackOverflow 2025 AI survey · LangChain state-of-agent-engineering · OpenHands control-plane docs · LangSmith agent server · Temporal AI · E2B · Permit MCP Gateway · Arcade · LiteLLM · Langfuse OSS · Docker Agent · Copilot sandboxes · MCP spec · agentskills.io · Apache-2.0/OSD
 - **Status: not yet executed** — Gate 0 produced the audit + matrix skeleton; Phase A/B depth is next gate.
+
+## 2. Desk research sources (Phase A/B, 2026-12-20)
+
+| ID | Source | Verified claim used | Date |
+|----|--------|---------------------|------|
+| W-01 | openhands.dev/enterprise + Agent Control Plane blog (2026-05-06) | OpenHands Enterprise ships "Agent Control Plane": RBAC/SSO, policy enforcement, sandboxed exec, centralized audit, cost attribution; MIT core + commercial enterprise/runtime-api | 2026-12-20 |
+| W-02 | langchain.com/pricing + Agent Server docs (renamed from LangSmith Deployment, Nov 2026) | LangSmith Agent Server = framework-agnostic agent runtime w/ durable execution; Plus $39/seat/mo + $1/LSU; Enterprise self-hosted/hybrid | 2026-12-20 |
+| W-03 | docs.temporal.io durable-execution/ai | Temporal ships durable execution for agents; Event History replay; HITL via signals/interrupts; OpenAI Agents SDK integration; unix-local/Docker sandboxes lost on Worker restart | 2026-12-20 |
+| W-04 | docs.permit.io/permit-mcp-gateway + announcement blog (2026-03-17) | Permit MCP Gateway: per-call auth chain — authenticate → agent-identity drift check → ReBAC (agent+person) → trust ceiling (low/med/high) → approval rules/Guardian → audit log | 2026-12-20 |
+| W-05 | docs.arcade.dev MCP gateways + tool-auth | Arcade: MCP Gateways via Streamable HTTP; OIDC user-source auth; headless-agent tokens; per-tool OAuth scopes; provider tokens never reach model/client | 2026-12-20 |
+| W-06 | docs.litellm.ai (cost_tracking, budgets, virtual_keys) | LiteLLM: virtual keys w/ budgets at org/team/key/user/customer scopes; per-request spend tracking; guardrails; MCP/agent access inheritance | 2026-12-20 |
+| W-07 | langfuse.com handbook/open-source + pricing-self-host + LICENSE | Langfuse: MIT core w/ ALL product features, no usage limits; EE `/ee` dirs (SCIM, audit logs, retention) license-keyed; ClickHouse-owned; native OTLP | 2026-12-20 |
+| W-08 | e2b.dev/pricing + docs.e2b.dev/billing | E2B: Firecracker microVMs, per-second billing ($0.000014/vCPU/s), Hobby free/$150 pro/custom BYOC; snapshot pause/resume; ~80ms starts | 2026-12-20 |
+| W-09 | docs.docker.com/ai/docker-agent | Docker Agent (ex-cagent): open-source YAML multi-agent framework bundled in Docker Desktop 4.63+; safety modes incl. restricted (fail-closed) | 2026-12-20 |
+| W-10 | braintrust.dev + arize.com comparison articles | Braintrust (eval-first, CI gates) vs Arize AX/Phoenix (observability-first, ELv2 free self-host, OpenInference) | 2026-12-20 |
+| W-11 | evalsi.dev/docs/guides/gate-an-agent-in-ci | Evalsi ships agent CI gate: fresh sandbox per task, hidden end-state grading, pass@k/pass^k, budget caps, exit-code-3 gate | 2026-12-20 |
+| W-12 | survey.stackoverflow.co/2025/ai + press release | SO 2025 (49k+ respondents): 84% use/plan AI tools BUT 46% distrust accuracy (vs 33% trust, up from 31%); ~1/3 use agents; 52% don't/no-plan; 87% accuracy concern; 81% security/privacy concern; 45% debugging AI code time-consuming | 2026-12-20 |
+| W-13 | langchain.com/state-of-agent-engineering (2027 report) | 2027 SoAE (1,100+ pros): **security/compliance = #1 production blocker at 33%, doubled from 16% YoY**; 87% use evals but only 12% very confident catching prod regressions; 70% use LLM judges; ISO/IEC 42001 pushing governance | 2026-12-20 |
+| W-14 | langchain.com/resources/state-of-agent-engineering (2026 report) | 2026 SoAE (1,300+): 57.3% agents in production; quality #1 barrier (32%); latency #2 (20%); cost declining concern | 2026-12-20 |
+| W-15 | github.com/anthropics/claude-code issues #104281, #75090, #114080, #37839 | Real approval-fatigue pain: dozens of repeated prompts/day for already-approved families (user stopped work); prompts every few seconds; structure-vs-prefix allowlist mismatch; #114080 "Suffering from approval fatigue" open Dec 2026 | 2026-12-20 |
+| W-16 | docs.aws.amazon.com/wellarchitected agentic-ai-lens AGENTSEC05-BP01 | AWS Well-Architected: tamper-evident decision-artifact storage; agent IAM role must not modify own decision history; separate trust boundary; attribution to initiating source | 2026-12-20 |
+| W-17 | techtarget.com/how-to-recover-from-ai-agent-errors | Enterprise IR guidance: audit records must identify agent/run/resources/inputs/outcome + permissions/approvals; protect from agent modification; reconcile "unknown outcome" operations | 2026-12-20 |
+| W-18 | oleg.is/blog/govern-coding-agents-production | Governance audit spec: reconstruct intent/authority/action/effect independent of agent's own account; append-only store agent can't write; artifact digests | 2026-12-20 |

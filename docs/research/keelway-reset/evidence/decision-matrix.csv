@@ -1,8 +1,8 @@
-wedge,pain_intensity_20,wtp_buyer_15,underserved_15,time_to_value_10,keelway_reuse_10,solo_feasibility_10,distribution_8,security_trust_7,moat_5,total_100,confidence,sensitivity_notes
-A-simplify-current-suite,TBD,TBD,TBD,TBD,high,TBD,TBD,high,TBD,TBD,TBD,"broad suite = high solo cost; demand unknown"
-B-agent-control-plane,TBD,TBD,TBD,high,high,medium,TBD,high,TBD,TBD,TBD,"initial hypothesis to disprove; competitor-feature risk"
-C-exec-reliability-debug,TBD,TBD,TBD,medium,high,medium,TBD,medium,TBD,TBD,TBD,"Temporal/Inngest adjacency; evidence export niche"
-D-mcp-policy-capability,TBD,TBD,TBD,high,high,high,TBD,high,TBD,TBD,TBD,"keelway.lock + scanner already real; narrowest slice"
-E-local-private-runtime,TBD,TBD,TBD,medium,high,medium,TBD,high,TBD,TBD,TBD,"air-gap story is deepest moat; regulated buyers slow"
-F-agent-ci-gate,TBD,TBD,TBD,high,medium,high,TBD,medium,TBD,TBD,TBD,"PR-gate wedge; overlaps CI policy incumbents"
-G-other,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,"evidence-derived; TBD after Phase A/B"
+wedge,pain_20,wtp_15,underserved_15,ttv_10,reuse_10,solo_10,dist_8,sec_7,moat_5,total_100,confidence,score_basis
+"A Simplify current suite",2,1,1,3,5,2,2,4,2,44.8,medium,"no demand evidence for suite; every layer crowded; reuse is its only strength"
+"B Governance control plane",4,2,2,4,4,3,3,4,3,63.4,medium,"security #1 blocker (W-13) but OpenHands Enterprise + LangSmith occupy lane (W-01,W-02); WTP unproven"
+"C Replay/repair debugger",3,2,3,3,4,3,3,3,3,59.0,low-medium,"12% regression-confidence gap (W-13); Temporal owns durability; replay-debug niche thinner but observability incumbents strong"
+"D Lockfile/tool authz",3,2,2,4,5,4,4,4,2,66.0,medium,"Permit+Arcade shipped per-call authz (W-04,W-05); strongest reuse + narrowest scope; head-on fight"
+"E Sandboxed runtime",3,2,3,2,4,3,2,5,3,58.2,low-medium,"E2B+OpenHands cover execution infra (W-08,W-01); air-gap self-host is the residue"
+"F Agent verification gate",3,2,2,4,3,4,4,3,2,58.6,low-medium,"Evalsi ships this exactly (W-11); Braintrust gates; best distribution profile (CI Action) but not open"
+"G SYNTH: execution-assurance layer",4,3,4,3,5,3,4,4,4,75.0,hypothesis,"B∩C∩D intersection: evidence-as-product (merkle tapes+lockfile+receipts+CI gate) is prescribed by AWS WA AGENTSEC05 but unsold by any vendor; WTP still unproven"

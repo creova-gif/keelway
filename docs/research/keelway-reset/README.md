@@ -1,24 +1,22 @@
-# keelway-reset — strategy research workspace
+# Keelway Product Reset — Research Workspace
 
-**Program**: KEELWAY_PRODUCT_RESET_AND_AGENTIC_INFRASTRUCTURE_MASTER_PROMPT
-**Branch**: `research/product-reset` (review-only; no implementation)
-**Base evidence**: `feat/product-reconstruction` @ `2bf6eb18` · audit date 2026-12-19
+Program source: `KEELWAY_PRODUCT_RESET_AND_AGENTIC_INFRASTRUCTURE_MASTER_PROMPT.md`
+Gate 0 complete (commit 9d06e4cc) · Phase A/B desk research complete (this commit) · Phase D first-pass scored
 
-## Gate 0 outputs (this directory)
-- `01_CURRENT_PRODUCT_AND_REPO_AUDIT.md` — verified current-state audit
-- `00_EXECUTIVE_DECISION_MEMO.md` — skeleton (populates after Phase D)
-- `03_COMPETITOR_BENCHMARK.md` — skeleton (Phase B deep-dive pending)
-- `04_AGENTIC_INFRASTRUCTURE_OPPORTUNITIES.md` — wedge options + decision matrix
-- `05_CUSTOMER_DISCOVERY_AND_PILOT_KIT.md` — interview script + pilot program draft
-- `evidence/capabilities.csv` — machine-readable capability inventory
-- `evidence/claims.csv` — claim-to-proof matrix
-- `evidence/decision-matrix.csv` — weighted wedge scoring
-- `evidence/sources.md` — every source + command used
+| File | Status |
+|------|--------|
+| `00_EXECUTIVE_DECISION_MEMO.md` | Skeleton — fills at decision gate |
+| `01_CURRENT_PRODUCT_AND_REPO_AUDIT.md` | **Complete** — verified baseline audit |
+| `02_CUSTOMER_PROBLEM_AND_MARKET_EVIDENCE.md` | **Evidence-complete** — 18 claims records, category-level only |
+| `03_COMPETITOR_BENCHMARK.md` | **Complete** — 14 competitors; open niche identified |
+| `04_AGENTIC_INFRASTRUCTURE_OPPORTUNITIES.md` | **Scored (hypothesis)** — G "execution assurance" leads at 75; needs interview validation |
+| `05_CUSTOMER_DISCOVERY_AND_PILOT_KIT.md` | **Evidence-informed** — founder runs interviews |
+| `evidence/` | capabilities.csv, claims.csv (28), competitors.csv (14), decision-matrix.csv (7 wedges), sources.md (16 verified cmds + 18 web sources) |
 
-## Status
-Gate 0 = baseline + evidence. Next gate requires founder review of the audit, then either deepen Phase A/B research or proceed to decision.
+## Current recommendation (hypothesis)
+Execution-assurance layer — vend "what ran / was allowed / passed" as exportable evidence. See `04`.
 
-## Rules
-- Review-only. No implementation, license changes, merges, or publication without founder approval.
-- No PII, interview content, or private data in this directory.
-- Every claim cites `evidence/sources.md` or a command output.
+## Pending founder decisions
+- Interview scheduling (Gate 1)
+- Deeper Phase B vs jump to wedge validation
+- kora-sable.vercel.app 402 fix (dead public surface)

@@ -18,3 +18,11 @@ claim,classification,evidence,confidence,source
 "SSO/SCIM enterprise is live",inferred,"OIDC/SCIM code exists (KEEL-ENT-016) but deferred in product matrix; no deployment",medium,"task registry; PRODUCT matrix"
 "pricing tiers are validated",disputed,"Community/BYOM/Pro/Enterprise are provisional; zero willingness-to-pay evidence",high,"master prompt §2; no revenue data"
 "the 12-view app is a coherent product",hypothesis,"41 platform components; internal-subsystem destinations; IA reset already planned in PRODUCT_RECONSTRUCTION",medium,"PlatformViewList; reconstruction doc"
+A-011,"Market-level: security/compliance is now the #1 blocker to deploying agents in production (33%, doubled YoY); evals adoption 87% but confidence catching prod regressions only 12%",W-13
+A-012,"Agent adoption is early: 57.3% have agents in production (LangChain 2026) but SO 2025 shows only ~1/3 of developers use agents and 46% distrust AI output",W-12;W-14
+A-013,"Approval fatigue is a real, documented pain: claude-code issues show users stopping work over dozens of repeated prompts/day; allowlists can't express structure-aware trust",W-15
+A-014,"'Agent control plane' is an emerging category, not an open lane: OpenHands Enterprise shipped it May 2026; LangSmith renamed its deploy product 'Agent Server' Nov 2026",W-01;W-02
+A-015,"Per-tool-call authorization gateways already exist (Permit MCP Gateway, Arcade) including trust ceilings, consent delegation, and per-call audit",W-04;W-05
+A-016,"Dedicated agent CI gating is already a product (Evalsi) plus documented patterns (OpenRouter tutorial, Braintrust gates)",W-11;W-10
+A-017,"Evidence/auditability direction is validated by AWS Well-Architected Agentic Lens (tamper-evident decision artifacts, agent can't modify own history) and enterprise IR guidance — matches Keelway merkle-tape design",W-16;W-17;W-18
+A-018,"Demand evidence for Keelway itself remains zero; pain exists at the category level, not attached to this product",W-12;W-13;verified Gate-0
