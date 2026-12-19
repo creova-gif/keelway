@@ -293,7 +293,7 @@ export function AgentComposer({
           if (dismissedForValue !== null) setDismissedForValue(null);
         }}
         onKeyDown={handleKeyDown}
-        placeholder="Describe the change. The agent plans, simulates, then asks before anything Tier-3."
+        placeholder="Message the session…"
         className="w-full resize-y rounded-sm border border-border-control bg-canvas px-2.5 py-1.5 text-ui text-fg placeholder:text-fg-muted"
       />
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
@@ -386,7 +386,7 @@ export function AgentComposer({
             aria-disabled={isSendSoftDisabled ? "true" : undefined}
             onClick={onSubmitPrompt}
           >
-            Plan run
+            Send
           </Button>
         </div>
       </div>

@@ -925,6 +925,10 @@ export function App({
       onSubmitDecision={handleProposalDecision}
       onCreateScopedRule={handleCreateScopedRule}
       onBackToQueue={() => setTaskDetailOpen(false)}
+      // 12.13 sessions rail — skipped inside ChatWorkspaceView, which renders
+      // its own session switcher around this element.
+      sessions={platformView === "chat" ? undefined : tasks}
+      onSelectSession={openTaskDetail}
     />
   );
 
