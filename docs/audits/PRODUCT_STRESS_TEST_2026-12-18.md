@@ -145,9 +145,19 @@ a deliberate product decision (D-tier), not default tracking.
 
 1. **Land `fix/new-task-draft-composer` + `fix/stress-test-remaining-findings`** —
    restores the core action and clears D2–D5.
-2. Density is the real frontend complaint: Home should become the "start work"
+2. ~~Density is the real frontend complaint: Home should become the "start work"
    surface (Paper 12.12 intent) with one dominant action, not a metrics wall.
-   That is a design decision, not a bug — bring it to /design-review.
+   That is a design decision, not a bug — bring it to /design-review.~~
+   **Done (PR #454).** Home now implements artboard 12.12 verbatim: START WORK
+   hero ("New agent session" → draft composer, "Set up workspace & model →" →
+   settings/models), in-flight session cards from live `/v1/agent/runs` with
+   resume deep-links, a per-item ATTENTION REQUIRED queue (P-10 gates, failed
+   sessions, drifted rules, gated agents), and a compact honest stat row —
+   gates awaiting, record ledger (real `/v1/audit/merkle/proof` check →
+   verified/unverified/empty), egress posture ("unmeasured" until measured),
+   agents registered. Sidebar collapsed 12 flat views into the six 12.12
+   destinations (Sessions/Projects/Workflows/Extensions/Settings groups).
+   Verified live on the rebuilt bundle.
 3. Then D1–D4 from the CEO review remain the real gates — especially T10/pilot
    leads. No amount of UI polish substitutes for the first pilot.
 
