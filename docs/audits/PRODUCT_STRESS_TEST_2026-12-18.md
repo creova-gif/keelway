@@ -117,11 +117,29 @@ place.
 
 The `p0-reconstruction` worktree task board is stale relative to `feat/`:
 T7 (in-session approval cards + receipt binding) is shipped and verified
-working — saw the full gate→approve→sealed-receipt flow live. T5's "Workflows
-view" partially exists as the Automation KFlow studio; whether it satisfies
-R-15's observe-only intent needs a diff against the R-15 spec, not a rebuild.
-T10 (≥2 pilot leads) remains the actual blocker — nothing in this audit changes
-that.
+working — saw the full gate→approve→sealed-receipt flow live. T10 (≥2 pilot
+leads) remains the actual blocker — nothing in this audit changes that.
+
+**T5 / R-15 disposition (diffed against `docs/roadmap/PRODUCT_RECONSTRUCTION.md`
++ `WHOLE_PRODUCT_REVIEW.md` in the p0-reconstruction worktree, post-decision
+D3 scope = observe + trigger on real `/v1/kflow/dags` + `/v1/workflows/*`):**
+the Automation view **substantially satisfies R-15** — trigger/schedule/budget
+forms exist (cron/webhook/event + token budget), `Run workflow` executes
+through the real agent runtime via `LiveExecutionDrawer`, run history is
+recorded per session, and the KFlow DAG↔AST studio is the "Advanced" surface
+the spec asked for. Residue: "templates first" UX and NL create were premised
+on `/v1/workflows/catalog`, which does not exist (stale premise C5 in the CEO
+review) — re-scope or drop; and run history does not persist across sessions.
+T5 can be marked done with that residue noted.
+
+**Product analytics / error tracking (§3.7 of the market audit follow-up):**
+no PostHog/Sentry-class instrumentation exists in dev-app or web-next — and
+for a local-first, accountless, zero-egress product that is correct by design,
+not a gap to fill with cloud SaaS trackers. Keelway's honest equivalents
+already exist: flight-tape telemetry, the SIEM/OTel export surface
+(SiemAndObservabilityPanel), and the redacted diagnostic bundle in the Help
+Center. The real residue is *opt-in* shareable telemetry for pilot feedback —
+a deliberate product decision (D-tier), not default tracking.
 
 ## 6. What to change before more building
 
