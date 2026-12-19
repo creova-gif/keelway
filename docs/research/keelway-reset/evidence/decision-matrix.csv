@@ -1,0 +1,8 @@
+wedge,pain_intensity_20,wtp_buyer_15,underserved_15,time_to_value_10,keelway_reuse_10,solo_feasibility_10,distribution_8,security_trust_7,moat_5,total_100,confidence,sensitivity_notes
+A-simplify-current-suite,TBD,TBD,TBD,TBD,high,TBD,TBD,high,TBD,TBD,TBD,"broad suite = high solo cost; demand unknown"
+B-agent-control-plane,TBD,TBD,TBD,high,high,medium,TBD,high,TBD,TBD,TBD,"initial hypothesis to disprove; competitor-feature risk"
+C-exec-reliability-debug,TBD,TBD,TBD,medium,high,medium,TBD,medium,TBD,TBD,TBD,"Temporal/Inngest adjacency; evidence export niche"
+D-mcp-policy-capability,TBD,TBD,TBD,high,high,high,TBD,high,TBD,TBD,TBD,"keelway.lock + scanner already real; narrowest slice"
+E-local-private-runtime,TBD,TBD,TBD,medium,high,medium,TBD,high,TBD,TBD,TBD,"air-gap story is deepest moat; regulated buyers slow"
+F-agent-ci-gate,TBD,TBD,TBD,high,medium,high,TBD,medium,TBD,TBD,TBD,"PR-gate wedge; overlaps CI policy incumbents"
+G-other,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,TBD,"evidence-derived; TBD after Phase A/B"

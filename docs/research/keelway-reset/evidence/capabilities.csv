@@ -1,0 +1,38 @@
+capability_id,user_job,surface,version,code_path,api_contract,persistence,auth_scope,observed_state,evidence,customer_evidence,disposition
+cap-state-engine,"deterministic task lifecycle",runtime,1.1.0,core/orchestration/state.py,internal,state machine,in-process,WORKING,"16-member TaskState enum verified 2bf6eb18",none,integrate
+cap-task-state-drift,"canonical lifecycle vocabulary",docs+runtime,1.1.0,"core/orchestration/state.py vs keelway_core/engine.py vs README",n/a,n/a,DRIFT,"3 conflicting state models (16-enum / inline strings / README 12-state)",none,rework
+cap-sandbox,"confined tool execution",runtime,1.1.0,core/agents/sandbox.py,internal,Sandbox.verify(),process,WORKING,"Seatbelt/bwrap backends; .git-file probe gap on linked worktrees",none,integrate
+cap-quorum,"dual-human approval",governance,1.1.0,keelway/approvals/quorum.py,internal,quorum store,principal,PARTIAL,"real quorum; actor=caller-chosen token name; binds to active_quorum_id",none,rework
+cap-approval-flow,"human-in-loop gate",runtime,1.1.0,core/orchestration/agent_loop.py,/v1/approvals,pending_approval in-mem,principal,PARTIAL,"consumed before execution; memory-only; crash-recoverable",none,rework
+cap-flight-tape,"execution evidence",runtime,1.1.0,core/platform/flight_tape.py,/v1/flight/*,SQLite WAL+sha256 chain,principal,WORKING,"hash-chained tapes; tamper-evident not non-repudiable",none,integrate
+cap-audit-chain,"governance audit",governance,1.1.0,keelway/audit/recorder.py,internal,append-only merkle,principal,WORKING,"seq:kind:digest:prev_hash chain",none,integrate
+cap-airgap,"privacy fail-closed routing",gateway,1.1.0,core/models/gateway.py,/v1/chat/completions + /v1/responses,routing policy,principal,WORKING,"AirGapViolationError 403 on private/air_gap egress",none,keep
+cap-speculative,"cost-optimized draft/verify",gateway,1.1.0,core/models/speculative.py,internal,n/a,in-process,HTTP-LEVEL,"draft/verify orchestration at HTTP layer, not GPU kernel (honestly labeled)",none,keep
+cap-hal-tier2,"hardware security",security,1.1.0,keelway/hal/,internal,n/a,in-process,SIMULATED,"TPM/PIV/WORM/Shamir software-modeled; README discloses",none,defer
+cap-kflow,"DAG workflow engine",runtime,1.1.0,core/api/routes.py:4352 + KFlowEngine,/v1/kflow/*,.flow.json (write-only),principal,PARTIAL,"memory-only registry; fabricated run when node_executor=None; hardcoded git_head_sha",none,rework
+cap-kspaces,"CRDT state sync",runtime,1.1.0,core/orchestration/session_shares.py,/v1/*,per-entity,principal,PARTIAL,"sync exists; per-entity policies undesigned",none,defer
+cap-self-healing,"autonomous failure repair",runtime,1.1.0,core/orchestration/self_healing.py,internal,worktree,none,PARTIAL,"unrestricted shell pre-worktree; patches write to original checkout; weak worktree impl",none,rework
+cap-worktree,"isolated task workspace",runtime,1.1.0,"core/storage/workspace_fs.py vs core/orchestration/worktree.py",internal,.keelway/worktrees/,none,PARTIAL,"two impls w/ contradictory failure semantics; global fs race",none,integrate
+cap-template-bundles,"portable signed agents",runtime,1.1.0,core/agents/template_bundles.py,/v1/agent/builder/*,Ed25519 bundles,principal,WORKING,"signed export/install round-trip verified (PR427)",none,keep
+cap-marketplace,"package distribution",platform,1.1.0,core/platform/ + marketplace,/v1/platform/* + /v1/marketplace/*,SQLite,principal,PARTIAL,"scanner works; 0 external packages; no live marketplace traffic",none,defer
+cap-harness-adapters,"external agent integration",runtime,1.1.0,core/agents/external/hosts.py,/v1/*,6 adapters,principal,PARTIAL,"claude_code/codex/cursor/opencode/gemini/hermes declared; lifecycle spec incomplete",none,integrate
+cap-emergency-stop,"kill switch",governance,1.1.0,core/security/tenant_governance.py,/v1/governance/*,persisted+audited,principal,WORKING,"engage/release emergency stop fail-closed",none,keep
+cap-cost-ledger,"economic observability",platform,1.1.0,core/models/cost_ledger.py,/v1/*,append-only,principal,WORKING,"token/compute cost accounting",none,keep
+cap-mcp-lockfile,"supply-chain tool pinning",security,1.1.0,keelway/mcp/ + lockfile,keelway.lock,Ed25519+sha256,principal,WORKING,"tool-poisoning/rug-pull firewall + conformance bench",none,keep
+cap-cli,"developer CLI",cli,1.1.0,cli.py (4455 LOC),argparse,~/.keelway,user,WORKING,"runs under project venv; NOT installed on this machine",none,integrate
+cap-devapp,"12-view dev tool",ui,1.1.0,dev-app/ (41 platform components),/app on :7420,vite build,user,WORKING,"typecheck green; vitest suite; apiFallbacks test-gated only",none,rework
+cap-studio,"Studio IDE console",ui,1.1.0,core/studio/,/studio,css freshness gate,user,PARTIAL,"works; second UI shell overlapping dev-app",none,defer
+cap-webnext,"marketing site v3",web,1.1.0,web-next/,Vercel,static,public,PARTIAL,"in flight; deployment 402 (down)",none,rework
+cap-webconsole,"legacy console",web,legacy,web-console/index.html,static,static,public,STALE,"single index.html; superseded",none,retire
+cap-desktop,"native workbench",desktop,feasibility,desktop/src-tauri,Tauri+python sidecar,ephemeral token,user,FEASIBILITY,"debug binary only; unsigned; no bundling/notarization/updater",none,defer
+cap-mobile,"mobile approvals",mobile,partial,mobile/,Expo pairing,pairing codes,user,PARTIAL,"pairing flow only",none,defer
+cap-sdk-py,"Python SDK",sdk,1.1.0,core/sdk/,client lib,sync+async,consumer,WORKING,"typed client + exceptions",none,keep
+cap-sdk-ts,"TypeScript SDK",sdk,1.1.0,sdk/typescript,@keelway/sdk,zero-dep,consumer,WORKING,"zero runtime deps; dist committed",none,keep
+cap-sdk-go,"Go SDK",sdk,1.1.0,sdk/go,keelway-go,stdlib-only,consumer,WORKING,"pure stdlib; race-tested",none,keep
+cap-installers,"one-command install",dist,1.1.0,"scripts/install.sh + bin/install.sh + web-next/public/install.sh",shell,~/.keelway/venv,user,PARTIAL,"3 divergent scripts; canonical well-formed; not published",none,rework
+cap-homebrew,"brew install",dist,1.1.0,Formula/keelway.rb + packaging/homebrew/keelway.rb,formula,tap,user,NOT-PUBLISHED,"repo-local only; brew install fails cold",none,rework
+cap-github-release,"release distribution",dist,1.1.0,.github/workflows/release-artifacts.yml,GitHub release,wheel+sbom+sigs,public,PARTIAL,"cosign keyless signing; 0 wheel downloads; tag/ref binding gap; stale dev-app assets in wheel",none,rework
+cap-pypi,"PyPI distribution",dist,-,release-pypi.yml,workflow,-,public,NOT-PUBLISHED,"JSON API 404; workflow exists but no package",none,rework
+cap-deployment,"live product surfaces",deploy,-,vercel + deploy/{helm,k8s,terraform},https,-,public,DOWN,"kora-sable 402; helm/k8s/terraform never smoke-tested",none,rework
+cap-extensions,"IDE bridge",ext,1.1.0,extensions/,VS Code/Cursor,-,user,PARTIAL,"bridge exists (KEEL-DEBUG-021); install depth unverified",none,defer
+cap-evals,"benchmark harness",eval,1.1.0,"evals/ + evaluations/ + core/eval/",CLI,16-22 golden probes,developer,WORKING,"golden+hybrid benchmark; tri-location duplication",none,integrate
