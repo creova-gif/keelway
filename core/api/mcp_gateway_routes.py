@@ -184,6 +184,11 @@ def _build_ingest_server(request: Request, db: AsyncSession, principal: Principa
                 )
             )
         await db.flush()
+        # Commit before replying: get_db's deferred commit runs after the
+        # response is sent, so without this a follow-up read (or the human
+        # gate hitting /v1/tasks/{id}/transition) could miss the write.
+        await db.commit()
+        await db.refresh(record)
 
         await _broadcast_task_state(TaskResponse.model_validate(record), previous_state=None)
         return {

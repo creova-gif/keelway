@@ -409,6 +409,10 @@ async def create_task(
     )
     db.add(task)
     await db.flush()
+    # Commit eagerly: FastAPI runs get_db's post-yield teardown (which owns
+    # the deferred commit) after the response is sent, so a fast-following
+    # GET can otherwise read before this write lands and 404.
+    await db.commit()
     await db.refresh(task)
     response = TaskResponse.model_validate(task)
     await _broadcast_task_state(response, previous_state=None)
