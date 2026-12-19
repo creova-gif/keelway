@@ -36,6 +36,7 @@ from core.api.platform_safety_mesh_routes import platform_safety_mesh_router
 from core.api.platform_harness_routes import platform_harness_router
 from core.api.platform_distill_routes import platform_distill_router
 from core.api.platform_supply_chain_routes import platform_supply_chain_router
+from core.api.mcp_gateway_routes import router as mcp_gateway_router
 from .api.cluster_routes import router as cluster_router
 import asyncio
 from core.security.auth import launch_token
@@ -167,6 +168,7 @@ app.include_router(platform_harness_router)
 app.include_router(platform_distill_router)
 app.include_router(platform_supply_chain_router)
 app.include_router(cluster_router)
+app.include_router(mcp_gateway_router)
 
 # Mount Keelway Studio Web UI & Unified Sovereign Dev App
 studio_dir = Path(__file__).resolve().parent / "studio"
