@@ -623,9 +623,11 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
 
       // Onboarding modal opens from ?onboarding=1
       const onboardingDialog = await screen.findByRole("dialog", { name: /Welcome to Keelway/i });
-      await user.click(within(onboardingDialog).getByRole("button", { name: /Continue to workspace check/i }));
+      await user.click(within(onboardingDialog).getByRole("button", { name: /Continue to provider/i }));
+      await user.click(within(onboardingDialog).getByRole("button", { name: /Continue to workspace/i }));
+      await user.click(within(onboardingDialog).getByRole("button", { name: /Continue to first task/i }));
       await user.click(within(onboardingDialog).getByRole("button", { name: /Start using Keelway/i }));
-      await waitFor(() => expect(screen.queryByRole("dialog", { name: /Workspace & Local System/i })).toBeNull());
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: /Welcome to Keelway/i })).toBeNull());
 
       // Landed on Settings -> Labs; run swarm eval to upgrade Agent swarm (MiroFish) to Live
       const swarmCard = screen.getByTestId("labs-card-swarm");

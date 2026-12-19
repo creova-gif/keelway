@@ -1,6 +1,6 @@
 import React from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   clearNotifications,
@@ -11,16 +11,31 @@ import {
   pushNotification,
 } from "@/lib/notifications";
 import { pushToast } from "@/lib/toasts";
+import { fetchAgentRuns, fetchRuntimeHealth, fetchVaultStatus } from "@/lib/api";
 import { NotificationCenterDrawer } from "@/components/shell/NotificationCenterDrawer";
 import { DevAppShell } from "@/components/shell/DevAppShell";
 import { axe } from "@/test/setup";
 import "@/styles/tokens.css";
 
+// The runtime-health probe is module-mocked (not fetch-stubbed) so tests that
+// force unreachable/degraded states don't leave in-flight fetches whose
+// late resolutions push notifications into the next test's cleared store.
+vi.mock("@/lib/api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api")>();
+  return { ...actual, fetchRuntimeHealth: vi.fn(actual.fetchRuntimeHealth), fetchVaultStatus: vi.fn(actual.fetchVaultStatus), fetchAgentRuns: vi.fn(actual.fetchAgentRuns) };
+});
+
+const realFetchRuntimeHealth = vi.mocked(fetchRuntimeHealth).getMockImplementation()!;
+
 const STORAGE_KEY = "keelway.notifications.v1";
+const OS_PREF_KEY = "keelway.notifications.os.v1";
 
 beforeEach(() => {
   clearNotifications();
   window.localStorage.removeItem(STORAGE_KEY);
+  window.localStorage.removeItem(OS_PREF_KEY);
+  vi.unstubAllGlobals();
+  vi.mocked(fetchRuntimeHealth).mockClear().mockImplementation(realFetchRuntimeHealth);
 });
 
 describe("notifications store — persistent local history (25.20)", () => {
@@ -144,6 +159,184 @@ describe("NotificationCenterDrawer — artboard 25.20", () => {
     render(<NotificationCenterDrawer onClose={onClose} />);
     await user.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("OS-level notifications — opt-in Web Notifications bridge (25.20)", () => {
+  it("reports unsupported honestly when the Notification API is missing", () => {
+    render(<NotificationCenterDrawer onClose={() => {}} />);
+    const osButton = screen.getByRole("button", { name: /^OS/ });
+    expect(osButton).toBeDisabled();
+    expect(osButton).toHaveTextContent("OS —");
+  });
+
+  it("fires an OS notification only when opted in and permission is granted", () => {
+    const ctor = vi.fn();
+    vi.stubGlobal(
+      "Notification",
+      Object.assign(ctor, { permission: "granted", requestPermission: vi.fn() }),
+    );
+
+    // Opted out (default): nothing reaches the OS
+    pushNotification({ kind: "info", title: "Silent event" });
+    expect(ctor).not.toHaveBeenCalled();
+
+    // Opted in + granted: mirrors with a keelway tag
+    window.localStorage.setItem(OS_PREF_KEY, "on");
+    pushNotification({ kind: "approval", title: "Approval waiting", detail: "P-10 gate" });
+    expect(ctor).toHaveBeenCalledTimes(1);
+    expect(ctor).toHaveBeenCalledWith(
+      "Approval waiting",
+      expect.objectContaining({ body: "P-10 gate", tag: expect.stringContaining("keelway-") }),
+    );
+  });
+
+  it("does not fire when permission is granted but the user opted out", () => {
+    const ctor = vi.fn();
+    vi.stubGlobal(
+      "Notification",
+      Object.assign(ctor, { permission: "granted", requestPermission: vi.fn() }),
+    );
+    window.localStorage.setItem(OS_PREF_KEY, "off");
+    pushNotification({ kind: "error", title: "Still in-app only" });
+    expect(ctor).not.toHaveBeenCalled();
+  });
+});
+
+describe("DevAppShell — offline/degraded banner (25.22)", () => {
+  const HEALTHY = { status: "ok", version: "1.0.0", environment: "dev", databaseConnected: true };
+
+  it("shows a role=alert banner explaining scope and offers a working Re-check", async () => {
+    const health = vi.mocked(fetchRuntimeHealth).mockResolvedValue(null);
+    const user = userEvent.setup();
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+
+    const banner = await screen.findByTestId("runtime-degraded-banner");
+    expect(banner).toHaveAttribute("role", "alert");
+    expect(within(banner).getByText(/stay readable/i)).toBeInTheDocument();
+    expect(within(banner).getByText(/disabled until it responds/i)).toBeInTheDocument();
+
+    const before = health.mock.calls.length;
+    await user.click(within(banner).getByRole("button", { name: /re-check/i }));
+    await waitFor(() => {
+      expect(health.mock.calls.length).toBe(before + 1);
+    });
+  });
+
+  it("shows the degraded variant when the runtime answers but the database check fails", async () => {
+    vi.mocked(fetchRuntimeHealth).mockResolvedValue({ ...HEALTHY, databaseConnected: false });
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+
+    const banner = await screen.findByTestId("runtime-degraded-banner");
+    expect(within(banner).getByText(/database check failed/i)).toBeInTheDocument();
+  });
+
+  it("stays quiet when the runtime probe is healthy", async () => {
+    vi.mocked(fetchRuntimeHealth).mockResolvedValue(HEALTHY);
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("runtime-degraded-banner")).not.toBeInTheDocument();
+    });
+    expect(screen.getByText("workspace")).toBeInTheDocument();
+  });
+});
+
+describe("DevAppShell — vault status chip (unified status bar)", () => {
+  const HEALTHY = { status: "ok", version: "1.0.0", environment: "dev", databaseConnected: true };
+
+  it("shows vault encryption + secret count when the runtime is healthy", async () => {
+    vi.mocked(fetchRuntimeHealth).mockResolvedValue(HEALTHY);
+    vi.mocked(fetchVaultStatus).mockResolvedValue({
+      workspaceId: "default",
+      encryption: "AES-256-GCM",
+      storage: "sqlite",
+      journalMode: "wal",
+      secretsCount: 3,
+      totalSecrets: 3,
+      latestUpdateAt: "2026-12-10T00:00:00Z",
+      closed: false,
+    });
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+    expect(await screen.findByText("vault 3 secrets")).toBeInTheDocument();
+  });
+
+  it("hides the vault chip when the runtime is unreachable", async () => {
+    vi.mocked(fetchRuntimeHealth).mockResolvedValue(null);
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+    await screen.findByTestId("runtime-degraded-banner");
+    expect(screen.queryByText(/vault/)).not.toBeInTheDocument();
+  });
+});
+
+describe("DevAppShell — Bosun mini + live-run count (unified status bar)", () => {
+  const HEALTHY = { status: "ok", version: "1.0.0", environment: "dev", databaseConnected: true };
+
+  it("shows live agent-run count and elevates the Bosun glyph to the active run state", async () => {
+    vi.mocked(fetchRuntimeHealth).mockResolvedValue(HEALTHY);
+    vi.mocked(fetchAgentRuns).mockResolvedValue([
+      { taskId: "t-1", status: "executing_tool", live: true, ended: false, pendingApproval: null, updatedAt: null },
+      { taskId: "t-2", status: "completed", live: true, ended: true, pendingApproval: null, updatedAt: null },
+    ]);
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+    expect(await screen.findByText("1 live")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId("statusbar-bosun-glyph")).toHaveAttribute("data-state", "executing"),
+    );
+  });
+
+  it("prefers awaiting_approval over lower-priority live run states", async () => {
+    vi.mocked(fetchRuntimeHealth).mockResolvedValue(HEALTHY);
+    vi.mocked(fetchAgentRuns).mockResolvedValue([
+      { taskId: "t-1", status: "executing_tool", live: true, ended: false, pendingApproval: null, updatedAt: null },
+      { taskId: "t-2", status: "awaiting_approval", live: true, ended: false, pendingApproval: { id: "p-1" }, updatedAt: null },
+    ]);
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+    expect(await screen.findByText("2 live")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId("statusbar-bosun-glyph")).toHaveAttribute("data-state", "awaiting_approval"),
+    );
+  });
+
+  it("renders no glyph and no count when there are no live runs", async () => {
+    vi.mocked(fetchRuntimeHealth).mockResolvedValue(HEALTHY);
+    vi.mocked(fetchAgentRuns).mockResolvedValue([]);
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+    await waitFor(() => expect(fetchAgentRuns).toHaveBeenCalled());
+    expect(screen.queryByText(/live\b/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("statusbar-bosun-glyph")).not.toBeInTheDocument();
   });
 });
 

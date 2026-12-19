@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28">
+  <style>
+    .sq { transform-box: fill-box; transform-origin: center; opacity: 0; animation: assemble 1.6s cubic-bezier(.22,1,.36,1) both; }
+    .sq0 { animation-delay: 0s; } .sq1 { animation-delay: 0.14s; }
+    .sq2 { animation-delay: 0.28s; } .sq3 { animation-delay: 0.42s; }
+    @keyframes assemble { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: scale(1); } }
+    @media (prefers-reduced-motion: reduce) { .sq { animation: none; opacity: 1; } }
+  </style>
+  <rect class="sq sq0" x="1.5" y="1.5" width="11" height="11" rx="2.5" fill="#C9A45C"/>
+    <rect class="sq sq1" x="15" y="1.5" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E" stroke-width="0.75"/>
+    <rect class="sq sq2" x="1.5" y="15" width="11" height="11" rx="2.5" fill="#1C1F24" stroke="#33383E" stroke-width="0.75"/>
+    <rect class="sq sq3" x="15" y="15" width="11" height="11" rx="2.5" fill="#C9A45C"/>
+</svg>

@@ -1,11 +1,13 @@
 import React from "react";
 
 export type BrandMarkVariant = "lockup" | "mark-only" | "tile";
+export type BrandMarkMotion = "assemble" | "idle";
 
 export interface BrandMarkProps {
   size?: number;
   showWordmark?: boolean;
   variant?: BrandMarkVariant;
+  motion?: BrandMarkMotion;
   className?: string;
   wordmarkClassName?: string;
   "aria-label"?: string;
@@ -21,12 +23,23 @@ const MARK_SQUARES = [
   { x: 15, y: 15, accent: true },
 ] as const;
 
-function MarkSquares(): React.JSX.Element {
+function motionClass(motion: BrandMarkMotion | undefined, index: number, accent: boolean): string | undefined {
+  if (motion === "assemble") {
+    return `kw-mark-assemble${index > 0 ? ` kw-mark-assemble-sq${index}` : ""}`;
+  }
+  if (motion === "idle") {
+    return accent ? "kw-mark-breathe" : "kw-mark-breathe kw-mark-breathe-lag";
+  }
+  return undefined;
+}
+
+function MarkSquares({ motion }: { motion?: BrandMarkMotion }): React.JSX.Element {
   return (
     <>
-      {MARK_SQUARES.map((s) =>
-        s.accent ? (
-          <rect key={`${s.x}-${s.y}`} x={s.x} y={s.y} width="11" height="11" rx="2.5" fill="var(--accent)" />
+      {MARK_SQUARES.map((s, i) => {
+        const cls = motionClass(motion, i, s.accent);
+        return s.accent ? (
+          <rect key={`${s.x}-${s.y}`} x={s.x} y={s.y} width="11" height="11" rx="2.5" fill="var(--accent)" className={cls} />
         ) : (
           <rect
             key={`${s.x}-${s.y}`}
@@ -38,9 +51,10 @@ function MarkSquares(): React.JSX.Element {
             fill="var(--mark-neutral)"
             stroke="var(--mark-neutral-stroke)"
             strokeWidth="1"
+            className={cls}
           />
-        ),
-      )}
+        );
+      })}
     </>
   );
 }
@@ -49,6 +63,7 @@ export function BrandMark({
   size = 20,
   showWordmark,
   variant = "lockup",
+  motion,
   className = "",
   wordmarkClassName = "",
   "aria-label": ariaLabel,
@@ -70,7 +85,7 @@ export function BrandMark({
           >
             <rect width="48" height="48" rx="11" fill="#09090b" />
             <g transform="translate(8 8) scale(1.142857)">
-              <MarkSquares />
+              <MarkSquares motion={motion} />
             </g>
           </svg>
         );
@@ -86,7 +101,7 @@ export function BrandMark({
             aria-hidden={ariaLabel && !effectiveShowWordmark ? undefined : "true"}
             className="shrink-0"
           >
-            <MarkSquares />
+            <MarkSquares motion={motion} />
           </svg>
         );
       default: {

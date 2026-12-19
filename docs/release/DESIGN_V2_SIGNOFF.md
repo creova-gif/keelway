@@ -1,6 +1,8 @@
 # Design V2.0 — Release Notes & Sign-off
 
 > Release record for the Brand Kit & Design System V2.0 program. Date: 2026-12-01.
+>
+> **Update 2026-12-16 (KEEL-WEB-066):** the K′ mark cited below was superseded by the 2×2 rounded-square grid mark; see `DESIGN.md` §Mark for the canonical spec.
 
 ## What shipped (design program)
 

@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { BrandLoader } from "@/components/ui/BrandLoader";
+import { Button } from "@/components/ui/Button";
 import { FilterBar, FilterChips, SearchField } from "@/components/ui/FilterBar";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
+import { SkillAuthorPanel } from "@/components/platform/SkillAuthorPanel";
 import {
   fetchKstackSkills,
   type KstackSkillItem,
@@ -101,6 +104,7 @@ export function SkillsLibraryView(): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<KstackSkillsSnapshot | null>(null);
   const [roleFilter, setRoleFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
+  const [authoring, setAuthoring] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -150,8 +154,41 @@ export function SkillsLibraryView(): React.JSX.Element {
           {snapshot?.source === "bundled" ? (
             <SemanticBadge kind="queued" labelOverride="bundled catalog" />
           ) : null}
+          {snapshot ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setAuthoring((v) => !v)}
+              disabled={snapshot.source !== "registry"}
+              title={
+                snapshot.source !== "registry"
+                  ? "Authoring requires the live /v1/kstack registry"
+                  : undefined
+              }
+            >
+              {authoring ? "Cancel" : "Author skill"}
+            </Button>
+          ) : null}
         </div>
       </div>
+
+      {authoring && snapshot ? (
+        <SkillAuthorPanel
+          registryReachable={snapshot.source === "registry"}
+          onClose={() => setAuthoring(false)}
+          onAuthored={(skill) => {
+            setSnapshot((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    skills: [...prev.skills.filter((s) => s.name !== skill.name), skill],
+                  }
+                : prev,
+            );
+            setAuthoring(false);
+          }}
+        />
+      ) : null}
 
       <FilterBar aria-label="Skills filters">
         <SearchField
@@ -172,9 +209,7 @@ export function SkillsLibraryView(): React.JSX.Element {
       </FilterBar>
 
       {!snapshot ? (
-        <p className="py-6 text-center font-mono text-xs text-fg-muted" role="status">
-          Loading skills catalog…
-        </p>
+        <BrandLoader motion="idle" size={24} label="Loading skills catalog…" className="py-10" />
       ) : filtered.length === 0 ? (
         <p className="py-6 text-center font-mono text-xs text-fg-muted">
           No skills match the current filters.

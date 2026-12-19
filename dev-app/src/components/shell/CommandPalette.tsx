@@ -276,10 +276,10 @@ export function CommandPalette({
   return (
     <Dialog.Root open={isOpen} onOpenChange={setOpen}>
       <Dialog.Portal>
-        <Dialog.Overlay className="kw-fade-fast fixed inset-0 z-40 bg-black/60" />
+        <Dialog.Overlay className="kw-fade-fast fixed inset-0 z-overlay bg-black/60" />
         <Dialog.Content
           aria-describedby={descId}
-          className="kw-fade-in fixed start-1/2 top-[14%] z-50 flex w-full max-w-xl -translate-x-1/2 flex-col overflow-hidden rounded-md border border-border-strong bg-surface text-fg shadow-modal rtl:translate-x-1/2"
+          className="kw-fade-in fixed start-1/2 top-[14%] z-modal flex w-full max-w-xl -translate-x-1/2 flex-col overflow-hidden rounded-md border border-border-strong bg-surface text-fg shadow-modal rtl:translate-x-1/2"
         >
           <Dialog.Title className="sr-only">Command palette</Dialog.Title>
           <Dialog.Description id={descId} className="sr-only">

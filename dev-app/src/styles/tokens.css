@@ -60,6 +60,14 @@
   --teal-ink: var(--accent-ink);
   --teal-surface: var(--accent-subtle);
 
+  /* Layering scale — semantic elevation, theme-independent (DS2 §shell).
+     Order: sticky < overlay < popover = modal = toast. */
+  --z-sticky: 10;
+  --z-overlay: 40;
+  --z-popover: 50;
+  --z-modal: 50;
+  --z-toast: 50;
+
   --status-ok: #6fae8e;
   --status-ok-subtle: rgba(111, 174, 142, 0.12);
   --status-ok-ink: #08090a;
@@ -144,6 +152,14 @@
   --teal-accent: var(--accent);
   --teal-ink: var(--accent-ink);
   --teal-surface: var(--accent-subtle);
+
+  /* Layering scale — semantic elevation, theme-independent (DS2 §shell).
+     Order: sticky < overlay < popover = modal = toast. */
+  --z-sticky: 10;
+  --z-overlay: 40;
+  --z-popover: 50;
+  --z-modal: 50;
+  --z-toast: 50;
 
   --status-ok: #3d7a5c;
   --status-ok-subtle: rgba(61, 122, 92, 0.10);

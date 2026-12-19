@@ -125,6 +125,46 @@ describe("AccountPairingPanel — Paper 25.24 Account · optional rail", () => {
     expect(within(status).getByText(/will not be shown again/i)).toBeInTheDocument();
   });
 
+  it("shows the runtime fingerprint and per-device grant chips from whoami + role", async () => {
+    mockAuthFetch((url) => {
+      if (url.startsWith("/v1/auth/whoami")) {
+        return new Response(
+          JSON.stringify({ actor: "owner", role: "owner", permissions: [], runtime_fingerprint: "ab12cd34ef56gh78" }),
+          { status: 200 },
+        );
+      }
+      if (url.startsWith("/v1/auth/tokens")) {
+        return new Response(JSON.stringify(PHONE_TOKENS), { status: 200 });
+      }
+      return new Response("not found", { status: 404 });
+    });
+
+    render(<AccountPairingPanel />);
+    const section = screen.getByRole("region", { name: /account/i });
+
+    expect(await within(section).findByText("ab12cd34ef56gh78")).toBeInTheDocument();
+    expect(within(section).getByText(/paired phone shows the same value/i)).toBeInTheDocument();
+
+    // Grant chips mirror ROLE_PERMISSIONS — phone devices get the single approve-steps grant
+    const iphone = (await within(section).findByText("Justin's iPhone")).closest("li")!;
+    expect(within(iphone).getByText("grants")).toBeInTheDocument();
+    expect(within(iphone).getByText("approve agent steps")).toBeInTheDocument();
+  });
+
+  it("hides the fingerprint chip honestly when whoami is unreachable", async () => {
+    mockAuthFetch((url) => {
+      if (url.startsWith("/v1/auth/tokens")) {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      return new Response("not found", { status: 404 });
+    });
+
+    render(<AccountPairingPanel />);
+    const section = screen.getByRole("region", { name: /account/i });
+    await within(section).findByText(/no paired devices/i);
+    expect(within(section).queryByText(/runtime fp/i)).not.toBeInTheDocument();
+  });
+
   it("reports honestly when the runtime is unreachable", async () => {
     mockAuthFetch(() => new Response("err", { status: 500 }));
     render(<AccountPairingPanel />);

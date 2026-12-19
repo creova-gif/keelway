@@ -6,10 +6,13 @@ import {
   RecordOutcomeBadge,
   type RecordEntryInspectorProps,
 } from "@/components/screens/RecordEntryInspector";
+import { BrandMark } from "@/components/ui/BrandMark";
+import { RecordTracesTable } from "@/components/screens/RecordTracesTable";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar, FilterSelect, SearchField } from "@/components/ui/FilterBar";
 import {
+  createAuditHeadAnchor,
   exportAuditBundle,
   fetchAuditEntries,
   fetchAuditMerkleProof,
@@ -40,6 +43,7 @@ export interface RecordAuditLedgerProps {
   verifyChainFn?: typeof verifyAuditChain;
   fetchMerkleProofFn?: typeof fetchAuditMerkleProof;
   exportBundleFn?: typeof exportAuditBundle;
+  anchorFn?: typeof createAuditHeadAnchor;
 }
 
 const ACTOR_OPTIONS: ReadonlyArray<{ value: "all" | RecordActorKind; label: string }> = [
@@ -113,6 +117,7 @@ export function RecordAuditLedger({
   verifyChainFn = verifyAuditChain,
   fetchMerkleProofFn = fetchAuditMerkleProof,
   exportBundleFn = exportAuditBundle,
+  anchorFn = createAuditHeadAnchor,
 }: RecordAuditLedgerProps): React.JSX.Element {
   const [entries, setEntries] = useState<RecordLedgerEntry[]>(() => initialEntries ?? []);
   const [isLoading, setIsLoading] = useState<boolean>(
@@ -170,6 +175,8 @@ export function RecordAuditLedger({
   verifyChainRef.current = verifyChainFn;
   const exportBundleRef = useRef(exportBundleFn);
   exportBundleRef.current = exportBundleFn;
+  const anchorRef = useRef(anchorFn);
+  anchorRef.current = anchorFn;
   const onSelectSeqRef = useRef(onSelectSeq);
   onSelectSeqRef.current = onSelectSeq;
   const onChainStateChangeRef = useRef(onChainStateChange);
@@ -398,6 +405,7 @@ export function RecordAuditLedger({
     setIsExporting(true);
     try {
       const bundle = await exportBundleRef.current();
+      const anchor = await anchorRef.current().catch(() => null);
       setLoadError(null);
       const jsonlLines = bundle.jsonl.split(/\r?\n/).filter((l) => l.trim().length > 0).length;
       const csvRows = Math.max(
@@ -411,10 +419,18 @@ export function RecordAuditLedger({
         csvRows,
         hasPythonVerifier: bundle.verifierScript.trim().length > 0,
         chainStatus: bundle.chainStatus,
+        anchor: anchor
+          ? {
+              headHash: anchor.headHash,
+              signature: anchor.signature,
+              anchoredAt: anchor.anchoredAt,
+              entriesCount: anchor.entriesCount,
+            }
+          : null,
       });
       triggerSafeBrowserDownload(
         `keelway-record-bundle-${bundle.chainStatus}.json`,
-        JSON.stringify(bundle, null, 2),
+        JSON.stringify({ ...bundle, anchor }, null, 2),
       );
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : "Unable to export forensic audit bundle.");
@@ -462,13 +478,43 @@ export function RecordAuditLedger({
 
   const effectiveLoading = loadingProp ?? isLoading;
   const effectiveError = errorProp ?? loadError;
+  const [subview, setSubview] = useState<"ledger" | "traces">("ledger");
+
+  const openReceiptFromTrace = useCallback(
+    (seq: number) => {
+      setSubview("ledger");
+      setInternalSelectedSeq(seq);
+      setInspectorOpen(true);
+      onSelectSeq?.(seq);
+    },
+    [onSelectSeq],
+  );
 
   return (
     <div className="flex h-full min-h-[480px] w-full overflow-hidden bg-canvas text-ui text-fg">
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-chrome px-4 py-2.5">
           <div className="min-w-0">
-            <h1 className="text-sm font-semibold text-fg">Record</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-sm font-semibold text-fg">Record</h1>
+              <div role="group" aria-label="Record view" className="flex rounded-xs border border-border">
+                {(["ledger", "traces"] as const).map((view) => (
+                  <button
+                    key={view}
+                    type="button"
+                    aria-pressed={subview === view}
+                    onClick={() => setSubview(view)}
+                    className={`px-2.5 py-0.5 font-mono text-[11px] capitalize transition-colors duration-fast ${
+                      subview === view
+                        ? "bg-accent/15 text-accent"
+                        : "text-fg-muted hover:bg-surface-elevated hover:text-fg"
+                    }`}
+                  >
+                    {view}
+                  </button>
+                ))}
+              </div>
+            </div>
             <p className="text-xs text-fg-muted">
               Append-only SHA-256 hash-chained audit ledger · local P-10 & 4D routing provenance
             </p>
@@ -483,6 +529,10 @@ export function RecordAuditLedger({
           </div>
         </header>
 
+        {subview === "traces" ? (
+          <RecordTracesTable entries={entries} onOpenReceipt={openReceiptFromTrace} />
+        ) : (
+          <>
         <RecordChainCallouts
           chainState={chainState}
           totalLoadedEntries={entries.length}
@@ -530,7 +580,10 @@ export function RecordAuditLedger({
         <div className="min-h-0 flex-1 overflow-auto bg-canvas">
           {effectiveLoading ? (
             <div aria-busy="true" className="space-y-2 p-4">
-              <p className="font-mono text-xs text-fg-muted">Loading SHA-256 Record entries…</p>
+              <p className="flex items-center gap-2 font-mono text-xs text-fg-muted">
+                <BrandMark size={16} showWordmark={false} motion="idle" aria-label="Loading" />
+                Loading SHA-256 Record entries…
+              </p>
               {[0, 1, 2, 3].map((rowIdx) => (
                 <div key={rowIdx} className="h-table-row w-full rounded-xs border border-border bg-surface-elevated" />
               ))}
@@ -555,7 +608,7 @@ export function RecordAuditLedger({
               aria-label="Record SHA-256 audit ledger"
               className="w-full border-collapse text-start text-xs tabular-nums"
             >
-              <thead className="sticky top-0 z-10 border-b border-border-strong bg-chrome text-fg-muted">
+              <thead className="sticky top-0 z-sticky border-b border-border-strong bg-chrome text-fg-muted">
                 <tr>
                   <th scope="col" className="px-3 py-2 text-start font-semibold whitespace-nowrap">When (ET)</th>
                   <th scope="col" className="px-3 py-2 text-start font-semibold whitespace-nowrap">Who</th>
@@ -674,6 +727,8 @@ export function RecordAuditLedger({
             </table>
           )}
         </div>
+          </>
+        )}
       </div>
 
       {inspectorOpen && selectedEntry ? (

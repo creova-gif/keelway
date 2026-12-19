@@ -340,10 +340,10 @@ export function FilesCommitModal({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-black/65" />
+        <Dialog.Overlay className="fixed inset-0 z-overlay bg-black/65" />
         <Dialog.Content
           aria-describedby={descId}
-          className="fixed start-1/2 top-[12%] z-50 flex w-full max-w-lg -translate-x-1/2 flex-col overflow-hidden rounded-md border border-border-strong bg-surface text-fg shadow-modal rtl:translate-x-1/2"
+          className="fixed start-1/2 top-[12%] z-modal flex w-full max-w-lg -translate-x-1/2 flex-col overflow-hidden rounded-md border border-border-strong bg-surface text-fg shadow-modal rtl:translate-x-1/2"
         >
           <div className="border-b border-border bg-chrome px-4 py-3">
             <Dialog.Title className="text-sm font-semibold text-fg">

@@ -84,3 +84,71 @@ single-fill), app icon (rounded tile + scaled grid).
 
 Review the Paper file pages 04/05/24/28 visually, then decide whether to
 re-theme `~/keelway/website/` to the brass grid identity.
+
+## Addendum — logo wiring + motion kit (2026-12-06, Devin)
+
+- **Logos wired to product surfaces** (`be8090e2`): `mobile/app.json`
+  icon + iOS icon + Android adaptiveIcon + splash config with generated
+  1024px/1242×2688 PNGs; `web-next` PNG icon-192/512 + apple-icon.png +
+  manifest entries; `web-console` + `dev-app` inline-SVG favicons on the
+  brass grid mark. `core/studio` already carried the new mark.
+- **Motion kit implemented in product** (`84c9b481`): `BrandMark` gains
+  `motion="assemble"|"idle"` (CSS keyframes in `brand-motion.css`,
+  theme vars preserved, counter-phase idle, reduced-motion safe);
+  `BrandLoader` replaces plain "Loading" text in the lazy Suspense
+  fallback, skills catalog, and audit-ledger skeletons; `web-next`
+  serves canonical `/brand/motion/*.svg` and `app/loading.tsx` uses the
+  one-shot assemble variant.
+- Verified: dev-app `tsc --noEmit` clean, vitest 293/293 (42 files);
+  web-next `tsc --noEmit` clean.
+
+## Addendum — runtime health panel (2026-12-06, Devin)
+
+- **25.18 Runtime health shipped** (`7dfaa97d`): new Settings →
+  "Runtime Health" sub-section (`SettingsHealthPanel`) — `/health`
+  runtime probe (unreachable reported honestly), system-doctor component
+  grid with per-check status/remediation, audit-chain verification card,
+  and a manual "Run diagnostics" runner. URL-addressable via
+  `&settings=health`; grouped under Governance & Security.
+- Traceability doc updated: 25.18 🟡 Partial → 🟢 Shipped.
+- Verified: dev-app vitest 298/298 (5 new tests incl. axe), tsc clean.
+
+## Addendum — signed audit export (2026-12-09, Devin)
+
+- **25.17 signed export shipped** (`e9188706`): forensic bundle export
+  now mints a fresh signed head anchor (`POST /v1/audit/anchor`,
+  HMAC-SHA256) embedded in the downloaded JSON; receipt shows anchor
+  head/signature or honestly reports unsigned export. Filters were
+  already live (search + 6 dimensions).
+- Note: commit initially landed on `feat/yc-static-mirror` (branch had
+  been switched externally); cherry-picked to this branch and the
+  mirror branch restored — no work lost.
+- Verified: files-record-settings 13/13, dev-app tsc clean.
+
+## Addendum — traceability gap closure (2026-12-09, Devin)
+
+Closed every remaining implementable row in
+`docs/design/IMPLEMENTATION_TRACEABILITY.md`; only two rows stay open
+by design (component tokens: convention established, per-component vars
+rolled in as components are touched; W5 pricing: frozen pending founder
+approval).
+
+- **Artboard 25.x gaps shipped** (each previously committed): 25.4
+  onboarding 4-step flow, 25.5 agent-creation wizard with grant review,
+  25.8 `LiveRunsRollup` command-center roll-up, 25.10 traces↔receipts
+  unified log table, 25.11 grants/egress/tier chips on agent cards,
+  25.12 workflow canvas → `POST /v1/kflow/dag`, 25.13 per-tool MCP grant
+  table, 25.14 skill authoring endpoints + `SkillAuthorPanel`, 25.15
+  live schedules panel, 25.16 per-provider cost ledger, 25.17 signed
+  export anchor, 25.18 runtime health grid, 25.20 OS notifications,
+  25.22 error recovery surfaces, 25.23 Tauri updater dialog + signature
+  badge, 25.24 pairing fingerprint + grant chips.
+- **Shell V2** (`111467fd`): `PlatformWorkspaceBar` absorbed into new
+  `PlatformSidebarHeader`; journey bar demoted to golden-thread views;
+  `DevAppShell` gains `sidebarHeader` slot.
+- **Unified status bar**: connectivity footer + vault chip
+  (`5d710ea0`), `--z-*` layering tokens (`cd7daa6a`), CLI grouped help
+  + 12-view banner (`f2e17f8f`), Bosun mini on real `/v1/agent/runs` +
+  live-run count (`ac40572c`).
+- Verified: dev-app vitest 344/344 (54 files), tsc clean; backend
+  pytest green on all touched suites.

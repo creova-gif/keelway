@@ -7,8 +7,8 @@ import type { DoctorCheckItem } from "@/lib/types";
 import { runAxe } from "@/test/setup";
 import "@/styles/tokens.css";
 
-describe("OnboardingModal — 2-Step Sovereign Setup & Lifecycle Polish", () => {
-  it("renders Honest Defaults (Step 1), Workspace + System Doctor checks (Step 2), and passes opened branch to onComplete", async () => {
+describe("OnboardingModal — 4-step first-launch flow (25.4)", () => {
+  it("walks runtime verify → provider → workspace → first task and passes the full payload to onComplete", async () => {
     const user = userEvent.setup();
     const onComplete = vi.fn();
     const openWorkspaceSpy = vi
@@ -68,7 +68,7 @@ describe("OnboardingModal — 2-Step Sovereign Setup & Lifecycle Polish", () => 
 
     const dialog = screen.getByRole("dialog");
 
-    // Step 1: 3 transparent sovereign default cards
+    // Step 1 — runtime verify: sovereign default cards + auto-run doctor
     expect(within(dialog).getByText(/Local ·/i)).toBeInTheDocument();
     expect(within(dialog).getByText("coder-7b v2.5.1")).toBeInTheDocument();
     expect(within(dialog).getByText(/Runs on this machine via OpenCore/i)).toBeInTheDocument();
@@ -86,11 +86,8 @@ describe("OnboardingModal — 2-Step Sovereign Setup & Lifecycle Polish", () => 
         "Set to keep your use on this machine. Network use isn't measured yet.",
       ),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText("No counter yet")).toBeInTheDocument();
 
-    // Advance to Step 2
-    await user.click(within(dialog).getByRole("button", { name: "Continue to workspace check" }));
-
+    // Doctor auto-runs on step 1
     expect(fetchDoctorSpy).toHaveBeenCalledTimes(1);
     expect(await within(dialog).findByText("Seatbelt profile active")).toBeInTheDocument();
 
@@ -105,7 +102,20 @@ describe("OnboardingModal — 2-Step Sovereign Setup & Lifecycle Polish", () => 
       within(dialog).getByText(/Remove stale `\.keelway\/audit\.db-shm`/i),
     ).toBeInTheDocument();
 
-    // Open workspace (handles rejected promise cleanly, then succeeds on retry)
+    // Re-run doctor on step 1
+    await user.click(within(dialog).getByRole("button", { name: "Re-run doctor" }));
+    expect(fetchDoctorSpy).toHaveBeenCalledTimes(2);
+    expect(await within(dialog).findAllByText("Passed")).toHaveLength(3);
+
+    // Step 2 — provider & routing
+    await user.click(within(dialog).getByRole("button", { name: "Continue to provider" }));
+    expect(within(dialog).getByLabelText("Onboarding default model")).toHaveValue(
+      "keelway-reasoning:14b",
+    );
+    await user.click(within(dialog).getByRole("radio", { name: /Local only/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Continue to workspace" }));
+
+    // Step 3 — workspace (handles rejected promise cleanly, then succeeds on retry)
     const wsInput = within(dialog).getByLabelText(/Workspace/i);
     await user.clear(wsInput);
     await user.type(wsInput, "/Users/dev/missing-repo");
@@ -118,18 +128,24 @@ describe("OnboardingModal — 2-Step Sovereign Setup & Lifecycle Polish", () => 
     expect(openWorkspaceSpy).toHaveBeenCalledWith("/Users/dev/keelway-repo");
     expect(await within(dialog).findByText("feat/custom-branch")).toBeInTheDocument();
 
-    // Re-run doctor
-    await user.click(within(dialog).getByRole("button", { name: "Re-run doctor" }));
-    expect(fetchDoctorSpy).toHaveBeenCalledTimes(2);
-    expect(await within(dialog).findAllByText("Passed")).toHaveLength(3);
+    // Step 4 — first task objective + review summary
+    await user.click(within(dialog).getByRole("button", { name: "Continue to first task" }));
+    expect(within(dialog).getByText("routing: local_only")).toBeInTheDocument();
+    await user.type(
+      within(dialog).getByLabelText(/First task objective/i),
+      "Audit the migration runner",
+    );
 
-    // Complete onboarding -> includes branch from openedWorkspaceInfo
+    // Complete onboarding -> includes branch, routing, model, and first task
     await user.click(within(dialog).getByRole("button", { name: "Start using Keelway" }));
     expect(onComplete).toHaveBeenCalledTimes(1);
     expect(onComplete).toHaveBeenCalledWith(
       expect.objectContaining({
         workspacePath: "/Users/dev/keelway-repo",
         branch: "feat/custom-branch",
+        routingPolicy: "local_only",
+        defaultModel: "keelway-reasoning:14b",
+        firstTask: "Audit the migration runner",
       }),
     );
   });
@@ -151,8 +167,8 @@ describe("OnboardingModal — 2-Step Sovereign Setup & Lifecycle Polish", () => 
     );
 
     // Advance to Step 2, then close (open=false) and reopen (open=true) -> must reset to Step 1
-    await user.click(screen.getByRole("button", { name: "Continue to workspace check" }));
-    expect(screen.getByRole("dialog", { name: /Workspace & Local System/i })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Continue to provider" }));
+    expect(screen.getByRole("dialog", { name: /Model Provider/i })).toBeInTheDocument();
 
     rerender(
       <OnboardingModal
@@ -176,7 +192,7 @@ describe("OnboardingModal — 2-Step Sovereign Setup & Lifecycle Polish", () => 
     const step1Dialog = screen.getByRole("dialog", { name: /Welcome to Keelway/i });
     expect(step1Dialog).toBeInTheDocument();
 
-    // Clicking "Change in Settings later" closes without advancing to Step 2 or running doctor
+    // Clicking "Change in Settings later" closes without advancing or re-running doctor
     fetchDoctorSpy.mockClear();
     await user.click(within(step1Dialog).getByRole("button", { name: "Change in Settings later" }));
     expect(onOpenSettingsLater).toHaveBeenCalledTimes(1);
@@ -184,21 +200,26 @@ describe("OnboardingModal — 2-Step Sovereign Setup & Lifecycle Polish", () => 
     expect(fetchDoctorSpy).not.toHaveBeenCalled();
   });
 
-  it("passes WCAG 2.2 AA axe-core checks across Step 1 and Step 2 in Dark, Light, and RTL modes", async () => {
+  it("passes WCAG 2.2 AA axe-core checks across all four steps in Dark, Light, and RTL modes", async () => {
+    const fetchDoctorSpy = vi.fn<() => Promise<DoctorCheckItem[]>>().mockResolvedValue([]);
     try {
       for (const theme of ["dark", "light"] as const) {
         for (const dir of ["ltr", "rtl"] as const) {
           document.documentElement.setAttribute("data-theme", theme);
           document.documentElement.setAttribute("dir", dir);
 
-          const step1 = render(<OnboardingModal open={true} initialStep={1} onComplete={() => {}} />);
-          expect(await runAxe(document.body)).toHaveNoViolations();
-          step1.unmount();
-
-          const step2 = render(<OnboardingModal open={true} initialStep={2} onComplete={() => {}} />);
-          await screen.findByText(/OS Sandbox Isolation/i);
-          expect(await runAxe(document.body)).toHaveNoViolations();
-          step2.unmount();
+          for (const step of [1, 2, 3, 4] as const) {
+            const view = render(
+              <OnboardingModal
+                open={true}
+                initialStep={step}
+                onComplete={() => {}}
+                fetchDoctorFn={fetchDoctorSpy}
+              />,
+            );
+            expect(await runAxe(document.body)).toHaveNoViolations();
+            view.unmount();
+          }
         }
       }
     } finally {

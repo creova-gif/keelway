@@ -1,6 +1,6 @@
 import { recordDiagnostic } from "@/lib/diagnostics";
 import type {
-  AgentManifestItem, AgentRegistryRecord, ApprovalRuleItem, ApprovalRulesListResponse, AuditMerkleProof, ChainVerificationState, CodeSymbolItem,
+  AgentManifestItem, AgentRegistryRecord, ApprovalRuleItem, ApprovalRulesListResponse, AuditHeadAnchor, AuditMerkleProof, ChainVerificationState, CodeSymbolItem,
   DoctorCheckItem, EgressBarMode, EgressTelemetryState, FileDiffHunk,
   GitCommitProposal, GitCommitResult, GovernancePersistenceInfo,
   ManifestInspectResult, MintedScopedApiKeyResult, OpenCoreWeightItem,
@@ -548,6 +548,363 @@ export async function fetchRuntimeHealth(): Promise<RuntimeHealthInfo | null> {
       environment: typeof raw.environment === "string" ? raw.environment : "",
       databaseConnected: raw.database_connected === true,
     };
+  } catch {
+    return null;
+  }
+}
+
+export interface VaultStatusInfo {
+  workspaceId: string;
+  encryption: string;
+  storage: string;
+  journalMode: string;
+  secretsCount: number;
+  totalSecrets: number;
+  latestUpdateAt: string | null;
+  closed: boolean;
+}
+
+/**
+ * `GET /v1/platform/vault/status` — vault operational state (engine facts +
+ * counts, never secret values). Returns null when unreachable or the shape
+ * is unexpected; callers treat null as "unknown", never as healthy.
+ */
+export async function fetchVaultStatus(workspaceId = "default"): Promise<VaultStatusInfo | null> {
+  try {
+    return await requestSameOriginDecoded(
+      `/v1/platform/vault/status?workspace_id=${encodeURIComponent(workspaceId)}`,
+      { method: "GET" },
+      (raw): VaultStatusInfo | null => {
+        if (!isRecord(raw)) return null;
+        return {
+          workspaceId: asString(raw.workspace_id, workspaceId),
+          encryption: asString(raw.encryption, "unknown"),
+          storage: asString(raw.storage, "unknown"),
+          journalMode: asString(raw.journal_mode, "unknown"),
+          secretsCount: asNumber(raw.secrets_count, 0),
+          totalSecrets: asNumber(raw.total_secrets, 0),
+          latestUpdateAt: typeof raw.latest_update_at === "string" ? raw.latest_update_at : null,
+          closed: raw.closed === true,
+        };
+      },
+      () => null,
+    );
+  } catch {
+    return null;
+  }
+}
+
+export interface AgentRunSummary {
+  taskId: string;
+  status: string;
+  live: boolean;
+  ended: boolean;
+  pendingApproval: { id?: string; action?: string } | null;
+  updatedAt: string | null;
+}
+
+/**
+ * `GET /v1/agent/runs` — agent-loop runs (live + persisted), newest first.
+ * Returns null when unreachable; callers treat null as "unknown", never idle.
+ */
+export async function fetchAgentRuns(): Promise<AgentRunSummary[] | null> {
+  try {
+    return await requestSameOriginDecoded(
+      "/v1/agent/runs",
+      { method: "GET" },
+      (raw): AgentRunSummary[] | null => {
+        if (!isRecord(raw) || !Array.isArray(raw.runs)) return null;
+        return raw.runs.flatMap((entry): AgentRunSummary[] => {
+          if (!isRecord(entry)) return [];
+          return [{
+            taskId: asString(entry.task_id, ""),
+            status: asString(entry.status, "unknown"),
+            live: entry.live === true,
+            ended: entry.ended === true,
+            pendingApproval: isRecord(entry.pending_approval) ? entry.pending_approval : null,
+            updatedAt: typeof entry.updated_at === "string" ? entry.updated_at : null,
+          }];
+        });
+      },
+      () => null,
+    );
+  } catch {
+    return null;
+  }
+}
+
+export interface FlightTapeSummary {
+  taskId: string;
+  path: string;
+}
+
+export interface FlightTapeEvent {
+  eventIndex: number;
+  eventType: string;
+  timestampUtc: string;
+  payloadSummary: string;
+}
+
+export interface FlightTape {
+  taskId: string;
+  eventCount: number;
+  tapeSha256: string;
+  recordedAt: string;
+  events: FlightTapeEvent[];
+}
+
+function summarizeTapePayload(payload: unknown): string {
+  if (!isRecord(payload)) return "";
+  const args = isRecord(payload.arguments) ? payload.arguments : null;
+  const result = payload.result;
+  const parts: string[] = [];
+  if (args) {
+    const keys = Object.keys(args).slice(0, 2);
+    if (keys.length > 0) {
+      parts.push(
+        keys.map((k) => `${k}=${JSON.stringify(args[k])}`).join(", ").slice(0, 120),
+      );
+    }
+  }
+  if (typeof payload.tool === "string") parts.push(payload.tool);
+  if (typeof payload.status === "string") parts.push(payload.status);
+  if (typeof payload.detail === "string") parts.push(payload.detail.slice(0, 120));
+  if (parts.length === 0 && result !== undefined) {
+    parts.push(JSON.stringify(result)?.slice(0, 120) ?? "");
+  }
+  return parts.join(" · ");
+}
+
+function decodeFlightTapeSummaries(raw: unknown): FlightTapeSummary[] | null {
+  if (!isRecord(raw) || !Array.isArray(raw.tapes)) return null;
+  const tapes: FlightTapeSummary[] = [];
+  for (const t of raw.tapes) {
+    if (!isRecord(t)) return null;
+    const taskId = asString(t.task_id, "");
+    if (!taskId) return null;
+    tapes.push({ taskId, path: asString(t.path, "") });
+  }
+  return tapes;
+}
+
+function decodeFlightTape(raw: unknown): FlightTape | null {
+  if (!isRecord(raw)) return null;
+  const taskId = asString(raw.task_id, "");
+  if (!taskId) return null;
+  const events: FlightTapeEvent[] = [];
+  if (Array.isArray(raw.events)) {
+    for (const e of raw.events) {
+      if (!isRecord(e)) continue;
+      events.push({
+        eventIndex: asNumber(e.event_index, 0),
+        eventType: asString(e.event_type, "event"),
+        timestampUtc: asString(e.timestamp_utc, ""),
+        payloadSummary: summarizeTapePayload(e.payload),
+      });
+    }
+  }
+  return {
+    taskId,
+    eventCount: asNumber(raw.event_count, events.length),
+    tapeSha256: asString(raw.tape_sha256, ""),
+    recordedAt: asString(raw.recorded_at, ""),
+    events,
+  };
+}
+
+/** `GET /v1/flight/tapes` — recorded deterministic execution tapes. */
+export async function fetchFlightTapes(): Promise<FlightTapeSummary[]> {
+  return requestSameOriginDecoded(
+    "/v1/flight/tapes",
+    { method: "GET" },
+    decodeFlightTapeSummaries,
+    () => [],
+  );
+}
+
+/** `GET /v1/flight/tape/{task_id}` — one tape's full chronological frames. */
+export async function fetchFlightTape(taskId: string): Promise<FlightTape | null> {
+  return requestSameOriginDecoded(
+    `/v1/flight/tape/${encodeURIComponent(taskId)}`,
+    { method: "GET" },
+    decodeFlightTape,
+    () => null,
+  );
+}
+
+function decodeAuditHeadAnchor(raw: unknown): AuditHeadAnchor | null {
+  if (!isRecord(raw)) return null;
+  const headHash = asString(raw.head_hash, "");
+  const signature = asString(raw.signature, "");
+  if (!headHash || !signature) return null;
+  return {
+    schema: asString(raw.schema, "keelway.head_anchor/v1"),
+    anchoredAt: asString(raw.anchored_at, ""),
+    entriesCount: asNumber(raw.entries_count, 0),
+    headHash,
+    signature,
+    gitNoteAnchored: raw.git_note_anchored === true ? true : undefined,
+  };
+}
+
+export type KflowNodeStatus =
+  | "pending"
+  | "running"
+  | "completed"
+  | "failed"
+  | "cancelled"
+  | "blocked";
+
+export interface KflowRunNode {
+  nodeId: string;
+  name: string;
+  assignedRole: string;
+  status: KflowNodeStatus;
+  startedAtEpoch: number | null;
+  completedAtEpoch: number | null;
+}
+
+export interface KflowRun {
+  flowId: string;
+  goal: string;
+  status: KflowNodeStatus;
+  createdAtEpoch: number;
+  checkpointSha256: string;
+  maxFanout: number;
+  nodes: KflowRunNode[];
+}
+
+const KFLOW_STATUSES = new Set<string>(["pending", "running", "completed", "failed", "cancelled", "blocked"]);
+
+function decodeKflowRun(raw: unknown): KflowRun | null {
+  if (!isRecord(raw)) return null;
+  const flowId = asString(raw.flow_id, "");
+  if (!flowId) return null;
+  const rawNodes = isRecord(raw.nodes) ? raw.nodes : {};
+  const nodes: KflowRunNode[] = Object.values(rawNodes)
+    .map((node): KflowRunNode | null => {
+      if (!isRecord(node)) return null;
+      const status = asString(node.status, "pending");
+      return {
+        nodeId: asString(node.node_id, asString(node.name, "node")),
+        name: asString(node.name, "node"),
+        assignedRole: asString(node.assigned_role, ""),
+        status: (KFLOW_STATUSES.has(status) ? status : "pending") as KflowNodeStatus,
+        startedAtEpoch: typeof node.started_at_epoch === "number" ? node.started_at_epoch : null,
+        completedAtEpoch: typeof node.completed_at_epoch === "number" ? node.completed_at_epoch : null,
+      };
+    })
+    .filter((n): n is KflowRunNode => n !== null);
+  const status = asString(raw.status, "pending");
+  return {
+    flowId,
+    goal: asString(raw.goal, ""),
+    status: (KFLOW_STATUSES.has(status) ? status : "pending") as KflowNodeStatus,
+    createdAtEpoch: asNumber(raw.created_at_epoch, 0),
+    checkpointSha256: asString(raw.checkpoint_sha256, ""),
+    maxFanout: asNumber(raw.max_fanout, 0),
+    nodes,
+  };
+}
+
+function decodeKflowRunList(raw: unknown): KflowRun[] | null {
+  if (!isRecord(raw) || !Array.isArray(raw.dags)) return null;
+  return raw.dags.map(decodeKflowRun).filter((r): r is KflowRun => r !== null);
+}
+
+/**
+ * `GET /v1/kflow/dags` — all durable workflow DAG runs registered with the
+ * KFlow engine. Throws when the runtime is unreachable — callers render an
+ * honest offline state rather than a synthetic empty list.
+ */
+export async function fetchKflowDags(): Promise<KflowRun[]> {
+  return requestSameOriginDecoded(
+    "/v1/kflow/dags",
+    { method: "GET" },
+    decodeKflowRunList,
+    () => [],
+  );
+}
+
+export interface KflowDagCreateInput {
+  flowId: string;
+  goal: string;
+  maxFanout: number;
+  nodes: Array<{
+    nodeId: string;
+    name: string;
+    assignedRole: string;
+    tool: string;
+    dependencies: string[];
+  }>;
+}
+
+/**
+ * `POST /v1/kflow/dag` — register a durable workflow DAG. Throws
+ * `ApiRequestError` on validation/409 responses — the caller surfaces the
+ * server detail honestly rather than guessing.
+ */
+export async function createKflowDag(input: KflowDagCreateInput): Promise<KflowRun> {
+  return requestSameOriginDecoded(
+    "/v1/kflow/dag",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        flow_id: input.flowId,
+        goal: input.goal,
+        max_fanout: input.maxFanout,
+        nodes: input.nodes.map((n) => ({
+          node_id: n.nodeId,
+          name: n.name,
+          assigned_role: n.assignedRole,
+          tool: n.tool,
+          inputs: {},
+          dependencies: n.dependencies,
+        })),
+      }),
+    },
+    decodeKflowRun,
+    () => {
+      throw new ApiRequestError("/v1/kflow/dag", 0, "network", "DAG creation unavailable");
+    },
+  );
+}
+
+/**
+ * `GET /v1/audit/anchor` — latest signed head anchor receipt. Returns null
+ * when the runtime is unreachable or has not anchored yet; callers must
+ * treat null as "no signed anchor available", never as verified.
+ */
+export async function fetchAuditHeadAnchor(): Promise<AuditHeadAnchor | null> {
+  try {
+    return await requestSameOriginDecoded(
+      "/v1/audit/anchor",
+      { method: "GET" },
+      decodeAuditHeadAnchor,
+      () => null,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * `POST /v1/audit/anchor` — mint a fresh signed head anchor bound to the
+ * current ledger head (HMAC-SHA256 over head:count:timestamp, plus an
+ * optional git note). Returns null on failure so exports can proceed
+ * honestly unsigned rather than fabricate a signature.
+ */
+export async function createAuditHeadAnchor(): Promise<AuditHeadAnchor | null> {
+  if (shouldUseOfflineFallbackInTest()) {
+    return null;
+  }
+  try {
+    return await requestSameOriginDecoded(
+      "/v1/audit/anchor",
+      { method: "POST" },
+      decodeAuditHeadAnchor,
+      () => null,
+    );
   } catch {
     return null;
   }
@@ -1181,6 +1538,20 @@ function decodePairingCode(raw: unknown): PhonePairingCode | null {
     code: raw.code,
     expiresAt: typeof raw.expires_at === "string" ? raw.expires_at : null,
   };
+}
+
+/** Runtime identity fingerprint for the pairing ceremony (whoami). */
+export async function fetchRuntimeFingerprint(): Promise<string | null> {
+  try {
+    return await requestSameOriginDecoded(
+      "/v1/auth/whoami",
+      { method: "GET" },
+      (raw) => (isRecord(raw) && typeof raw.runtime_fingerprint === "string" ? raw.runtime_fingerprint : null),
+      () => null,
+    );
+  } catch {
+    return null;
+  }
 }
 
 /** All API tokens incl. role:"phone" paired devices. Requires MANAGE_KEYS. */

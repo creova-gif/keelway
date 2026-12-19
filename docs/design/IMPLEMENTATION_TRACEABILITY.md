@@ -27,25 +27,25 @@
 | Primitive colors | `dev-app/src/styles/tokens.css`, `web-next/src/styles/tokens.css` (generated via `make tokens-sync`) | ✅ Partial — maritime palette live; needs HC theme + `--z-*` scale + density vars | Add `data-theme="high-contrast"` palette, `--z-*` tokens, density scale |
 | Typography | Inter Variable + JetBrains Mono already bundled | ✅ | Configurable text-scaling hook (`font-size` on root) |
 | Semantic tokens | `tokens.css` semantic layer | ✅ | Audit each semantic alias against DS2 §3 |
-| Component tokens | per-component CSS vars | ❌ Missing | Introduce as components are touched (no big-bang) |
+| Component tokens | per-component CSS vars | 🟡 Convention established | `--z-*` layering scale + `tokens.css` semantic vars in place; per-component vars introduced as components are touched (no big-bang, per DS2) |
 
 ### App shell (APP_SHELL_V2.md → code)
 
 | Region | Code target | Status |
 |---|---|---|
 | Nav rail (12 `PlatformViewId`s) | `dev-app` rail component | ✅ Live — keep |
-| Contextual sidebar | per-view sidebar | 🟡 Exists per view; needs unified header (absorb `PlatformWorkspaceBar`) |
-| Journey bar | `GoldenThreadJourneyBar` | 🟡 Demote to golden-thread scope only |
-| Workspace bar | `PlatformWorkspaceBar` | ❌ Consolidate into sidebar header |
+| Contextual sidebar | per-view sidebar | 🟢 Unified header shipped — `PlatformSidebarHeader` tops the rail |
+| Journey bar | `GoldenThreadJourneyBar` | 🟢 Demoted to golden-thread scope — renders on home/nocode + all views in Guided Non-Coder (`isGoldenThreadScopedView`) |
+| Workspace bar | `PlatformWorkspaceBar` | 🟢 Consolidated — component removed; identity cluster + workspace switcher absorbed into sidebar header |
 | Command palette | `CommandPalette` | ✅ Live — verify dialog semantics (a11y §2) |
-| Status bar (unified connectivity) | new component | ❌ Missing — single source for runtime/provider/vault state |
-| Execution panel | `TasksWorkspace` bottom panel | 🟡 Exists; adopt `--z-*` layering |
+| Status bar (unified connectivity) | `DevAppShell` footer | ✅ Shipped — single footer is the source for: runtime dot+label (30s probe), vault chip (new `GET /v1/platform/vault/status` — encryption/journal-mode/secret-count, hidden when unreachable), model/provider + `StatusBarEgress` (egress mode, offline, deploy-pending, fallback counts, api errors), branch, record seq, chain verify, running count, Bosun, alerts, logs, ⌘K |
+| Execution panel | `TasksWorkspace` bottom panel | 🟢 `--z-*` semantic layering adopted |
 
 ### No-Code Tasks (NO_CODE_TASKS_V2.md → code)
 
 | Surface | Code target | Status |
 |---|---|---|
-| Level-1 task queue | new view (route + list) | ❌ Missing — today tasks only via `?task=` deep link; add route + URL-synced filters (`status`, `agent`, `q`) |
+| Level-1 task queue | `TaskQueueView.tsx` + App routing | ✅ Shipped (NO_CODE_TASKS_V2 §2) — default Tasks pane lists `/v1/agent/runs`-merged tasks w/ status multi-select + agent/priority/branch dropdowns + `q` search; filters URL-synced (`taskStatus`, `taskAgent`, `taskPriority`, `taskBranch`, `taskQ`) both directions; `?task=` deep links open workspace detail |
 | Task workspace reorganize | `TasksWorkspace.tsx` | ✅ Live runs adopt timeline-as-canonical layout (`TaskTimeline`, KEEL-APP-117); static path unchanged |
 | Receipt-anchored timeline | merge `StepReceiptItem` + plan steps + conversation + gate events | ✅ `buildTaskTimeline` merges messages + plan + paired tool receipts + gate events chronologically (KEEL-APP-117) |
 | P-10 inline decisions | `p10-approval-safety` components | ✅ `P10ApprovalCard` renders inline at its `approval_requested` event in the timeline (KEEL-APP-117) |
@@ -55,27 +55,27 @@
 
 | Screen (artboard) | Live today? | Implementation notes |
 |---|---|---|
-| 25.4 First launch/onboarding | 🟡 `OnboardingModal` exists (Bosun wired) | Extend to 4-step flow: runtime verify → provider → workspace → first task |
-| 25.5 Agent creation wizard | 🟡 Partial (custom-agent-links) | Formalize 4-step wizard; grant review step before save |
+| 25.4 First launch/onboarding | 🟢 Shipped | `OnboardingModal` is now the spec'd 4-step flow: 1 Verify runtime (sovereign-defaults cards + auto-run `/v1/system/doctor` checks w/ remediation) → 2 Provider (default model w/ live-vs-simulated badge + local_first/local_only/cloud_only routing) → 3 Workspace (path input + open-workspace verification) → 4 First task (optional objective + review summary of all choices). Payload carries routingPolicy/defaultModel/firstTask; App seeds the task composer + navigates to Tasks when a first task is given. Back navigation + reopen-reset preserved, Bosun reflects doctor state on step 1 |
+| 25.5 Agent creation wizard | 🟢 Shipped | `AgentsWorkspaceView` create section is now a 4-step wizard (accessible step nav with `aria-current`, Back/Next): 1 Identity (template/name/role/instructions) → 2 Model & runtime (model w/ live-vs-simulated badge, routing, deploy target) → 3 Tools & bounds (tool scopes, budget cap, max steps, eval command, P-10) → 4 Review grants (readable grant table: agent, model/runtime, tool-grant chips, autonomy tier, run bounds + AgentSpec preview) before save; progression gated on name+role, backward jumps preserve state |
 | 25.6 Model/provider config | ✅ Providers exist in settings | Re-skin cards with egress-posture badges; routing policy panel new |
-| 25.7 Agent sessions | ✅ Chat view exists | Add session↔task linkage column + receipt-coverage label |
-| 25.8/25.25 Orchestration + command center | 🟢 Map shipped (KEEL-APP-111) | `OrchestrationMap` in Agents workspace map pane: stage-column nodes, team-handoff edges w/ tool envelope + P-10 flags, attention roll-up, accessible edge list; live-run overlay + command-center roll-up still open |
-| 25.9 Approval queue | ✅ P-10 proposals exist | Needs dedicated queue view aggregating all pending gates; risk tiers new |
-| 25.10 Logs & traces | 🟡 Partial (receipt views) | Unified receipt-joined log table new |
-| 25.11 Agent registry | ✅ Agents view exists | Add grants/egress/cost columns from policy engine |
-| 25.12 Workflow editor | ❌ Missing | Node canvas + accessible list equivalent (§12 risk) |
-| 25.13 Tools & MCP | 🟡 Partial | MCP server table + per-tool grants new |
-| 25.14 Skills library | 🟢 Partial (KEEL-APP-113) | `SkillsLibraryView` in Agents workspace skills pane: 22-skill bundled catalog + live `/v1/kstack/skills` decode w/ honest source label, search + role filters, expandable typed contracts; custom-skill authoring still open |
-| 25.15 Schedules/triggers | 🟡 Partial (automation view) | Cron/webhook schedule list refinement |
-| 25.16 Cost monitoring | ✅ Cost ledger exists | Per-provider/model breakdown + savings counter refinement |
-| 25.17 Audit history | ✅ Audit/receipt chain exists | Actor/action filters + signed export new |
-| 25.18 Runtime health | 🟡 Partial | Component health grid + diagnostics runner new |
+| 25.7 Agent sessions | 🟢 Shipped | Chat session rail shows per-session agent/model linkage + `chain ✓` receipt-coverage label (honestly absent when the runtime reports neither); TaskQueueView carries the same metadata |
+| 25.8/25.25 Orchestration + command center | 🟢 Shipped | `OrchestrationMap` (stage-column nodes, team-handoff edges w/ tool envelope + P-10 flags, attention roll-up, accessible edge list) + `LiveRunsRollup` command-center panel in the map pane: polls `GET /v1/kflow/dags` every 4s, per-flow status badge + per-node state chips (pending/running/completed/failed/blocked/cancelled), expandable step table w/ checkpoint hash, honest unreachable/idle states |
+| 25.9 Approval queue | 🟢 Shipped | `ApprovalQueueView` aggregates all pending P-10 gates with Tier 3/Tier 2 risk chips (shape + text, never color alone), tier-first sorting, scoped-rule creation, and task deep-links |
+| 25.10 Logs & traces | 🟢 Shipped | Record view gains a Ledger/Traces toggle: `RecordTracesTable` lists flight tapes (`/v1/flight/tapes`) joined to SHA-256 audit receipts via task-id matching (accessible "Receipt … sealed" links jump to the ledger entry); expandable rows reveal chronological tape event frames; missing receipts + load failures reported honestly |
+| 25.11 Agent registry | 🟢 Grants/egress/tier shipped | Agent cards join `/v1/agents/manifests` by name: `grants:N tools` (title lists names), `egress:allowed|denied|undeclared` from `networkAllowed`, `tier:T{maxTier}` (fallback `requiresP10`→T3/T2); fetch failure reports undeclared, never healthy. Per-agent cost column remains open — usage metering is exec-level, not per-agent |
+| 25.12 Workflow editor | 🟢 Shipped | `WorkflowCanvasPanel` (new "Workflow canvas" pane in Agents workspace): flow id/goal/max-fan-out fields, node cards (id/name/role/tool + dep checkboxes), layered SVG edge canvas (aria-hidden) with a fully accessible node list as the semantic equivalent, client-side validation (unique ids, dep targets, cycle detection) before `POST /v1/kflow/dag`, honest error/registration states |
+| 25.13 Tools & MCP | 🟢 Shipped | `McpInspectorPanel` server table (transport/protocol/status, SSRF-guarded register/remove) + live tool tester + **tool-grants table**: per-tool server, mutating/read-only class badge, param count, and honest grant label (`invoke`/`invoke · receipt`/`role-gated` by RBAC) |
+| 25.14 Skills library | 🟢 Shipped | `SkillsLibraryView` in Agents workspace skills pane: 22-skill bundled catalog + live `/v1/kstack/skills` decode w/ honest source label, search + role filters, expandable typed contracts. Custom-skill authoring shipped: `SkillAuthorPanel` composes SKILL.md source → `POST /v1/kstack/skills/validate` dry-run (errors listed, Register gated on pass) → `POST /v1/kstack/skills/author` registers into the registry (EXECUTE_AGENT-gated, audited, persisted under `.keelway/kstack/imported/` + reloaded on restart via `_load_imported`); authoring disabled with honest note when only the bundled catalog is reachable |
+| 25.15 Schedules/triggers | 🟢 Shipped | `SchedulesPanel` in Automation view consumes live `/v1/schedules` + `/v1/kflow/dags`: per-schedule flow/interval/next-run/runs/last-status, persistence label (survives restarts vs in-memory), RBAC-gated create (min 60s, registered-DAG select) + delete; unreachable registry reported honestly, viewer role read-only |
+| 25.16 Cost monitoring | 🟢 Shipped | `CostEconomicsPanel` in Ops view consumes live `/v1/models/economics` + `/v1/models/ledger`: savings counter vs cloud baseline, billed spend, net benefit/ROI/SEI, local-inference ratio, monthly/annual projections, per-provider + per-model breakdown tables (inferences/tokens/billed/saved/p95), recent ledger entries; unreachable ledger reports "unmeasured, not zero" |
+| 25.17 Audit history | 🟢 Shipped | Filter bar (search + actor/action/target/model/outcome/date) + forensic bundle export (JSONL+CSV+verifier) now carries a fresh signed head anchor (`POST /v1/audit/anchor`, HMAC-SHA256); unsigned exports are labeled honestly |
+| 25.18 Runtime health | 🟢 Shipped | Settings → Runtime Health panel: `/health` probe (unreachable reported honestly, never assumed healthy), system-doctor component grid with remediation, audit-chain verification, manual diagnostics runner |
 | 25.19 Settings | ✅ Settings view exists | ✅ KEEL-APP-112 — grouped nav + danger zone shipped; HC theme (APP-110) + density prefs live |
-| 25.20 Notifications | 🟢 Partial (KEEL-APP-114) | Notification center drawer shipped — persistent local feed (toasts + runtime health + API errors + approval growth), filters/read-state/deep-links, honest local-only label; OS-level desktop notifications still open |
+| 25.20 Notifications | 🟢 Shipped | Notification center drawer + persistent local feed (toasts, runtime health, API errors, approval growth), filters/read-state/deep-links, honest local-only label; OS-level notifications shipped — opt-in Web Notifications bridge (off by default, permission prompt on enable, honest unsupported/blocked states, click-to-focus) |
 | 25.21 Help/docs | 🟢 Partial (KEEL-APP-116) | `OperatorHelpCenter` shipped — sectioned guide index + search + quick topics + real shortcut table + redacted diagnostic bundle; Diataxis studio preserved behind tab |
-| 25.22 Error recovery | 🟡 Partial honest states | Consolidate offline/degraded/recovery cards |
-| 25.23 Desktop update | 🟡 Tauri updater exists | Branded dialog + signature badge refinement |
-| 25.24 Marketplace/account | 🟢 Partial (KEEL-APP-115) | Marketplace catalog + honest install/publish flows + Account · optional pairing rail (real `/v1/auth/*` tokens, single-use codes, revocation); grant-chip model and device-fingerprint ceremony still open |
+| 25.22 Error recovery | 🟢 Shipped | Unified recovery surface: persistent shell banner above the workspace (`role="alert"` unreachable / `role="status"` degraded) with reachable scope text + working Re-check; Settings → Runtime Health "Recovery guidance" card renders ordered step lists derived from live probe/doctor/chain state plus a Run diagnostics action; health transitions still notify via the notification center |
+| 25.23 Desktop update | 🟢 Shipped | `tauri-plugin-updater` wired (pubkey + signed-manifest endpoint, `createUpdaterArtifacts`); Settings → Desktop Updates panel: branded Radix dialog (BrandMark assemble), signature-verified badge, download progressbar, install-and-relaunch; honest states for browser session / unregistered plugin / check failure |
+| 25.24 Marketplace/account | 🟢 Shipped | Marketplace catalog + honest install/publish flows + Account · optional pairing rail; grant chips per paired device mirror `ROLE_PERMISSIONS`; device-fingerprint ceremony: `whoami.runtime_fingerprint` (sha256 of workspace root) shown on desktop pairing panel and stored/displayed by the mobile companion for operator comparison |
 
 ### Website (W1–W5 → `web-next/`)
 
@@ -91,8 +91,8 @@
 
 | Surface | Code target | Status |
 |---|---|---|
-| CLI help/identity | `cli.py` / `keelway-cli` (Rust) + gateway CLI | 🟡 Exists — align help formatting + `keelway companion` already shipped |
-| Desktop chrome | `desktop/src-tauri` + dev-app | 🟡 Exists — apply shell V2 + Bosun dock |
+| CLI help/identity | `cli.py` (sole CLI — no separate Rust/gateway CLI exists) | 🟢 Aligned — collapsed usage (`<command>` metavar), grouped command guide epilog auto-built from registered subparsers, banner corrected to 12-view workspace; "keelway companion" refers to the mobile app, not a CLI subcommand |
+| Desktop chrome | `desktop/src-tauri` + dev-app | 🟢 Shell V2 applied — sidebar-header consolidation ships in the Tauri webview; status bar carries Bosun mini glyph (real `/v1/agent/runs` loop states) + live-run count |
 | Mobile companion | 🟢 Exists (KEEL-MOB-001..007) | RN app: pairing, runs, receipts+Merkle verify, biometric approvals, air-gap toggle; 25.21-c3 "Open studio" deep link added (MOB-007). Spec read-only scope intentionally exceeded per MOB-003 |
 
 ## 3. Missing implementation work (prioritized)

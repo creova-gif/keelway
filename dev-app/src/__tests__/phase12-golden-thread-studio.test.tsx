@@ -24,19 +24,27 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
 
+    // Shell V2: journey bar is demoted to golden-thread scope — absent on IDE in Builder mode
+    expect(screen.queryByRole("region", { name: "Golden-thread lifecycle journey" })).toBeNull();
+
+    // Guided Non-Coder persona activates the journey bar as primary nav on every view
+    await user.click(await screen.findByRole("button", { name: /Workspace menu/i }));
+    const personaGroup = await screen.findByRole("group", { name: /Experience persona/i });
+    await user.click(await within(personaGroup).findByRole("button", { name: /^Guided Non-Coder$/i }));
+
     const journeyRegion = await screen.findByRole("region", { name: "Golden-thread lifecycle journey" });
     const stage1Btn = await within(journeyRegion).findByRole("button", { name: /01 Plan & Import/i });
     const stage2Btn = await within(journeyRegion).findByRole("button", { name: /02 Build & Sync Studio/i });
     const stage3Btn = await within(journeyRegion).findByRole("button", { name: /03 Scrub & Blast-Radius/i });
     const stage4Btn = await within(journeyRegion).findByRole("button", { name: /04 Govern & Ship/i });
 
-    // Boots in IDE -> Stage 02 (Build & Sync Studio) is active
+    // Still on IDE -> Stage 02 (Build & Sync Studio) is active
     expect(stage2Btn).toHaveAttribute("aria-current", "step");
 
-    // Click Stage 01 in Builder mode -> jumps to Product
+    // Click Stage 01 in Guided Non-Coder mode -> jumps to No-Code Builder
     await user.click(stage1Btn);
     expect(stage1Btn).toHaveAttribute("aria-current", "step");
-    expect(await screen.findByRole("heading", { name: /Product Discovery, PRDs & Release Plans/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /No-Code Builder · Natural-Language Idea to Governed App/i })).toBeInTheDocument();
 
     // Advance 1 -> Stage 02 (Build & Sync Studio -> Automation)
     const advanceBtn = await within(journeyRegion).findByRole("button", { name: "Advance golden thread stage" });
@@ -55,12 +63,13 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     expect(stage4Btn).toHaveAttribute("aria-current", "step");
     expect(await screen.findByRole("heading", { name: /Security Governance & Sovereign Posture/i })).toBeInTheDocument();
 
-    // Guided Non-Coder mode routes Stage 01 to No-Code Builder
+    // Builder-mode Home is a golden-thread surface — the strip reappears there
+    const platformNav = await screen.findByRole("navigation", { name: "Unified platform views" });
+    await user.click(await within(platformNav).findByRole("button", { name: /^Home$/i }));
     await user.click(await screen.findByRole("button", { name: /Workspace menu/i }));
-    const personaGroup = await screen.findByRole("group", { name: /Experience persona/i });
-    await user.click(await within(personaGroup).findByRole("button", { name: /^Guided Non-Coder$/i }));
-    await user.click(stage1Btn);
-    expect(await screen.findByRole("heading", { name: /No-Code Builder · Natural-Language Idea to Governed App/i })).toBeInTheDocument();
+    const personaGroup2 = await screen.findByRole("group", { name: /Experience persona/i });
+    await user.click(await within(personaGroup2).findByRole("button", { name: /^Builder$/i }));
+    expect(await screen.findByRole("region", { name: "Golden-thread lifecycle journey" })).toBeInTheDocument();
 
     expect((await axe(container)).violations).toHaveLength(0);
     document.documentElement.setAttribute("data-theme", "light");

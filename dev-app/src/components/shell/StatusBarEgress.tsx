@@ -168,7 +168,7 @@ export function StatusBarEgress({
               align="end"
               sideOffset={6}
               aria-labelledby={egressPopoverHeadingId}
-              className="z-50 w-80 rounded-md border border-border-strong bg-surface p-3 text-ui text-fg shadow-popover"
+              className="z-popover w-80 rounded-md border border-border-strong bg-surface p-3 text-ui text-fg shadow-popover"
             >
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">

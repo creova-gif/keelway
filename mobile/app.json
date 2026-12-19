@@ -6,9 +6,11 @@
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "scheme": "keelway",
+    "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "dev.keelway.mobile",
+      "icon": "./assets/icon.png",
       "infoPlist": {
         "NSFaceIDUsageDescription": "Keelway asks for Face ID before approving an agent action from your phone.",
         "NSLocalNetworkUsageDescription": "Keelway connects to the Keelway running on your computer over your local network.",
@@ -19,6 +21,7 @@
     },
     "android": {
       "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0B0F14"
       },
       "package": "dev.keelway.mobile",
@@ -42,6 +45,9 @@
       [
         "expo-splash-screen",
         {
+          "image": "./assets/splash.png",
+          "imageWidth": 240,
+          "resizeMode": "contain",
           "backgroundColor": "#0B0F14"
         }
       ]

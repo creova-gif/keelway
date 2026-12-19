@@ -15,6 +15,13 @@ const config: Config = {
         code: ["var(--font-size-code)", { lineHeight: "1.25rem" }],
         badge: ["0.6875rem", { lineHeight: "0.875rem", letterSpacing: "0.02em" }],
       },
+      zIndex: {
+        sticky: "var(--z-sticky)",
+        overlay: "var(--z-overlay)",
+        popover: "var(--z-popover)",
+        modal: "var(--z-modal)",
+        toast: "var(--z-toast)",
+      },
       colors: {
         canvas: "var(--bg-canvas)",
         chrome: "var(--bg-chrome)",

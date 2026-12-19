@@ -37,6 +37,18 @@ rejected on memory + surface area; fully native rejected on 3× codebase cost.
 - Auto-update via the framework's updater (stable + beta channels); signed
   update manifests; rollback = reinstall of previous version (runtime
   tolerates older binary on same store — forward-migration only rule).
+  - **Wired (25.23)**: `tauri-plugin-updater` is registered in
+    `desktop/src-tauri` with `bundle.createUpdaterArtifacts` and a minisign
+    `pubkey` in `tauri.conf.json`. The matching private key lives at
+    `~/.tauri/keelway-updater.key` on the release machine — **never
+    committed**; CI must inject `TAURI_SIGNING_PRIVATE_KEY` (+ optional
+    `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`) at bundle time.
+  - **Update endpoint**: `…/releases/latest/download/latest.json` on the
+    `creova-gif/keelway` repo — each release must upload the `latest.json`
+    manifest + per-platform `.sig` artifacts the bundler emits.
+  - **UI**: Settings → Desktop Updates (25.23) — branded check dialog,
+    signature-verified badge, download progress, install-and-relaunch; all
+    non-desktop / unconfigured / check-failure states reported honestly.
 - Runtime sidecar versioned with the app; `keelway dev` inside the shell
   is the same server the standalone CLI talks to — interop comes free via
   `/v1/*` (see PRODUCT_ECOSYSTEM §3).

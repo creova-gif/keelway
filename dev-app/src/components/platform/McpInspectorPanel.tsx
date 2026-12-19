@@ -225,6 +225,52 @@ export function McpInspectorPanel({
           ) : null}
         </div>
       </div>
+
+      <div className="space-y-2 border-t border-border pt-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xs font-semibold text-fg">{`Tool grants (${tools.length})`}</h3>
+          <span className="font-mono text-[10px] text-fg-dim">
+            {canInvokeTools
+              ? "invoke gated by RBAC role · mutating calls emit SHA-256 receipts"
+              : `invoke disabled for ${activeRbacRole} role`}
+          </span>
+        </div>
+        <div className="overflow-x-auto rounded-sm border border-border">
+          <table className="w-full text-left font-mono text-[11px]">
+            <thead>
+              <tr className="border-b border-border bg-chrome text-fg-muted">
+                <th scope="col" className="px-3 py-1.5 font-medium">tool</th>
+                <th scope="col" className="px-3 py-1.5 font-medium">server</th>
+                <th scope="col" className="px-3 py-1.5 font-medium">class</th>
+                <th scope="col" className="px-3 py-1.5 font-medium">params</th>
+                <th scope="col" className="px-3 py-1.5 font-medium">grant</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tools.map((tool) => {
+                const paramCount = Object.keys(tool.parameters_schema ?? {}).length;
+                return (
+                  <tr key={tool.name} className="border-b border-border/60 last:border-b-0">
+                    <td className="px-3 py-1.5 text-fg">{tool.name}</td>
+                    <td className="px-3 py-1.5 text-fg-muted">{tool.server_id}</td>
+                    <td className="px-3 py-1.5">
+                      {tool.mutating ? (
+                        <SemanticBadge kind="reconfirm" labelOverride="mutating" />
+                      ) : (
+                        <SemanticBadge kind="live" labelOverride="read-only" />
+                      )}
+                    </td>
+                    <td className="px-3 py-1.5 text-fg-muted">{paramCount}</td>
+                    <td className="px-3 py-1.5 text-fg-muted">
+                      {canInvokeTools ? (tool.mutating ? "invoke · receipt" : "invoke") : "role-gated"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </section>
   );
 }

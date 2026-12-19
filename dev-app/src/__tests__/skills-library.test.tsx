@@ -80,6 +80,103 @@ describe("SkillsLibraryView — artboard 25.14 builtin skill catalog", () => {
   });
 });
 
+describe("SkillAuthorPanel — custom skill authoring", () => {
+  const REGISTRY_SKILL = {
+    name: "kestrel/custom-report",
+    version: "1.2.0",
+    role: "reviewer",
+    description: "Authored skill.",
+    permissions: ["read"],
+    contract: { inputs: { goal: "objective" }, outputs: { report: "result" } },
+    digest_sha256: "abc123def456abc123def456abc123def456abc123def456abc123def4",
+    pinned: true,
+    revoked: false,
+  };
+
+  function stubRegistryFlow(opts: { validateErrors?: string[] } = {}) {
+    const authored: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = typeof input === "string" ? input : input.toString();
+        if (init?.method === "POST" && url.includes("/v1/kstack/skills/validate")) {
+          const errors = opts.validateErrors ?? [];
+          return new Response(
+            JSON.stringify({
+              valid: errors.length === 0,
+              errors,
+              skill: errors.length === 0 ? REGISTRY_SKILL : null,
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (init?.method === "POST" && url.includes("/v1/kstack/skills/author")) {
+          authored.push(String(init.body));
+          return new Response(JSON.stringify(REGISTRY_SKILL), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          });
+        }
+        return new Response(JSON.stringify([REGISTRY_SKILL]), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }),
+    );
+    return authored;
+  }
+
+  it("disables authoring when only the bundled catalog is reachable", async () => {
+    renderLibrary();
+    await screen.findAllByRole("article");
+    expect(
+      screen.getByRole("button", { name: "Author skill" }),
+    ).toBeDisabled();
+  });
+
+  it("validates then registers a skill, and the new card appears in the library", async () => {
+    const authored = stubRegistryFlow();
+    const user = userEvent.setup();
+    renderLibrary();
+
+    await screen.findAllByRole("article");
+    await user.click(screen.getByRole("button", { name: "Author skill" }));
+
+    const panel = screen.getByTestId("skill-author-panel");
+    expect(
+      (within(panel).getByTestId("skill-author-source") as HTMLTextAreaElement).value,
+    ).toContain("my-custom-skill");
+
+    // Register stays gated until validation passes
+    expect(within(panel).getByRole("button", { name: "Register skill" })).toBeDisabled();
+
+    await user.click(within(panel).getByRole("button", { name: "Validate" }));
+    expect(await within(panel).findByText("validation passed")).toBeInTheDocument();
+
+    await user.click(within(panel).getByRole("button", { name: "Register skill" }));
+    // Authored card lands in the library and the panel closes
+    expect(await screen.findByText("kestrel/custom-report")).toBeInTheDocument();
+    expect(authored).toHaveLength(1);
+    expect(authored[0]).toContain("my-custom-skill");
+    vi.unstubAllGlobals();
+  });
+
+  it("surfaces validation errors and keeps Register gated", async () => {
+    stubRegistryFlow({ validateErrors: ["Invalid role 'bogus'"] });
+    const user = userEvent.setup();
+    renderLibrary();
+
+    await screen.findAllByRole("article");
+    await user.click(screen.getByRole("button", { name: "Author skill" }));
+    const panel = screen.getByTestId("skill-author-panel");
+
+    await user.click(within(panel).getByRole("button", { name: "Validate" }));
+    expect(await within(panel).findByText("Invalid role 'bogus'")).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Register skill" })).toBeDisabled();
+    vi.unstubAllGlobals();
+  });
+});
+
 describe("fetchKstackSkills — registry decode + bundled fallback", () => {
   it("decodes live /v1/kstack/skills registry payloads", async () => {
     vi.stubGlobal(

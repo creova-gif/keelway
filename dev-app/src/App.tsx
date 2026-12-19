@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PlatformWorkspaceBar } from "@/components/platform/PlatformWorkspaceBar";
+import { PlatformSidebarHeader } from "@/components/platform/PlatformSidebarHeader";
+import { GoldenThreadJourneyBar, isGoldenThreadScopedView } from "@/components/platform/GoldenThreadJourneyBar";
 import { PlatformViewList } from "@/components/platform/PlatformViewList";
 import { useUnifiedPlatformState } from "@/components/platform/useUnifiedPlatformState";
 import { CommandPalette, type CommandPaletteSettingItem } from "@/components/shell/CommandPalette";
@@ -30,6 +31,7 @@ import { applyRouteToUrl, routeDocumentTitle } from "@/lib/routing";
 import { installGlobalDiagnostics, recordDiagnostic } from "@/lib/diagnostics";
 import { publishAirGapState, subscribeCrossTabState } from "@/lib/crossTabSync";
 import { ShellErrorFallback, ViewErrorBoundary } from "@/components/shell/ViewErrorBoundary";
+import { BrandLoader } from "@/components/ui/BrandLoader";
 import { pushToast } from "@/lib/toasts";
 import type { NotificationTarget } from "@/lib/notifications";
 import {
@@ -78,11 +80,7 @@ function FaultThrower({ view }: { view: string }): never {
   throw new Error(`Injected render fault for view "${view}"`);
 }
 
-const lazyScreenFallback = (
-  <div className="flex h-full items-center justify-center font-mono text-[11px] uppercase tracking-[0.14em] text-fg-muted">
-    Loading
-  </div>
-);
+const lazyScreenFallback = <BrandLoader motion="assemble" />;
 
 export interface AppProps {
   initialSection?: RailSection;
@@ -906,7 +904,7 @@ export function App({
   const taskQueueEl = (
     <TaskQueueView
       tasks={tasks}
-      activeTaskId={activeTask.id}
+      activeTaskId={activeTask?.id ?? ""}
       onSelectTask={openTaskDetail}
       onNewTask={handleNewTask}
       filters={taskQueueFilters}
@@ -957,8 +955,8 @@ export function App({
         }
         agents={agents}
         onSelectAgent={() => handleSelectPlatformView("agents")}
-        topWorkspaceBar={
-          <PlatformWorkspaceBar
+        sidebarHeader={
+          <PlatformSidebarHeader
             activeView={platformView}
             onSelectView={handleSelectPlatformView}
             experienceMode={experienceMode}
@@ -982,6 +980,17 @@ export function App({
             onOpenRecordAudit={() => handleSelectPlatformView("security")}
           />
         }
+        workspaceHeader={
+          isGoldenThreadScopedView(platformView, experienceMode) ? (
+            <div className="flex shrink-0 items-center gap-2 border-b border-border bg-chrome px-3 py-1.5">
+              <GoldenThreadJourneyBar
+                activeView={platformView}
+                onSelectView={handleSelectPlatformView}
+                experienceMode={experienceMode}
+              />
+            </div>
+          ) : null
+        }
         reviewDrawerOpen={reviewOpen || ideGateActive}
         onToggleReviewDrawer={(next) => {
           if (ideGateActive && !next) return;
@@ -991,7 +1000,7 @@ export function App({
         reviewDrawerContent={
           <>
             {ideGateActive && pendingGateProposal ? (
-              <div className="sticky top-0 z-10 mb-3">
+              <div className="sticky top-0 z-sticky mb-3">
                 <P10ApprovalCard
                   proposal={pendingGateProposal}
                   receipt={receiptsByProposalId[pendingGateProposal.id] ?? null}
@@ -1175,10 +1184,17 @@ export function App({
           setOnboardingOpen(next);
         }}
         defaultWorkspacePath={workspacePath}
-        onComplete={({ workspacePath: chosenPath, branch }) => {
+        onComplete={({ workspacePath: chosenPath, branch, firstTask }) => {
           markOnboarded();
           setWorkspacePath(chosenPath);
           if (branch) setWorkspaceBranch(branch);
+          if (firstTask) {
+            setComposerValue(firstTask);
+            setTaskDetailOpen(false);
+            setTasksPane("queue");
+            handleSelectSection("tasks");
+            setTimeout(() => composerTextareaRef.current?.focus(), 60);
+          }
         }}
         onOpenSettingsLater={() => {
           setOnboardingOpen(false);

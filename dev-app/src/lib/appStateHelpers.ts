@@ -32,6 +32,8 @@ function isSettingsSubSection(val: string | null): val is SettingsSubSection {
     val === "billing" ||
     val === "general" ||
     val === "keyboard" ||
+    val === "health" ||
+    val === "updates" ||
     val === "danger"
   );
 }

@@ -28,7 +28,8 @@ export default function PairScreen({ lang, setLang, onPaired, initialLink = '', 
       const token = parsed.pairCode ? await pairWithCode(parsed.baseUrl, parsed.pairCode, `${Platform.OS} phone`) : parsed.token;
       pairing = false;
       const conn: Connection = { baseUrl: parsed.baseUrl, token };
-      await new KeelwayClient(conn).whoami();
+      const whoami = await new KeelwayClient(conn).whoami();
+      if (whoami.runtime_fingerprint) conn.runtimeFingerprint = whoami.runtime_fingerprint;
       onPaired(conn);
     } catch (e) {
       const rejected = e instanceof KeelwayError && e.status === 401;

@@ -74,7 +74,7 @@ Border + wash, not shadow (v1 rule stands). Modal/drawer elevation = `surface-el
 
 ## 7. Iconography
 
-- **Set**: Lucide-only for chrome (already enforced by KEEL-DSN-004); Bosun SVG family for companion; K′ SVG for brand.
+- **Set**: Lucide-only for chrome (already enforced by KEEL-DSN-004); Bosun SVG family for companion; 2×2 grid mark SVG for brand (K′ retired, KEEL-WEB-066).
 - Sizes: 14px inline, 16px rail/nav, 20px toolbar, 24px empty states. Stroke 1.5–2px, round caps — matches Lucide defaults.
 - Status never icon-alone: icon + text label (canonical grammar).
 - No emoji as icons anywhere (Paper rule and product rule).

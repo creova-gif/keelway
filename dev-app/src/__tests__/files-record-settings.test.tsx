@@ -472,6 +472,53 @@ describe("RecordAuditLedger (Screen 06)", () => {
     expect(await screen.findByText(/keelway-record-bundle\/v1/i)).toBeInTheDocument();
   });
 
+  it("attaches a signed head anchor to forensic exports and reports unsigned exports honestly", async () => {
+    const user = userEvent.setup();
+    const entries = getFallbackAuditEntries();
+    const exportBundleFn = vi.fn().mockResolvedValue({
+      format: "keelway-record-bundle/v1",
+      generatedAt: "2026-12-09T00:00:00Z",
+      jsonl: '{"seq":1}\n',
+      csv: "seq,hash\n1,abc\n",
+      verifierScript: "#!/usr/bin/env python3\n",
+      chainStatus: "verified" as const,
+    });
+    const anchorFn = vi.fn().mockResolvedValue({
+      schema: "keelway.head_anchor/v1",
+      anchoredAt: "2026-12-09T00:00:01Z",
+      entriesCount: 1283,
+      headHash: "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+      signature: "f0e1d2c3b4a5968778695a4b3c2d1e0f",
+      gitNoteAnchored: true,
+    });
+
+    render(
+      <RecordAuditLedger
+        initialEntries={entries}
+        initialChainState={{ status: "verified", totalEntries: 1283 }}
+        defaultInspectorOpen={false}
+        exportBundleFn={exportBundleFn}
+        anchorFn={anchorFn}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: /Export…/i }));
+    expect(anchorFn).toHaveBeenCalledTimes(1);
+    const anchorLine = await screen.findByTestId("export-anchor-line");
+    expect(anchorLine).toHaveTextContent("signed head anchor");
+    expect(anchorLine).toHaveTextContent("a1b2c3d4e5f6");
+    expect(anchorLine).toHaveTextContent("1283 entries");
+    expect(anchorLine).toHaveTextContent("f0e1d2c3b4a5");
+
+    // Unsigned path: anchor failure must not block the export or fabricate a signature
+    anchorFn.mockResolvedValueOnce(null);
+    await user.click(screen.getByRole("button", { name: /Dismiss receipt/i }));
+    await user.click(screen.getByRole("button", { name: /Export…/i }));
+    expect(await screen.findByTestId("export-anchor-line")).toHaveTextContent(
+      "unsigned export — runtime did not return a signed head anchor",
+    );
+  });
+
   it("opens 360px 4D Provenance & Merkle Inspector on #1283, jumps prev (#1282), triggers Open diff in Review, and closes on Escape", async () => {
     const user = userEvent.setup();
     const entries = getFallbackAuditEntries();

@@ -4,10 +4,20 @@ import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import {
   createPhonePairingCode,
   fetchAuthTokens,
+  fetchRuntimeFingerprint,
   revokeAuthToken,
   type AuthTokenRecord,
   type PhonePairingCode,
 } from "@/lib/api";
+
+/** Capability labels mirroring the backend ROLE_PERMISSIONS map (core/security/rbac.py). */
+const ROLE_GRANTS: Record<string, string[]> = {
+  owner: ["all permissions"],
+  admin: ["execute agents", "approve tier-3", "manage memories", "export datasets", "view audit", "approve steps"],
+  engineer: ["execute agents", "manage memories", "view audit"],
+  auditor: ["view audit"],
+  phone: ["approve agent steps"],
+};
 
 function tokenStatus(token: AuthTokenRecord, now: number): "paired" | "expired" | "revoked" {
   if (token.revokedAt) return "revoked";
@@ -30,6 +40,7 @@ function formatWhen(iso: string | null): string {
  */
 export function AccountPairingPanel(): React.JSX.Element {
   const [tokens, setTokens] = useState<AuthTokenRecord[] | null>(null);
+  const [runtimeFingerprint, setRuntimeFingerprint] = useState<string | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [pairingCode, setPairingCode] = useState<PhonePairingCode | null>(null);
   const [pairingBusy, setPairingBusy] = useState(false);
@@ -51,6 +62,7 @@ export function AccountPairingPanel(): React.JSX.Element {
 
   useEffect(() => {
     void refresh();
+    void fetchRuntimeFingerprint().then(setRuntimeFingerprint);
   }, [refresh]);
 
   const pairedDevices = (tokens ?? []).filter((t) => t.role === "phone");
@@ -104,6 +116,14 @@ export function AccountPairingPanel(): React.JSX.Element {
         phone redeems it for a scoped <code className="font-mono">phone</code>-role token — approvals stay
         one-step-at-a-time and every session is revocable below.
       </div>
+
+      {runtimeFingerprint ? (
+        <div className="flex items-center gap-2 rounded-xs border border-border bg-chrome px-3 py-2">
+          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-fg-dim">runtime fp</span>
+          <code className="font-mono text-[11px] text-fg">{runtimeFingerprint}</code>
+          <span className="text-[10px] text-fg-dim">— the paired phone shows the same value; compare before trusting a device</span>
+        </div>
+      ) : null}
 
       {pairingCode ? (
         <div role="status" className="space-y-1 rounded-xs border border-accent/40 bg-accent-subtle px-3 py-2">
@@ -160,6 +180,17 @@ export function AccountPairingPanel(): React.JSX.Element {
                       {token.lastUsedAt ? ` · last seen ${formatWhen(token.lastUsedAt)}` : " · never connected"}
                       {token.expiresAt ? ` · expires ${formatWhen(token.expiresAt)}` : ""}
                     </p>
+                    <div className="flex flex-wrap items-center gap-1 pt-0.5">
+                      <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-fg-dim">grants</span>
+                      {(ROLE_GRANTS[token.role] ?? [token.role || "unknown"]).map((grant) => (
+                        <span
+                          key={grant}
+                          className="rounded-xs border border-border bg-surface px-1.5 py-px font-mono text-[9px] text-fg-muted"
+                        >
+                          {grant}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                   {status === "paired" ? (
                     <Button

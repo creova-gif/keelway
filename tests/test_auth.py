@@ -45,6 +45,10 @@ def test_launch_token_is_owner(client, owner):
     me = client.get("/v1/auth/whoami", headers=owner).json()
     assert me["role"] == "owner"
     assert "manage_keys" in me["permissions"]
+    # Pairing ceremony: both sides read the same stable runtime fingerprint
+    assert isinstance(me["runtime_fingerprint"], str) and len(me["runtime_fingerprint"]) == 16
+    again = client.get("/v1/auth/whoami", headers=owner).json()
+    assert again["runtime_fingerprint"] == me["runtime_fingerprint"]
 
 
 def test_engineer_can_execute_but_not_approve_pay_or_manage(client, owner):

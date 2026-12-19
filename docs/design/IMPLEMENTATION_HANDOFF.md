@@ -35,9 +35,9 @@
 
 | Asset | Source | Exports |
 |---|---|---|
-| K′ mark / wordmark | `web-next/public/favicon.svg` geometry (canonical); editable sources in `docs/design/assets/brand/` | `keelway-mark.svg`, `keelway-wordmark.svg`, `keelway-app-icon.svg`, `keelway-avatar.svg` + mono/inverted variants; PNG ladder `brand/png/` (16–1024 icon, 200–800 avatar, mark/wordmark); favicon + desktop icons already shipped |
+| 2×2 grid mark / wordmark | `web-next/public/favicon.svg` geometry (canonical); editable sources in `docs/design/assets/brand/` | `keelway-mark.svg`, `keelway-wordmark.svg`, `keelway-app-icon.svg`, `keelway-avatar.svg` + mono/inverted variants; PNG ladder `brand/png/` (16–1024 icon, 200–800 avatar, mark/wordmark); favicon + desktop icons already shipped |
 | Bosun companion | `dev-app/src/components/Bosun.tsx` + `docs/design/assets/bosun/` | 6 state SVGs (idle/planning/executing/awaiting-approval/completed/failed) |
-| App icons | Paper 24.2 spec (1024→16 ladder) | macOS .icns / Windows .ico / Linux .png — generate from K′ tile |
+| App icons | Paper 24.2 spec (1024→16 ladder) | macOS .icns / Windows .ico / Linux .png — shipped, generated from the 2×2 grid tile (KEEL-WEB-066) |
 | CLI/TUI ASCII | `keelway companion` (gateway repo) + Paper E/F boards | Text glyph — no asset file needed |
 | OG/social template | Paper 24.2 spec | 1200×630 template |
 
@@ -57,7 +57,7 @@
 
 ## 5. Design system versioning
 
-- **v2.0 (this package)**: Maritime Instrument tokens, K′ mark, Bosun, DS2 foundations, screens 25.x, website W.x, CLI/desktop C.x.
+- **v2.0 (this package)**: Maritime Instrument tokens, 2×2 grid mark (supersedes K′, KEEL-WEB-066), Bosun, DS2 foundations, screens 25.x, website W.x, CLI/desktop C.x.
 - **v1.x (legacy)**: teal/zinc `DESIGN.md` prose — **obsolete**; content moved verbatim to `docs/design/DESIGN_ARCHIVE.md` (2026-12-01). `DESIGN.md` is now single-era Maritime Instrument.
 - Changelog rule: any token/semantic change bumps minor version, updates `tokens.v2.json` + `tokens.css` + this manifest in the same PR.
 
@@ -65,14 +65,15 @@
 
 | Version | Date | Change |
 |---|---|---|
+| 2.0.1 | 2026-12-16 | Mark supersession: K′ → 2×2 grid mark across code, assets, and Paper social cards; `DESIGN.md` §Mark rewritten to canonical grid geometry |
 | 2.0 | 2026-12-01 | Full V2.0 program: identity, DS2 foundations, shell/tasks specs, 25 screen artboards, website + CLI/desktop boards, a11y + traceability + this handoff |
 | 1.x | prior | Maritime v3 tokens + Bosun v1 shipped in code; teal/zinc DESIGN.md sections retired |
 
-## 7. Open founder decisions (blockers for specific items only)
+## 7. Founder decisions (updated 2026-12-16)
 
-1. **Tagline**: recommended primary "Agents you can prove." vs provisional "Your agents. Your infrastructure." — needed before website copy finalizes.
-2. **Sorvex Labs page**: quarantine vs rebrand — gates W2/W3 content.
-3. **Pricing (W5)**: concept only; no implementation until approved.
+1. ~~**Tagline**~~ **RESOLVED**: "Your agents. Your infrastructure." — founder-approved and shipped sitewide (KEEL-WEB-060).
+2. ~~**Sorvex Labs page**~~ **RESOLVED**: dedicated `/labs` section shipped with steel-accent scope and own chrome (KEEL-WEB-059/061/063/064/065; connection spec on Paper page 28.5).
+3. **Pricing (W5)**: concept only; no implementation until approved. *(still open)*
 
 ## 8. Paper node index (file `01M7T488WTKN3AQNQ2K9DB40TN`)
 

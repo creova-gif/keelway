@@ -12,7 +12,7 @@ import { SemanticBadge, type SemanticBadgeKind } from "@/components/ui/SemanticB
 import { bosunGlyph } from "@/components/screens/BosunAscii";
 import { COMPANION_LABEL, motionClass, type CompanionState } from "@/lib/companion";
 import type { ChainVerificationState, EgressTelemetryState, RailSection, SidebarAgentItem, SidebarTaskItem, TaskStatus } from "@/lib/types";
-import { fetchRuntimeHealth, subscribeApiErrors, subscribeDataFallbacks, verifyAuditChain, type ApiRequestError } from "@/lib/api";
+import { fetchAgentRuns, fetchRuntimeHealth, fetchVaultStatus, subscribeApiErrors, subscribeDataFallbacks, verifyAuditChain, type AgentRunSummary, type ApiRequestError, type VaultStatusInfo } from "@/lib/api";
 import { pushNotification, useNotifications, type NotificationTarget } from "@/lib/notifications";
 import { NotificationCenterDrawer } from "@/components/shell/NotificationCenterDrawer";
 
@@ -64,7 +64,8 @@ export interface DevAppShellProps {
   isMobileCompanion?: boolean;
   activeCompanionTab?: CompanionTab;
   onSelectCompanionTab?: (tab: CompanionTab) => void;
-  topWorkspaceBar?: React.ReactNode;
+  workspaceHeader?: React.ReactNode;
+  sidebarHeader?: React.ReactNode;
   hideSidebar?: boolean;
   children: React.ReactNode;
 }
@@ -237,7 +238,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     offlineSetting = true, deployPending = false, onSwitchToLocalModel, onGoOffline,
     onOpenCommandPalette, workspaceBranch, activeModelLabel, recordSeqLatest,
     mainAriaLabel = "Agent workspace", politeAnnouncement, isDesktopApp = false, isMobileCompanion,
-    activeCompanionTab = "tasks", onSelectCompanionTab, topWorkspaceBar, hideSidebar = false, children,
+    activeCompanionTab = "tasks", onSelectCompanionTab, workspaceHeader, sidebarHeader, hideSidebar = false, children,
   } = props;
 
   const [uncontrolledLogsOpen, setUncontrolledLogsOpen] = useState(defaultLogsDrawerOpen);
@@ -255,17 +256,34 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
   const [fallbackResponseCount, setFallbackResponseCount] = useState(0);
   const [lastApiError, setLastApiError] = useState<ApiRequestError | null>(null);
   const [runtimeHealth, setRuntimeHealth] = useState<RuntimeHealthState>("checking");
+  const [vaultStatus, setVaultStatus] = useState<VaultStatusInfo | null>(null);
+  const [agentRuns, setAgentRuns] = useState<AgentRunSummary[] | null>(null);
   const [chainState, setChainState] = useState<ChainBarState>("idle");
 
   useEffect(() => subscribeDataFallbacks(setFallbackResponseCount), []);
   useEffect(() => subscribeApiErrors(setLastApiError), []);
 
+  const checkRuntimeHealth = useCallback(async (): Promise<RuntimeHealthState> => {
+    const info = await fetchRuntimeHealth();
+    return info === null ? "unreachable" : info.databaseConnected ? "ok" : "degraded";
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     const probe = async () => {
-      const info = await fetchRuntimeHealth();
-      if (cancelled) return;
-      setRuntimeHealth(info === null ? "unreachable" : info.databaseConnected ? "ok" : "degraded");
+      const next = await checkRuntimeHealth();
+      if (!cancelled) setRuntimeHealth(next);
+      if (!cancelled) {
+        if (next === "unreachable") {
+          setVaultStatus(null);
+          setAgentRuns(null);
+        } else {
+          const vault = await fetchVaultStatus();
+          if (!cancelled) setVaultStatus(vault);
+          const runs = await fetchAgentRuns();
+          if (!cancelled) setAgentRuns(runs);
+        }
+      }
     };
     void probe();
     const intervalId = window.setInterval(() => void probe(), 30_000);
@@ -276,7 +294,11 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
       window.clearInterval(intervalId);
       window.removeEventListener("online", onOnline);
     };
-  }, []);
+  }, [checkRuntimeHealth]);
+
+  const recheckRuntime = useCallback(() => {
+    void checkRuntimeHealth().then(setRuntimeHealth);
+  }, [checkRuntimeHealth]);
 
   const refreshChain = useCallback(() => {
     setChainState("checking");
@@ -340,16 +362,23 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     [tasks],
   );
 
-  // Bosun mini glyph — honest projection of shell-level signals only:
-  // transport reachability and sidebar task states. No run polling happens
-  // here, so states requiring live run detail (planning, verifying, …) are
-  // never claimed; absence renders nothing rather than a false "idle".
+  // Bosun mini glyph — honest projection of shell-level signals: transport
+  // reachability, real agent-loop runs (30s probe), and sidebar task states.
+  // Absence renders nothing rather than a false "idle".
+  const liveRunCount = useMemo(
+    () => agentRuns?.filter((r) => r.live && !r.ended).length ?? 0,
+    [agentRuns],
+  );
   const statusBarCompanion: CompanionState | null = useMemo(() => {
     if (runtimeHealth === "unreachable") return "offline";
+    const liveRuns = (agentRuns ?? []).filter((r) => r.live && !r.ended);
+    if (liveRuns.some((r) => r.status === "awaiting_approval" || r.pendingApproval)) return "awaiting_approval";
+    if (liveRuns.some((r) => r.status === "executing_tool")) return "executing";
+    if (liveRuns.some((r) => r.status === "planning")) return "planning";
     if (tasks.some((t) => t.status === "needs_approval")) return "awaiting_approval";
-    if (runningCount > 0) return "running";
+    if (runningCount > 0 || liveRuns.length > 0) return "running";
     return null;
-  }, [runtimeHealth, tasks, runningCount]);
+  }, [runtimeHealth, agentRuns, tasks, runningCount]);
 
   const isNotificationsOpen = controlledNotificationsOpen ?? uncontrolledNotificationsOpen;
   const setNotificationsOpen = useCallback(
@@ -575,7 +604,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
             e.preventDefault();
             mainRef.current?.focus();
           }}
-          className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-50 focus:rounded-sm focus:border focus:border-border-focus focus:bg-surface-elevated focus:px-3 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-fg"
+          className="sr-only focus:not-sr-only focus:fixed focus:start-2 focus:top-2 focus:z-popover focus:rounded-sm focus:border focus:border-border-focus focus:bg-surface-elevated focus:px-3 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-fg"
         >
           Skip to Agent workspace
         </a>
@@ -583,7 +612,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
           <button
             type="button"
             onClick={() => onJumpToApprovalHeading?.()}
-            className="sr-only focus:not-sr-only focus:fixed focus:start-48 focus:top-2 focus:z-50 focus:rounded-sm focus:border focus:border-ochre focus:bg-surface-elevated focus:px-3 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-ochre"
+            className="sr-only focus:not-sr-only focus:fixed focus:start-48 focus:top-2 focus:z-popover focus:rounded-sm focus:border focus:border-ochre focus:bg-surface-elevated focus:px-3 focus:py-1.5 focus:text-xs focus:font-semibold focus:text-ochre"
           >
             {`Jump to pending approval (${effectivePendingCount})`}
           </button>
@@ -665,6 +694,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
             data-programmatic-focus="true"
             className="flex w-sidebar shrink-0 flex-col overflow-hidden border-e border-border bg-chrome"
           >
+            {sidebarHeader}
             {viewNavContent}
             {shouldRenderSidebar ? (
               contextSidebarContent !== undefined ? (
@@ -689,7 +719,27 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
         ) : null}
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-          {!effectiveMobileCompanion && topWorkspaceBar ? topWorkspaceBar : null}
+          {!effectiveMobileCompanion && workspaceHeader ? workspaceHeader : null}
+          {!effectiveMobileCompanion && (runtimeHealth === "unreachable" || runtimeHealth === "degraded") ? (
+            <div
+              role={runtimeHealth === "unreachable" ? "alert" : "status"}
+              data-testid="runtime-degraded-banner"
+              className={`flex shrink-0 items-center justify-between gap-3 border-b px-3 py-2 text-xs ${
+                runtimeHealth === "unreachable"
+                  ? "border-danger/40 bg-danger-subtle text-danger"
+                  : "border-warning/40 bg-warning-subtle text-warning"
+              }`}
+            >
+              <p>
+                {runtimeHealth === "unreachable"
+                  ? "Local runtime unreachable — history, receipts, and audit views stay readable; anything that needs the runtime is disabled until it responds."
+                  : "Runtime degraded — the database check failed; writes and agent runs may fail until it recovers."}
+              </p>
+              <Button size="sm" variant="secondary" onClick={recheckRuntime}>
+                Re-check
+              </Button>
+            </div>
+          ) : null}
           <main
             id="kw-main-workspace"
             ref={mainRef}
@@ -892,9 +942,35 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
           >
             {`chain ${chainState === "idle" ? "unverified" : chainState}`}
           </button>
+          {vaultStatus ? (
+            <span
+              className={`flex shrink-0 items-center gap-1.5 font-mono text-[11px] ${
+                vaultStatus.closed ? "text-danger" : "text-fg-muted"
+              }`}
+              title={
+                vaultStatus.closed
+                  ? "Vault connection closed — secrets unavailable"
+                  : `Secret vault · ${vaultStatus.encryption} · ${vaultStatus.journalMode.toUpperCase()} journal` +
+                    (vaultStatus.latestUpdateAt ? ` · last write ${vaultStatus.latestUpdateAt}` : "")
+              }
+            >
+              <span
+                aria-hidden="true"
+                className={`inline-block h-1.5 w-1.5 rounded-full ${vaultStatus.closed ? "bg-danger" : "bg-ok"}`}
+              />
+              {vaultStatus.closed
+                ? "vault sealed"
+                : `vault ${vaultStatus.secretsCount} secret${vaultStatus.secretsCount === 1 ? "" : "s"}`}
+            </span>
+          ) : null}
           {runningCount > 0 ? (
             <span className="font-mono text-[11px] text-fg-muted" title="Tasks currently running">
               {`${runningCount} running`}
+            </span>
+          ) : null}
+          {liveRunCount > 0 ? (
+            <span className="font-mono text-[11px] text-fg-muted" title="Active agent-loop runs">
+              {`${liveRunCount} live`}
             </span>
           ) : null}
           {statusBarCompanion ? (

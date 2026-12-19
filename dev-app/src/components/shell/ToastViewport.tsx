@@ -20,7 +20,7 @@ export function ToastViewport(): React.JSX.Element | null {
   return (
     <div
       aria-label="Notifications"
-      className="pointer-events-none fixed right-3 top-12 z-50 flex w-72 flex-col items-end gap-1.5"
+      className="pointer-events-none fixed right-3 top-12 z-toast flex w-72 flex-col items-end gap-1.5"
     >
       {toasts.map((toast) => (
         <div

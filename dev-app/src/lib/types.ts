@@ -43,6 +43,8 @@ export type SettingsSubSection =
   | "billing"
   | "general"
   | "keyboard"
+  | "health"
+  | "updates"
   | "danger";
 
 export type ThemeMode = "dark" | "light" | "system";
@@ -326,6 +328,15 @@ export interface ChainVerificationState {
   actualPrevHash?: string;
   merkleRoot?: string;
   verifiedAt?: string;
+}
+
+export interface AuditHeadAnchor {
+  schema: string;
+  anchoredAt: string;
+  entriesCount: number;
+  headHash: string;
+  signature: string;
+  gitNoteAnchored?: boolean;
 }
 
 export interface AuditMerkleProof {
