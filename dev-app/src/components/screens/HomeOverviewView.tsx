@@ -211,7 +211,7 @@ export function HomeOverviewView({
           Start work
         </h2>
         <div className="mt-2 rounded-md border border-border bg-surface p-4">
-          <p className="text-sm font-semibold text-fg">What should the agent work on?</p>
+          <p className="text-lg font-semibold text-fg">What should the agent work on?</p>
           <p className="mt-1 text-xs text-fg-muted">
             Describe the task — Keelway plans it, runs the tools, and holds at your gates.
           </p>
@@ -268,7 +268,11 @@ export function HomeOverviewView({
             {attentionItems.map((item) => (
               <li
                 key={item.id}
-                className="flex flex-wrap items-center gap-3 rounded-sm border border-border bg-canvas px-3 py-2"
+                className={`flex flex-wrap items-center gap-3 rounded-sm border px-3 py-2 ${
+                  item.tone === "gate"
+                    ? "border-border border-s-2 border-s-accent bg-accent-subtle"
+                    : "border-border bg-canvas"
+                }`}
               >
                 <span
                   className={`shrink-0 rounded-xs border px-1 py-px font-mono text-[9px] uppercase tracking-wide ${ATTENTION_TONE_CLASS[item.tone]}`}
