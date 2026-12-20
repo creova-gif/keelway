@@ -48,5 +48,7 @@ Day 1–2: read 01–04; run 3 interviews from `05` (agent platform leads). Day 
 ## Explicit commercial hypothesis
 Dev-led open-core: free CLI/Action for individual proof; paid when a team needs shared policies, retention, or compliance exports. Price anchor: LangSmith $39/seat / E2B $150/mo / Evalsi custom. UNVALIDATED — 0 WTP data.
 
-## One next decision for the founder
-Approve or reject: **run 5–8 interviews against `05`'s script before committing to the evidence wedge.** (Alternative: jump straight to shipability spike — faster but risks building the wrong narrow thing.)
+## One next decision for the founder — DECIDED
+Approve or reject: run 5–8 interviews against `05`'s script before committing to the evidence wedge.
+
+**DECIDED 2026-12-20:** founder approved proceeding with the product reset on the proposed direction — **Wedge G, evidence layer for AI agents** — with interviews explicitly skipped (build-first; `05` kit retained). Technical gates passed first (E2 spike + E4 real-transcript probe, `spike/`). Recorded in `16` (activated).
