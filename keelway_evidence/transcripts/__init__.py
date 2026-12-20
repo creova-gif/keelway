@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Tuple
 
-from . import codex
+from . import claude, codex
 
-ADAPTERS = {"codex": codex.ingest}
+ADAPTERS = {"codex": codex.ingest, "claude": claude.ingest}
 
 
 def ingest(kind: str, path) -> Tuple[List[Dict[str, Any]], Dict[str, int]]:
