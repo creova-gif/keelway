@@ -1,7 +1,7 @@
 # Shipability Spike — `keelway verify` extraction feasibility
 
 **Status:** DONE — verdict **FEASIBLE** (spike passed end-to-end, `evidence/spike-results.json`)
-**Date:** 2026-01-06 · research-only, no product code changed
+**Date:** 2026-12-20 · research-only, no product code changed
 **Answers:** `04` validation action #2 and `15` question E2 — "can the evidence machinery extract into a standalone `keelway verify` CLI in <2 weeks?"
 
 ## What the spike ran
@@ -40,8 +40,17 @@ Reproduce: `python3 -m venv /tmp/v && /tmp/v/bin/pip install sqlalchemy pydantic
 
 **Yes — comfortably.** The dependency surgery is shallow: one class lift, one db-path parameterization, one DLP import chain to either vendor (~150 LOC) or keep. The harder work is product-shaped (CLI UX, evidence-bundle schema versioning, GitHub Action packaging, transcript-ingest adapters for LangChain/claude-code/Agents SDK formats) — not untangling the 70k-LOC platform. Estimate: working `keelway verify` skeleton in days; polished CI-gate + one transcript adapter inside the 2-week bar.
 
+## E4 follow-up: real-transcript ingest (2026-12-20)
+
+`e4_integration_probe.py` + `transcript_ingest.py` close the ingest leg against a **real codex rollout** (`~/.codex/sessions/2026/12/19/rollout-…01a28f67….jsonl` — the actual outside-voice review run). Result: **FEASIBLE** (`evidence/spike-e4-results.json`, artifact `spike-e4-artifact.json`).
+
+- 49 normalized events: 8 `tool_call` + 8 `tool_result` + 13 messages + 8 reasoning + 9 token-usage + task boundaries, each hash-committed
+- Merkle inclusion proof verified against a real mid-run tool call; signed bundle verified; **event-edit and chain-truncation tamper probes both caught**
+- Scope honest flag: E4's original bar named claude-code hooks, but `claude` is logged out on this host — codex rollout used instead (a second vendor's format; strengthens the agent-neutrality claim). 34 `event_msg` records were skipped as format duplicates of `response_item` — counted, not silent. The claude-code hooks adapter remains unproven.
+- Remaining adapter work for a productized version: claude-code hooks/`~/.claude` transcripts, OTel GenAI spans (flight_tape already accepts them), LangSmith/LangGraph traces.
+
 ## What this does NOT prove
 
 - Demand/WTP — still zero evidence (founder interviews pending)
-- Transcript ingest — spike synthesizes events; real adapters (OTel GenAI, claude-code logs, LangSmith traces) unbuilt
+- Claude-code ingest — adapter unbuilt (claude CLI logged out); other formats partially covered (codex ✓, OTel ingest exists in `flight_tape` but untested by spike)
 - Distribution — nothing published; the artifact format is `v0-spike`, not a spec

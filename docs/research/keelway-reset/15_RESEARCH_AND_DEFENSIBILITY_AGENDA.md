@@ -23,7 +23,7 @@ Date: 2026-12-20
 | E1 | 5–8 problem interviews | founder time | pain ranking | ≥3 rank evidence/forensics top-3 |
 | E2 | ~~Shipability spike~~ **DONE — PASS** (partial: real modules verified end-to-end + exported bundle re-verified; pass bar's "real agent transcript" leg still open — needs E4-style ingest adapter) | — | technical feasibility | met for extraction; transcript ingest unproven |
 | E3 | Landing page + waitlist | ~1 day + $ads | demand intent | >2% qualified signup on 200+ clicks |
-| E4 | Integration probe: wrap claude-code session via hooks | ~3 days | agent-neutrality claim | evidence bundle for a real CC run |
+| E4 | ~~Integration probe~~ **DONE — PASS (substituted)**: real **codex** rollout → 49 events → signed bundle → standalone verify + tamper caught (`spike/`, `spike-e4-results.json`). claude-code hooks leg deferred (CLI logged out) — codex's different format strengthens the neutrality claim | ~3 days | agent-neutrality claim | met for codex; CC adapter open |
 
 ## Literature/comparable precedent
 - Sigstore/cosign adoption curve (dev-tool → standard): closest analog for "verification CLI becomes infra."

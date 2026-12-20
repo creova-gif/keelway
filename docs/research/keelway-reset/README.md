@@ -25,7 +25,7 @@ Branch: `research/product-reset` (local only) · Gate 0: `9d06e4cc` · Phase A/B
 | 16 | `15_RESEARCH_AND_DEFENSIBILITY_AGENDA.md` | Draft — open questions, moat analysis, 4 experiments |
 | 17 | `16_MASTER_IMPLEMENTATION_HANDOFF.md` | TEMPLATE — inactive until founder names wedge |
 | 18 | `evidence/` | capabilities, claims (28), competitors (14), decision-matrix (7), license-ledger, sources (16 cmds + 18 web + spike run) |
-| 19 | `spike/` | **DONE** — `keelway verify` shipability spike: FEASIBLE (`NOTES.md` + `keelway_verify_spike.py` + `evidence/spike-results.json`) |
+| 19 | `spike/` | **DONE** — shipability spike FEASIBLE + E4 real-transcript probe PASS (`NOTES.md`, `keelway_verify_spike.py`, `e4_integration_probe.py`, `transcript_ingest.py`; results in `evidence/spike-*.json`) |
 
 ## Decision gate — what's asked of the founder
 `00` answers the program's 10 questions. Proposed: **narrow to an execution-assurance wedge** (signed evidence of what agents ran/were allowed/passed, distributed as CLI + GitHub Action). Next decision requested: approve 5–8 interviews before wedge commitment.

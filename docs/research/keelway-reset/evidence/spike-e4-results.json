@@ -1,0 +1,31 @@
+{
+  "probe": "e4-real-transcript-ingest",
+  "source": "/Users/justinmafie/.codex/sessions/2026/12/19/rollout-2026-12-19T12-44-27-01a28f67-af9d-7fe3-8899-a1adbbfe6f84.jsonl",
+  "steps": {
+    "ingest": {
+      "events": 49,
+      "stats": {
+        "session_start": 1,
+        "task_started": 1,
+        "agent_message": 13,
+        "skipped_context": 2,
+        "skipped_event_msg": 34,
+        "tool_call": 8,
+        "token_usage": 9,
+        "tool_result": 8,
+        "agent_reasoning": 8,
+        "task_complete": 1
+      }
+    },
+    "verify": {
+      "artifact": "/Users/justinmafie/Documents/antigravity/mysterious-brahmagupta/keelway-worktrees/product-reset/docs/research/keelway-reset/evidence/spike-e4-artifact.json",
+      "root_match": true,
+      "inclusion_proof_ok": true,
+      "bundle_verified": true,
+      "bundle_msg": "INFO_POLICY_BUNDLE_VERIFIED_AND_ACCEPTED",
+      "tamper_edit_caught": true,
+      "tamper_truncate_caught": true
+    }
+  },
+  "verdict": "FEASIBLE"
+}
