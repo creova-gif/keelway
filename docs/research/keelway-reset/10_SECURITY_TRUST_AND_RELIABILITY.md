@@ -17,6 +17,8 @@ Evidence must survive the agent's own account — matching AWS WA AGENTSEC05: ta
 | Approval binding | agent_loop.py | **consume-before-execute + allow-always ordering defects** |
 
 ## Verified defects requiring remediation regardless of wedge (from eng review + outside voice, all source-verified)
+> **Update 2026-12-20:** defect #9 found + fixed during tranche-2 gate build (bce0b093): `keelway_evidence` v0 trusted the **embedded** signer key — a forged bundle (tampered events re-signed under an attacker keypair) verified clean. Fixed via `--key` pinned-signer option (`signer_key_mismatch`); the CI action strongly recommends `public-key-file`. Lesson: an evidence verifier that trusts in-band identity is self-certifying — the gate's value IS the out-of-band key pin.
+1. `run_kflow_dag` fabricated execution path (D26) — hard-fail required; callers need stub migration.
 1. `run_kflow_dag` fabricated execution path (D26) — hard-fail required; callers need stub migration.
 2. Quorum: actor from caller-named tokens (D28 → human-identity table); approval binds to `active_quorum_id` (delayed approval signs replacement request).
 3. Approval: pending consumed before execution; crash → lost outcome; "allow always" rule created before validation.
