@@ -1,17 +1,25 @@
 # 14 — Engineering Implementation Backlog
-Status: GATED — prompt requires "gated implementation": no product-code work before founder wedge approval.
-Date: 2026-12-20
+Status: **ACTIVE** — wedge G approved by founder; tranche 1 landed
+Date: 2026-12-20 (updated post-extraction)
 
 ## Known-safe pre-decision items (docs/research only — already done)
 - Gate 0 audit + A/B desk research + decision matrix + memo. ✅
 
-## Gated backlog (holds until wedge approved — do not start)
-If wedge G approved, first tranche (PR-sized, to be detailed post-approval):
-1. Extract evidence core (tapes+lockfile+receipts) into importable package — depends on: rebase onto main (49-commit drift).
-2. `keelway verify` CLI skeleton on extracted package.
-3. GitHub Action wrapping verify → PR gate.
-4. Defect fixes that carry regardless: D26 hard-fail + stub migration; approval ordering (claim before side effects, persist consumption); KFlow persistence or deletion; .git-file probe; state-model consolidation.
-5. Distribution: PyPI publish + converge 3 installers → 1.
+## Tranche 1 — DONE (branch `feat/keelway-verify`, commit f6d9c7ad)
+1. ✅ Extract evidence core → `keelway_evidence/` package (merkle, chain, signing, bundle, dlp, lockfile, transcripts/codex). NOTE: extracted from `feat/product-reconstruction` @2bf6eb18 — the 49-commit main divergence is carried, not resolved.
+2. ✅ `keelway-verify` CLI: `keygen | record --from codex | check | inspect | lock pin|verify|list`
+3. ✅ 55 tests incl. all tamper classes; live-verified on real codex rollout
+
+## Tranche 2 — next (PR-sized)
+4. GitHub Action wrapping `check` → PR evidence gate (AC3)
+5. claude-code transcript adapter (blocked on `claude auth login` for fixture capture — or synthesize fixture)
+6. Hosted verify endpoint (POST evidence → same verify path) — 12 GTM dependency
+7. Sandbox runner + quorum extraction (policy "allowed to run" leg of the AC1 evidence claim)
+8. PyPI publish of `keelway-evidence` + GitHub release wiring (distribution-first invariant)
+9. Rebase decision: bring 49-commit origin/main delta into product line or extract from main instead
+
+## Platform defect fixes (carry regardless — not started)
+- D26 hard-fail + stub migration; approval ordering (claim before side effects, persist consumption); KFlow persistence or deletion; .git-file probe; state-model consolidation (16-enum vs inline vs README-12); converge 3 installers → 1.
 
 ## Wave-2 note (on record, paused)
 T1–T10 from the eng review (PRODUCT_RECONSTRUCTION.md) remain valid defect fixes; several (D26, approval ordering, session binding, KFlow durability) appear in the gated backlog above — do NOT schedule them into wave-2 platform work while the reset decides direction.

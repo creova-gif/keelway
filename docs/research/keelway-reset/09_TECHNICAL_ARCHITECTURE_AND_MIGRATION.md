@@ -1,6 +1,6 @@
 # 09 — Technical Architecture & Migration
-Status: BLOCKED ON GATE — principles + conditional target below
-Date: 2026-12-20
+Status: **ACTIVE** — wedge G approved; v0 architecture EXISTS (see below)
+Date: 2026-12-20 (updated post-extraction)
 
 ## Invariants (apply to any wedge)
 1. Evidence artifacts are append-only and produced outside the agent's trust domain (W-16/W-18).
@@ -17,6 +17,22 @@ agent run ──wrap──> keelway verify ──emit──> evidence.bundle (si
             └── (later) hosted verify / dashboard — POST-approval only
 ```
 Migration: extract tapes+lockfile+receipts+sandbox from `core/` into importable `keelway-evidence` package; retire second API surface; persist or delete KFlow registry; state-model consolidation.
+
+## As-built v0 (branch `feat/keelway-verify`, commit f6d9c7ad, 2026-12-20)
+
+`keelway_evidence/` package — extracted, dependency-light (stdlib + pydantic + cryptography):
+
+```
+agent run ──transcript──> keelway-verify record ──> evidence.json (ed25519-signed bundle)
+                                                        │
+                     keelway-verify check ──> offline verify (chain+merkle+inclusion+sig), exit 1 on tamper
+                     keelway-verify inspect ──> human-readable run record
+                     keelway-verify lock pin/verify ──> supply-chain pinning, rug-pull/poison blocks
+```
+
+Modules: `merkle` (verbatim `AuditMerkleTree`), `chain` (hash-chained events), `signing` (ed25519 — replaces hardcoded HMAC key), `bundle` (`keelway-evidence/v0` schema), `dlp` (verbatim scrub patterns), `lockfile` (verbatim `SQLiteSupplyChainLockEngine`, platform db-resolver replaced), `transcripts/codex` (rollout ingest), `cli`. Tests: 55. Verified on real codex rollout (49 events → signed → verified).
+
+Remaining extraction decisions: sandbox runners + quorum not yet extracted (post-v0); KFlow registry/state-model consolidation deferred to platform work; rebase-onto-main question open (base is `feat/product-reconstruction` @2bf6eb18 — 49-commit divergence vs origin/main unresolved).
 
 ## Migration risks (from audit)
 - 49-commit divergence from origin/main — any extraction must rebase onto main first.
