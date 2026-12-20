@@ -1,0 +1,8 @@
+artifact,declared_license,evidence,notes
+"repo root LICENSE","Apache-2.0","LICENSE file header","Apache 2.0 full text"
+"sdk/typescript package.json","Apache-2.0","package.json license field","consistent w/ root"
+"pyproject.toml","UNDECLARED","no license field","wheel metadata shows no license — fix before PyPI"
+"dev-app/web-next/web-console","no declared license","package.json absence","inherits root by convention, not explicit"
+"keelway/ second API package","no package metadata","no pyproject/setup in dir","un-packaged source; inherits root LICENSE"
+"CI/release artifacts","n/a","release-artifacts.yml","wheels+sbom+provenance exist; license metadata missing from wheels"
+"third-party deps","mixed","requirements.lock / package-lock","no automated license scan in CI observed"
