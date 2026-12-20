@@ -28,6 +28,7 @@ dev = ["pytest", "pytest-asyncio", "ruff", "mypy"]
 [project.scripts]
 keelway = "cli:main"
 keelway-verify = "keelway_evidence.cli:main"
+keelway-evidence-serve = "keelway_evidence.serve:main"
 keelway-ops = "keelway.cli.main:main"
 # Deprecated alias kept for compatibility; emits a deprecation notice at runtime.
 keelway-core = "keelway.cli.main:main"
