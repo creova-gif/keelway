@@ -33,5 +33,5 @@ Date: 2026-12-20
 ## Next validation actions
 
 1. Interviews (founder): test pain ranking — is "prove what happened" top-3 or back-burner? Would they pay for evidence export, or expect it inside Langfuse/LangSmith?
-2. Shipability test: can `keelway.lock` + tape verification extract into a standalone CLI in <2 weeks? (feasibility check, not a build commitment)
+2. ~~Shipability test: can `keelway.lock` + tape verification extract into a standalone CLI in <2 weeks?~~ **DONE — FEASIBLE** (`spike/NOTES.md`): real modules run the full evidence loop standalone; ~1.5k-LOC extraction surface, shallow coupling; est. working skeleton in days, polished CI gate inside 2 weeks.
 3. Watch OpenHands/LangSmith releases for evidence-audit features — the lane closes fast.

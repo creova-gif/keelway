@@ -1,0 +1,32 @@
+{
+  "spike": "wedge-g-evidence-layer",
+  "steps": {
+    "lockfile": {
+      "pin_status": "PINNED",
+      "merkle_root_sha256": "sha256:a04d2a45d5356b564539b071667448098db00bfb0b4cdaee115cd705e21b4132",
+      "clean_verdict": "LOCK_VERIFIED",
+      "rug_pull_verdict": "DRIFT_RUG_PULL_BLOCKED",
+      "drifted_tools": [
+        "fs/read_file"
+      ]
+    },
+    "run_evidence": {
+      "chain_len": 4,
+      "merkle_root": "ed8cbd220f64c428b1a9f8723e6430df61da28e6272f46226fd9b56beb47034f",
+      "inclusion_proof_verified": true,
+      "tampered_root_rejected": true
+    },
+    "policy_bundle": {
+      "verify_ok": true,
+      "verify_msg": "INFO_POLICY_BUNDLE_VERIFIED_AND_ACCEPTED",
+      "tamper_ok": false,
+      "tamper_msg": "ERR_INVALID_POLICY_BUNDLE_SIGNATURE"
+    },
+    "exported_artifact": {
+      "path": "/var/folders/gs/tjq0574s2hg_7z341jm8cy1w0000gn/T/kw-spike-072t2h92/evidence.json",
+      "re_verified": true,
+      "root_match": true
+    }
+  },
+  "verdict": "FEASIBLE"
+}
