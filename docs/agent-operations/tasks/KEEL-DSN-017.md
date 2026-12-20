@@ -157,3 +157,33 @@ all 27 new boards).
   confirmed never-assigned. `finish_working_on_nodes` called; verify instance
   cleaned. Status → READY_FOR_REVIEW. Next: P1 scope (component system,
   mobile/CLI/MCP) if and when scheduled.
+- 2026-12-20 Devin — branch pushed; PR #458 open. ALL P1 Paper work complete:
+  pages 35–38 built, filled, screenshot-verified (16 boards).
+  - PaY "35 - Component System" (source: docs/design/COMPONENT_STATES.md):
+    aAK8 = 35.1 Primitives·action states; aAMN = 35.2 Inputs & selection;
+    aAP4 = 35.3 Data display·status grammar; aAR5 = 35.4 Overlays + P-10
+    approval dialog. Fixed label-column wrap on aAPO.
+  - PaZ "36 - Mobile Depth" (source: KEEL-MOB-001 + KEEL-COMP-001 matrix):
+    aAT7 = 36.1 Doctrine & pairing; aAVQ = 36.2 Mission Control at phone
+    scale; aAXQ = 36.3 States/offline/i18n; aAYY = 36.4 Scope boundaries.
+    Doctrine honored: phone = "bridge watch, not the engine room" —
+    approves/reads/watches, NEVER authors; design-only; MOB-006 stays
+    founder-gated.
+  - Pa10 "37 - CLI & TUI Spec" (source: cli.py _COMMAND_GROUPS,
+    core/cli_tui.py, CHARACTER_ENGINEERING.md):
+    aB1E = 37.1 Command grammar (six groups); aB2U = 37.2 Output contracts
+    (check grammar, --json/--plain, exit codes 0/1/2/3); aB4D = 37.3 Bosun
+    glyph parity (TaskState enum); aB5G = 37.4 TUI surfaces (sovereign
+    banner, slash strip, pair + doctor transcripts).
+  - Pa11 "38 - MCP Gateway" (source: ADR-003 + CHARACTER_ENGINEERING §P4):
+    aB76 = 38.1 What the gateway is (consume + serve, JSON-RPC);
+    aB99 = 38.2 Tool surface & trust (tiered table, keelway.admin refused,
+    tools/list filtered); aBAJ = 38.3 OTel gen_ai.* telemetry (span
+    attributes, air_gapped flag, no payload export); aBCA = 38.4 Governed
+    request path (scope check → run → worktree → P-10 → verify → receipt +
+    prune; failure posture).
+  - Tool notes: `write_jsx` consumes the artboard — fix root via
+    update_styles (1440px width, --canvas bg, overflow clip) + rename_nodes;
+    set_text_content takes `updates[]` with `html`; HTML entities rejected —
+    use ‹ › unicode.
+  - `finish_working_on_nodes` called. Status → READY_FOR_REVIEW.
