@@ -40,11 +40,16 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
+      - name: Install bubblewrap (Linux command sandbox)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          sudo sysctl -w kernel.unprivileged_userns_clone=1 || true
       - name: Install evidence package
         run: |
           pip install --no-deps .
           pip install "pydantic>=2" "cryptography>=42" "sqlalchemy[asyncio]>=2" aiosqlite greenlet pytest
-      - name: Evidence suite
+      - name: Evidence suite (incl. wrap confinement tests)
         run: python -m pytest tests/test_keelway_evidence_*.py -q
 
   gate:

@@ -111,6 +111,64 @@ def test_record_rejects_empty(tmp_path, capsys):
     assert main(["record", "--from", "codex", str(empty), "-o", str(tmp_path / "e.json"), "--key", str(key)]) == 2
 
 
+def test_wrap_records_confinement_and_result(tmp_path, capsys):
+    """wrap produces a signed bundle: sandbox_probe + tool_call + tool_result."""
+    import sys
+    key = tmp_path / "k.pem"
+    out = tmp_path / "wrap.json"
+    main(["keygen", "-o", str(key)])
+    rc = main(["wrap", "-o", str(out), "--key", str(key),
+               "--workspace", str(tmp_path), "--", sys.executable, "-c", "print(1)"])
+    if rc == 2:
+        pytest.skip("no verified sandbox backend on this machine")
+    assert rc == 0
+    b = json.loads(out.read_text())
+    assert b["events"][0]["type"] == "sandbox_probe"
+    assert b["events"][0]["data"]["verified"] is True
+    assert b["events"][1]["type"] == "tool_call"
+    assert b["events"][1]["data"]["sandbox_backend"] in ("seatbelt", "bubblewrap")
+    assert b["events"][2]["data"]["exit_code"] == 0
+    assert main(["check", str(out), "--key", str(key) + ".pub"]) == 0
+
+
+def test_wrap_propagates_command_exit_code(tmp_path, capsys):
+    import sys
+    key = tmp_path / "k.pem"
+    out = tmp_path / "wrap.json"
+    main(["keygen", "-o", str(key)])
+    rc = main(["wrap", "-o", str(out), "--key", str(key),
+               "--workspace", str(tmp_path), "--", sys.executable, "-c", "exit(7)"])
+    if rc == 2:
+        pytest.skip("no verified sandbox backend on this machine")
+    assert rc == 7
+    assert json.loads(out.read_text())["events"][2]["data"]["exit_code"] == 7
+
+
+def test_wrap_denies_escape_and_records_it(tmp_path, capsys):
+    """A read under a denied root ($HOME = /Users) must be refused by the
+    backend — and the denial is itself recorded in the signed bundle.
+    Note: seatbelt denies reads under /Users, /Volumes, /private/var/root —
+    other outside-workspace paths (e.g. /private/var/folders) are readable
+    by design, so the probe must target the denied domain."""
+    key = tmp_path / "k.pem"
+    out = tmp_path / "escape.json"
+    secret = Path.home() / "keelway-evidence-test-secret.txt"
+    secret.write_text("TOPSECRET")
+    try:
+        main(["keygen", "-o", str(key)])
+        rc = main(["wrap", "-o", str(out), "--key", str(key),
+                   "--workspace", str(tmp_path), "--", "cat", str(secret)])
+        if rc == 2:
+            pytest.skip("no verified sandbox backend on this machine")
+        b = json.loads(out.read_text())
+        result = b["events"][2]["data"]
+        assert result["exit_code"] != 0
+        assert "TOPSECRET" not in result["stdout_preview"]
+        assert b["events"][0]["data"]["verified"] is True
+    finally:
+        secret.unlink(missing_ok=True)
+
+
 def test_lock_pin_verify(tmp_path, capsys):
     db = tmp_path / "locks.db"
     tools = tmp_path / "tools.json"

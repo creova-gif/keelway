@@ -10,13 +10,17 @@ Subcommands:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import sys
 from pathlib import Path
 
+from ._helpers import _utc_now
 from .bundle import EvidencePolicy, EvidenceSource, produce_bundle, verify_bundle
+from .dlp import LocalDLPSanitizer
 from .lockfile import SQLiteSupplyChainLockEngine
+from .sandbox import Sandbox
 from .signing import generate_keypair, load_private_key
 from .transcripts import ADAPTERS, ingest
 
@@ -54,6 +58,88 @@ def _cmd_record(args) -> int:
     print(f"merkle_root: {bundle.merkle_root}")
     print(f"evidence bundle: {out}")
     return 0
+
+
+def _cmd_wrap(args) -> int:
+    """Run a command inside the verified confinement boundary; the confinement
+    proof + execution result become the signed evidence.
+
+    Fail-closed: if the sandbox self-verification fails, no execution happens —
+    the bundle records the refusal instead (a signed refusal is evidence too).
+    """
+    def _ev(seq, ts, etype, data, raw=None):
+        d = data
+        content = data
+        if raw is not None:
+            scrubbed, n = LocalDLPSanitizer.scrub(str(raw))
+            d = {**data, "text_preview": scrubbed[:400], "dlp_redactions": n}
+            content = raw
+        return {
+            "seq": seq, "ts": ts, "type": etype, "data": d,
+            "content_sha256": hashlib.sha256(
+                json.dumps(content, sort_keys=True, default=str).encode()).hexdigest(),
+        }
+
+    cmd_args = list(args.command_args)
+    if cmd_args and cmd_args[0] == "--":
+        cmd_args = cmd_args[1:]
+    if not cmd_args:
+        print("error: wrap needs a command after --", file=sys.stderr)
+        return 2
+    command = " ".join(cmd_args)
+    events = []
+    key = load_private_key(Path(args.key))
+    out = Path(args.output)
+
+    def _sign_and_write():
+        bundle = produce_bundle(
+            events,
+            source=EvidenceSource(kind="wrapped_run", detail={
+                "workspace": str(Path(args.workspace).resolve()),
+            }),
+            policy=EvidencePolicy(
+                bundle_id=args.bundle_id, org_id=args.org,
+                allowed_tools=["wrap"],
+                allowed_repos=[args.repo] if args.repo else [],
+            ),
+            private_key=key,
+        )
+        out.write_text(json.dumps(bundle.model_dump(), indent=2))
+        print(f"evidence bundle: {out}  merkle_root: {bundle.merkle_root}")
+
+    sandbox = Sandbox(Path(args.workspace).resolve())
+    verified, detail = sandbox.verify()
+    events.append(_ev(0, _utc_now(), "sandbox_probe", {
+        "backend": sandbox.backend_name, "verified": verified, "detail": detail,
+        "diagnose": sandbox.diagnose() if hasattr(sandbox, "diagnose") else {},
+    }))
+
+    if not verified:
+        events.append(_ev(1, _utc_now(), "execution_refused", {
+            "reason": "sandbox_self_verification_failed", "detail": detail,
+            "command": command,
+        }, raw=command))
+        _sign_and_write()
+        print("FAIL confinement unverifiable — command refused (evidence records the refusal)", file=sys.stderr)
+        return 2
+
+    cmd_scrubbed, cmd_redact = LocalDLPSanitizer.scrub(command)
+    events.append(_ev(1, _utc_now(), "tool_call", {
+        "tool": "sandbox_exec", "command": cmd_scrubbed,
+        "command_redactions": cmd_redact, "sandbox_backend": sandbox.backend_name,
+    }, raw=command))
+
+    res = sandbox.run(command, timeout=args.timeout)
+    events.append(_ev(2, _utc_now(), "tool_result", {
+        "call_id": "wrap-0", "exit_code": res.exit_code,
+        "timed_out": res.timed_out, "duration_ms": res.duration_ms,
+        "sandbox_backend": res.backend,
+        "stdout_preview": res.stdout[-400:], "stderr_preview": res.stderr[-400:],
+    }, raw=res.stdout + "\n" + res.stderr))
+
+    _sign_and_write()
+    print(f"executed inside {res.backend} sandbox: exit={res.exit_code} ({res.duration_ms:.0f}ms)")
+    return res.exit_code
 
 
 def _cmd_check(args) -> int:
@@ -157,6 +243,17 @@ def main(argv=None) -> int:
     rc.add_argument("--bundle-id", default="kev-local")
     rc.add_argument("--repo", default=None)
     rc.set_defaults(fn=_cmd_record)
+
+    wr = sub.add_parser("wrap", help="run a command inside the verified sandbox -> signed evidence")
+    wr.add_argument("command_args", nargs=argparse.REMAINDER, help="command to execute (after --)")
+    wr.add_argument("-o", "--output", required=True, help="evidence bundle output path")
+    wr.add_argument("--key", required=True, help="ed25519 private key (see keygen)")
+    wr.add_argument("--workspace", default=".", help="confinement root (command runs inside it)")
+    wr.add_argument("--timeout", type=int, default=60)
+    wr.add_argument("--org", default="local")
+    wr.add_argument("--bundle-id", default="kev-wrap")
+    wr.add_argument("--repo", default=None)
+    wr.set_defaults(fn=_cmd_wrap)
 
     ck = sub.add_parser("check", help="verify bundle offline (non-zero on failure)")
     ck.add_argument("bundle")
