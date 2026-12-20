@@ -94,11 +94,18 @@ def produce_bundle(
     return b
 
 
-def verify_bundle(data: Dict[str, Any]) -> Tuple[bool, List[str]]:
+def verify_bundle(
+    data: Dict[str, Any], *, expected_public_key_pem: Optional[str] = None
+) -> Tuple[bool, List[str]]:
     """Offline verification of an evidence bundle dict.
 
     Checks, in order: schema -> chain integrity -> merkle root -> inclusion
-    proofs (first/last event) -> ed25519 signature. Returns (ok, findings).
+    proofs (first/last event) -> ed25519 signature -> signer pinning.
+    Returns (ok, findings).
+
+    `expected_public_key_pem` pins the trust anchor: when given, the embedded
+    signer key MUST equal it, closing the "re-sign a tampered bundle with an
+    attacker keypair" hole that trusting the embedded key alone leaves open.
     """
     findings: List[str] = []
     try:
@@ -139,5 +146,11 @@ def verify_bundle(data: Dict[str, Any]) -> Tuple[bool, List[str]]:
     except Exception as e:
         findings.append(f"signature_error: {e}")
         return False, findings
+
+    # 5. signer pinning — the embedded key must be the expected one
+    if expected_public_key_pem is not None:
+        if b.public_key_pem.strip() != expected_public_key_pem.strip():
+            findings.append("signer_key_mismatch: bundle signer is not the pinned key")
+            return False, findings
 
     return True, ["verified"]

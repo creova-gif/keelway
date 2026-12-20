@@ -1,0 +1,49 @@
+name: "keelway-verify evidence gate"
+description: >-
+  Verify a signed keelway-evidence/v0 agent-run bundle in CI. Fails the job
+  (exit non-zero) on any tamper — edited events, truncated chain, reordered
+  leaves, invalid signature — or when the signer is not the pinned key.
+author: "keelway"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  bundle:
+    description: "Path to the evidence bundle JSON (relative to the calling repo workspace)"
+    required: true
+  public-key-file:
+    description: >-
+      Path to the expected signer public key (.pub PEM) committed in the calling
+      repo. When set, the embedded signer must equal this key — closes the
+      "re-sign a tampered bundle with an attacker keypair" hole. Strongly
+      recommended for gates.
+    required: false
+    default: ""
+  python-version:
+    description: "Python version spec passed to the system python (runner must already have it)"
+    required: false
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install keelway_evidence (pinned to this action's ref)
+      shell: bash
+      run: |
+        # --no-deps keeps the gate light: the evidence core only needs the
+        # pinned trio + sqlalchemy for the vendored lockfile engine.
+        pip install --quiet --no-deps "${{ github.action_path }}"
+        pip install --quiet "pydantic>=2" "cryptography>=42" "sqlalchemy[asyncio]>=2" aiosqlite greenlet
+        keelway-verify --help >/dev/null
+
+    - name: Verify evidence bundle
+      shell: bash
+      working-directory: ${{ github.workspace }}
+      run: |
+        set -o pipefail
+        ARGS=(check "${{ inputs.bundle }}" --github)
+        if [ -n "${{ inputs.public-key-file }}" ]; then
+          ARGS+=(--key "${{ inputs.public-key-file }}")
+        fi
+        keelway-verify "${ARGS[@]}"

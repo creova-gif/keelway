@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -57,13 +58,42 @@ def _cmd_record(args) -> int:
 
 def _cmd_check(args) -> int:
     data = json.loads(Path(args.bundle).read_text())
-    ok, findings = verify_bundle(data)
+    expected = Path(args.key).read_text() if args.key else None
+    ok, findings = verify_bundle(data, expected_public_key_pem=expected)
     if args.json:
         print(json.dumps({"ok": ok, "findings": findings}))
     else:
         for f in findings:
             print(("PASS " if ok else "FAIL ") + f)
+    if args.github:
+        _emit_github_result(args.bundle, data, ok, findings)
     return 0 if ok else 1
+
+
+def _emit_github_result(bundle_path, data, ok, findings) -> None:
+    """GitHub Actions output: annotations + $GITHUB_STEP_SUMMARY markdown."""
+    name = Path(bundle_path).name
+    for f in findings:
+        if ok:
+            print(f"::notice file={name}::{f}")
+        else:
+            print(f"::error file={name}::{f}")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        rows = [
+            "### keelway-verify evidence gate",
+            "",
+            "| field | value |",
+            "|---|---|",
+            f"| verdict | {'PASS verified' if ok else 'FAIL — ' + '; '.join(findings)} |",
+            f"| schema | {data.get('schema_version', '?')} |",
+            f"| merkle_root | `{data.get('merkle_root', '?')}` |",
+            f"| events | {data.get('event_count', '?')} |",
+            f"| policy | {data.get('policy', {}).get('bundle_id', '?')} org={data.get('policy', {}).get('org_id', '?')} |",
+            "",
+        ]
+        with open(summary, "a", encoding="utf-8") as fh:
+            fh.write("\n".join(rows))
 
 
 def _cmd_inspect(args) -> int:
@@ -131,6 +161,8 @@ def main(argv=None) -> int:
     ck = sub.add_parser("check", help="verify bundle offline (non-zero on failure)")
     ck.add_argument("bundle")
     ck.add_argument("--json", action="store_true")
+    ck.add_argument("--key", default=None, help="expected signer public key (.pub) — pins the trust anchor")
+    ck.add_argument("--github", action="store_true", help="emit GH annotations + step summary")
     ck.set_defaults(fn=_cmd_check)
 
     ins = sub.add_parser("inspect", help="render bundle contents")
