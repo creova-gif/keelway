@@ -12,7 +12,7 @@ Date: 2026-12-20 (updated post-extraction)
 
 ## Tranche 2 — next (PR-sized)
 4. ✅ GitHub Action wrapping `check` → PR evidence gate (commit bce0b093): root `action.yml` composite + `check --key` signer pinning + `--github` annotations/summary + dogfood workflow. Also closed a real hole: embedded-key-only verification let a forged bundle verify — pinned signer is the fix.
-5. claude-code transcript adapter (blocked on `claude auth login` for fixture capture — or synthesize fixture)
+5. ✅ claude-code adapter (commit 4f360a60): `record --from claude` reads `~/.claude/projects/**.jsonl` — no `claude` auth needed (adapter parses transcripts, not API). Verified on real 8,393-line session → 3,947 events → PASS under pinned key. **Agent neutrality proven: 2 vendors' formats.**
 6. Hosted verify endpoint (POST evidence → same verify path) — 12 GTM dependency
 7. Sandbox runner + quorum extraction (policy "allowed to run" leg of the AC1 evidence claim)
 8. PyPI publish of `keelway-evidence` + GitHub release wiring (distribution-first invariant)
