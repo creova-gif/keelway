@@ -15,7 +15,7 @@ Date: 2026-12-20 (updated post-extraction)
 5. ✅ claude-code adapter (commit 4f360a60): `record --from claude` reads `~/.claude/projects/**.jsonl` — no `claude` auth needed (adapter parses transcripts, not API). Verified on real 8,393-line session → 3,947 events → PASS under pinned key. **Agent neutrality proven: 2 vendors' formats.**
 6. ✅ Hosted verify endpoint (commit 0ca6d889): `keelway-evidence-serve` — stateless FastAPI `POST /v1/evidence/verify` with server-side org-key pinning (`--keys-dir <org>.pub`). Stateless by design; hosted vault is the SaaS tranche. Live-verified over real uvicorn.
 7. ✅ Sandbox extraction (commit 8aa32759): `wrap` runs commands inside the self-verified seatbelt/bubblewrap boundary and signs the confinement proof (sandbox_probe → tool_call → tool_result; fail-closed refusal recorded as evidence). **Quorum deliberately deferred** — coupled to agent_loop/identity + carries D28 defects; extracting known-broken authz into the evidence product is wrong until D28 lands.
-8. PyPI publish of `keelway-evidence` + GitHub release wiring (distribution-first invariant)
+8. PyPI publish — dist split landed (commit 4e4e1a81): `keelway-evidence` standalone dist in `pkgs/keelway-evidence/` (35KB wheel, pydantic+cryptography only, `[serve]` extra). `release-pypi.yml` builds+publishes both dists via trusted publishing. Remaining: founder registers `keelway-evidence` trusted publisher on PyPI (same workflow/env as `keelway`), sets `PYPI_PUBLISH_ENABLED=true`, then release trigger.
 9. Rebase decision: bring 49-commit origin/main delta into product line or extract from main instead
 
 ## Platform defect fixes (carry regardless — not started)
