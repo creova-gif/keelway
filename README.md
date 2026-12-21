@@ -1,10 +1,10 @@
 <div align="center">
 
-# Keelway v1.1.0 by Sorvex Labs
+# Keelway v1.2.0 by Sorvex Labs
 
 **Sovereign Local-First Hybrid AI Engineering, Governance & Multi-Agent Runtime**
 
-[![Version 1.1.0](https://img.shields.io/badge/release-v1.1.0-emerald.svg)](./CHANGELOG.md)
+[![Version 1.2.0](https://img.shields.io/badge/release-v1.2.0-emerald.svg)](./CHANGELOG.md)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.14-blue.svg)](https://www.python.org/)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-indigo.svg)](./LICENSE)
 [![CI](https://github.com/creova-gif/keelway/actions/workflows/ci.yml/badge.svg)](https://github.com/creova-gif/keelway/actions/workflows/ci.yml)
@@ -22,7 +22,7 @@
 
 </div>
 
-Keelway `v1.1.0` unifies local open-weight model serving (**OpenCore** via Ollama/vLLM), 4D provenance-routed frontier APIs, an explicit deterministic task state machine, separation-of-duty human-approval governance (**P-10 Gate** & 2-human quorum), OS-confined tool sandboxes (**Linux `bubblewrap`** & **macOS Seatbelt**), Model Context Protocol (**MCP `2025-06-18`**), **KFlow** topological DAG automation, **KSpaces** CRDT state sync, SHA-256 flight recorder tapes, and tri-language zero-dependency SDKs in a single customer-managed stack.
+Keelway `v1.2.0` unifies local open-weight model serving (**OpenCore** via Ollama/vLLM), 4D provenance-routed frontier APIs, an explicit deterministic task state machine, separation-of-duty human-approval governance (**P-10 Gate** & 2-human quorum), OS-confined tool sandboxes (**Linux `bubblewrap`** & **macOS Seatbelt**), Model Context Protocol (**MCP `2025-06-18`**), **KFlow** topological DAG automation, **KSpaces** CRDT state sync, SHA-256 flight recorder tapes, and tri-language zero-dependency SDKs in a single customer-managed stack.
 
 ---
 
@@ -112,7 +112,7 @@ flowchart TD
 
 ---
 
-## Core v1.1.0 Capabilities
+## Core v1.2.0 Capabilities
 
 - **Unified 12-View Sovereign Dev Tool (`/app`)**: Overview, Agent Chat, Coding Workspace (AST symbol index + safe patcher), Agent Teams, PM Issues & Sprints, Product PRDs & Feedback, Diataxis Docs, KFlow Automation & KSpaces CRDT, No-Code Blueprint Studio, Security/Vault/MCP/SBOM, and Subscriptions/Golden Evals — verified against **WCAG 2.2 AA (`axe-core`)**.
 - **Hybrid OpenCore + Frontier 4D Gateway**: Drop-in `/v1/chat/completions`, stateful `/v1/responses`, `/v1/routing/explain` (weight license, hosting, inference operator, data residency boundary), `/v1/opencore/*` hardware/LoRA/Modelfile control, HTTP-level speculative draft/prefix routing (`core/models/speculative.py`), and `/v1/eval/swarm` MiroFish multi-agent simulation.
@@ -234,7 +234,7 @@ python -m tests.release_live_gate
 ├── web-next/                 # Next.js 15 App Router marketing, product, docs & early-access intake
 ├── api/early-access.js       # Fail-closed early-access intake reference (canonical port: web-next/src/app/api/early-access)
 ├── sdk/
-│   ├── typescript/           # @keelway/sdk v1.1.0 (zero runtime dependencies)
+│   ├── typescript/           # @keelway/sdk v1.2.0 (zero runtime dependencies)
 │   └── go/                   # keelway-go (pure Go stdlib)
 ├── Formula/keelway.rb        # Homebrew formula
 ├── .env.example              # Documented runtime & webhook environment placeholders (zero secrets)

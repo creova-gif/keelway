@@ -423,8 +423,8 @@ export const SDLC_STAGES: SdlcStageItem[] = [
 ];
 
 export const INITIAL_DEPLOYMENTS: DeploymentEnvItem[] = [
-  { id: "dep-local", environment: "Local Loopback Sandbox", version: "v1.1.0-rc4", status: "healthy", url: "http://127.0.0.1:7420/app", lastDeployedAt: "4m ago" },
-  { id: "dep-staging", environment: "Staging Sovereign VPC", version: "v1.1.0-rc4", status: "staging_ready", url: "https://staging.keelway.internal", lastDeployedAt: "19m ago" },
+  { id: "dep-local", environment: "Local Loopback Sandbox", version: "v1.2.0", status: "healthy", url: "http://127.0.0.1:7420/app", lastDeployedAt: "4m ago" },
+  { id: "dep-staging", environment: "Staging Sovereign VPC", version: "v1.2.0", status: "staging_ready", url: "https://staging.keelway.internal", lastDeployedAt: "19m ago" },
   { id: "dep-prod", environment: "Production Cluster", version: "v1.0.9", status: "healthy", url: "https://app.keelway.internal", lastDeployedAt: "2d ago" },
 ];
 

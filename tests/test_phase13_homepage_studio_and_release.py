@@ -1,8 +1,8 @@
 """
-Phase 13 Public-Site Intake Surface & v1.1.0 Release Synchronization Suite.
+Phase 13 Public-Site Intake Surface & v1.2.0 Release Synchronization Suite.
 
 Verifies:
-1. Cross-manifest `v1.1.0` version parity across `pyproject.toml`, `core.main:app`, `cli.py` (`cmd_init`),
+1. Cross-manifest `v1.2.0` version parity across `pyproject.toml`, `core.main:app`, `cli.py` (`cmd_init`),
    `EnterpriseIdentitySiemManager` (OCSF `product.version` + OTLP `service.version`/`scope.version`),
    `@keelway/sdk`, `web-next/package.json`, `product-facts.json`, `openapi.json` (273 routes),
    `Formula/keelway.rb`, `.github/workflows/release-artifacts.yml`, `CHANGELOG.md`, and CycloneDX 1.5 SBOM.
@@ -39,8 +39,8 @@ FORBIDDEN_PRIVATE_TOKENS = (
 )
 
 
-def test_v1_1_0_cross_manifest_version_parity_and_changelog(tmp_path: Path) -> None:
-    expected_version = "1.1.0"
+def test_v1_2_0_cross_manifest_version_parity_and_changelog(tmp_path: Path) -> None:
+    expected_version = "1.2.0"
 
     # 1. pyproject.toml & FastAPI app
     pyproject = tomllib.loads((KEELWAY_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
@@ -56,11 +56,11 @@ def test_v1_1_0_cross_manifest_version_parity_and_changelog(tmp_path: Path) -> N
     assert init_cfg["version"] == expected_version
 
     # 3. Enterprise SIEM OCSF product.version & OTLP resource/scope versions
-    ent_mgr = EnterpriseIdentitySiemManager(db_path=tmp_path / "ent_v110.db")
+    ent_mgr = EnterpriseIdentitySiemManager(db_path=tmp_path / "ent_v120.db")
     try:
-        ocsf = ent_mgr.export_siem("ws-v110", export_format="ocsf", limit=5)
+        ocsf = ent_mgr.export_siem("ws-v120", export_format="ocsf", limit=5)
         assert ocsf["records"][0]["metadata"]["product"]["version"] == expected_version
-        otlp = ent_mgr.get_observability_metrics("ws-v110", metrics_format="otlp_json")
+        otlp = ent_mgr.get_observability_metrics("ws-v120", metrics_format="otlp_json")
         res_attrs = {
             a["key"]: a["value"]["stringValue"]
             for a in otlp["otlp_resource_metrics"]["resource"]["attributes"]
@@ -103,10 +103,10 @@ def test_v1_1_0_cross_manifest_version_parity_and_changelog(tmp_path: Path) -> N
 
     # 7. Homebrew Formula, GitHub Release Workflow & CHANGELOG.md
     formula_raw = (KEELWAY_ROOT / "Formula" / "keelway.rb").read_text(encoding="utf-8")
-    assert 'tag: "v1.1.0"' in formula_raw
+    assert 'tag: "v1.2.0"' in formula_raw
 
     release_wf_raw = (KEELWAY_ROOT / ".github" / "workflows" / "release-artifacts.yml").read_text(encoding="utf-8")
-    assert 'default: "v1.1.0"' in release_wf_raw
+    assert 'default: "v1.2.0"' in release_wf_raw
 
     ci_wf_raw = (KEELWAY_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "keelway-1.0.0-py3-none-any.whl" not in ci_wf_raw

@@ -3,7 +3,7 @@
 All notable changes to **Keelway** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] — 2026-12-21
 
 ### Added
 - **`keelway-evidence` — Standalone Cryptographic Evidence Layer for AI Agents (`pkgs/keelway-evidence/`, new distribution)**: A signed, exportable record of what agents ran, were allowed to run, and verified — a CLI and CI gate, not a platform (35KB wheel; runtime deps: `pydantic` + `cryptography` only; `fastapi`/`uvicorn` under `[serve]` extra).

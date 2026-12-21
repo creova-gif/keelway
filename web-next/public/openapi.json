@@ -3,7 +3,7 @@
   "info": {
     "title": "Keelway Core",
     "description": "Shared Intelligence Infrastructure & Multi-Provider Model Gateway.",
-    "version": "1.1.0"
+    "version": "1.2.0"
   },
   "paths": {
     "/health": {
