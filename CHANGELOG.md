@@ -3,6 +3,24 @@
 All notable changes to **Keelway** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **`keelway-evidence` — Standalone Cryptographic Evidence Layer for AI Agents (`pkgs/keelway-evidence/`, new distribution)**: A signed, exportable record of what agents ran, were allowed to run, and verified — a CLI and CI gate, not a platform (35KB wheel; runtime deps: `pydantic` + `cryptography` only; `fastapi`/`uvicorn` under `[serve]` extra).
+  - `keelway-verify` CLI: `keygen` (ed25519 org keypairs), `record --from codex|claude` (transcript → normalized hash-chained event spine), `check --key` (out-of-band pinned-signer verification), `inspect` (human-readable run record), `wrap` (runs commands inside self-verified Seatbelt/Bubblewrap confinement; the confinement probe, command, and result are signed into the bundle — unverifiable confinement yields a signed `execution_refused`, never a run), and `lock pin|verify|list` (supply-chain tool pinning via the vendored SQLite lock engine, stdlib `sqlite3` only).
+  - Transcript adapters: codex rollout JSONL and claude-code `~/.claude/projects/**.jsonl` sessions (validated on a real 8,393-line session → 3,947 events) — agent-neutrality demonstrated on two vendors' formats. Stored previews are DLP-scrubbed; raw content is kept only as hashes.
+  - `keelway-evidence/v0` bundle schema: hash chain + merkle root + ed25519 signature + anti-rollback epoch — a single exported JSON artifact that re-verifies standalone.
+  - `action.yml` composite GitHub Action (`uses: creova-gif/keelway@<ref>`): installs the pinned-ref evidence dist and gates the PR; `check --github` emits `::error`/`::notice` annotations and a `$GITHUB_STEP_SUMMARY` verdict table. Dogfooded by `.github/workflows/evidence-gate.yml` (pinned PASS / tampered FAIL / wrong-signer FAIL legs asserted on live CI).
+  - `keelway-evidence-serve`: stateless FastAPI `POST /v1/evidence/verify` with server-side org-key pinning from `--keys-dir` (`<org_id>.pub`); callers can never supply the expected key.
+  - `.github/workflows/release-pypi.yml` now builds and publishes both distributions (`keelway` platform + `keelway-evidence`) via OIDC trusted publishing, gated on `PYPI_PUBLISH_ENABLED`.
+
+### Fixed
+- **Trust-anchor hole in bundle verification**: `check` originally trusted the public key embedded in the bundle, so a forged bundle (tampered events re-signed under an attacker's own keypair) verified as PASS. `verify_bundle` now accepts an `expected_public_key_pem` pin and `check --key`/`action.yml` `public-key-file` enforce `signer_key_mismatch` — a self-certifying verifier is not a gate.
+
+### Changed
+- **Console-script ownership**: `keelway-verify` and `keelway-evidence-serve` moved from the `keelway` distribution to `keelway-evidence` (install `keelway-evidence` to get them); `keelway`, `keelway-ops`, and `keelway-core` remain on the platform dist.
+- **Real ed25519 signing**: evidence bundles use `cryptography` ed25519, replacing the platform's hardcoded shared-HMAC policy signing.
+
 ## [1.1.0] — 2026-11-15
 
 ### Added
