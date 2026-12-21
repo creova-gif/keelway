@@ -23,3 +23,10 @@ keep evidence/ updated; tests before claims.
 - [x] Interview evidence logged (E1 pass) OR explicit skip-justification — **skipped**: founder chose build-first; `05` kit ready if reversed
 - [x] Shipability spike accepted/feasible — **E2 PASS + E4 PASS** (`spike/NOTES.md`)
 - [ ] License boundary chosen (from 11) — still open; extraction proceeds under existing Apache-2.0
+
+## Implementation state (as of 2026-12-21)
+- **Branch:** `feat/keelway-verify` — rebased wedge-only onto `origin/main`, pushed, **draft PR #459** (all checks green: platform CI 4m52s + dogfood evidence-gate 43s — first live proof of the composite action)
+- **Artifacts:** `pkgs/keelway-evidence/` standalone dist (35KB wheel, pydantic+cryptography, `[serve]` extra) — verified end-to-end in isolated venv
+- **Shipped surface:** `keelway-verify` CLI (keygen/record/check/inspect/wrap/lock), codex+claude adapters, composite action `action.yml`, `keelway-evidence-serve` hosted endpoint, `release-pypi.yml` dual-dist publishing
+- **Tranche-2 complete except founder gates:** PR review+merge, `keelway-evidence` PyPI trusted-publisher registration, `pypi` env + `PYPI_PUBLISH_ENABLED`, release trigger
+- **Deferred:** quorum extraction (D28 defects), interviews (E1 skip stands), `attestline/` untracked dir left alone
