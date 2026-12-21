@@ -51,6 +51,7 @@ jobs:
           pip install uv==0.11.7
           pip install -r requirements.lock
           pip install -e . --no-deps
+          pip install --no-deps pkgs/keelway-evidence
       - name: Verify Linux Bubblewrap Sandbox Confinement
         env:
           DATABASE_URL: sqlite+aiosqlite:///${{ runner.temp }}/keelway-ci.db
