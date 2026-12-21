@@ -9,7 +9,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "keelway_evidence/**"
+      - "pkgs/keelway-evidence/**"
       - "tests/test_keelway_evidence_*"
       - "tests/fixtures/**"
       - "action.yml"
@@ -17,7 +17,7 @@ on:
       - "pyproject.toml"
   pull_request:
     paths:
-      - "keelway_evidence/**"
+      - "pkgs/keelway-evidence/**"
       - "tests/test_keelway_evidence_*"
       - "tests/fixtures/**"
       - "action.yml"
@@ -47,7 +47,8 @@ jobs:
           sudo sysctl -w kernel.unprivileged_userns_clone=1 || true
       - name: Install evidence package
         run: |
-          pip install --no-deps .
+          # Platform editable install too: tests/conftest.py imports core.config.
+          pip install --no-deps . pkgs/keelway-evidence
           pip install "pydantic>=2" "cryptography>=42" "sqlalchemy[asyncio]>=2" aiosqlite greenlet pytest
       - name: Evidence suite (incl. wrap confinement tests)
         run: python -m pytest tests/test_keelway_evidence_*.py -q
@@ -62,8 +63,8 @@ jobs:
           python-version: "3.11"
       - name: Produce signed evidence bundle + tamper fixtures
         run: |
-          pip install --quiet --no-deps .
-          pip install --quiet "pydantic>=2" "cryptography>=42" "sqlalchemy[asyncio]>=2" aiosqlite greenlet
+          pip install --quiet --no-deps pkgs/keelway-evidence
+          pip install --quiet "pydantic>=2" "cryptography>=42"
           keelway-verify keygen -o "$RUNNER_TEMP/org-key.pem"
           cp "$RUNNER_TEMP/org-key.pem.pub" "$GITHUB_WORKSPACE/.keelway-org.pub"
           keelway-verify keygen -o "$RUNNER_TEMP/attacker.pem" >/dev/null

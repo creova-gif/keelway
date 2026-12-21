@@ -31,10 +31,10 @@ runs:
     - name: Install keelway_evidence (pinned to this action's ref)
       shell: bash
       run: |
-        # --no-deps keeps the gate light: the evidence core only needs the
-        # pinned trio + sqlalchemy for the vendored lockfile engine.
-        pip install --quiet --no-deps "${{ github.action_path }}"
-        pip install --quiet "pydantic>=2" "cryptography>=42" "sqlalchemy[asyncio]>=2" aiosqlite greenlet
+        # --no-deps keeps the gate light: the standalone evidence dist needs
+        # only pydantic + cryptography (lockfile engine is stdlib sqlite3).
+        pip install --quiet --no-deps "${{ github.action_path }}/pkgs/keelway-evidence"
+        pip install --quiet "pydantic>=2" "cryptography>=42"
         keelway-verify --help >/dev/null
 
     - name: Verify evidence bundle
