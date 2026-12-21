@@ -12,7 +12,6 @@ signature, using only the embedded public key.
 """
 from __future__ import annotations
 
-import hashlib
 from typing import Any, Dict, List, Optional, Tuple
 
 from cryptography.hazmat.primitives import serialization
