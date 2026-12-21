@@ -1,6 +1,6 @@
 # Keelway Dev — Sovereign Agent Debugger & 4D Studio Bridge
 
-Official zero-dependency VS Code and Cursor extension (`v1.1.0`) for **Keelway Dev** sovereign AI engineering workflows.
+Official zero-dependency VS Code and Cursor extension (`v1.2.0`) for **Keelway Dev** sovereign AI engineering workflows.
 
 ## Capabilities
 

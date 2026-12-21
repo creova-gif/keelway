@@ -92,7 +92,7 @@ def test_v1_2_0_cross_manifest_version_parity_and_changelog(tmp_path: Path) -> N
     assert "web-next/src/components/site/magic-link-form.tsx" in intake_feat["code_path"]
     assert intake_feat["evidence_test"] == "web-next/e2e/routes.spec.ts"
 
-    # 6. OpenAPI 3.1 deterministic schemas (byte-for-byte identical, version 1.1.0, >= 273 paths)
+    # 6. OpenAPI 3.1 deterministic schemas (byte-for-byte identical, version 1.2.0, >= 273 paths)
     openapi_raw = (SITE_DIR / "openapi.json").read_text(encoding="utf-8")
     pub_openapi_raw = (SITE_DIR / "public" / "openapi.json").read_text(encoding="utf-8")
     assert openapi_raw == pub_openapi_raw, "website/openapi.json and website/public/openapi.json must match"
