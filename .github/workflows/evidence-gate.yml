@@ -48,8 +48,9 @@ jobs:
       - name: Install evidence package
         run: |
           # Platform editable install too: tests/conftest.py imports core.config.
-          pip install --no-deps . pkgs/keelway-evidence
-          pip install "pydantic>=2" "cryptography>=42" "sqlalchemy[asyncio]>=2" aiosqlite greenlet pytest
+          pip install --no-deps .
+          # [serve] extra: serve tests import fastapi/uvicorn/httpx.
+          pip install "pkgs/keelway-evidence[serve]" "sqlalchemy[asyncio]>=2" aiosqlite greenlet pytest httpx
       - name: Evidence suite (incl. wrap confinement tests)
         run: python -m pytest tests/test_keelway_evidence_*.py -q
 
