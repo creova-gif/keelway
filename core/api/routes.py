@@ -409,6 +409,10 @@ async def create_task(
     )
     db.add(task)
     await db.flush()
+    # Commit eagerly: FastAPI runs get_db's post-yield teardown (which owns
+    # the deferred commit) after the response is sent, so a fast-following
+    # GET can otherwise read before this write lands and 404.
+    await db.commit()
     await db.refresh(task)
     response = TaskResponse.model_validate(task)
     await _broadcast_task_state(response, previous_state=None)
@@ -473,6 +477,10 @@ async def transition_task(
     previous_state = task.state
     task.state = request.target_state
     await db.flush()
+    # Commit eagerly — see create_task: deferred teardown commit races
+    # follow-up reads, and here it would also broadcast a state the store
+    # hasn't durably recorded yet.
+    await db.commit()
     await db.refresh(task)
     response = TaskResponse.model_validate(task)
     await _broadcast_task_state(response, previous_state=previous_state)
@@ -501,6 +509,7 @@ async def generate_engineering_brief(
             db=db,
             preferred_provider=request.preferred_provider,
         )
+        await db.commit()  # durability before response — deferred teardown commit races follow-up reads
         return EngineeringBriefResponse(**result)
     except Exception as e:
         raise HTTPException(
@@ -532,6 +541,7 @@ async def generate_research_summary(
             db=db,
             preferred_provider=request.preferred_provider,
         )
+        await db.commit()  # durability before response — deferred teardown commit races follow-up reads
         return ResearchSummaryResponse(**result)
     except Exception as e:
         raise HTTPException(
@@ -561,6 +571,7 @@ async def execute_sandboxed_tests(
             db=db,
             preferred_provider=request.preferred_provider,
         )
+        await db.commit()  # durability before response — deferred teardown commit races follow-up reads
         return SandboxTestResponse(**result)
     except PermissionError as pe:
         raise HTTPException(
@@ -612,6 +623,8 @@ async def create_or_update_memory(
         scope=request.scope,
         provenance_uri=request.provenance_uri,
     )
+    await db.commit()
+    await db.refresh(record)
     return MemoryResponse.model_validate(record)
 
 
@@ -642,6 +655,7 @@ async def delete_memory(
     deleted = await service.delete(key=key, scope=scope)
     if not deleted:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Memory '{key}' not found in scope '{scope}'.")
+    await db.commit()
 
 
 PROOF_STRIP_STAGES = ("INSPECT", "PLAN", "AUTHORIZE", "EXECUTE", "VERIFY", "SEAL")

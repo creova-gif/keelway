@@ -67,7 +67,13 @@ AsyncSessionLocal = async_sessionmaker(
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    """Dependency for yielding an async database session."""
+    """Dependency for yielding an async database session.
+
+    The ``commit()`` below runs in post-yield teardown, which FastAPI
+    (>=0.118) executes *after* the response is sent. Write endpoints that
+    need durability before the client proceeds must ``await db.commit()``
+    explicitly inside the handler; the teardown commit then no-ops.
+    """
     async with AsyncSessionLocal() as session:
         try:
             yield session

@@ -18,6 +18,23 @@ PROTOCOL_VERSION = "2025-06-18"
 SUPPORTED_VERSIONS = {"2025-06-18", "2025-03-26", "2024-11-05"}
 
 
+class MCPJSONRPCError(Exception):
+    """A tool-level failure that must surface as a JSON-RPC ``error`` object.
+
+    Raised inside tool handlers when the caller-facing contract requires a
+    JSON-RPC error code — e.g. governance denials (`-32000` policy,
+    `-32004` budget, `-32005` approval) that must not be disguised as an
+    ``isError`` tool result, which clients correctly read as a *completed*
+    call that merely failed, not a refused one.
+    """
+
+    def __init__(self, code: int, message: str, data: Optional[Dict[str, Any]] = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.data = data
+
+
 @dataclass
 class MCPToolDefinition:
     name: str
@@ -134,6 +151,11 @@ class MCPProtocolServer:
                     "id": req_id,
                     "result": {"content": [{"type": "text", "text": json.dumps(res)}]},
                 }
+            except MCPJSONRPCError as e:
+                error: Dict[str, Any] = {"code": e.code, "message": e.message}
+                if e.data is not None:
+                    error["data"] = e.data
+                return {"jsonrpc": "2.0", "id": req_id, "error": error}
             except Exception as e:
                 # MCP reports tool failures in the result so the model can see and recover from them.
                 return {
