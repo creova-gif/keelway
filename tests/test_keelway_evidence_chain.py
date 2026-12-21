@@ -1,5 +1,5 @@
 """Hash-chain integrity tests — edit/truncate/reorder must all be caught."""
-from keelway_evidence.chain import GENESIS, chain_events, verify_chain
+from keelway_evidence.chain import chain_events, verify_chain
 
 
 def _events():

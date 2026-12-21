@@ -3,7 +3,7 @@ import hashlib
 
 import pytest
 
-from keelway_evidence.merkle import AuditMerkleTree, _node_hash
+from keelway_evidence.merkle import AuditMerkleTree
 
 
 def _leaves(n):

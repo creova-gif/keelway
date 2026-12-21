@@ -8,7 +8,7 @@ def test_keygen_roundtrip(tmp_path):
     priv_path, pub_path = generate_keypair(tmp_path / "k.pem")
     assert priv_path.exists() and pub_path.exists()
     assert (priv_path.stat().st_mode & 0o777) == 0o600
-    priv = load_private_key(priv_path)
+    load_private_key(priv_path)
     pub = load_public_key(pub_path)
     assert public_key_pem(pub) == pub_path.read_text()
 
