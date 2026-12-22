@@ -41,10 +41,10 @@ const GROUPS: { label: string; rows: { title: string; note: string; href: string
   {
     label: "For agents",
     rows: [
-      { title: "llms.txt", note: "Machine-readable site index for LLM agents", href: `${SITE}/llms.txt` },
-      { title: "SKILL.md", note: "Agent skill — install, operate, verify Keelway", href: `${SITE}/skill.md` },
-      { title: "OpenAPI spec", note: "REST API contract — /v1/*", href: `${SITE}/openapi.json` },
-      { title: "Product facts", note: "Structured product metadata", href: `${SITE}/product-facts.json` },
+      { title: "llms.txt", note: "Machine-readable site index for LLM agents", href: `${RAW}/web-next/src/app/llms.txt` },
+      { title: "SKILL.md", note: "Agent skill — install, operate, verify Keelway", href: `${RAW}/web-next/src/app/skill.md` },
+      { title: "OpenAPI spec", note: "REST API contract — /v1/*", href: `${RAW}/web-next/public/openapi.json` },
+      { title: "Product facts", note: "Structured product metadata", href: `${RAW}/web-next/public/product-facts.json` },
     ],
   },
   {
