@@ -15,7 +15,7 @@ This doc is a diagnosis, not a plan. Recommended actions are in §6; each cites 
 | `keelway.ai` | **does not resolve** |
 | keelway GitHub repo | 0 stars, 0 forks, created 2026-10-29 (~8 weeks) |
 | `creova-gif` org | ~25 public+private products across unrelated markets |
-| `attestline` public repo | separate brand for the evidence wedge — **pushed today** |
+| `attestline` public repo | separate product — PRD-vs-code spec verification (v0.3.0, proprietary, **pushed today**); shares the evidence-spine primitives with `keelway-evidence` |
 | `folio` + `cancompliance` | separate SMB-compliance product line |
 | README / site copy | feature firehose (README) vs clean hero (web-next), zero traction signals anywhere |
 
@@ -44,13 +44,14 @@ Reviewers who click through find:
 Any application linking `kora-sable.vercel.app` currently lands on a 402 dead site; `keelway.ai` does not resolve. A dead demo link is an automatic pattern-match to "not real."
 
 ### 2.6 Brand incoherence
-The same evidence wedge ships under **two public names simultaneously** — `keelway-evidence` (inside the keelway repo, PR #459) and `attestline` (standalone public repo, actively developed today, different framing: "spec-vs-code verification"). The evidence spine also exists in at least 3 copies (keelway_evidence, attestline/, folio/). Wider: Sorvex Labs vs CREOVA vs keelway vs kora-sable vs folio vs cancompliance vs rift-labs. A reviewer cannot form a coherent picture of what the company is.
+Founder confirms `attestline` is a **different product** (PRD-vs-code spec verification — contract indexing, drift audits, fabricated `file:line` detection; v0.3.0, proprietary). That reframes the problem rather than erasing it: the evidence spine (merkle/chain/dlp/transcripts) is now vendored into **3+ codebases** (keelway_evidence, attestline/, folio/), and the public footprint presents two adjacent verification products with no stated relationship — a reviewer can't tell whether CREOVA is one verification company or a studio that keeps forking itself. Wider: Sorvex Labs vs CREOVA vs keelway vs kora-sable vs folio vs cancompliance vs rift-labs. A reviewer cannot form a coherent picture of what the company is.
 
 ## 3. What is genuinely good (do not overcorrect)
 
 - The wedge thesis is sound and now **proven**: `keelway-evidence` verifies real codex+claude transcripts end-to-end, self-dogfoods as a live CI gate on PR #459, and installs as a 35KB CLI. That is a real demo, not a mockup.
 - `00`'s positioning sentence is right: *"the evidence layer for AI agents — a signed, exportable record of what your agents ran, were allowed to run, and verified — a CLI and CI gate, not a platform."* The problem is that this is not what the public footprint pitches.
 - The asset base is real (merkle tape, sandbox, DLP, lockfile pinning) — `00`'s "stop is not warranted" is the right call.
+- `attestline` and `keelway-evidence` are different products sharing **one thesis — provable claims about software**: keelway-evidence proves what agents *did* (signed run evidence); attestline proves the code matches what was *specified* (PRD↔code drift, fabricated citations). Presented as one coherent verification line, this is depth, not scatter — the evidence spine is a genuine shared asset. Left unstated, it reads as two unrelated experiments.
 
 ## 4. Structural factors to verify (not visible from the repo)
 
@@ -66,7 +67,7 @@ The same evidence wedge ships under **two public names simultaneously** — `kee
 
 | # | Action | Addresses |
 |---|---|---|
-| 1 | **Pick one product, one name**: evidence wedge under a single brand — decide `keelway-evidence` vs `attestline` today; archive the loser | 2.6 |
+| 1 | **Define the verification product line**: `keelway-evidence` (agent-run evidence) and `attestline` (spec↔code verification) are siblings under one thesis — state that relationship publicly (one site, one org README), or they read as scatter. Dedupe the vendored evidence spine into a shared package rather than maintaining 3 forks | 2.6 |
 | 2 | **Consolidate the public footprint**: private/archive unrelated product repos, or explicitly relabel the org as a studio — a reviewer should see ONE product with depth, not 20 experiments | 2.2 |
 | 3 | **Fix dead surfaces today**: restore a working deploy URL (any host) or remove the link; kill `keelway.ai` references | 2.5 |
 | 4 | **Rewrite the README/pitch to the wedge**: one sentence (the `00` line), 30-second demo (real bundle + real `check` output), link to a real `PASS` gate run — delete the capability firehose | 2.3 |
@@ -76,4 +77,4 @@ The same evidence wedge ships under **two public names simultaneously** — `kee
 
 ## 7. Open question for the founder
 
-`attestline` was pushed today (2026-12-21) under a different positioning ("spec-vs-code verification"). Decide: is attestline the wedge's public name (retire `keelway-evidence`), a different product (scope collision to resolve), or an experiment (archive)? Two parallel public brands for one wedge is the worst option.
+`attestline` is confirmed a distinct product. The remaining question is **product-line framing**: do keelway-evidence + attestline present as one verification line (shared spine, stated relationship, coordinated releases) or as separate companies? One coherent line converts portfolio scatter into depth — but only if the relationship is explicit in both READMEs and the org profile. Also unresolved: which of the two is *the* accelerator-facing product (recommendation: keelway-evidence — it demos itself live as a CI gate, which is the closer story).
