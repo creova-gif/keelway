@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Keelway — Sovereign Agent Platform</title>
+    <link>https://creova-gif.github.io/keelway</link>
+    <description>Release notes, architecture documentation, and security updates from Keelway.</description>
+    <language>en-us</language>
+    <atom:link href="https://creova-gif.github.io/keelway/feed.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Keelway v1.1.0 — Local-First Agent Runtime &amp; 10-View Unified Studio</title>
+      <link>https://creova-gif.github.io/keelway/changelog</link>
+      <guid isPermaLink="true">https://creova-gif.github.io/keelway/changelog</guid>
+      <pubDate>Thu, 01 Oct 2026 00:00:00 GMT</pubDate>
+      <description>Run open-weight OpenCore models locally at $0 token COGS alongside 0%-markup BYOM cloud routing and P-10 human approval gates.</description>
+    </item>
+    <item>
+      <title>Signed Marketplace &amp; 85/15 Creator Split</title>
+      <link>https://creova-gif.github.io/keelway/pricing</link>
+      <guid isPermaLink="true">https://creova-gif.github.io/keelway/pricing</guid>
+      <pubDate>Wed, 30 Sep 2026 00:00:00 GMT</pubDate>
+      <description>Install Ed25519-signed agents, multi-agent squads, skills, and workflow extensions verified by SHA-256 digests.</description>
+    </item>
+    <item>
+      <title>4D Deterministic Routing &amp; Hash-Chained Execution Proofs</title>
+      <link>https://creova-gif.github.io/keelway/product</link>
+      <guid isPermaLink="true">https://creova-gif.github.io/keelway/product</guid>
+      <pubDate>Tue, 29 Sep 2026 00:00:00 GMT</pubDate>
+      <description>Verify SHA-256 flight-tape continuity, manifest drift protection, and zero-egress privacy boundaries.</description>
+    </item>
+  </channel>
+</rss>

@@ -1,4 +1,4 @@
 User-Agent: *
 Allow: /
 
-Sitemap: https://kora-sable.vercel.app/sitemap.xml
+Sitemap: https://creova-gif.github.io/keelway/sitemap.xml
