@@ -13,11 +13,13 @@ This doc is a diagnosis, not a plan. Recommended actions are in §6; each cites 
 |---|---|
 | `kora-sable.vercel.app` (deployment URL in AGENTS.md) | **HTTP 402 — dead** (Vercel account blocked) |
 | `keelway.ai` | **does not resolve** |
+| `creova-gif.github.io/keelway/` (marketing site, linked from repo homepage + org profile) | **Landing page loads; every single nav link 404s** — Product, Security, Pricing, Docs, Downloads, Changelog, About, Status, API spec, Blog, Contact all dead. Hero's install command `curl … kora-sable.vercel.app/install.sh` pipes from the dead 402 deploy — **the one action a reviewer could take to try the product is broken** |
 | keelway GitHub repo | 0 stars, 0 forks, created 2026-10-29 (~8 weeks) |
 | `creova-gif` org | ~25 public+private products across unrelated markets |
+| Org profile README | "Survey Atlas" — literally maps the entire ~25-product sprawl as plates: Governed agents, Distributed systems, Dev tooling, East Africa |
 | `attestline` public repo | separate product — PRD-vs-code spec verification (v0.3.0, proprietary, **pushed today**); shares the evidence-spine primitives with `keelway-evidence` |
 | `folio` + `cancompliance` | separate SMB-compliance product line |
-| README / site copy | feature firehose (README) vs clean hero (web-next), zero traction signals anywhere |
+| README / site copy | feature firehose (README) vs clean hero (marketing site), zero traction signals anywhere; pricing already published ($15–29/seat BYOM/Pro) for a product with zero users |
 
 ## 2. Ranked rejection causes
 
@@ -40,8 +42,16 @@ Reviewers who click through find:
 - **Test theater**: a large share of the ~1,700 tests assert manifest parity, product-facts structure, and version strings — meta-verification of self-written claims, not behavior against real systems.
 - The `VERIFIED/IMPL/GATED` honesty matrix exists in-repo — good instinct — but the public pitch does not carry that distinction. To a skeptical reviewer the pitch and the matrix contradict.
 
-### 2.5 Broken surfaces
-Any application linking `kora-sable.vercel.app` currently lands on a 402 dead site; `keelway.ai` does not resolve. A dead demo link is an automatic pattern-match to "not real."
+### 2.5 Broken surfaces — the entire marketing funnel is dead
+Confirmed by founder: applications pitched **the platform**, demoed **the UI**, and reviewers were given the repo, the marketing site, LinkedIn, GitHub, and CV. What a reviewer's 5-minute journey looks like today:
+
+1. Repo → 0 stars, 0 forks, meta-tests
+2. Marketing site → polished landing page, **every nav link 404s** (pricing, docs, downloads — all dead)
+3. Try the product → `install.sh` pipes from the 402-dead Vercel deploy
+4. GitHub profile → atlas plate maps ~25 unrelated products
+5. LinkedIn/CV → multi-product founder story (Sorvex Labs / CREOVA / RIFT Labs)
+
+Every step a skeptic takes confirms "impressive build, not a company yet." Dead demo links are an automatic pattern-match to "not real" — here, the *entire* conversion path is broken.
 
 ### 2.6 Brand incoherence
 Founder confirms `attestline` is a **different product** (PRD-vs-code spec verification — contract indexing, drift audits, fabricated `file:line` detection; v0.3.0, proprietary). That reframes the problem rather than erasing it: the evidence spine (merkle/chain/dlp/transcripts) is now vendored into **3+ codebases** (keelway_evidence, attestline/, folio/), and the public footprint presents two adjacent verification products with no stated relationship — a reviewer can't tell whether CREOVA is one verification company or a studio that keeps forking itself. Wider: Sorvex Labs vs CREOVA vs keelway vs kora-sable vs folio vs cancompliance vs rift-labs. A reviewer cannot form a coherent picture of what the company is.
@@ -53,15 +63,17 @@ Founder confirms `attestline` is a **different product** (PRD-vs-code spec verif
 - The asset base is real (merkle tape, sandbox, DLP, lockfile pinning) — `00`'s "stop is not warranted" is the right call.
 - `attestline` and `keelway-evidence` are different products sharing **one thesis — provable claims about software**: keelway-evidence proves what agents *did* (signed run evidence); attestline proves the code matches what was *specified* (PRD↔code drift, fabricated citations). Presented as one coherent verification line, this is depth, not scatter — the evidence spine is a genuine shared asset. Left unstated, it reads as two unrelated experiments.
 
-## 4. Structural factors to verify (not visible from the repo)
+## 4. What the applications actually showed (confirmed by founder, 2026-12-21)
 
-- What the applications actually claimed (market framing, progress numbers, demo video) — if they pitched the platform rather than the wedge, the answer is already clear.
-- Whether any accelerator returned reasons or only form rejections (form rejections = application-stage filter; rejections-after-interview = story/team problem).
-- Solo-founder framing — survivable, but raises the bar on everything above.
+- **Pitch**: the platform — "Sovereign Agent Platform" (all lanes, enterprise framing)
+- **Demo**: the UI — i.e. the dev-app, whose data layer is partially simulated (`apiFallbacks.ts` ships hardcoded fake responses — fabricated API diffs, fabricated deployment rows). If a reviewer compared demo to repo, the fabrication is discoverable in one file.
+- **Reviewer-visible materials**: keelway repo + `creova-gif.github.io/keelway/` marketing site + LinkedIn + GitHub profile + CV — i.e. the full footprint in §2.5's journey.
+
+Still unverified: whether any accelerator returned reasons vs form rejections (form rejections = application-stage filter; post-interview = story/team problem), and what progress numbers were claimed.
 
 ## 5. Honest calibration
 
-15+ application-stage rejections is not itself damning — top accelerators reject ~98% of applications. But the findings above are independently real: even a sympathetic reviewer hits dead links, zero traction, and portfolio scatter within a minute. Fixing §2 is necessary regardless of accelerator outcomes because the same factors govern user adoption.
+15+ application-stage rejections is not itself damning — top accelerators reject ~98% of applications. But with the platform pitch + UI demo + the surfaces as they stand, the rejection outcome is **overdetermined**: the pitch asked reviewers to believe an enterprise platform story, the materials showed a solo pre-launch build with a dead funnel, and the founder profile showed 25 other products competing for attention. Each individual factor is survivable; stacked, they answer the question. Fixing §2 is necessary regardless of accelerator outcomes because the same factors govern user adoption.
 
 ## 6. Recommended actions
 
@@ -69,7 +81,7 @@ Founder confirms `attestline` is a **different product** (PRD-vs-code spec verif
 |---|---|---|
 | 1 | **Define the verification product line**: `keelway-evidence` (agent-run evidence) and `attestline` (spec↔code verification) are siblings under one thesis — state that relationship publicly (one site, one org README), or they read as scatter. Dedupe the vendored evidence spine into a shared package rather than maintaining 3 forks | 2.6 |
 | 2 | **Consolidate the public footprint**: private/archive unrelated product repos, or explicitly relabel the org as a studio — a reviewer should see ONE product with depth, not 20 experiments | 2.2 |
-| 3 | **Fix dead surfaces today**: restore a working deploy URL (any host) or remove the link; kill `keelway.ai` references | 2.5 |
+| 3 | **Fix the dead funnel today**: un-block/replace the Vercel deploy or point `install.sh` at a working artifact (GitHub release asset); build or remove every 404ing nav page on the marketing site (Pricing, Docs, Downloads…); kill `keelway.ai` references. Consider removing published seat pricing until the wedge has users | 2.5 |
 | 4 | **Rewrite the README/pitch to the wedge**: one sentence (the `00` line), 30-second demo (real bundle + real `check` output), link to a real `PASS` gate run — delete the capability firehose | 2.3 |
 | 5 | **Get demand evidence before the next application cycle**: run the 5–8 interviews `05` prescribes; publish the evidence gate on real public PRs; PyPI downloads are countable traction | 2.1 |
 | 6 | **Stop demoing simulated surfaces**: either run the dev-app against the real API or present only surfaces backed by real verification; label everything else | 2.4 |
