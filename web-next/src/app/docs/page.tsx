@@ -41,8 +41,8 @@ const GROUPS: { label: string; rows: { title: string; note: string; href: string
   {
     label: "For agents",
     rows: [
-      { title: "llms.txt", note: "Machine-readable site index for LLM agents", href: `${RAW}/web-next/src/app/llms.txt` },
-      { title: "SKILL.md", note: "Agent skill — install, operate, verify Keelway", href: `${RAW}/web-next/src/app/skill.md` },
+      { title: "llms.txt", note: "Machine-readable site index for LLM agents", href: `${RAW}/web-next/src/app/llms.txt/route.ts` },
+      { title: "SKILL.md", note: "Agent skill — install, operate, verify Keelway", href: `${RAW}/web-next/src/app/skill.md/route.ts` },
       { title: "OpenAPI spec", note: "REST API contract — /v1/*", href: `${RAW}/web-next/public/openapi.json` },
       { title: "Product facts", note: "Structured product metadata", href: `${RAW}/web-next/public/product-facts.json` },
     ],
