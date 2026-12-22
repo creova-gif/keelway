@@ -53,6 +53,13 @@ class WeightManifest(BaseModel):
 
 
 # Canonical OpenCore Weight Catalog
+#
+# PLANNED PLACEHOLDERS — these manifests describe the intended catalog shape,
+# not published artifacts. The `weights.keelway.ai` URIs are reserved but
+# unpublished (the domain does not resolve), and the sha256 values below are
+# placeholders pending real model publication (tracked as KEEL-PROD-041).
+# Until then entries are mock-served or bound to a locally installed runtime
+# model via `runtime_alias`; do not treat any URI here as downloadable.
 CANONICAL_OPENCORE_MANIFESTS: List[WeightManifest] = [
     # Keelway OpenCore 7B
     WeightManifest(

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Keelway v1.0.0 Local-First AI Platform Installer (POSIX sh)
-# Usage: curl -fsSL https://kora-sable.vercel.app/install.sh | sh
+# Usage: curl -fsSL https://raw.githubusercontent.com/creova-gif/keelway/main/web-next/public/install.sh | sh
 set -eu
 
 say() { printf '%s\n' "$*"; }

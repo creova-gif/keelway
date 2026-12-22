@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 const REPO = "https://github.com/creova-gif/keelway/blob/main";
-const SITE = "https://kora-sable.vercel.app";
+const RAW = "https://raw.githubusercontent.com/creova-gif/keelway/main";
 
 const GROUPS: { label: string; rows: { title: string; note: string; href: string }[] }[] = [
   {
@@ -16,7 +16,7 @@ const GROUPS: { label: string; rows: { title: string; note: string; href: string
     rows: [
       { title: "README", note: "What Keelway is, install, first run", href: `${REPO}/README.md` },
       { title: "Developer quickstart", note: "Zero to a running dev app", href: `${REPO}/docs/DEVELOPER_QUICKSTART.md` },
-      { title: "Install script", note: "One line to a running system", href: `${SITE}/install.sh` },
+      { title: "Install script", note: "One line to a running system", href: `${RAW}/web-next/public/install.sh` },
       { title: "Demo guide", note: "Reproduce the platform walkthrough", href: `${REPO}/docs/DEMO.md` },
     ],
   },

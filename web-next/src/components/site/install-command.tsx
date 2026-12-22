@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-const CMD = "curl -fsSL https://kora-sable.vercel.app/install.sh | sh && keelway dev";
+const CMD = "curl -fsSL https://raw.githubusercontent.com/creova-gif/keelway/main/web-next/public/install.sh | sh && keelway dev";
 
 export function InstallCommand() {
   const [copied, setCopied] = useState(false);
