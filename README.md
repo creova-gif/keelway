@@ -22,6 +22,15 @@ Gate a pull request with the same check:
 
 `keelway-evidence` `v0.1.0` · 71 tests green · the evidence gate [runs on this repository's own pull requests](https://github.com/creova-gif/keelway/pull/459/checks). PyPI publication pending.
 
+### The verification line
+
+`keelway-verify` is one product in the Sorvex Labs verification line — tools that make claims about software provable:
+
+- **keelway-verify** — prove what your AI agents *did*: signed run bundles, tool calls, approvals, verify outcomes.
+- **[attestline](https://github.com/creova-gif/attestline)** — prove the code matches *what was specified*: spec↔code verification, every claim cited to a `file:line`.
+
+Both are built on the same evidence spine: Merkle-chained, DLP-redacted run records.
+
 ---
 
 ## Keelway `v1.2.0` — the engine underneath
