@@ -1,26 +1,32 @@
-<div align="center">
+# keelway-verify — the evidence layer for AI agents
 
-# Keelway v1.2.0 by Sorvex Labs
+**A CLI and CI gate that turns every agent run into a signed, verifiable bundle: each tool call, each policy decision, what was approved — and what passed.**
 
-**Sovereign Local-First Hybrid AI Engineering, Governance & Multi-Agent Runtime**
-
-[![Version 1.2.0](https://img.shields.io/badge/release-v1.2.0-emerald.svg)](./CHANGELOG.md)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.14-blue.svg)](https://www.python.org/)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-indigo.svg)](./LICENSE)
 [![CI](https://github.com/creova-gif/keelway/actions/workflows/ci.yml/badge.svg)](https://github.com/creova-gif/keelway/actions/workflows/ci.yml)
 
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
-![Pydantic](https://img.shields.io/badge/Pydantic-E92063?logo=pydantic&logoColor=white)
-![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-D71F00?logo=sqlalchemy&logoColor=white)
-![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
-![Next.js](https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
-![Expo](https://img.shields.io/badge/Expo-000020?logo=expo&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
-![Playwright](https://img.shields.io/badge/Playwright-2EAD33?logo=playwright&logoColor=white)
+```bash
+pip install "git+https://github.com/creova-gif/keelway.git@feat/keelway-verify#subdirectory=pkgs/keelway-evidence"
 
-</div>
+keelway-verify keygen -o org.pem
+keelway-verify record --from claude session.jsonl --key org.pem -o run.kev.json
+keelway-verify check run.kev.json --key org.pem.pub
+```
+
+Gate a pull request with the same check:
+
+```yaml
+- uses: creova-gif/keelway@feat/keelway-verify
+```
+
+`keelway-evidence` `v0.1.0` · 55 tests green · the evidence gate [runs on this repository's own pull requests](https://github.com/creova-gif/keelway/pull/459/checks).
+
+---
+
+## Keelway `v1.2.0` — the engine underneath
+
+`keelway-verify` is the extracted wedge of **Keelway** by Sorvex Labs: a sovereign, local-first hybrid AI engineering, governance & multi-agent runtime. The platform powers the evidence layer — the platform is not the pitch.
 
 Keelway `v1.2.0` unifies local open-weight model serving (**OpenCore** via Ollama/vLLM), 4D provenance-routed frontier APIs, an explicit deterministic task state machine, separation-of-duty human-approval governance (**P-10 Gate** & 2-human quorum), OS-confined tool sandboxes (**Linux `bubblewrap`** & **macOS Seatbelt**), Model Context Protocol (**MCP `2025-06-18`**), **KFlow** topological DAG automation, **KSpaces** CRDT state sync, SHA-256 flight recorder tapes, and tri-language zero-dependency SDKs in a single customer-managed stack.
 
