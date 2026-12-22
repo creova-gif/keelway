@@ -145,9 +145,9 @@ export function StatusBarEgress({
           <span aria-hidden="true" className="text-fg-muted">·</span>
           <span
             className="font-mono text-[11px] text-warning"
-            title="One or more panels are showing bundled fallback data because the local API did not respond."
+            title="One or more panels are showing bundled simulated fixtures — not live runtime state — because the local API did not respond."
           >
-            {`Offline data ×${fallbackResponseCount}`}
+            {`Simulated data ×${fallbackResponseCount}`}
           </span>
         </>
       ) : null}

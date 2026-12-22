@@ -1,3 +1,14 @@
+/**
+ * BUNDLED SIMULATION FIXTURES — NOT RUNTIME OUTPUT.
+ *
+ * Every export in this file is synthetic demo data. The file tree, diff
+ * hunks, audit ledger entries, manifests, model weights, and pricing tiers
+ * below were written by hand so panels can render when the local API is
+ * unreachable. Nothing here is a recording, a measurement, or a claim about
+ * a real system. The status bar surfaces each fallback response as
+ * "Simulated data ×N" (see StatusBarEgress) so the UI never presents this
+ * data as live.
+ */
 import type {
   AgentManifestItem, ApprovalRuleItem, ApprovalRulesListResponse, AuditMerkleProof, ChainVerificationState, CodeSymbolItem,
   DoctorCheckItem, EgressTelemetryState, FileDiffHunk, GitCommitProposal,
