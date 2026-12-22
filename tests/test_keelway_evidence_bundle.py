@@ -64,13 +64,15 @@ def test_reorder_fails(bundle):
 
 
 def test_signature_flip_fails(bundle):
-    bundle["signature"] = "00" + bundle["signature"][2:]
+    sig = bundle["signature"]
+    bundle["signature"] = ("00" if not sig.startswith("00") else "ff") + sig[2:]
     ok, findings = verify_bundle(bundle)
     assert not ok
 
 
 def test_root_flip_fails(bundle):
-    bundle["merkle_root"] = "ff" + bundle["merkle_root"][2:]
+    root = bundle["merkle_root"]
+    bundle["merkle_root"] = ("ff" if not root.startswith("ff") else "00") + root[2:]
     ok, _ = verify_bundle(bundle)
     assert not ok
 
