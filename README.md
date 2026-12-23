@@ -7,7 +7,7 @@
 [![CI](https://github.com/creova-gif/keelway/actions/workflows/ci.yml/badge.svg)](https://github.com/creova-gif/keelway/actions/workflows/ci.yml)
 
 ```bash
-pip install "git+https://github.com/creova-gif/keelway.git@4afc4466#subdirectory=pkgs/keelway-evidence"
+pip install "git+https://github.com/creova-gif/keelway.git#subdirectory=pkgs/keelway-evidence"
 
 keelway-verify keygen -o org.pem
 keelway-verify record --from claude session.jsonl --key org.pem -o run.kev.json
@@ -17,7 +17,7 @@ keelway-verify check run.kev.json --key org.pem.pub
 Gate a pull request with the same check:
 
 ```yaml
-- uses: creova-gif/keelway@4afc4466
+- uses: creova-gif/keelway@main
 ```
 
 `keelway-evidence` `v0.1.0` · 71 tests green · the evidence gate [runs on this repository's own pull requests](https://github.com/creova-gif/keelway/pull/459/checks). PyPI publication pending.
