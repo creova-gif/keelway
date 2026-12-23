@@ -19,6 +19,7 @@ const RATE_LIMIT_MAX_KEYS = 2048;
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://keelway.dev",
   "https://www.keelway.dev",
+  "https://kora.creativeinnovationspace.workers.dev",
   "https://kora-sable.vercel.app",
   "https://kora-eight-nu.vercel.app",
 ];

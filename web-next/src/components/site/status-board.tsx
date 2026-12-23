@@ -66,7 +66,7 @@ export function StatusBoard() {
   return (
     <div>
       <ul aria-label="Hosted components" className="border-t border-border">
-        <Row name="Website" sub="kora-sable.vercel.app — this page" state={site} />
+        <Row name="Website" sub="kora.creativeinnovationspace.workers.dev — this page" state={site} />
         <Row name="Site API" sub="/api/* — early access, health" state={api} />
       </ul>
       <ul aria-label="Local components" className="mt-8 border-t border-border">

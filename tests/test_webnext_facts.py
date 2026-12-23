@@ -153,7 +153,7 @@ def test_nextjs_app_router_structure_and_legacy_redirects() -> None:
         assert page_path.stat().st_size > 100, f"Next.js route file appears empty: {page_path}"
 
     utils_text = (SITE_DIR / "src" / "lib" / "utils.ts").read_text(encoding="utf-8")
-    assert "https://kora-sable.vercel.app" in utils_text
+    assert "https://kora.creativeinnovationspace.workers.dev" in utils_text
 
     sitemap_file = SITE_DIR / "src" / "app" / "sitemap.ts"
     assert sitemap_file.exists(), "web-next/src/app/sitemap.ts must exist"
