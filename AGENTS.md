@@ -2,7 +2,7 @@
 
 > **Authoritative Specification & Operating Contract for All AI Agents**  
 > Applicable to: Google Antigravity, Claude Code, Devin, Cursor, Codex, and gstack.  
-> Target Repository: `https://github.com/creova-gif/keelway.git` | Deployment: **DOWN — Vercel account blocked (402), no live public URL as of 2026-12-22; installer served via `raw.githubusercontent.com`**
+> Target Repository: `https://github.com/creova-gif/keelway.git` | Deployment: `https://kora.creativeinnovationspace.workers.dev/` (Cloudflare Workers, ADR-0050; Vercel `kora-sable` suspended for billing as of 2026-12-22)
 
 ---
 
