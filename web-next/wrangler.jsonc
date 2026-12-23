@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "kora",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-11",
+  "compatibility_flags": ["nodejs_compat", "fetch_redirect_error"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "EARLY_ACCESS_ALLOWED_ORIGINS": "https://kora.creativeinnovationspace.workers.dev",
+    "EARLY_ACCESS_WEBHOOK_URL": "https://kora.creativeinnovationspace.workers.dev/api/early-access-intake"
+  }
+}

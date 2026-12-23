@@ -1,8 +1,12 @@
 import { createHmac, randomBytes } from "node:crypto";
+import { POST as intakePOST } from "@/app/api/early-access-intake/route";
 
 // POST /api/early-access — validates the intake and forwards exclusively to a
 // private HTTPS webhook (EARLY_ACCESS_WEBHOOK_URL). Mirrors api/early-access.js
 // semantics: fail-closed 503 when unconfigured, no PII to public surfaces.
+// When the webhook target is same-origin (single-deployment mode), dispatch
+// in-process — Cloudflare Workers cannot subrequest their own hostname. The
+// signed body and HMAC verification path are identical either way.
 
 const MAX_BODY_BYTES = 4096;
 const MAX_EMAIL_LENGTH = 254;
@@ -242,13 +246,17 @@ export async function POST(request: Request) {
   }
 
   try {
-    const webhookRes = await fetch(webhookUrl, {
-      method: "POST",
-      headers: outboundHeaders,
-      body: payloadString,
-      redirect: "error",
-      signal: AbortSignal.timeout(5000),
-    });
+    const webhookRes = new URL(webhookUrl).origin === new URL(request.url).origin
+      ? await intakePOST(
+          new Request(webhookUrl, { method: "POST", headers: outboundHeaders, body: payloadString }),
+        )
+      : await fetch(webhookUrl, {
+          method: "POST",
+          headers: outboundHeaders,
+          body: payloadString,
+          redirect: "error",
+          signal: AbortSignal.timeout(5000),
+        });
     if (!webhookRes.ok) {
       console.error("early-access: private webhook rejected request", { referenceId, status: webhookRes.status });
       return json(502, { ok: false, error: "could not record the request, try again shortly" });
