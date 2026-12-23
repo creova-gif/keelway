@@ -24,9 +24,16 @@ keep evidence/ updated; tests before claims.
 - [x] Shipability spike accepted/feasible — **E2 PASS + E4 PASS** (`spike/NOTES.md`)
 - [ ] License boundary chosen (from 11) — still open; extraction proceeds under existing Apache-2.0
 
-## Implementation state (as of 2026-12-21)
-- **Branch:** `feat/keelway-verify` — rebased wedge-only onto `origin/main`, pushed, **draft PR #459** (all checks green: platform CI 4m52s + dogfood evidence-gate 43s — first live proof of the composite action)
-- **Artifacts:** `pkgs/keelway-evidence/` standalone dist (35KB wheel, pydantic+cryptography, `[serve]` extra) — verified end-to-end in isolated venv
+## Implementation state (as of 2026-12-22)
+- **Branch:** `feat/keelway-verify` — rebased wedge-only onto `origin/main`, pushed, **PR #459 marked ready for review** (all checks green: platform CI + dogfood evidence-gate live-verified on every push)
+- **Artifacts:** `pkgs/keelway-evidence/` standalone dist (35KB wheel, pydantic+cryptography, `[serve]` extra) — verified end-to-end in isolated venv; PyPI-ready metadata + LICENSE added
 - **Shipped surface:** `keelway-verify` CLI (keygen/record/check/inspect/wrap/lock), codex+claude adapters, composite action `action.yml`, `keelway-evidence-serve` hosted endpoint, `release-pypi.yml` dual-dist publishing
-- **Tranche-2 complete except founder gates:** PR review+merge, `keelway-evidence` PyPI trusted-publisher registration, `pypi` env + `PYPI_PUBLISH_ENABLED`, release trigger
-- **Deferred:** quorum extraction (D28 defects), interviews (E1 skip stands), `attestline/` untracked dir left alone
+- **Public surfaces fixed (2026-12-22):**
+  - Marketing site `gh-pages-live` rebuilt + deployed — install.sh now via `raw.githubusercontent.com` (works today), `og:image` → github.io, zero `kora-sable` refs; deploy recipe: `web-next/` + `output:"export"` + `force-static` on metadata routes + `NEXT_PUBLIC_SITE_URL=https://creova-gif.github.io/keelway npm run build` → rsync `out/` to `gh-pages-live` worktree
+  - README leads with wedge pitch; install/action refs pinned to head SHA `4afc4466` (works pre- and post-merge)
+  - Repo description → "Evidence layer for AI agents — keelway-verify turns every agent run into a signed, verifiable bundle (CLI + CI gate). Powered by the Keelway sovereign runtime."
+  - **Verification product line stated publicly on both sides**: keelway README "verification line" section + attestline PR creova-gif/attestline#241 (reciprocal section, review+merge pending)
+- **Accelerator audit:** `17_ACCELERATOR_REJECTION_AUDIT.md` finalized after founder clarifications (attestline = distinct sibling product; applications pitched the platform + dev-app UI)
+- **Consolidation:** `19_REPO_CONSOLIDATION_PROPOSAL.md` — all 65 org repos classified; archive/private candidates await founder decision (`rillstone-labs` first — top of profile, wrong market)
+- **Founder gates remaining:** PR #459 review+merge, attestline PR #241 merge, doc-19 consolidation approvals, `keelway-evidence` PyPI trusted-publisher registration, `pypi` env + `PYPI_PUBLISH_ENABLED`, release trigger, Vercel account unblock, `keelway.ai` domain, `05` interview run
+- **Deferred:** quorum extraction (D28 defects), interviews (E1 skip stands)
