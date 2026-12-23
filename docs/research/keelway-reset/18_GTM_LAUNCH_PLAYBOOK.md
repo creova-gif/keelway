@@ -97,7 +97,7 @@ Every command and output below was executed against `pkgs/keelway-evidence` v0.1
 ### A.1 Canonical install + session (the demo all posts share)
 
 ```bash
-pip install "git+https://github.com/creova-gif/keelway.git@feat/keelway-verify#subdirectory=pkgs/keelway-evidence"
+pip install "git+https://github.com/creova-gif/keelway.git@4afc4466#subdirectory=pkgs/keelway-evidence"
 # (PyPI name `keelway-evidence` once Wk-1 publish lands — swap this line then)
 
 keelway-verify keygen -o org.pem
@@ -142,7 +142,7 @@ the hash chain instantly. That distinction is the whole product.
 - **Usage snippet** (real inputs):
 
   ```yaml
-  - uses: creova-gif/keelway@feat/keelway-verify
+  - uses: creova-gif/keelway@4afc4466
     with:
       bundle: run.kev.json
       public-key-file: org.pem.pub   # pins the signer — closes forged-identity holes
