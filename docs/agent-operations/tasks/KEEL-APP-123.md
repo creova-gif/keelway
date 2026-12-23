@@ -1,6 +1,6 @@
 # KEEL-APP-123 — P4 Evidence-First Enterprise Console (T0/T1)
 
-- **Status**: `IN_PROGRESS`
+- **Status**: `READY_FOR_REVIEW`
 - **Owner**: Devin
 - **Date**: 2026-12-22
 - **Branch**: `feat/p4-console-t0-t1`
@@ -28,11 +28,16 @@ Binding founder constraints: Wedge G remains primary; `keelway-verify` stays ind
 
 ## Verification
 
-Pending T1 worker completion; required before handoff:
+- `cd dev-app && npx tsc --noEmit` → clean
+- `npx vitest run src/__tests__/p4-primitives.test.tsx` → 34/34 pass
+- `npx vitest run src/__tests__/` → 396/399 parallel; 3 failures are pre-existing
+  parallel-load flakes (phase12-golden-thread-studio, unified-10view-platform)
+  that pass serially 14/14 — unrelated to this diff
 
-- `cd dev-app && npx tsc --noEmit`
-- `cd dev-app && npx vitest run src/__tests__/`
+## PR
+
+- https://github.com/creova-gif/keelway/pull/465 — DRAFT, review only, no merge per founder.
 
 ## Next action
 
-Review worker diff, run typecheck/tests, commit remaining T1 files, push branch and open a review-only PR. No merge, no force-push.
+Founder reviews T0 acceptance-gate docs; on approval, begin T2 (IA consolidation) then T3 (Evidence workspace) per the phased plan.
