@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "keelway-evidence"
+version = "0.1.0"
+description = "Cryptographic evidence layer for AI agents — signed, exportable proof of what ran, was allowed to run, and verified."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Justin Mafie" }]
+keywords = ["ai-agents", "evidence", "audit-trail", "ed25519", "ci-gate"]
+classifiers = [
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Operating System :: OS Independent",
+    "Topic :: Software Development :: Quality Assurance",
+    "Topic :: Security :: Cryptography",
+]
+dependencies = [
+    "pydantic>=2",
+    "cryptography>=42",
+]
+
+[project.optional-dependencies]
+serve = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+]
+
+[project.urls]
+Homepage = "https://github.com/creova-gif/keelway/tree/main/pkgs/keelway-evidence"
+Repository = "https://github.com/creova-gif/keelway"
+Issues = "https://github.com/creova-gif/keelway/issues"
+
+[project.scripts]
+keelway-verify = "keelway_evidence.cli:main"
+keelway-evidence-serve = "keelway_evidence.serve:main"
+
+[tool.setuptools.packages.find]
+include = ["keelway_evidence*"]

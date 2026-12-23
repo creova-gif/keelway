@@ -17,7 +17,7 @@ const REPO_URL = "https://github.com/creova-gif/keelway";
 const CLI_ROWS = [
   {
     label: "Install script",
-    note: "curl -fsSL kora-sable.vercel.app/install.sh | sh — isolated venv, no sudo",
+    note: "curl -fsSL raw.githubusercontent.com/creova-gif/keelway/main/web-next/public/install.sh | sh — isolated venv, no sudo",
     status: "available",
   },
   {

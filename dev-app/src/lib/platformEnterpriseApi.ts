@@ -563,7 +563,7 @@ export async function exportSiemAudit(
     return JSON.stringify({
       class_uid: 6003,
       class_name: "API Activity",
-      version: "1.1.0",
+      version: "1.2.0",
       severity: ev.severity,
       actor: { user: { uid: ev.actor } },
       metadata: { product: { name: "Keelway Sovereign Core", vendor_name: "Keelway" }, correlation_uid: `sha256:${entryHash}` },

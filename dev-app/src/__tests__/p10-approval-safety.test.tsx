@@ -57,7 +57,7 @@ const SAMPLE_DIFF_HUNKS: FileDiffHunk[] = [
         type: "context",
         oldLine: 4,
         newLine: 4,
-        content: 'app = FastAPI(title="Keelway Sovereign Runtime", version="1.1.0")',
+        content: 'app = FastAPI(title="Keelway Sovereign Runtime", version="1.2.0")',
       },
       { type: "del", oldLine: 5, content: 'CSP_POLICY = "default-src *"' },
       {

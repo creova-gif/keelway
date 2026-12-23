@@ -1,3 +1,14 @@
+/**
+ * BUNDLED SIMULATION FIXTURES — NOT RUNTIME OUTPUT.
+ *
+ * Every export in this file is synthetic demo data. The file tree, diff
+ * hunks, audit ledger entries, manifests, model weights, and pricing tiers
+ * below were written by hand so panels can render when the local API is
+ * unreachable. Nothing here is a recording, a measurement, or a claim about
+ * a real system. The status bar surfaces each fallback response as
+ * "Simulated data ×N" (see StatusBarEgress) so the UI never presents this
+ * data as live.
+ */
 import type {
   AgentManifestItem, ApprovalRuleItem, ApprovalRulesListResponse, AuditMerkleProof, ChainVerificationState, CodeSymbolItem,
   DoctorCheckItem, EgressTelemetryState, FileDiffHunk, GitCommitProposal,
@@ -66,7 +77,7 @@ const INITIAL_FILE_CONTENTS: Record<string, StoredFallbackFile> = {
       "from pathlib import Path",
       "from fastapi import FastAPI",
       "",
-      'app = FastAPI(title="Keelway Sovereign Runtime", version="1.1.0")',
+      'app = FastAPI(title="Keelway Sovereign Runtime", version="1.2.0")',
       "",
       "@app.get('/health')",
       "async def health_check() -> dict[str, str]:",
@@ -105,7 +116,7 @@ const INITIAL_DIFF_HUNKS: FileDiffHunk[] = [
     aiRecordSeq: 1283,
     lines: [
       { type: "hunk", content: "@@ -4,4 +4,6 @@" },
-      { type: "context", oldLine: 4, newLine: 4, content: 'app = FastAPI(title="Keelway Sovereign Runtime", version="1.1.0")' },
+      { type: "context", oldLine: 4, newLine: 4, content: 'app = FastAPI(title="Keelway Sovereign Runtime", version="1.2.0")' },
       { type: "del", oldLine: 5, content: 'CSP_POLICY = "default-src *"' },
       { type: "add", newLine: 5, content: "_STUDIO_CSP = \"default-src 'self'; script-src 'self'; object-src 'none'\"" },
       { type: "add", newLine: 6, content: 'X_CONTENT_TYPE_OPTIONS = "nosniff"' },

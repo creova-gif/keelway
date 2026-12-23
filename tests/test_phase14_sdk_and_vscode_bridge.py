@@ -270,7 +270,7 @@ def test_vscode_cursor_extension_tri_sdk_and_website_280_route_parity() -> None:
     pkg = json.loads((EXT_DIR / "package.json").read_text(encoding="utf-8"))
     assert pkg["name"] == "vscode-keelway"
     assert pkg["publisher"] == "keelway"
-    assert pkg["version"] == "1.1.0"
+    assert pkg["version"] == "1.2.0"
     assert "dependencies" not in pkg
     cmd_ids = {c["command"] for c in pkg["contributes"]["commands"]}
     for expected_cmd in (

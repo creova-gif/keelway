@@ -1,28 +1,43 @@
-<div align="center">
+# keelway-verify — the evidence layer for AI agents
 
-# Keelway v1.1.0 by Sorvex Labs
+**A CLI and CI gate that turns every agent run into a signed, verifiable bundle: each tool call, each policy decision, what was approved — and what passed.**
 
-**Sovereign Local-First Hybrid AI Engineering, Governance & Multi-Agent Runtime**
-
-[![Version 1.1.0](https://img.shields.io/badge/release-v1.1.0-emerald.svg)](./CHANGELOG.md)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.14-blue.svg)](https://www.python.org/)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-indigo.svg)](./LICENSE)
 [![CI](https://github.com/creova-gif/keelway/actions/workflows/ci.yml/badge.svg)](https://github.com/creova-gif/keelway/actions/workflows/ci.yml)
 
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
-![Pydantic](https://img.shields.io/badge/Pydantic-E92063?logo=pydantic&logoColor=white)
-![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-D71F00?logo=sqlalchemy&logoColor=white)
-![React](https://img.shields.io/badge/React-61DAFB?logo=react&logoColor=black)
-![Next.js](https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?logo=tailwindcss&logoColor=white)
-![Expo](https://img.shields.io/badge/Expo-000020?logo=expo&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
-![Playwright](https://img.shields.io/badge/Playwright-2EAD33?logo=playwright&logoColor=white)
+```bash
+pip install "git+https://github.com/creova-gif/keelway.git@4afc4466#subdirectory=pkgs/keelway-evidence"
 
-</div>
+keelway-verify keygen -o org.pem
+keelway-verify record --from claude session.jsonl --key org.pem -o run.kev.json
+keelway-verify check run.kev.json --key org.pem.pub
+```
 
-Keelway `v1.1.0` unifies local open-weight model serving (**OpenCore** via Ollama/vLLM), 4D provenance-routed frontier APIs, an explicit deterministic task state machine, separation-of-duty human-approval governance (**P-10 Gate** & 2-human quorum), OS-confined tool sandboxes (**Linux `bubblewrap`** & **macOS Seatbelt**), Model Context Protocol (**MCP `2025-06-18`**), **KFlow** topological DAG automation, **KSpaces** CRDT state sync, SHA-256 flight recorder tapes, and tri-language zero-dependency SDKs in a single customer-managed stack.
+Gate a pull request with the same check:
+
+```yaml
+- uses: creova-gif/keelway@4afc4466
+```
+
+`keelway-evidence` `v0.1.0` · 71 tests green · the evidence gate [runs on this repository's own pull requests](https://github.com/creova-gif/keelway/pull/459/checks). PyPI publication pending.
+
+### The verification line
+
+`keelway-verify` is one product in the Sorvex Labs verification line — tools that make claims about software provable:
+
+- **keelway-verify** — prove what your AI agents *did*: signed run bundles, tool calls, approvals, verify outcomes.
+- **[attestline](https://github.com/creova-gif/attestline)** — prove the code matches *what was specified*: spec↔code verification, every claim cited to a `file:line`.
+
+Both are built on the same evidence spine: Merkle-chained, DLP-redacted run records.
+
+---
+
+## Keelway `v1.2.0` — the engine underneath
+
+`keelway-verify` is the extracted wedge of **Keelway** by Sorvex Labs: a sovereign, local-first hybrid AI engineering, governance & multi-agent runtime. The platform powers the evidence layer — the platform is not the pitch.
+
+Keelway `v1.2.0` unifies local open-weight model serving (**OpenCore** via Ollama/vLLM), 4D provenance-routed frontier APIs, an explicit deterministic task state machine, separation-of-duty human-approval governance (**P-10 Gate** & 2-human quorum), OS-confined tool sandboxes (**Linux `bubblewrap`** & **macOS Seatbelt**), Model Context Protocol (**MCP `2025-06-18`**), **KFlow** topological DAG automation, **KSpaces** CRDT state sync, SHA-256 flight recorder tapes, and tri-language zero-dependency SDKs in a single customer-managed stack.
 
 ---
 
@@ -34,7 +49,7 @@ To maintain strict claim-to-code parity for engineering and security reviewers, 
 |---|---|---|
 | **Deterministic Lifecycle Engine** | **Implemented & Verified** | Explicit state transition graph (`core/orchestration/state.py`, `keelway_core/engine.py`, `keelway/core/models.py`) covering canonical 12-state agent execution (`CREATED` → `CONTEXT_LOADING` → `PLANNING` → `PLAN_READY` → `AWAITING_APPROVAL` → `EXECUTING` → `VERIFYING` → `COMPLETED`, plus `PAUSED`, `BLOCKED`, `FAILED`, `CANCELLED`) |
 | **OS Command Sandbox** | **Implemented & Verified** | Linux `bubblewrap` (`--unshare-net`, masked `/home`/`/root`, read-only `.git`/`.keelway`) & macOS `sandbox-exec` Seatbelt (`(deny network*)`), scrubbed child env (`core/security/env_scrub.py`), and live escape self-test (`Sandbox.verify()` in `core/agents/sandbox.py`) |
-| **P-10 Gate & 2-Human Quorum** | **Implemented & Verified** | Distinct `Security Lead` + `Platform Owner` human principal enforcement, bot/agent actor rejection, source-default signing key refusal, and HMAC-SHA256 signatures bound to `patch_hash` (`keelway/approvals/quorum.py`, `core/security/approval_rules.py`) |
+| **P-10 Gate & 2-Human Quorum** | **Partial — authz hardening pending** | Role enforcement (`Security Lead` + `Platform Owner`), bot/agent actor rejection, source-default signing key refusal, and HMAC-SHA256 signatures bound to `patch_hash` (`keelway/approvals/quorum.py`, `core/security/approval_rules.py`) — **but** `Principal.actor` is a caller-chosen token name, so the two-distinct-humans guarantee is not yet enforceable, and approvals bind to `active_quorum_id` rather than the request nonce (eng-review D20/D28, fixes designed not yet implemented) |
 | **SHA-256 Flight Tapes & Audit Chain** | **Implemented & Verified** | Pre-storage DLP secret redaction, SQLite WAL SHA-256 flight recorder tapes (`core/platform/flight_tape.py`, `core/orchestration/flight_recorder.py`), and append-only hash-chained audit events (`seq:kind:payload_digest:prev_hash` in `keelway/audit/recorder.py`) |
 | **Hybrid 4D Gateway & Air-Gap Mode** | **Implemented & Verified** | Drop-in `/v1/chat/completions`, stateful `/v1/responses`, `/v1/routing/explain` (weight license, hosting, operator, data boundary), and fail-closed `AirGapViolationError` (`HTTP 403`) blocking cloud egress on `private` / `air_gap` workloads |
 | **Speculative Route/Prefix Orchestration** | **Implemented (HTTP-Level)** | Application/HTTP-level draft-and-verify orchestration (`core/models/speculative.py`) pairing a draft `ChatCompletionRequest` adapter with target-model verification prompts or lexical prefix alignment and cost-ledger accounting — **not** low-level GPU token-logit / shared-KV-cache kernel speculative decoding |
@@ -112,7 +127,7 @@ flowchart TD
 
 ---
 
-## Core v1.1.0 Capabilities
+## Core v1.2.0 Capabilities
 
 - **Unified 12-View Sovereign Dev Tool (`/app`)**: Overview, Agent Chat, Coding Workspace (AST symbol index + safe patcher), Agent Teams, PM Issues & Sprints, Product PRDs & Feedback, Diataxis Docs, KFlow Automation & KSpaces CRDT, No-Code Blueprint Studio, Security/Vault/MCP/SBOM, and Subscriptions/Golden Evals — verified against **WCAG 2.2 AA (`axe-core`)**.
 - **Hybrid OpenCore + Frontier 4D Gateway**: Drop-in `/v1/chat/completions`, stateful `/v1/responses`, `/v1/routing/explain` (weight license, hosting, inference operator, data residency boundary), `/v1/opencore/*` hardware/LoRA/Modelfile control, HTTP-level speculative draft/prefix routing (`core/models/speculative.py`), and `/v1/eval/swarm` MiroFish multi-agent simulation.
@@ -127,7 +142,7 @@ flowchart TD
 
 1. **Explicit State Machine Over Unbounded Agent Loops**: Rather than allowing opaque autonomous retry loops, agent runs traverse validated transitions (`VALID_TRANSITIONS` in `core/orchestration/state.py` and `RunStatus` in `keelway/core/models.py`). Illegal state jumps raise `InvalidStateTransitionError`, and high-risk tool actions halt in `AWAITING_APPROVAL` until a cryptographic approval decision is recorded.
 2. **OS Sandbox Confinement & Live Escape Self-Testing (`bubblewrap` & Seatbelt)**: Before executing any agent command, `Sandbox.verify()` (`core/agents/sandbox.py`) creates an ephemeral probe directory and attempts seven live escapes (reading sibling host secrets, writing outside workspace, opening a TCP socket, and reading/writing `.git` or `.keelway`). If any escape succeeds or no OS backend exists, `Sandbox.require_verified()` fails closed (`SandboxUnavailable`) rather than falling back to an unconfined host shell. *Boundary disclosure:* OS process sandboxes share the host kernel and are not hardware microVMs; untrusted multi-tenant SaaS workloads require outer VM/gVisor isolation.
-3. **Two-Person Human Quorum & Patch-Hash Binding**: Production approvals in `TwoHumanQuorumService` (`keelway/approvals/quorum.py`) require two distinct human principals holding `Security Lead` and `Platform Owner` roles, reject actor IDs matching automated substrings (`agent`, `bot`, `ci`, `service_account`), refuse source-default signing secrets (`InsecureDefaultConfiguration`), and invalidate the quorum (`ERR_PATCH_HASH_MUTATED_QUORUM_INVALIDATED`) if a single byte of the diff changes after review.
+3. **Two-Person Human Quorum & Patch-Hash Binding**: Production approvals in `TwoHumanQuorumService` (`keelway/approvals/quorum.py`) require two distinct human principals holding `Security Lead` and `Platform Owner` roles, reject actor IDs matching automated substrings (`agent`, `bot`, `ci`, `service_account`), refuse source-default signing secrets (`InsecureDefaultConfiguration`), and invalidate the quorum (`ERR_PATCH_HASH_MUTATED_QUORUM_INVALIDATED`) if a single byte of the diff changes after review. *Boundary disclosure:* `Principal.actor` is currently a caller-chosen token name rather than an authenticated identity, so a single operator could mint two principals — the two-distinct-humans guarantee is not yet enforceable. Approvals also bind to `active_quorum_id`, so a delayed approval can sign a superseding request. Auth-derived principals bound to a human-identity table and nonce-bound approval are designed but not yet implemented (eng-review D20/D28).
 4. **Tamper-Evident Flight Tapes vs. Keyed Non-Repudiation**: Flight recorder tapes and `AuditRecorder` chains (`seq:kind:payload_digest:prev_hash`) use canonical JSON + SHA-256 chaining in SQLite WAL. As documented in [`SECURITY.md`](./SECURITY.md), unkeyed SHA-256 chains are *tamper-evident* against accidental corruption or partial edits, whereas an attacker with raw disk write access could recompute unkeyed hashes; evidentiary non-repudiation relies on HMAC-signed receipts (`KEELWAY_POLICY_SIGNING_KEY`) and Ed25519 manifest signatures.
 5. **HTTP-Level Speculative Orchestration Trade-Offs**: `SpeculativeDecodingEngine` (`core/models/speculative.py`) operates across provider HTTP adapters (draft completion + target verification prompt or prefix check) rather than sharing GPU KV-caches inside a C++/CUDA inference kernel. It reduces frontier output-token spend when a fast local OpenCore model drafts accepted completions, whereas serial remote-API round-trips can increase wall-clock latency if draft acceptance is low.
 6. **Fail-Closed Secrets, Container Isolation & Private PII Intake**: Child tool environments are scrubbed via `core/security/env_scrub.py` (tested against every secret variable in [`.env.example`](./.env.example)); the production [`Dockerfile`](./Dockerfile) runs multi-stage `python:3.14-slim` as non-root UID `10001:10001`; and [`api/early-access.js`](./api/early-access.js) enforces strict `Origin` allowlists, `4 KB` payload bounds, per-IP rate limiting, and private HTTPS webhook delivery (`EARLY_ACCESS_WEBHOOK_URL`), failing closed (`503`) rather than ever posting user emails to public GitHub Issues.
@@ -234,7 +249,7 @@ python -m tests.release_live_gate
 ├── web-next/                 # Next.js 15 App Router marketing, product, docs & early-access intake
 ├── api/early-access.js       # Fail-closed early-access intake reference (canonical port: web-next/src/app/api/early-access)
 ├── sdk/
-│   ├── typescript/           # @keelway/sdk v1.1.0 (zero runtime dependencies)
+│   ├── typescript/           # @keelway/sdk v1.2.0 (zero runtime dependencies)
 │   └── go/                   # keelway-go (pure Go stdlib)
 ├── Formula/keelway.rb        # Homebrew formula
 ├── .env.example              # Documented runtime & webhook environment placeholders (zero secrets)

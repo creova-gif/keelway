@@ -3,7 +3,7 @@
   "publisher": "keelway",
   "displayName": "Keelway Dev \u2014 Sovereign Agent Debugger & 4D Studio Bridge",
   "description": "Official zero-dependency VS Code and Cursor extension for Keelway 4D Agent CodeLens, Conditional Step Debugging, and Sovereign Loopback Studio Bridge.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "license": "Apache-2.0",
   "type": "module",
   "main": "./dist/extension.js",

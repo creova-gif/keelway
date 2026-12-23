@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-const PROMPT = `Set up Keelway on this machine. Clone https://github.com/creova-gif/keelway, follow docs/DEVELOPER_QUICKSTART.md, install with the one-line script (curl -fsSL https://kora-sable.vercel.app/install.sh | sh), then run \`keelway dev\` and verify the local app at localhost:8787. Read https://kora-sable.vercel.app/skill.md first for operating rules — privacy fail-closed, BYOK vault, P-10 human gates.`;
+const PROMPT = `Set up Keelway on this machine. Clone https://github.com/creova-gif/keelway, follow docs/DEVELOPER_QUICKSTART.md, install with the one-line script (curl -fsSL https://raw.githubusercontent.com/creova-gif/keelway/main/web-next/public/install.sh | sh), then run \`keelway dev\` and verify the local app at localhost:8787. Read https://raw.githubusercontent.com/creova-gif/keelway/main/AGENTS.md first for operating rules — privacy fail-closed, BYOK vault, P-10 human gates.`;
 
 export function AgentSetupPrompt() {
   const [copied, setCopied] = useState(false);

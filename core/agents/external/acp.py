@@ -243,7 +243,7 @@ class AcpClient:
             "protocolVersion": ACP_PROTOCOL_VERSION,
             "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False},
                                    "terminal": False},
-            "clientInfo": {"name": "keelway", "version": "1.1.0"},
+            "clientInfo": {"name": "keelway", "version": "1.2.0"},
         })
 
     def session_new(self, cwd: Optional[str] = None) -> str:

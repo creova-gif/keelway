@@ -1,0 +1,9 @@
+{"timestamp":"2026-12-20T10:00:00.000Z","ordinal":0,"type":"session_meta","payload":{"session_id":"test-session-001","id":"test-session-001","cwd":"/tmp/demo-repo","runtime_workspace_roots":["/tmp/demo-repo"]}}
+{"timestamp":"2026-12-20T10:00:01.000Z","ordinal":1,"type":"event_msg","payload":{"type":"task_started","turn_id":"turn-1","model_context_window":200000}}
+{"timestamp":"2026-12-20T10:00:02.000Z","ordinal":2,"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"fix the flaky test in app.py using key sk-live-abc123secret"}]}}
+{"timestamp":"2026-12-20T10:00:03.000Z","ordinal":3,"type":"response_item","payload":{"type":"reasoning","content":[{"type":"output_text","text":"I should read app.py first"}]}}
+{"timestamp":"2026-12-20T10:00:04.000Z","ordinal":4,"type":"response_item","payload":{"type":"custom_tool_call","id":"ctc_1","status":"completed","call_id":"call_1","name":"exec","input":"text(await tools.exec_command({cmd:\"cat app.py\"}))"}}
+{"timestamp":"2026-12-20T10:00:05.000Z","ordinal":5,"type":"response_item","payload":{"type":"custom_tool_call_output","id":"ctco_1","call_id":"call_1","output":[{"type":"input_text","text":"def test_x(): pass"}]}}
+{"timestamp":"2026-12-20T10:00:06.000Z","ordinal":6,"type":"response_item","payload":{"type":"custom_tool_call","id":"ctc_2","status":"completed","call_id":"call_2","name":"exec","input":"text(await tools.exec_command({cmd:\"pytest tests/ -x\"}))"}}
+{"timestamp":"2026-12-20T10:00:07.000Z","ordinal":7,"type":"response_item","payload":{"type":"custom_tool_call_output","id":"ctco_2","call_id":"call_2","output":[{"type":"input_text","text":"1 passed"}]}}
+{"timestamp":"2026-12-20T10:00:08.000Z","ordinal":8,"type":"event_msg","payload":{"type":"task_complete","turn_id":"turn-1"}}

@@ -1,9 +1,12 @@
 name: Publish to PyPI (trusted publishing)
 
-# Builds wheel+sdist from the tagged source and publishes via OIDC trusted
-# publishing — no long-lived PyPI token. One-time founder setup:
-#   1. pypi.org: create the `keelway` project, add this repo + this workflow
-#      file + environment `pypi` as a trusted publisher.
+# Builds wheel+sdist for both distributions and publishes via OIDC trusted
+# publishing — no long-lived PyPI token. Distributions:
+#   keelway          — the platform (repo root)
+#   keelway-evidence — the standalone evidence layer (pkgs/keelway-evidence)
+# One-time founder setup:
+#   1. pypi.org: register BOTH projects' trusted publishers pointing at this
+#      repo + this workflow file + environment `pypi`.
 #   2. github repo: create environment `pypi` and set repo variable
 #      PYPI_PUBLISH_ENABLED=true.
 # Until both switches exist the job skips; it never uploads without them.
@@ -18,7 +21,7 @@ permissions:
 
 jobs:
   build-and-publish-pypi:
-    name: Build wheel & sdist, publish to PyPI
+    name: Build wheels & sdists, publish to PyPI
     runs-on: ubuntu-latest
     if: vars.PYPI_PUBLISH_ENABLED == 'true'
     environment:
@@ -35,10 +38,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Build wheel and sdist
+      - name: Build keelway (platform)
         run: |
           python -m pip install --upgrade pip build
           python -m build --outdir dist/
+
+      - name: Build keelway-evidence (standalone evidence dist)
+        run: python -m build pkgs/keelway-evidence --outdir dist/
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
