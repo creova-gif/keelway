@@ -13,7 +13,8 @@ export interface InboxPopoverProps {
   tasks: SidebarTaskItem[];
   onSelectTask?: (taskId: string) => void;
   onJumpToApprovalHeading?: () => void;
-  onOpenRecord?: () => void;
+  /** Opens the Evidence destination — a real tape seq deep-selects the row. */
+  onOpenRecord?: (seq?: number) => void;
   fetchAuditEntriesFn?: () => Promise<RecordLedgerEntry[]>;
 }
 
@@ -183,7 +184,7 @@ export function InboxPopover({
                       <button
                         type="button"
                         onClick={() => {
-                          onOpenRecord();
+                          onOpenRecord(entry.seq);
                           setOpen(false);
                         }}
                         className="shrink-0 rounded-xs px-1.5 py-0.5 font-mono text-[10px] font-semibold text-fg-muted hover:bg-canvas hover:text-fg"

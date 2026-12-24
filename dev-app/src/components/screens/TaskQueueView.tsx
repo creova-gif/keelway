@@ -188,6 +188,9 @@ export function TaskQueueView({
     <div className="flex h-full min-h-0 flex-col" data-task-queue-view="true">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
         <div>
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+            {`Runs · ${tasks.length} ${tasks.length === 1 ? "session" : "sessions"}`}
+          </p>
           <h1 className="text-base font-semibold text-fg">Tasks</h1>
           <p className="mt-0.5 font-mono text-[11px] text-fg-dim">
             {visible.length} of {tasks.length} task{tasks.length === 1 ? "" : "s"}

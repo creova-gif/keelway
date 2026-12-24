@@ -596,6 +596,26 @@ export function App({
     [setPlatformView],
   );
 
+  // T4 — every "Record #N"/"open record audit" affordance lands on the
+  // Evidence destination; a real seq deep-selects the tape row (?seq=N).
+  const handleOpenEvidenceSeq = useCallback(
+    (seq: number) => {
+      setRecordSelectedSeq(seq);
+      handleSelectDestination("evidence");
+    },
+    [handleSelectDestination],
+  );
+
+  const handleOpenRecordAudit = useCallback(
+    (seq?: number) => {
+      setRecordSelectedSeq(
+        typeof seq === "number" ? seq : recordSeqLatest > 0 ? recordSeqLatest : null,
+      );
+      handleSelectDestination("evidence");
+    },
+    [handleSelectDestination, recordSeqLatest],
+  );
+
   const handleOpenNotificationTarget = useCallback(
     (target: NotificationTarget) => {
       switch (target.type) {
@@ -994,6 +1014,7 @@ export function App({
       // its own session switcher around this element.
       sessions={platformView === "chat" ? undefined : tasks}
       onSelectSession={openTaskDetail}
+      onOpenEvidenceSeq={handleOpenEvidenceSeq}
     />
   );
 
@@ -1078,7 +1099,7 @@ export function App({
             inboxTasks={tasks}
             onInboxSelectTask={openTaskDetail}
             onInboxJumpToApproval={handleJumpToApprovalHeading}
-            onOpenRecordAudit={() => handleSelectPlatformView("security")}
+            onOpenRecordAudit={handleOpenRecordAudit}
             egress={egress}
           />
         }
@@ -1152,6 +1173,7 @@ export function App({
         workspaceBranch={workspaceBranch}
         activeModelLabel={activeModelLabel}
         recordSeqLatest={recordSeqLatest}
+        onOpenRecord={handleOpenRecordAudit}
         mainAriaLabel={mainAriaLabel}
         politeAnnouncement={politeAnnouncement}
         isDesktopApp={isDesktopApp}
@@ -1261,7 +1283,7 @@ export function App({
             workspacePath={workspacePath}
             workspaceBranch={workspaceBranch}
             onOpenOnboarding={() => setOnboardingOpen(true)}
-            onOpenRecordAudit={() => handleSelectPlatformView("security")}
+            onOpenRecordAudit={() => handleOpenRecordAudit()}
             subscriptionTier={subscriptionTier}
             onChangeSubscriptionTier={setSubscriptionTier}
           />

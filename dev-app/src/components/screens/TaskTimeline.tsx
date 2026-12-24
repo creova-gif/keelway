@@ -25,7 +25,19 @@ export function resolveStepBadgeKind(item: StepReceiptItem): SemanticBadgeKind {
   return "ready";
 }
 
-export function StepReceiptRow({ item }: { item: StepReceiptItem }): React.JSX.Element {
+export interface StepReceiptRowProps {
+  item: StepReceiptItem;
+  /** T4 — opens the step-receipt inspector drawer from the expanded row. */
+  onInspect?: (item: StepReceiptItem) => void;
+  /** T4 — deep-links a real sealed seq to ?view=evidence&seq=N. */
+  onOpenEvidenceSeq?: (seq: number) => void;
+}
+
+export function StepReceiptRow({
+  item,
+  onInspect,
+  onOpenEvidenceSeq,
+}: StepReceiptRowProps): React.JSX.Element {
   const [expanded, setExpanded] = useState(false);
   const badgeKind = resolveStepBadgeKind(item);
 
@@ -34,33 +46,57 @@ export function StepReceiptRow({ item }: { item: StepReceiptItem }): React.JSX.E
       data-testid={`step-receipt-${item.id}`}
       className="rounded-sm border border-border bg-surface text-xs"
     >
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={() => setExpanded((prev) => !prev)}
-        className="flex min-h-row w-full flex-wrap items-center justify-between gap-2 px-2.5 py-1 text-start hover:bg-surface-elevated"
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <span aria-hidden="true" className="font-mono text-[10px] text-fg-dim">
-            {expanded ? "▾" : "▸"}
-          </span>
-          <span className="font-medium text-fg">{item.title}</span>
-          <code dir="ltr" className="unicode-bidi-isolate truncate font-mono text-fg-muted">
-            {item.target}
-          </code>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
+      <div className="flex min-h-row items-stretch">
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+          className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 px-2.5 py-1 text-start hover:bg-surface-elevated"
+        >
+          <div className="flex min-w-0 items-center gap-2">
+            <span aria-hidden="true" className="font-mono text-[10px] text-fg-dim">
+              {expanded ? "▾" : "▸"}
+            </span>
+            <span className="font-medium text-fg">{item.title}</span>
+            <code dir="ltr" className="unicode-bidi-isolate truncate font-mono text-fg-muted">
+              {item.target}
+            </code>
+          </div>
           {typeof item.exitCode === "number" ? (
-            <span className="font-mono tabular-nums text-fg-dim">{`exit ${item.exitCode}`}</span>
+            <span className="shrink-0 font-mono tabular-nums text-fg-dim">{`exit ${item.exitCode}`}</span>
           ) : null}
+        </button>
+        <div className="flex shrink-0 items-center gap-2 pe-2.5">
           {typeof item.recordSeq === "number" ? (
-            <span className="font-mono tabular-nums text-fg-dim">{`#${item.recordSeq}`}</span>
+            onOpenEvidenceSeq ? (
+              <button
+                type="button"
+                onClick={() => onOpenEvidenceSeq(item.recordSeq!)}
+                title={`Open Record #${item.recordSeq} in Evidence`}
+                className="rounded-xs px-0.5 font-mono tabular-nums text-fg-dim hover:text-accent hover:underline"
+              >
+                {`#${item.recordSeq}`}
+              </button>
+            ) : (
+              <span className="font-mono tabular-nums text-fg-dim">{`#${item.recordSeq}`}</span>
+            )
           ) : null}
           <SemanticBadge kind={badgeKind} />
         </div>
-      </button>
+      </div>
       {expanded ? (
         <div className="border-t border-border bg-code p-2.5 font-mono text-code text-fg-muted">
+          {onInspect ? (
+            <div className="mb-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => onInspect(item)}
+                className="rounded-xs border border-border px-1.5 py-0.5 font-sans text-[11px] text-fg-muted hover:border-border-focus hover:text-accent"
+              >
+                Inspect receipt ↗
+              </button>
+            </div>
+          ) : null}
           <pre className="whitespace-pre-wrap break-words">
             {item.output ?? item.detail ?? "No output captured for this step."}
           </pre>
@@ -158,12 +194,18 @@ export interface TaskTimelineProps {
   pendingApprovalCount?: number;
   /** Renders the interactive/read-only approval card for a proposal entry. */
   renderApprovalCard?: (proposal: P10ApprovalProposal) => React.ReactNode;
+  /** T4 — opens the step-receipt inspector drawer. */
+  onInspectReceipt?: (item: StepReceiptItem) => void;
+  /** T4 — deep-links a real sealed seq to ?view=evidence&seq=N. */
+  onOpenEvidenceSeq?: (seq: number) => void;
 }
 
 export function TaskTimeline({
   entries,
   pendingApprovalCount = 0,
   renderApprovalCard,
+  onInspectReceipt,
+  onOpenEvidenceSeq,
 }: TaskTimelineProps): React.JSX.Element {
   return (
     <ol aria-label="Session timeline" className="flex-1 space-y-3 overflow-y-auto">
@@ -205,7 +247,13 @@ export function TaskTimeline({
                 <TimelinePlanBlock steps={entry.steps} pendingApprovalCount={pendingApprovalCount} />
               ) : null}
 
-              {entry.kind === "receipt" ? <StepReceiptRow item={entry.item} /> : null}
+              {entry.kind === "receipt" ? (
+                <StepReceiptRow
+                  item={entry.item}
+                  onInspect={onInspectReceipt}
+                  onOpenEvidenceSeq={onOpenEvidenceSeq}
+                />
+              ) : null}
 
               {entry.kind === "gate_event" ? (
                 <div

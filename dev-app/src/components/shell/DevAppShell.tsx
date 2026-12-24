@@ -58,6 +58,8 @@ export interface DevAppShellProps {
   workspaceBranch?: string;
   activeModelLabel?: string;
   recordSeqLatest?: number;
+  /** Opens the Evidence destination — a real tape seq deep-selects the row. */
+  onOpenRecord?: (seq?: number) => void;
   mainAriaLabel?: string;
   politeAnnouncement?: string;
   isDesktopApp?: boolean;
@@ -236,7 +238,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     onOpenNotificationTarget,
     egress = DEFAULT_EGRESS,
     offlineSetting = true, deployPending = false, onSwitchToLocalModel, onGoOffline,
-    onOpenCommandPalette, workspaceBranch, activeModelLabel, recordSeqLatest,
+    onOpenCommandPalette, workspaceBranch, activeModelLabel, recordSeqLatest, onOpenRecord,
     mainAriaLabel = "Agent workspace", politeAnnouncement, isDesktopApp = false, isMobileCompanion,
     activeCompanionTab = "tasks", onSelectCompanionTab, workspaceHeader, sidebarHeader, hideSidebar = false, children,
   } = props;
@@ -926,12 +928,22 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
             </span>
           ) : null}
           {typeof recordSeqLatest === "number" ? (
-            <span className="font-mono tabular-nums text-fg-dim">{`Record #${recordSeqLatest}`}</span>
+            <button
+              type="button"
+              onClick={() => onOpenRecord?.(recordSeqLatest)}
+              title="Open this record in Evidence"
+              className="rounded-xs px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-fg-dim hover:bg-surface-elevated hover:text-fg"
+            >
+              {`Record #${recordSeqLatest}`}
+            </button>
           ) : null}
           <button
             type="button"
-            onClick={refreshChain}
-            title="Re-verify the SHA-256 receipt chain"
+            onClick={() => {
+              refreshChain();
+              onOpenRecord?.();
+            }}
+            title="Re-verify the SHA-256 receipt chain and open it in Evidence"
             className={`rounded-xs px-1.5 py-0.5 font-mono text-[11px] hover:bg-surface-elevated ${
               chainState === "broken"
                 ? "text-danger"

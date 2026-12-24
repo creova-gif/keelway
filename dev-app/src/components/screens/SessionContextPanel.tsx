@@ -14,6 +14,7 @@ import type { AgentLoopEvent, AgentPendingApproval } from "@/lib/agentLoopApi";
 import type {
   FileDiffHunk,
   P10ApprovalProposal,
+  P10ApprovalReceipt,
   SidebarTaskItem,
   StepReceiptItem,
   TaskStatus,
@@ -146,7 +147,19 @@ export interface SessionTapeRow {
   /** Mono tag — mapped event type, receipt kind, "p10.held", or "log". */
   tag: string;
   text: string;
+  /** Real sealed tape seq — deep-links to ?view=evidence&seq=N. Candidates
+   *  (recordSeqCandidate on undecided gates) are never attached here. */
+  recordSeq?: number;
+  /** Source payload for the receipt inspector drawer — verbatim JSON only. */
+  inspect?: SessionTapeInspect;
 }
+
+/** What the T4 receipt inspector can open verbatim — a step receipt, a
+ *  P-10 gate (pending proposal or decided receipt), or a live held gate. */
+export type SessionTapeInspect =
+  | { kind: "step"; item: StepReceiptItem }
+  | { kind: "gate"; proposal: P10ApprovalProposal | null; receipt: P10ApprovalReceipt | null }
+  | { kind: "liveGate"; approval: AgentPendingApproval };
 
 const TAPE_EVENT_TAG: Record<string, string> = {
   plan_initialized: "plan",
@@ -236,6 +249,7 @@ export function buildSessionTapeRows(input: {
         timeLabel: null,
         tag: "p10.held",
         text: pending.tool_name,
+        inspect: { kind: "liveGate", approval: pending },
       });
     }
   }
@@ -245,9 +259,9 @@ export function buildSessionTapeRows(input: {
       id: `receipt-${receipt.id}`,
       timeLabel: receipt.timestamp ? formatClock(Date.parse(receipt.timestamp)) : null,
       tag: receipt.kind,
-      text: `${receipt.title} · ${receipt.target}${
-        typeof receipt.recordSeq === "number" ? ` #${receipt.recordSeq}` : ""
-      }`,
+      text: `${receipt.title} · ${receipt.target}`,
+      recordSeq: receipt.recordSeq,
+      inspect: { kind: "step", item: receipt },
     });
   }
 
@@ -259,6 +273,7 @@ export function buildSessionTapeRows(input: {
       timeLabel: formatClock(Date.parse(proposal.createdAt)),
       tag: "p10.held",
       text: `${proposal.kind} · ${proposal.command ?? proposal.targetPath ?? proposal.id}`,
+      inspect: { kind: "gate", proposal, receipt: null },
     });
   }
 
@@ -269,7 +284,19 @@ export function buildSessionTapeRows(input: {
   return rows.slice(-(input.limit ?? 24));
 }
 
-export function SessionTapeList({ rows }: { rows: SessionTapeRow[] }): React.JSX.Element {
+export interface SessionTapeListProps {
+  rows: SessionTapeRow[];
+  /** Deep-links a real sealed seq to ?view=evidence&seq=N. */
+  onOpenEvidenceSeq?: (seq: number) => void;
+  /** Opens the receipt inspector drawer for rows carrying a payload. */
+  onInspectRow?: (inspect: SessionTapeInspect) => void;
+}
+
+export function SessionTapeList({
+  rows,
+  onOpenEvidenceSeq,
+  onInspectRow,
+}: SessionTapeListProps): React.JSX.Element {
   return (
     <ol className="space-y-1 font-mono text-[11px]">
       {rows.map((row) => (
@@ -278,7 +305,30 @@ export function SessionTapeList({ rows }: { rows: SessionTapeRow[] }): React.JSX
             {row.timeLabel ?? "—"}
           </span>
           <span className="w-16 shrink-0 truncate text-fg-muted">{row.tag}</span>
-          <span className="min-w-0 flex-1 truncate text-fg">{row.text}</span>
+          {row.inspect && onInspectRow ? (
+            <button
+              type="button"
+              onClick={() => onInspectRow(row.inspect!)}
+              className="min-w-0 flex-1 truncate text-start text-fg hover:text-accent hover:underline"
+            >
+              {row.text}
+            </button>
+          ) : (
+            <span className="min-w-0 flex-1 truncate text-fg">{row.text}</span>
+          )}
+          {typeof row.recordSeq === "number" ? (
+            onOpenEvidenceSeq ? (
+              <button
+                type="button"
+                onClick={() => onOpenEvidenceSeq(row.recordSeq!)}
+                className="shrink-0 rounded-xs px-0.5 tabular-nums text-fg-dim hover:text-accent hover:underline"
+              >
+                {`#${row.recordSeq}`}
+              </button>
+            ) : (
+              <span className="shrink-0 tabular-nums text-fg-dim">{`#${row.recordSeq}`}</span>
+            )
+          ) : null}
         </li>
       ))}
     </ol>
@@ -335,6 +385,10 @@ const SESSION_CONTEXT_TABS: { value: SessionContextTab; label: string }[] = [
 export interface SessionReceiptSummary {
   seqLabel: string;
   detail: string;
+  /** Real sealed tape seq — only present for recorded receipts. */
+  recordSeq?: number;
+  /** Source payload for the receipt inspector drawer. */
+  inspect?: SessionTapeInspect;
 }
 
 export interface SessionContextPanelProps {
@@ -348,6 +402,10 @@ export interface SessionContextPanelProps {
   lastReceipt: SessionReceiptSummary | null;
   /** Opens the existing Review changes drawer (keep/revert flow untouched). */
   onOpenReview?: () => void;
+  /** Deep-links a real sealed seq to ?view=evidence&seq=N. */
+  onOpenEvidenceSeq?: (seq: number) => void;
+  /** Opens the receipt inspector drawer for a tape/receipt payload. */
+  onInspectReceipt?: (inspect: SessionTapeInspect) => void;
 }
 
 export function SessionContextPanel({
@@ -356,6 +414,8 @@ export function SessionContextPanel({
   planSteps,
   lastReceipt,
   onOpenReview,
+  onOpenEvidenceSeq,
+  onInspectReceipt,
 }: SessionContextPanelProps): React.JSX.Element {
   const [tab, setTab] = useState<SessionContextTab>("files");
 
@@ -439,7 +499,11 @@ export function SessionContextPanel({
           {activity.length === 0 ? (
             <p className="text-xs text-fg-muted">No events recorded.</p>
           ) : (
-            <SessionTapeList rows={activity} />
+            <SessionTapeList
+              rows={activity}
+              onOpenEvidenceSeq={onOpenEvidenceSeq}
+              onInspectRow={onInspectReceipt}
+            />
           )}
         </Tabs.Content>
 
@@ -458,12 +522,35 @@ export function SessionContextPanel({
             Last receipt
           </p>
           <div className="mt-1.5 rounded-sm border border-border bg-canvas px-2.5 py-2">
-            <code
-              dir="ltr"
-              className="unicode-bidi-isolate block truncate font-mono text-[11px] text-fg"
-            >
-              {lastReceipt.seqLabel}
-            </code>
+            <div className="flex items-center justify-between gap-2">
+              {typeof lastReceipt.recordSeq === "number" && onOpenEvidenceSeq ? (
+                <button
+                  type="button"
+                  onClick={() => onOpenEvidenceSeq(lastReceipt.recordSeq!)}
+                  className="min-w-0 truncate font-mono text-[11px] text-fg hover:text-accent hover:underline"
+                >
+                  <code dir="ltr" className="unicode-bidi-isolate">
+                    {lastReceipt.seqLabel}
+                  </code>
+                </button>
+              ) : (
+                <code
+                  dir="ltr"
+                  className="unicode-bidi-isolate block min-w-0 truncate font-mono text-[11px] text-fg"
+                >
+                  {lastReceipt.seqLabel}
+                </code>
+              )}
+              {lastReceipt.inspect && onInspectReceipt ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => onInspectReceipt(lastReceipt.inspect!)}
+                >
+                  Inspect
+                </Button>
+              ) : null}
+            </div>
             <p className="mt-0.5 truncate font-mono text-[10px] text-fg-muted">
               {lastReceipt.detail}
             </p>

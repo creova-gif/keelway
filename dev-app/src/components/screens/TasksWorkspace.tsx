@@ -18,11 +18,15 @@ import {
   SessionsRail,
   SessionTapeList,
   type SessionReceiptSummary,
+  type SessionTapeInspect,
 } from "@/components/screens/SessionContextPanel";
 import { StepReceiptRow, TaskTimeline } from "@/components/screens/TaskTimeline";
 import { Button } from "@/components/ui/Button";
 import { CalloutBanner } from "@/components/ui/CalloutBanner";
+import { CodeBlock } from "@/components/ui/CodeBlock";
+import { Drawer } from "@/components/ui/Drawer";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
+import { VerdictBadge, type EvidenceVerdict } from "@/components/ui/VerdictBadge";
 import { execSandboxTerminal, explainRouting, toggleAirGap } from "@/lib/api";
 import {
   approveAgentStep,
@@ -35,6 +39,7 @@ import {
   runAgentTask,
   STEPABLE_TOOLS,
   stepAgentTool,
+  type AgentPendingApproval,
   type AgentRunState,
 } from "@/lib/agentLoopApi";
 import { getFallbackDiffHunks } from "@/lib/apiFallbacks";
@@ -128,6 +133,224 @@ export interface TasksWorkspaceProps {
   onSelectSession?: (taskId: string) => void;
   execTerminalFn?: typeof execSandboxTerminal;
   toggleAirGapFn?: typeof toggleAirGap;
+  /** T4 — deep-links a real sealed receipt seq to ?view=evidence&seq=N. */
+  onOpenEvidenceSeq?: (seq: number) => void;
+}
+
+/* ===================== T4 — receipt inspector drawer ===================== */
+
+/** Step receipt statuses are not evidence verdicts — VerdictBadge supplies
+ *  tone + glyph, labelOverride keeps the honest receipt vocabulary. */
+function stepStatusVerdict(status: StepReceiptItem["status"]): {
+  verdict: EvidenceVerdict;
+  label: string;
+} {
+  switch (status) {
+    case "passed":
+      return { verdict: "policy-evidence", label: "Passed" };
+    case "failed":
+      return { verdict: "failed", label: "Failed" };
+    case "running":
+      return { verdict: "unverified", label: "Running" };
+    case "ready":
+      return { verdict: "unverified", label: "Ready" };
+    default: {
+      const _exhaustive: never = status;
+      return _exhaustive;
+    }
+  }
+}
+
+function gateDecisionVerdict(receipt: P10ApprovalReceipt | null): {
+  verdict: EvidenceVerdict;
+  label: string;
+} {
+  if (!receipt) return { verdict: "unverified", label: "Pending" };
+  switch (receipt.decision) {
+    case "deny":
+      return { verdict: "failed", label: "Denied" };
+    case "allow_always_scoped":
+      return { verdict: "policy-evidence", label: "Allowed (scoped)" };
+    case "allow_once":
+      return { verdict: "policy-evidence", label: "Allowed" };
+    default: {
+      const _exhaustive: never = receipt.decision;
+      return _exhaustive;
+    }
+  }
+}
+
+function InspectorField({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <div>
+      <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+        {label}
+      </dt>
+      <dd className="mt-0.5 text-xs text-fg">{children}</dd>
+    </div>
+  );
+}
+
+/** Pretty-printed verbatim JSON for the drawer — the receipt as recorded. */
+function inspectJson(inspect: SessionTapeInspect): string {
+  switch (inspect.kind) {
+    case "step":
+      return JSON.stringify(inspect.item, null, 2);
+    case "gate":
+      return JSON.stringify(
+        inspect.receipt
+          ? { proposal: inspect.proposal, receipt: inspect.receipt }
+          : { proposal: inspect.proposal, receipt: null, state: "pending" },
+        null,
+        2,
+      );
+    case "liveGate":
+      return JSON.stringify({ pending_approval: inspect.approval, state: "pending" }, null, 2);
+    default: {
+      const _exhaustive: never = inspect;
+      return _exhaustive;
+    }
+  }
+}
+
+function inspectTitle(inspect: SessionTapeInspect): string {
+  switch (inspect.kind) {
+    case "step":
+      return `Step receipt · ${inspect.item.kind}`;
+    case "gate":
+      return inspect.receipt
+        ? `Gate receipt · ${inspect.receipt.decision}`
+        : "Gate proposal · pending";
+    case "liveGate":
+      return `Gate request · ${inspect.approval.tool_name} — pending`;
+    default: {
+      const _exhaustive: never = inspect;
+      return _exhaustive;
+    }
+  }
+}
+
+function ReceiptInspectorBody({
+  inspect,
+  onOpenEvidenceSeq,
+}: {
+  inspect: SessionTapeInspect;
+  onOpenEvidenceSeq?: (seq: number) => void;
+}): React.JSX.Element {
+  const seqLink = (seq: number) =>
+    onOpenEvidenceSeq ? (
+      <button
+        type="button"
+        onClick={() => onOpenEvidenceSeq(seq)}
+        className="font-mono text-fg underline decoration-accent/60 underline-offset-2 hover:text-accent"
+      >
+        {`Record #${seq}`}
+      </button>
+    ) : (
+      <code dir="ltr" className="unicode-bidi-isolate font-mono text-fg">
+        {`Record #${seq}`}
+      </code>
+    );
+
+  let badge: { verdict: EvidenceVerdict; label: string };
+  let fields: React.ReactNode;
+  if (inspect.kind === "step") {
+    const item = inspect.item;
+    badge = stepStatusVerdict(item.status);
+    fields = (
+      <>
+        {typeof item.recordSeq === "number" ? (
+          <InspectorField label="Record seq">{seqLink(item.recordSeq)}</InspectorField>
+        ) : null}
+        <InspectorField label="Step">{`${item.title} · ${item.target}`}</InspectorField>
+        {item.timestamp ? (
+          <InspectorField label="Timestamp">
+            <code dir="ltr" className="unicode-bidi-isolate font-mono">{item.timestamp}</code>
+          </InspectorField>
+        ) : null}
+        {typeof item.durationMs === "number" ? (
+          <InspectorField label="Duration">{`${item.durationMs} ms`}</InspectorField>
+        ) : null}
+        {typeof item.exitCode === "number" ? (
+          <InspectorField label="Exit code">{item.exitCode}</InspectorField>
+        ) : null}
+        {typeof item.linesAdded === "number" || typeof item.linesRemoved === "number" ? (
+          <InspectorField label="Diff">
+            {`+${item.linesAdded ?? 0} −${item.linesRemoved ?? 0}`}
+          </InspectorField>
+        ) : null}
+      </>
+    );
+  } else if (inspect.kind === "gate") {
+    const { proposal, receipt } = inspect;
+    badge = gateDecisionVerdict(receipt);
+    fields = (
+      <>
+        {receipt ? (
+          <InspectorField label="Record seq">{seqLink(receipt.recordSeq)}</InspectorField>
+        ) : (
+          <InspectorField label="Record seq">Pending — no sealed record yet</InspectorField>
+        )}
+        {receipt ? (
+          <>
+            <InspectorField label="Decided at">
+              <code dir="ltr" className="unicode-bidi-isolate font-mono">{receipt.decidedAt}</code>
+            </InspectorField>
+            <InspectorField label="Decided by">{receipt.actorLabel}</InspectorField>
+            <InspectorField label="Summary">{receipt.summary}</InspectorField>
+            {receipt.modifiedByUser ? (
+              <InspectorField label="Modified">Modified by you before deciding</InspectorField>
+            ) : null}
+            {receipt.escalatedByEdit ? (
+              <InspectorField label="Escalation">Edit escalated to external send</InspectorField>
+            ) : null}
+          </>
+        ) : null}
+        {proposal ? (
+          <>
+            <InspectorField label="Proposal">{proposal.title}</InspectorField>
+            <InspectorField label="Action">
+              {proposal.command ?? proposal.targetPath ?? proposal.destinationHost ?? proposal.kind}
+            </InspectorField>
+            <InspectorField label="Requested">
+              <code dir="ltr" className="unicode-bidi-isolate font-mono">{proposal.createdAt}</code>
+            </InspectorField>
+          </>
+        ) : null}
+      </>
+    );
+  } else {
+    const approval = inspect.approval;
+    badge = gateDecisionVerdict(null);
+    fields = (
+      <>
+        <InspectorField label="Tool">{approval.tool_name}</InspectorField>
+        <InspectorField label="Task">
+          <code dir="ltr" className="unicode-bidi-isolate font-mono">{approval.task_id}</code>
+        </InspectorField>
+        <InspectorField label="Mutation">{approval.is_mutation ? "yes" : "no"}</InspectorField>
+        {approval.required_roles && approval.required_roles.length > 0 ? (
+          <InspectorField label="Quorum">{approval.required_roles.join(" + ")}</InspectorField>
+        ) : null}
+      </>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-2">
+        <VerdictBadge verdict={badge.verdict} labelOverride={badge.label} />
+      </div>
+      <dl className="grid grid-cols-1 gap-2.5">{fields}</dl>
+      <CodeBlock language="json" title="Receipt payload" code={inspectJson(inspect)} />
+    </div>
+  );
 }
 
 const DEFAULT_PLAN_STEPS: PlanStepItem[] = [
@@ -179,6 +402,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     onSelectSession,
     execTerminalFn = execSandboxTerminal,
     toggleAirGapFn = toggleAirGap,
+    onOpenEvidenceSeq,
   } = props;
   const workspaceHeadingId = useId();
   // Zero-demo policy: fixture plan steps and the canned log line exist only
@@ -197,6 +421,9 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   const [trackedDiffHunks, setTrackedDiffHunks] = useState(diffHunks);
   const [decidedReceipts, setDecidedReceipts] = useState<Record<string, P10ApprovalReceipt>>({});
   const [focusedPendingId, setFocusedPendingId] = useState<string | null>(null);
+  // T4 — execution inspection: verbatim step/gate receipt payloads open in a
+  // Drawer; nothing is re-rendered or summarized away.
+  const [inspected, setInspected] = useState<SessionTapeInspect | null>(null);
   const [messages, setMessages] = useState<ConversationMessage[]>(initialMessages);
   const [uncontrolledComposerValue, setUncontrolledComposerValue] = useState("");
   const effectiveComposerValue = controlledComposerValue ?? uncontrolledComposerValue;
@@ -311,6 +538,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     setActiveHunks(diffHunks ?? getFallbackDiffHunks());
     setReviewStatus("pending");
     setFocusedPendingId(null);
+    setInspected(null);
     // Drop the previous session's run synchronously — the hydrate effect
     // refetches; until it resolves this session must show no stale tape.
     setLiveRun(null);
@@ -726,7 +954,8 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   );
 
   // LAST RECEIPT card — newest real step receipt, else the latest decided
-  // P-10 receipt; omitted entirely when neither exists.
+  // P-10 receipt; omitted entirely when neither exists. `recordSeq` is set
+  // only from a sealed receipt's real seq — never a gate's seq candidate.
   const lastReceipt = useMemo<SessionReceiptSummary | null>(() => {
     const newestStep = liveReceipts[liveReceipts.length - 1];
     if (newestStep) {
@@ -736,6 +965,8 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
             ? `Record #${newestStep.recordSeq}`
             : `${newestStep.kind} receipt`,
         detail: `step.${newestStep.status}`,
+        recordSeq: newestStep.recordSeq,
+        inspect: { kind: "step", item: newestStep },
       };
     }
     const decided = [
@@ -749,8 +980,14 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     return {
       seqLabel: `Record #${newest.recordSeq}`,
       detail: `gate.${newest.decision}`,
+      recordSeq: newest.recordSeq,
+      inspect: {
+        kind: "gate",
+        proposal: effectiveProposals.find((p) => p.id === newest.proposalId) ?? null,
+        receipt: newest,
+      },
     };
-  }, [liveReceipts, receipts, decidedReceipts]);
+  }, [liveReceipts, receipts, decidedReceipts, effectiveProposals]);
 
   const renderProposalCard = useCallback(
     (proposal: P10ApprovalProposal) => {
@@ -769,6 +1006,10 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
           onSubmitDecision={(payload) => handleProposalDecision(proposal, payload)}
           onRetryPreview={onRetryPreview}
           onCreateScopedRule={onCreateScopedRule}
+          onInspect={() =>
+            setInspected({ kind: "gate", proposal, receipt: effectiveReceipt })
+          }
+          onOpenEvidenceSeq={onOpenEvidenceSeq}
         />
       );
     },
@@ -781,6 +1022,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
       handleProposalDecision,
       onRetryPreview,
       onCreateScopedRule,
+      onOpenEvidenceSeq,
     ],
   );
 
@@ -1011,7 +1253,12 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                 Execution receipts
               </h2>
               {liveReceipts.map((item) => (
-                <StepReceiptRow key={item.id} item={item} />
+                <StepReceiptRow
+                  key={item.id}
+                  item={item}
+                  onInspect={(receipt) => setInspected({ kind: "step", item: receipt })}
+                  onOpenEvidenceSeq={onOpenEvidenceSeq}
+                />
               ))}
             </div>
           ) : null}
@@ -1021,6 +1268,8 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
               entries={timelineEntries}
               pendingApprovalCount={undecidedProposals.length}
               renderApprovalCard={renderProposalCard}
+              onInspectReceipt={(item) => setInspected({ kind: "step", item })}
+              onOpenEvidenceSeq={onOpenEvidenceSeq}
             />
           ) : (
           <div className="flex-1 space-y-3">
@@ -1052,7 +1301,11 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
             {streamRows.length === 0 ? (
               <p className="text-xs text-fg-muted">No events recorded.</p>
             ) : (
-              <SessionTapeList rows={streamRows} />
+              <SessionTapeList
+                rows={streamRows}
+                onOpenEvidenceSeq={onOpenEvidenceSeq}
+                onInspectRow={setInspected}
+              />
             )}
           </section>
 
@@ -1099,6 +1352,8 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
           planSteps={livePlanSteps}
           lastReceipt={lastReceipt}
           onOpenReview={() => toggleReviewPane(true)}
+          onOpenEvidenceSeq={onOpenEvidenceSeq}
+          onInspectReceipt={setInspected}
         />
       ) : null}
 
@@ -1141,6 +1396,19 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
           </div>
         </aside>
       ) : null}
+
+      <Drawer
+        open={inspected !== null}
+        onOpenChange={(open) => {
+          if (!open) setInspected(null);
+        }}
+        title={inspected ? inspectTitle(inspected) : "Receipt"}
+        description="Verbatim execution record — no fields synthesized."
+      >
+        {inspected ? (
+          <ReceiptInspectorBody inspect={inspected} onOpenEvidenceSeq={onOpenEvidenceSeq} />
+        ) : null}
+      </Drawer>
     </div>
   );
 }
