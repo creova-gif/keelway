@@ -6,7 +6,10 @@ import {
   DEFAULT_WORKSPACES, fetchWorkspacesList, postCreateWorkspace,
   type RbacRoleId, type WorkspaceDirectoryItem,
 } from "@/lib/platformRuntimeApi";
-import type { ExperienceMode, PlatformViewId, SidebarTaskItem, SubscriptionTierId } from "@/lib/types";
+import { frozenViewsEnabled, isFrozenView } from "@/lib/console";
+import type {
+  EgressTelemetryState, ExperienceMode, PlatformViewId, SidebarTaskItem, SubscriptionTierId,
+} from "@/lib/types";
 import { InboxPopover } from "@/components/shell/InboxPopover";
 
 export interface PlatformSidebarHeaderProps {
@@ -31,14 +34,22 @@ export interface PlatformSidebarHeaderProps {
   onInboxSelectTask?: (taskId: string) => void;
   onInboxJumpToApproval?: () => void;
   onOpenRecordAudit?: () => void;
+  /** Server-reported egress telemetry — drives the posture chip (P4 IA §4). */
+  egress?: EgressTelemetryState;
 }
+
+const EGRESS_POSTURE_CHIP: Record<string, { label: string; classes: string }> = {
+  air_gapped_verified: { label: "Restricted", classes: "border-accent/40 bg-accent-subtle text-accent" },
+  measured_offline: { label: "Local verification", classes: "border-ok/40 bg-ok-subtle text-ok" },
+  connected_warning: { label: "Connected", classes: "border-border bg-surface text-fg-muted" },
+};
 
 export function PlatformSidebarHeader({
   activeView, onSelectView, experienceMode, onChangeExperienceMode, subscriptionTier, onChangeSubscriptionTier,
   workspacePath, workspaceBranch, activeModelLabel, pendingApprovalCount,
   activeWorkspaceId, workspaces, onSelectWorkspaceId, onCreateWorkspace, activeRbacRole, onChangeRbacRole,
   platformHydration = "loading",
-  inboxTasks, onInboxSelectTask, onInboxJumpToApproval, onOpenRecordAudit,
+  inboxTasks, onInboxSelectTask, onInboxJumpToApproval, onOpenRecordAudit, egress,
 }: PlatformSidebarHeaderProps): React.JSX.Element {
   const [localWorkspaces, setLocalWorkspaces] = useState<WorkspaceDirectoryItem[]>(workspaces ?? DEFAULT_WORKSPACES);
   const [localWsId, setLocalWsId] = useState<string>(activeWorkspaceId ?? "default");
@@ -67,6 +78,8 @@ export function PlatformSidebarHeader({
   const effectiveWsId = activeWorkspaceId ?? localWsId;
   const effectiveRole = activeRbacRole ?? localRole;
   const tierMeta = SUBSCRIPTION_TIERS[subscriptionTier];
+  const showNoCodeCta =
+    experienceMode === "non_coder" && activeView !== "nocode" && !(frozenViewsEnabled() && isFrozenView("nocode"));
 
   const handleSelectWorkspace = (wsId: string) => {
     setLocalWsId(wsId);
@@ -137,6 +150,15 @@ export function PlatformSidebarHeader({
           {pendingApprovalCount > 0 ? (
             <span className="rounded-xs border border-ochre/40 bg-ochre-subtle px-1.5 py-0.5 text-[10px] font-semibold text-ochre">
               {`${pendingApprovalCount} P-10 pending`}
+            </span>
+          ) : null}
+          {egress && EGRESS_POSTURE_CHIP[egress.mode] ? (
+            <span
+              role="status"
+              title="Network posture — reflects server-reported egress telemetry only; hidden until measured"
+              className={`rounded-xs border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${EGRESS_POSTURE_CHIP[egress.mode]!.classes}`}
+            >
+              {EGRESS_POSTURE_CHIP[egress.mode]!.label}
             </span>
           ) : null}
         </div>
@@ -241,7 +263,7 @@ export function PlatformSidebarHeader({
         </div>
       </div>
 
-      {inboxTasks || (experienceMode === "non_coder" && activeView !== "nocode") ? (
+      {inboxTasks || showNoCodeCta ? (
         <div className="flex items-center gap-1.5">
           {inboxTasks ? (
             <InboxPopover
@@ -251,7 +273,7 @@ export function PlatformSidebarHeader({
               onOpenRecord={onOpenRecordAudit}
             />
           ) : null}
-          {experienceMode === "non_coder" && activeView !== "nocode" ? (
+          {showNoCodeCta ? (
             <Button size="sm" variant="primary" onClick={() => onSelectView("nocode")}>Open No-Code Builder</Button>
           ) : null}
         </div>

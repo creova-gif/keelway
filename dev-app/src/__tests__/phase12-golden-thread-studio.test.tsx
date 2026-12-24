@@ -1,5 +1,5 @@
 import React from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "@/App";
@@ -8,8 +8,15 @@ import { resetLocalStudioState } from "@/lib/platformStudioApi";
 import { axe } from "@/test/setup";
 import "@/styles/tokens.css";
 
+// P4 console freeze: these suites exercise the legacy 12-view rail and
+// frozen/fold-pending surface content, so they run unfrozen.
+beforeEach(() => {
+  window.localStorage.setItem("kw.frozen_views", "off");
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
+  window.localStorage.removeItem("kw.frozen_views");
   resetLocalDevxState();
   resetLocalStudioState();
   document.documentElement.setAttribute("data-theme", "dark");

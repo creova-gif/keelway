@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "@/App";
@@ -22,8 +22,15 @@ function setFaultView(view: string | undefined) {
   else (globalThis as Record<string, unknown>).__KEELWAY_FAULT_VIEW__ = view;
 }
 
+// P4 console freeze: these suites exercise the legacy 12-view rail and
+// frozen/fold-pending surface content, so they run unfrozen.
+beforeEach(() => {
+  window.localStorage.setItem("kw.frozen_views", "off");
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
+  window.localStorage.removeItem("kw.frozen_views");
   setFaultView(undefined);
   clearDiagnostics();
   setUrl("/app/");

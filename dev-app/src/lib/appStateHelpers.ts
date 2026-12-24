@@ -17,27 +17,6 @@ import type {
   SidebarTaskItem,
 } from "@/lib/types";
 
-function isRailSection(val: string | null): val is RailSection {
-  return val === "tasks" || val === "files" || val === "record" || val === "settings";
-}
-
-function isSettingsSubSection(val: string | null): val is SettingsSubSection {
-  return (
-    val === "permissions" ||
-    val === "models" ||
-    val === "governance" ||
-    val === "network" ||
-    val === "appearance" ||
-    val === "labs" ||
-    val === "billing" ||
-    val === "general" ||
-    val === "keyboard" ||
-    val === "health" ||
-    val === "updates" ||
-    val === "danger"
-  );
-}
-
 export function readInitialUrlState(): {
   section?: RailSection;
   settings?: SettingsSubSection;
@@ -62,12 +41,10 @@ export function readInitialUrlState(): {
   }
   try {
     const params = new URLSearchParams(window.location.search);
-    const rawSection = params.get("section");
-    const rawSettings = params.get("settings");
     const route = parseKeelwayRoute(window.location.search);
     return {
-      section: isRailSection(rawSection) ? rawSection : undefined,
-      settings: isSettingsSubSection(rawSettings) ? rawSettings : undefined,
+      section: route.section,
+      settings: route.settings,
       companion: params.get("companion") === "1",
       onboarding: params.get("onboarding") === "1",
       view: route.view,
@@ -227,6 +204,7 @@ export function buildApprovalReceipt(
 export function resolveMainAriaLabel(
   platformView: PlatformViewId,
   activeSection: RailSection,
+  pane?: string,
 ): string {
   if (platformView !== "ide") {
     if (platformView === "home") return "Home overview dashboard";
@@ -237,5 +215,6 @@ export function resolveMainAriaLabel(
   if (activeSection === "files") return "Files codebase workspace";
   if (activeSection === "record") return "Record audit ledger";
   if (activeSection === "settings") return "Settings sovereign control plane";
+  if (pane === "approvals") return "P-10 approval queue";
   return "Agent workspace";
 }

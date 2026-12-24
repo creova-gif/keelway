@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 
 import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/Button";
 import { SemanticBadge, type SemanticBadgeKind } from "@/components/ui/SemanticBadge";
+import { frozenViewsEnabled, type ConsoleDestinationId } from "@/lib/console";
 import type {
   CodeSymbolItem, PlatformViewId, SettingsSubSection, SidebarTaskItem, TaskStatus, WorkspaceFileNode,
 } from "@/lib/types";
@@ -9,6 +10,7 @@ import type {
 export interface CommandPaletteActionItem {
   id: string; label: string; category: "kstack" | "workspace" | "audit" | "network";
   description?: string; shortcut?: string; platformView?: PlatformViewId;
+  destination?: ConsoleDestinationId;
 }
 
 export interface CommandPaletteSettingItem {
@@ -23,6 +25,7 @@ export interface CommandPaletteProps {
   modelsAndSettings?: CommandPaletteSettingItem[];
   onRunCommand?: (commandId: string) => void;
   onSelectPlatformView?: (view: PlatformViewId) => void;
+  onSelectDestination?: (destination: ConsoleDestinationId) => void;
   onSelectTask?: (taskId: string) => void;
   onJumpToApprovalHeading?: () => void;
   onSelectFile?: (filePath: string) => void;
@@ -44,6 +47,16 @@ export const PLATFORM_VIEW_COMMANDS: CommandPaletteActionItem[] = [
   { id: "view-docs", label: "Open Documentation Knowledge Base", category: "workspace", description: "Diataxis Markdown guides & 9-Stage SDLC reference", platformView: "docs" },
   { id: "view-operations", label: "Open Operations & Cluster View", category: "workspace", description: "GPU cluster scheduler, canary rollout, BYOM & SLOs", platformView: "operations" },
   { id: "view-nocode", label: "Open No-Code Builder View", category: "workspace", description: "Synthesize governed full-stack apps from plain English", platformView: "nocode" },
+];
+
+/** P4 console IA — the five destinations replace the view-* entries while
+ *  the freeze flag is on (docs/design/p4/IA_AND_NAV.md §3). */
+export const CONSOLE_DESTINATION_COMMANDS: CommandPaletteActionItem[] = [
+  { id: "dest-overview", label: "Open Overview", category: "workspace", description: "Attention items, gates, fleet & sovereignty at a glance", destination: "overview" },
+  { id: "dest-runs", label: "Open Runs", category: "workspace", description: "Task queue, session workspace, files & sandbox", destination: "runs" },
+  { id: "dest-approvals", label: "Open Approvals", category: "workspace", description: "P-10 human-only gate queue — allow, scope or deny", destination: "approvals" },
+  { id: "dest-evidence", label: "Open Evidence", category: "workspace", description: "SHA-256 Record ledger, receipts & audit bundles", destination: "evidence" },
+  { id: "dest-environment", label: "Open Environment", category: "workspace", description: "Settings, fleet, agents & sovereign posture", destination: "environment" },
 ];
 
 const DEFAULT_COMMANDS: CommandPaletteActionItem[] = [
@@ -102,7 +115,7 @@ function formatMissingMixedSections(missing: string[], term: string): string {
 
 export function CommandPalette({
   open: controlledOpen, onOpenChange, commands = DEFAULT_COMMANDS, tasks = [], files = [], symbols = [],
-  modelsAndSettings = DEFAULT_MODELS_AND_SETTINGS, onRunCommand, onSelectPlatformView, onSelectTask,
+  modelsAndSettings = DEFAULT_MODELS_AND_SETTINGS, onRunCommand, onSelectPlatformView, onSelectDestination, onSelectTask,
   onJumpToApprovalHeading, onSelectFile, onSelectSymbol, onSelectSettingOrModel,
   initialQuery = "", disableGlobalShortcut = false,
 }: CommandPaletteProps): React.JSX.Element {
@@ -141,11 +154,16 @@ export function CommandPalette({
   }, [disableGlobalShortcut, isOpen, setOpen]);
 
   const safeCommands = useMemo(() => {
-    const merged = onSelectPlatformView
-      ? [...commands, ...PLATFORM_VIEW_COMMANDS.filter((vc) => !commands.some((c) => c.id === vc.id))]
-      : commands;
+    const frozen = frozenViewsEnabled();
+    const viewCommands = frozen ? CONSOLE_DESTINATION_COMMANDS : PLATFORM_VIEW_COMMANDS;
+    const hasViewNav = frozen ? Boolean(onSelectDestination) : Boolean(onSelectPlatformView);
+    // Frozen mode strips every view-* entry, including those baked into `commands`.
+    const base = frozen ? commands.filter((c) => !c.platformView && !c.destination) : commands;
+    const merged = hasViewNav
+      ? [...base, ...viewCommands.filter((vc) => !base.some((c) => c.id === vc.id))]
+      : base;
     return merged.filter((cmd) => !FORBIDDEN_APPROVAL_PATTERN.test(cmd.id) && !FORBIDDEN_APPROVAL_PATTERN.test(cmd.label));
-  }, [commands, onSelectPlatformView]);
+  }, [commands, onSelectDestination, onSelectPlatformView]);
 
   const sortedTasks = useMemo(
     () => tasks.map((item, idx) => ({ item, idx }))
@@ -173,7 +191,8 @@ export function CommandPalette({
       .map((c) => ({
         key: `cmd-${c.id}`, group: "Commands", primaryLabel: c.label, secondaryDetail: c.description, shortcut: c.shortcut,
         onActivate: () => {
-          if (c.platformView && onSelectPlatformView) onSelectPlatformView(c.platformView);
+          if (c.destination && onSelectDestination) onSelectDestination(c.destination);
+          else if (c.platformView && onSelectPlatformView) onSelectPlatformView(c.platformView);
           else onRunCommand?.(c.id);
           setOpen(false);
         },
@@ -245,7 +264,7 @@ export function CommandPalette({
     }
     return { groups: nextGroups, flatEntries: nextGroups.flatMap((g) => g.items), partialEmptyNotice: partialNotice };
   }, [
-    flatFiles, mode, modelsAndSettings, onJumpToApprovalHeading, onRunCommand, onSelectFile,
+    flatFiles, mode, modelsAndSettings, onJumpToApprovalHeading, onRunCommand, onSelectDestination, onSelectFile,
     onSelectPlatformView, onSelectSettingOrModel, onSelectSymbol, onSelectTask, safeCommands,
     searchTerm, setOpen, sortedTasks, symbols,
   ]);

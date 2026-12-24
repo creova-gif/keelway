@@ -1,4 +1,10 @@
 import React from "react";
+import {
+  CONSOLE_DESTINATION_IDS,
+  DESTINATION_META,
+  frozenViewsEnabled,
+  type ConsoleDestinationId,
+} from "@/lib/console";
 import type { PlatformViewId } from "@/lib/types";
 
 export const PLATFORM_VIEWS: Array<{ id: PlatformViewId; label: string; capability: string }> = [
@@ -32,9 +38,53 @@ const VIEW_BY_ID = new Map(PLATFORM_VIEWS.map((v) => [v.id, v]));
 export interface PlatformViewListProps {
   activeView: PlatformViewId;
   onSelectView: (view: PlatformViewId) => void;
+  /** P4 console IA — the composite's owning destination and its selector. */
+  activeDestination: ConsoleDestinationId;
+  onSelectDestination: (destination: ConsoleDestinationId) => void;
 }
 
-export function PlatformViewList({ activeView, onSelectView }: PlatformViewListProps): React.JSX.Element {
+const itemClasses = (isActive: boolean): string =>
+  `flex w-full items-center rounded-xs border-s-2 px-2 py-1 text-xs transition-colors duration-fast ease-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${
+    isActive
+      ? "border-s-accent font-semibold text-accent"
+      : "border-s-transparent font-medium text-fg-muted hover:bg-surface hover:text-fg"
+  }`;
+
+export function PlatformViewList({
+  activeView,
+  onSelectView,
+  activeDestination,
+  onSelectDestination,
+}: PlatformViewListProps): React.JSX.Element {
+  if (frozenViewsEnabled()) {
+    return (
+      <nav aria-label="Unified platform views" className="shrink-0 border-b border-border px-2 py-2">
+        <p className="px-1 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
+          Workspace
+        </p>
+        <ul className="space-y-0.5">
+          {CONSOLE_DESTINATION_IDS.map((id) => {
+            const meta = DESTINATION_META[id];
+            const isActive = activeDestination === id;
+            return (
+              <li key={id}>
+                <button
+                  type="button"
+                  title={`${meta.label} — ${meta.capability}`}
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={() => onSelectDestination(id)}
+                  className={itemClasses(isActive)}
+                >
+                  {meta.label}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    );
+  }
+
   return (
     <nav aria-label="Unified platform views" className="shrink-0 border-b border-border px-2 py-2">
       <p className="px-1 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
@@ -72,11 +122,7 @@ export function PlatformViewList({ activeView, onSelectView }: PlatformViewListP
           title={`${view.label} — ${view.capability}`}
           aria-current={isActive ? "page" : undefined}
           onClick={() => onSelectView(view.id)}
-          className={`flex w-full items-center rounded-xs border-s-2 px-2 py-1 text-xs transition-colors duration-fast ease-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${
-            isActive
-              ? "border-s-accent font-semibold text-accent"
-              : "border-s-transparent font-medium text-fg-muted hover:bg-surface hover:text-fg"
-          }`}
+          className={itemClasses(isActive)}
         >
           {view.label}
         </button>

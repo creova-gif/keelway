@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PlatformSidebarHeader } from "@/components/platform/PlatformSidebarHeader";
 import { GoldenThreadJourneyBar, isGoldenThreadScopedView } from "@/components/platform/GoldenThreadJourneyBar";
-import { PlatformViewList } from "@/components/platform/PlatformViewList";
+import { PLATFORM_VIEWS, PlatformViewList } from "@/components/platform/PlatformViewList";
 import { useUnifiedPlatformState } from "@/components/platform/useUnifiedPlatformState";
 import { CommandPalette, type CommandPaletteSettingItem } from "@/components/shell/CommandPalette";
 import { DevAppShell, type CompanionTab, type LogsDrawerTab } from "@/components/shell/DevAppShell";
@@ -27,11 +27,15 @@ import {
 } from "@/lib/api";
 import { listAgentRuns, runSummaryToTaskItem } from "@/lib/agentLoopApi";
 import { getFallbackDiffHunks } from "@/lib/apiFallbacks";
-import { applyRouteToUrl, routeDocumentTitle } from "@/lib/routing";
+import { applyRouteToUrl, consoleDocumentTitle } from "@/lib/routing";
+import {
+  destinationForRoute, frozenViewsEnabled, isFrozenView, type ConsoleDestinationId,
+} from "@/lib/console";
 import { installGlobalDiagnostics, recordDiagnostic } from "@/lib/diagnostics";
 import { publishAirGapState, subscribeCrossTabState } from "@/lib/crossTabSync";
 import { ShellErrorFallback, ViewErrorBoundary } from "@/components/shell/ViewErrorBoundary";
 import { BrandLoader } from "@/components/ui/BrandLoader";
+import { SurfaceState } from "@/components/ui/StateKit";
 import { pushToast } from "@/lib/toasts";
 import type { NotificationTarget } from "@/lib/notifications";
 import {
@@ -206,10 +210,16 @@ export function App({
   });
   const [receiptsByProposalId, setReceiptsByProposalId] = useState<Record<string, P10ApprovalReceipt>>({});
   // Level-1 task queue (NO_CODE_TASKS_V2 §2): the Tasks rail section contains
-  // a queue surface and the Level-2 workspace. The workspace stays the default
-  // landing (legacy IA + deep-link contract); the queue is reached via the
-  // workspace "← Queue" escape hatch. `?task=` deep links open the workspace.
-  const [taskDetailOpen, setTaskDetailOpen] = useState<boolean>(true);
+  // a queue surface and the Level-2 workspace. Unfrozen, the workspace stays
+  // the default landing (legacy IA + deep-link contract); under the P4
+  // console IA the queue is the Runs destination landing. `?task=` deep
+  // links always open the workspace; `?pane=approvals` opens the P-10 queue.
+  const [taskDetailOpen, setTaskDetailOpen] = useState<boolean>(() => {
+    if (urlInit.task) return true;
+    if (urlInit.pane === "approvals") return false;
+    if (frozenViewsEnabled() && (urlInit.section ?? "tasks") === "tasks") return false;
+    return true;
+  });
   // Level-1 pane within the Tasks section: the task queue (default) or the
   // consolidated P-10 approval queue (artboard 25.9). Serialized as ?pane=.
   const [tasksPane, setTasksPane] = useState<"queue" | "approvals">(
@@ -461,8 +471,17 @@ export function App({
   }, [platformView, activeSection, settingsSubSection, activeTaskId, taskDetailOpen, tasksPane, taskQueueFilters, recordSelectedSeq, activeAgentProfileId, agents, activeWorkspaceId]);
 
   useEffect(() => {
-    if (typeof document !== "undefined") document.title = routeDocumentTitle(platformView);
-  }, [platformView]);
+    if (typeof document !== "undefined") {
+      document.title = consoleDocumentTitle({
+        view: platformView,
+        section: activeSection,
+        pane:
+          activeSection === "tasks" && !taskDetailOpen && tasksPane === "approvals"
+            ? "approvals"
+            : undefined,
+      });
+    }
+  }, [platformView, activeSection, taskDetailOpen, tasksPane]);
 
   useEffect(() => {
     if (urlInit.invalidView) {
@@ -538,6 +557,43 @@ export function App({
       }
     },
     [activeSection, setPlatformView],
+  );
+
+  // P4 console destinations — each maps to the canonical view/section/pane
+  // composite (IA_AND_NAV §2). Frozen views are never addressed here.
+  const handleSelectDestination = useCallback(
+    (destination: ConsoleDestinationId) => {
+      switch (destination) {
+        case "overview":
+          setPlatformView("home");
+          break;
+        case "runs":
+          setPlatformView("ide");
+          setActiveSection("tasks");
+          setTasksPane("queue");
+          setTaskDetailOpen(false);
+          break;
+        case "approvals":
+          setPlatformView("ide");
+          setActiveSection("tasks");
+          setTasksPane("approvals");
+          setTaskDetailOpen(false);
+          break;
+        case "evidence":
+          setPlatformView("ide");
+          setActiveSection("record");
+          break;
+        case "environment":
+          setPlatformView("ide");
+          setActiveSection("settings");
+          break;
+        default: {
+          const _exhaustive: never = destination;
+          return _exhaustive;
+        }
+      }
+    },
+    [setPlatformView],
   );
 
   const handleOpenNotificationTarget = useCallback(
@@ -896,7 +952,16 @@ export function App({
     [tasks],
   );
 
-  const mainAriaLabel = resolveMainAriaLabel(platformView, activeSection);
+  const routePane =
+    activeSection === "tasks" && !taskDetailOpen && tasksPane === "approvals"
+      ? "approvals"
+      : undefined;
+  const activeDestination = destinationForRoute({
+    view: platformView,
+    section: activeSection,
+    pane: routePane,
+  });
+  const mainAriaLabel = resolveMainAriaLabel(platformView, activeSection, routePane);
 
   const tasksWorkspaceEl = (
     <TasksWorkspace
@@ -982,7 +1047,12 @@ export function App({
         contextSidebarContent={contextSidebarContent}
         contextSidebarLabel={contextSidebarLabel}
         viewNavContent={
-          <PlatformViewList activeView={platformView} onSelectView={handleSelectPlatformView} />
+          <PlatformViewList
+            activeView={platformView}
+            onSelectView={handleSelectPlatformView}
+            activeDestination={activeDestination}
+            onSelectDestination={handleSelectDestination}
+          />
         }
         agents={agents}
         onSelectAgent={() => handleSelectPlatformView("agents")}
@@ -1009,6 +1079,7 @@ export function App({
             onInboxSelectTask={openTaskDetail}
             onInboxJumpToApproval={handleJumpToApprovalHeading}
             onOpenRecordAudit={() => handleSelectPlatformView("security")}
+            egress={egress}
           />
         }
         workspaceHeader={
@@ -1096,6 +1167,16 @@ export function App({
         <Suspense fallback={lazyScreenFallback}>
         {faultView === platformView ? (
           <FaultThrower view={platformView} />
+        ) : frozenViewsEnabled() && isFrozenView(platformView) ? (
+          // Frozen surface — route stays live; the P4 console hides it behind
+          // an honest restricted state instead of a 404 or deleted code.
+          <div className="flex h-full items-center justify-center">
+            <SurfaceState
+              kind="restricted"
+              title={`${PLATFORM_VIEWS.find((v) => v.id === platformView)?.label ?? platformView} is frozen in the P4 console`}
+              body="This surface was frozen by the P4 information-architecture consolidation. Its route stays live for deep links and recovery — set VITE_KW_FROZEN_VIEWS=off or localStorage kw.frozen_views=off to unfreeze it."
+            />
+          </div>
         ) : platformView === "home" ? (
           <HomeOverviewView
             tasks={tasks}
@@ -1196,6 +1277,7 @@ export function App({
         modelsAndSettings={paletteModelsAndSettings}
         onRunCommand={handleRunCommand}
         onSelectPlatformView={handleSelectPlatformView}
+        onSelectDestination={handleSelectDestination}
         onSelectTask={openTaskDetail}
         onJumpToApprovalHeading={handleJumpToApprovalHeading}
         onSelectFile={(filePath) => {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "@/App";
@@ -18,8 +18,15 @@ function viewNav() {
   return within(screen.getByRole("navigation", { name: "Unified platform views" }));
 }
 
+// P4 console freeze: the legacy-nav suites below exercise the 12-view rail,
+// so they run unfrozen; the alias describe opts back into the console IA.
+beforeEach(() => {
+  window.localStorage.setItem("kw.frozen_views", "off");
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
+  window.localStorage.removeItem("kw.frozen_views");
   setUrl("/app/");
   document.documentElement.setAttribute("data-theme", "dark");
   document.documentElement.setAttribute("data-density", "default");
@@ -43,6 +50,24 @@ describe("routing — parse/serialize primitives", () => {
     expect(bad.seq).toBeUndefined();
     expect(bad.invalidView).toBe(true);
     expect(bad.invalidSeq).toBe(true);
+  });
+
+  it("translates the five console destination aliases into composites; explicit params beat alias defaults", () => {
+    expect(parseKeelwayRoute("?view=overview")).toMatchObject({ view: "home", invalidView: false });
+    expect(parseKeelwayRoute("?view=runs")).toMatchObject({ view: "ide", section: "tasks" });
+    expect(parseKeelwayRoute("?view=approvals")).toMatchObject({ view: "ide", section: "tasks", pane: "approvals" });
+    expect(parseKeelwayRoute("?view=evidence")).toMatchObject({ view: "ide", section: "record" });
+    expect(parseKeelwayRoute("?view=environment")).toMatchObject({ view: "ide", section: "settings" });
+    // destination ids never surface as parsed.view
+    expect(parseKeelwayRoute("?view=approvals").view).toBe("ide");
+    // explicit section/pane win over the alias default
+    expect(parseKeelwayRoute("?view=runs&section=files")).toMatchObject({ view: "ide", section: "files" });
+    expect(parseKeelwayRoute("?view=approvals&pane=queue")).toMatchObject({ view: "ide", section: "tasks", pane: "queue" });
+    expect(parseKeelwayRoute("?view=environment&settings=models")).toMatchObject({ view: "ide", section: "settings", settings: "models" });
+    // truly unknown values still flag invalid
+    const bad = parseKeelwayRoute("?view=banana");
+    expect(bad.view).toBeUndefined();
+    expect(bad.invalidView).toBe(true);
   });
 
   it("applyRouteToUrl sets owned params and preserves foreign params (token, chrome)", () => {
@@ -76,7 +101,7 @@ describe("routing — deep links, history and refresh-safe state", () => {
     setUrl("/app/?view=ide&section=settings&settings=models");
     render(<App />);
     await screen.findByRole("main");
-    expect(document.title).toBe("Keelway — Workspace");
+    expect(document.title).toBe("Keelway — Environment");
     expect(window.location.search).toContain("settings=models");
   });
 

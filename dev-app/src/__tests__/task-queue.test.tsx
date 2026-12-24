@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "@/App";
@@ -8,8 +8,15 @@ function setUrl(url: string) {
   window.history.replaceState({}, "", url);
 }
 
+// P4 console freeze: this suite assumes the legacy Tasks landing
+// (workspace first, queue via "← Queue"), so it runs unfrozen.
+beforeEach(() => {
+  window.localStorage.setItem("kw.frozen_views", "off");
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
+  window.localStorage.removeItem("kw.frozen_views");
   setUrl("/app/");
   document.documentElement.setAttribute("data-theme", "dark");
   document.documentElement.setAttribute("data-density", "default");
