@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import React from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SettingsWorkspace } from "@/components/screens/SettingsWorkspace";
@@ -8,7 +8,14 @@ import { App } from "@/App";
 import { runAxe } from "@/test/setup";
 import "@/styles/tokens.css";
 
+// P4 console freeze: this suite assumes the legacy Tasks landing
+// (workspace first, queue via "← Queue"), so it runs unfrozen.
+beforeEach(() => {
+  window.localStorage.setItem("kw.frozen_views", "off");
+});
+
 afterEach(() => {
+  window.localStorage.removeItem("kw.frozen_views");
   document.documentElement.setAttribute("data-theme", "dark");
   document.documentElement.setAttribute("data-density", "default");
   document.documentElement.setAttribute("lang", "en");

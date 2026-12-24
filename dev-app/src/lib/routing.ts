@@ -1,3 +1,9 @@
+import {
+  DESTINATION_META,
+  DESTINATION_ROUTE,
+  destinationForRoute,
+  isConsoleDestinationId,
+} from "@/lib/console";
 import type { PlatformViewId, RailSection, SettingsSubSection } from "@/lib/types";
 
 /* ==========================================================================
@@ -28,6 +34,27 @@ export const ROUTABLE_VIEW_IDS: readonly PlatformViewId[] = [
   "operations",
   "nocode",
 ];
+
+export function isRailSection(value: string | null | undefined): value is RailSection {
+  return value === "tasks" || value === "files" || value === "record" || value === "settings";
+}
+
+export function isSettingsSubSection(value: string | null | undefined): value is SettingsSubSection {
+  return (
+    value === "permissions" ||
+    value === "models" ||
+    value === "governance" ||
+    value === "network" ||
+    value === "appearance" ||
+    value === "labs" ||
+    value === "billing" ||
+    value === "general" ||
+    value === "keyboard" ||
+    value === "health" ||
+    value === "updates" ||
+    value === "danger"
+  );
+}
 
 export function isPlatformViewId(value: string | null | undefined): value is PlatformViewId {
   return (
@@ -87,9 +114,24 @@ export function parseKeelwayRoute(search: string): ParsedRoute {
     const params = new URLSearchParams(search);
     const rawView = params.get("view");
     if (rawView !== null) {
-      if (isPlatformViewId(rawView)) parsed.view = rawView;
-      else parsed.invalidView = true;
+      if (isPlatformViewId(rawView)) {
+        parsed.view = rawView;
+      } else if (isConsoleDestinationId(rawView)) {
+        // P4 console alias — translates to the canonical composite; the
+        // destination id itself never appears in parsed state.
+        const alias = DESTINATION_ROUTE[rawView];
+        parsed.view = alias.view;
+        if (alias.section) parsed.section = alias.section;
+        if (alias.pane) parsed.pane = alias.pane;
+      } else {
+        parsed.invalidView = true;
+      }
     }
+    // Explicit section/settings/pane params beat alias defaults.
+    const rawSection = params.get("section");
+    if (isRailSection(rawSection)) parsed.section = rawSection;
+    const rawSettings = params.get("settings");
+    if (isSettingsSubSection(rawSettings)) parsed.settings = rawSettings;
     const rawTask = params.get("task");
     if (rawTask !== null && rawTask.length > 0 && rawTask.length <= 128 && !/[?&#]/.test(rawTask)) {
       parsed.task = rawTask;
@@ -117,7 +159,8 @@ export function parseKeelwayRoute(search: string): ParsedRoute {
     parsed.taskPriority = bounded("task_priority");
     parsed.taskBranch = bounded("task_branch");
     parsed.taskQ = bounded("task_q");
-    parsed.pane = bounded("pane");
+    const rawPane = bounded("pane");
+    if (rawPane !== undefined) parsed.pane = rawPane;
   } catch {
     /* constrained env — return defaults */
   }
@@ -161,4 +204,20 @@ const VIEW_TITLES: Record<PlatformViewId, string> = {
 
 export function routeDocumentTitle(view: PlatformViewId): string {
   return `Keelway — ${VIEW_TITLES[view]}`;
+}
+
+/** P4 console document titles: the five destination composites get their
+ *  destination names; legacy views keep `routeDocumentTitle`. */
+export function consoleDocumentTitle(route: {
+  view?: string;
+  section?: string;
+  pane?: string;
+}): string {
+  if (route.view === "home" || route.view === "ide") {
+    return `Keelway — ${DESTINATION_META[destinationForRoute(route)].label}`;
+  }
+  if (route.view && isPlatformViewId(route.view)) {
+    return routeDocumentTitle(route.view);
+  }
+  return `Keelway — ${DESTINATION_META.overview.label}`;
 }
