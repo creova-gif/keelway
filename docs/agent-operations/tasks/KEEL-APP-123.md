@@ -36,8 +36,16 @@ Binding founder constraints: Wedge G remains primary; `keelway-verify` stays ind
 
 ## PR
 
-- https://github.com/creova-gif/keelway/pull/465 — DRAFT, review only, no merge per founder.
+- https://github.com/creova-gif/keelway/pull/465 — DRAFT, T0+T1, review only, no merge per founder.
+- https://github.com/creova-gif/keelway/pull/466 — DRAFT, T2 stacked on #465, review only.
+
+## T2 verification (feat/p4-console-t2 @ 66a95072)
+
+- `npx tsc --noEmit` → clean
+- `npx vitest run src/__tests__/` → 57 files, 408 tests pass
+- verify-keelway isolated stack (KEELWAY_PYTHON=keelway/.venv): five destinations live, all aliases resolve, `?view=pm` → restricted SurfaceState, posture chip absent when unmeasured, 1440/1280/1024 screenshots
+- Contract map: docs/design/p4/ACTION_ENDPOINT_CONTRACT.md (findings F-1/F-2/F-3 flagged for review)
 
 ## Next action
 
-Founder reviews T0 acceptance-gate docs; on approval, begin T2 (IA consolidation) then T3 (Evidence workspace) per the phased plan.
+Founder reviews #465 (T0/T1) + #466 (T2); next stage is T3 — Evidence workspace per docs/design/p4/EVIDENCE_WORKSPACE_DESIGN.md, informed by contract findings F-1/F-2/F-3.
