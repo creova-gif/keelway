@@ -8,6 +8,11 @@ import type {
   ScopedApiKeyItem, ScopedKeyVerifyResult, StudioWsEvent, TenantGovernancePolicy, WorkspaceFileNode,
   BackendTierSpec,
   SettlementSummary,
+  AuditMerkleRoot,
+  EvidenceBundleV0,
+  EvidenceVerifierStatus,
+  EvidenceVerifyVerdict,
+  WhoamiPrincipal,
 } from "./types";
 import {
   buildAuditBundleFromEntries, createFallbackGitCommit, getFallbackAirGapAudit,
@@ -33,6 +38,10 @@ import {
   decodeTenantPolicy, isRecord,
   decodeSubscriptionTiers,
   decodeSettlementSummary,
+  decodeAuditMerkleRoot,
+  decodeEvidenceVerifierStatus,
+  decodeEvidenceVerifyVerdict,
+  decodeWhoami,
 } from "./apiDecoders";
 
 export { resetApiFallbackState } from "./apiFallbacks";
@@ -1627,5 +1636,71 @@ export async function revokeAuthToken(tokenId: string): Promise<boolean> {
     return response.ok;
   } catch {
     return false;
+  }
+}
+
+/* ==========================================================================
+   P4 Console — Evidence workspace (`/v1/console/evidence/*` + tape reads)
+   --------------------------------------------------------------------------
+   The console never verifies bundles client-side: `verifyEvidenceBundle`
+   posts the bundle to the server-side `verify_bundle` adapter and renders
+   whatever verdict + findings come back, verbatim.
+   ========================================================================== */
+
+/** `GET /v1/console/evidence/status` — honest capability probe. Throws
+ *  ApiRequestError on transport/authz failure so callers can distinguish
+ *  `restricted` (403) from `disconnected` (network/5xx). */
+export async function fetchEvidenceVerifierStatus(): Promise<EvidenceVerifierStatus> {
+  return requestSameOriginDecoded(
+    "/v1/console/evidence/status",
+    { method: "GET" },
+    decodeEvidenceVerifierStatus,
+    () => ({ verifierAvailable: false, trustConfigured: false, pinnedOrgs: [] }),
+  );
+}
+
+/** `POST /v1/console/evidence/verify` — submit one keelway-evidence/v0 bundle
+ *  for server-side verification. The response is verdict-shaped even when
+ *  verification fails or the verifier is unavailable (ok:false + findings). */
+export async function verifyEvidenceBundle(bundle: EvidenceBundleV0): Promise<EvidenceVerifyVerdict> {
+  return requestSameOriginDecoded(
+    "/v1/console/evidence/verify",
+    { method: "POST", body: JSON.stringify({ bundle }) },
+    decodeEvidenceVerifyVerdict,
+    () => ({
+      ok: false,
+      findings: ["verifier_unavailable: console verify surface unreachable"],
+    }),
+  );
+}
+
+/** `GET /v1/auth/whoami` — authenticated principal + verbatim permissions
+ *  (drives honest action gating, e.g. hiding Export without export_datasets). */
+export async function fetchWhoami(): Promise<WhoamiPrincipal | null> {
+  try {
+    return await requestSameOriginDecoded(
+      "/v1/auth/whoami",
+      { method: "GET" },
+      decodeWhoami,
+      () => null,
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** `GET /v1/audit/merkle/root` — the tape's current merkle commitment.
+ *  Structural evidence only: a valid internal root is NOT an independently
+ *  signed bundle and must never be labeled as one. */
+export async function fetchAuditMerkleRoot(): Promise<AuditMerkleRoot | null> {
+  try {
+    return await requestSameOriginDecoded(
+      "/v1/audit/merkle/root",
+      { method: "GET" },
+      decodeAuditMerkleRoot,
+      () => null,
+    );
+  } catch {
+    return null;
   }
 }

@@ -581,13 +581,14 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
     await user.click(await screen.findByRole("option", { name: /Verify chain/i }));
 
     expect(within(rail).getByRole("button", { name: /^Record$/i })).toHaveAttribute("aria-current", "page");
-    expect(await screen.findByRole("table", { name: /Record SHA-256 audit ledger/i })).toBeInTheDocument();
+    // T3: the Record section mounts the Evidence workspace (bundles + tape).
+    expect(await screen.findByRole("heading", { name: /EVIDENCE · \d+ records?/i })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: /Files explorer/i })).toBeNull();
     expect(window.location.search).toContain("token=test-tok");
 
-    // 4. Click "Open diff in Review" on #1283 inspector -> opens Review changes drawer
-    const inspector1283 = await screen.findByRole("complementary", { name: /Entry #1283 details/i });
-    await user.click(within(inspector1283).getByRole("button", { name: /Open diff in Review/i }));
+    // 4. Select tape row #1283 -> "Open diff in Review" -> opens Review changes drawer
+    await user.click(await screen.findByRole("button", { name: /#1283 · Edited file/i }));
+    await user.click(await screen.findByRole("button", { name: /Open diff in Review/i }));
     const reviewDrawer = await screen.findByRole("complementary", { name: /Review changes/i });
     expect(within(reviewDrawer).getByText("core/main.py")).toBeInTheDocument();
 
@@ -805,11 +806,11 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
       await user.click(screen.getByRole("button", { name: /Close review pane/i }));
       expect(screen.queryByRole("complementary", { name: /Review changes/i })).toBeNull();
 
-      // Switch to Record in Companion nav -> click "Open diff in Review" for core/security/policy.py -> inline Review opens with that path
+      // Switch to Record in Companion nav -> select tape row #1301 -> "Open diff in Review" for core/security/policy.py -> inline Review opens with that path
       const companionNav = screen.getByRole("navigation", { name: /Companion navigation/i });
       await user.click(within(companionNav).getByRole("button", { name: /^Record$/i }));
-      const inspector1301 = await screen.findByRole("complementary", { name: /Entry #1301 details/i });
-      await user.click(within(inspector1301).getByRole("button", { name: /Open diff in Review/i }));
+      await user.click(await screen.findByRole("button", { name: /#1301 · file_edit/i }));
+      await user.click(await screen.findByRole("button", { name: /Open diff in Review/i }));
 
       const inlineReview = await screen.findByRole("complementary", { name: /Review changes/i });
       expect(within(inlineReview).getByText("core/security/policy.py")).toBeInTheDocument();

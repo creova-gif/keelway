@@ -348,6 +348,66 @@ export interface AuditMerkleProof {
 }
 
 /* ==========================================================================
+   P4 Console — Evidence workspace (keelway-evidence/v0 bundles + audit tape)
+   ========================================================================== */
+
+/** `keelway-evidence/v0` signed bundle — mirrors `pkgs/keelway-evidence`'s
+ *  EvidenceBundle schema. Events are arbitrary run-record dicts; the console
+ *  displays them verbatim and NEVER recomputes hashes or verdicts. */
+export interface EvidenceBundleV0 {
+  schema_version: string;
+  created_at: string;
+  source: { kind: string; detail?: Record<string, unknown> };
+  policy: {
+    bundle_id: string;
+    org_id: string;
+    version?: number;
+    allowed_tools?: string[];
+    allowed_repos?: string[];
+    issued_at?: string;
+  };
+  event_count: number;
+  events: Array<Record<string, unknown>>;
+  chain_leaves: string[];
+  merkle_root: string;
+  public_key_pem: string;
+  signature: string;
+}
+
+/** `GET /v1/console/evidence/status` — honest capability probe. */
+export interface EvidenceVerifierStatus {
+  verifierAvailable: boolean;
+  trustConfigured: boolean;
+  pinnedOrgs: string[];
+}
+
+/** `POST /v1/console/evidence/verify` — verdict-shaped response: transport
+ *  errors are HTTP, but verification outcomes are always data. */
+export interface EvidenceVerifyVerdict {
+  ok: boolean;
+  findings: string[];
+  schemaVersion?: string;
+  orgId?: string;
+  bundleId?: string;
+  merkleRoot?: string;
+  eventCount?: number;
+}
+
+/** `GET /v1/auth/whoami` — authenticated principal + verbatim permissions. */
+export interface WhoamiPrincipal {
+  actor: string;
+  role: string;
+  permissions: string[];
+}
+
+/** `GET /v1/audit/merkle/root` — tape commitment (structural, unsigned). */
+export interface AuditMerkleRoot {
+  merkleRoot: string;
+  totalEvents: number;
+  tipHash: string;
+}
+
+/* ==========================================================================
    Settings & Sovereign Control Plane (Screens 08–11)
    ========================================================================== */
 

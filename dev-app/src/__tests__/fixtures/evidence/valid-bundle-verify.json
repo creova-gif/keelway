@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "findings": [
+    "verified"
+  ],
+  "schema_version": "keelway-evidence/v0",
+  "org_id": "test-org",
+  "bundle_id": "KW-0241",
+  "merkle_root": "dd8505361b797afc1d72663c8a0bbc47e7c05bd495121b57924008a10314151a",
+  "event_count": 4
+}

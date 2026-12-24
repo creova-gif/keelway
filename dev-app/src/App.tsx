@@ -71,8 +71,8 @@ const ChatWorkspaceView = lazy(() =>
 const FilesWorkspace = lazy(() =>
   import("@/components/screens/FilesWorkspace").then((m) => ({ default: m.FilesWorkspace })),
 );
-const RecordAuditLedger = lazy(() =>
-  import("@/components/screens/RecordAuditLedger").then((m) => ({ default: m.RecordAuditLedger })),
+const EvidenceWorkspace = lazy(() =>
+  import("@/components/screens/EvidenceWorkspace").then((m) => ({ default: m.EvidenceWorkspace })),
 );
 const SettingsWorkspace = lazy(() =>
   import("@/components/screens/SettingsWorkspace").then((m) => ({ default: m.SettingsWorkspace })),
@@ -1227,7 +1227,10 @@ export function App({
             />
           </div>
         ) : activeSection === "record" ? (
-          <RecordAuditLedger
+          // P4 T3 — the Evidence destination mounts the flagship workspace
+          // (bundles + tape, verdict ladder). RecordAuditLedger stays live for
+          // the unfrozen legacy Security surface, not this destination.
+          <EvidenceWorkspace
             selectedSeq={recordSelectedSeq}
             onSelectSeq={setRecordSelectedSeq}
             verifyRequestNonce={recordVerifyNonce}
