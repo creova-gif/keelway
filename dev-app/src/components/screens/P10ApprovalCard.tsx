@@ -46,6 +46,10 @@ export interface P10ApprovalCardProps {
   onRetryPreview?: (proposalId: string) => void;
   onCreateScopedRule?: (rule: P10ScopedRuleSpec) => void;
   actionsRef?: { current: P10ApprovalCardActions | null };
+  /** T4 — opens the gate-receipt inspector drawer (pending or decided). */
+  onInspect?: () => void;
+  /** T4 — deep-links a sealed receipt seq to ?view=evidence&seq=N. */
+  onOpenEvidenceSeq?: (seq: number) => void;
 }
 
 function isPromiseLike<T>(value: unknown): value is PromiseLike<T> {
@@ -281,6 +285,8 @@ export function P10ApprovalCard({
   onRetryPreview,
   onCreateScopedRule,
   actionsRef,
+  onInspect,
+  onOpenEvidenceSeq,
 }: P10ApprovalCardProps): React.JSX.Element {
   const headingId = useId();
   const lockReasonId = useId();
@@ -500,8 +506,26 @@ export function P10ApprovalCard({
             <span className="font-mono text-[11px] text-warning">escalated by edit</span>
           ) : null}
         </div>
-        <span className="shrink-0 font-mono tabular-nums text-fg-muted">
-          {`Record #${activeReceipt.recordSeq}`}
+        <span className="flex shrink-0 items-center gap-2">
+          {onOpenEvidenceSeq ? (
+            <button
+              type="button"
+              onClick={() => onOpenEvidenceSeq(activeReceipt.recordSeq)}
+              title={`Open Record #${activeReceipt.recordSeq} in Evidence`}
+              className="rounded-xs px-1 py-0.5 font-mono tabular-nums text-fg-muted hover:bg-canvas hover:text-accent hover:underline"
+            >
+              {`Record #${activeReceipt.recordSeq}`}
+            </button>
+          ) : (
+            <span className="font-mono tabular-nums text-fg-muted">
+              {`Record #${activeReceipt.recordSeq}`}
+            </span>
+          )}
+          {onInspect ? (
+            <Button size="sm" variant="ghost" onClick={onInspect}>
+              Inspect
+            </Button>
+          ) : null}
         </span>
       </div>
     );
@@ -565,10 +589,17 @@ export function P10ApprovalCard({
           </h3>
           <p className="text-xs text-fg-muted">{proposal.summary}</p>
         </div>
-        <span className="font-mono text-[11px] text-fg-muted">
-          <code dir="ltr" className="unicode-bidi-isolate">
-            {`${proposal.modelId}@${proposal.modelVersion} · ${proposal.promptVersion}`}
-          </code>
+        <span className="flex shrink-0 items-center gap-2">
+          <span className="font-mono text-[11px] text-fg-muted">
+            <code dir="ltr" className="unicode-bidi-isolate">
+              {`${proposal.modelId}@${proposal.modelVersion} · ${proposal.promptVersion}`}
+            </code>
+          </span>
+          {onInspect ? (
+            <Button size="sm" variant="ghost" onClick={onInspect}>
+              Inspect
+            </Button>
+          ) : null}
         </span>
       </div>
 
