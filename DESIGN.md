@@ -100,7 +100,7 @@ V2.0 identity work continues on pages 24–27 of the same file
 ## 2. Motion — "Servo, not theatre" (codified 2026-11-22)
 
 Shared choreography between website (`globals.css`) and dev-app
-(`styles/tokens.css` + tailwind `duration-*/ease-*` utilities). Approved on
+(`dev-app/src/styles/tokens.css` + tailwind `duration-*/ease-*` utilities). Approved on
 Paper kit page 07.
 
 ### Tokens
