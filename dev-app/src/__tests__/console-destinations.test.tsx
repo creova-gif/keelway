@@ -76,7 +76,9 @@ describe("P4 console — five-destination information architecture", () => {
   it("deep link: ?view=evidence selects the record section", async () => {
     setUrl("/app/?view=evidence");
     render(<App />);
-    await screen.findByRole("table", { name: /Record SHA-256 audit ledger/i });
+    // T3: the Evidence destination mounts the flagship Evidence workspace
+    // (bundles + tape + verdict ladder), not the legacy audit ledger.
+    await screen.findByRole("heading", { name: /EVIDENCE · \d+ records?/i });
     expect(viewNav().getByRole("button", { name: "Evidence" })).toHaveAttribute("aria-current", "page");
     expect(window.location.search).toContain("section=record");
     expect(document.title).toBe("Keelway — Evidence");

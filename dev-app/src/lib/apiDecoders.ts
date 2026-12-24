@@ -6,6 +6,11 @@ import type {
   TenantGovernancePolicy, WorkspaceFileNode,
   BackendTierSpec,
   SettlementSummary,
+  AuditMerkleRoot,
+  EvidenceBundleV0,
+  EvidenceVerifierStatus,
+  EvidenceVerifyVerdict,
+  WhoamiPrincipal,
 } from "./types";
 import { inferLanguageFromPath } from "./apiFallbacks";
 
@@ -826,4 +831,68 @@ export function decodeSettlementSummary(raw: unknown): SettlementSummary | null 
     platformFeeUsd: asNumber(totals.platform_fee_usd, 0),
     receiptSigned: true,
   };
+}
+
+/* ==========================================================================
+   P4 Console — Evidence workspace decoders (keelway-evidence/v0)
+   ========================================================================== */
+
+export function decodeEvidenceVerifierStatus(raw: unknown): EvidenceVerifierStatus | null {
+  if (!isRecord(raw) || typeof raw.verifier_available !== "boolean") return null;
+  return {
+    verifierAvailable: raw.verifier_available,
+    trustConfigured: raw.trust_configured === true,
+    pinnedOrgs: Array.isArray(raw.pinned_orgs)
+      ? raw.pinned_orgs.filter((o): o is string => typeof o === "string")
+      : [],
+  };
+}
+
+/** Verdict-shaped verify response — `ok`/`findings` are mandatory; everything
+ *  else is display metadata. The console never recomputes these. */
+export function decodeEvidenceVerifyVerdict(raw: unknown): EvidenceVerifyVerdict | null {
+  if (!isRecord(raw) || typeof raw.ok !== "boolean" || !Array.isArray(raw.findings)) return null;
+  return {
+    ok: raw.ok,
+    findings: raw.findings.filter((f): f is string => typeof f === "string"),
+    schemaVersion: asString(raw.schema_version) || undefined,
+    orgId: asString(raw.org_id) || undefined,
+    bundleId: asString(raw.bundle_id) || undefined,
+    merkleRoot: asString(raw.merkle_root) || undefined,
+    eventCount: typeof raw.event_count === "number" ? raw.event_count : undefined,
+  };
+}
+
+export function decodeWhoami(raw: unknown): WhoamiPrincipal | null {
+  if (!isRecord(raw)) return null;
+  return {
+    actor: asString(raw.actor, "unknown"),
+    role: asString(raw.role, "unknown"),
+    permissions: Array.isArray(raw.permissions)
+      ? raw.permissions.filter((p): p is string => typeof p === "string")
+      : [],
+  };
+}
+
+export function decodeAuditMerkleRoot(raw: unknown): AuditMerkleRoot | null {
+  if (!isRecord(raw)) return null;
+  const root = asString(raw.merkle_root);
+  if (!root) return null;
+  return {
+    merkleRoot: root,
+    totalEvents: asNumber(raw.total_events ?? raw.totalEvents, 0),
+    tipHash: asString(raw.tip_hash || raw.tipHash),
+  };
+}
+
+/** Structural check for a `keelway-evidence/v0` bundle dict — shape only,
+ *  never a verdict. Verification is exclusively the server's job. */
+export function isEvidenceBundleV0(raw: unknown): raw is EvidenceBundleV0 {
+  if (!isRecord(raw)) return false;
+  return (
+    typeof raw.schema_version === "string" &&
+    isRecord(raw.policy) &&
+    Array.isArray(raw.events) &&
+    Array.isArray(raw.chain_leaves)
+  );
 }

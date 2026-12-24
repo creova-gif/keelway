@@ -1,0 +1,61 @@
+{
+  "schema_version": "keelway-evidence/v0",
+  "created_at": "2026-12-24T02:23:48.671649+00:00",
+  "source": {
+    "kind": "codex_rollout",
+    "detail": {
+      "agent": "codex",
+      "session": "rollout-0241"
+    }
+  },
+  "policy": {
+    "bundle_id": "KW-0241",
+    "org_id": "test-org",
+    "version": 1,
+    "allowed_tools": [
+      "shell",
+      "fs.read",
+      "fs.write"
+    ],
+    "allowed_repos": [
+      "creova-gif/keelway"
+    ],
+    "issued_at": "2026-12-24T02:23:48.671889+00:00"
+  },
+  "event_count": 4,
+  "events": [
+    {
+      "type": "run_started",
+      "ts": "2026-12-22T10:00:00Z",
+      "actor": "codex",
+      "detail": "governed rollout started"
+    },
+    {
+      "type": "tool_call",
+      "ts": "2026-12-22T10:00:03Z",
+      "tool": "shell",
+      "command": "pytest -q",
+      "exit_code": 1
+    },
+    {
+      "type": "file_write",
+      "ts": "2026-12-22T10:00:11Z",
+      "path": "core/api/routes.py",
+      "bytes": 182
+    },
+    {
+      "type": "run_finished",
+      "ts": "2026-12-22T10:00:41Z",
+      "result": "16 passed"
+    }
+  ],
+  "chain_leaves": [
+    "c7cdeef5ab9527e1c47d8596b0e8c2840168181a690c673c2f6eb890cb7fbbce",
+    "586c2b2fe75ff5434a6c64ae79deeb22f2dfe60c3a9b026ae81ea1325afbbd45",
+    "430164dd131707a905af3c54310b387b4f3ae059dbdf993721a8852787472298",
+    "732f29ac41442cc28a80b4bf7196cdc95562e818979074e1bff0f6f30b265a35"
+  ],
+  "merkle_root": "dd8505361b797afc1d72663c8a0bbc47e7c05bd495121b57924008a10314151a",
+  "public_key_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEATEelBLrdioeaPNRqhYigrD/a6OyfoHpACstJDwg0FYc=\n-----END PUBLIC KEY-----\n",
+  "signature": "efb10797e7915109d147b48609af2087c153b8c1094a2b2ce7612ca84b5bedeaa9f537be698089cc7c2bc1b85e86c5037e5fc33bd7f402c24f7b114ef542b303"
+}
