@@ -18,7 +18,7 @@ Two different endpoints share this path:
 - **Runtime** (`core/api/routes.py:3527`): accepts `{package}` (EvidenceRoom capsule) → `{is_valid, status, details}`.
 - **keelway-evidence serve** (`pkgs/keelway-evidence`): accepts `{bundle}` (v0 schema) → `{ok, findings[], schema_version, org_id, bundle_id, merkle_root, event_count}`.
 
-The console MUST NOT call the runtime path expecting bundle verification. T3 resolves by: the Evidence workspace's verify action calls the operator-configured keelway-evidence verifier URL; the runtime endpoint, if surfaced, is labeled "capsule integrity check". Needs an ADR if both are ever reachable on one origin.
+The console MUST NOT call the runtime path expecting bundle verification. **T3 resolution (implemented)**: a new thin adapter route `POST /v1/console/evidence/verify` (+ `GET /v1/console/evidence/status`) in `core/api/console_evidence_routes.py` calls `keelway_evidence.verify_bundle` verbatim with org keys pinned from `KEELWAY_EVIDENCE_KEYS_DIR` — no JS verification, no second engine, no CORS dependence on the standalone serve. The runtime `/v1/evidence/verify` capsule endpoint stays untouched and is never surfaced in the console. The name-collision class of bug is documented here; an ADR is still warranted if the standalone serve is ever co-hosted on the runtime origin.
 
 ### F-3 · Approvals: actionable path is real, queue path is local
 - `POST /v1/agent/approve/{task_id}` — real authz (`require(Permission.APPROVE_AGENT_STEPS)`), fail-closed on missing boolean `approved`, audit-recorded via `record_audit`, PHONE role barred from `remember` (standing rules), `quorum-approve` gated by `APPROVE_TIER3`. Called from `TasksWorkspace` via `approveAgentStep` (`lib/agentLoopApi.ts:199`).
