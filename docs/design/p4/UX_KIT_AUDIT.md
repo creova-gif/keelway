@@ -1,0 +1,67 @@
+# UX Kit Audit — console surfaces vs Paper kit canon
+
+Date: 2026-12-22 · Author: Devin · Task: KEEL-APP-124
+Source of truth: Paper file `01M7T488WTKN3AQNQ2K9DB40TN` ("Keelway — Brand Kit & Homepage"), pages 10 (Product Screens), 33 (Shell Directions), 35 (Component System). Kit canon wins over generic heuristics — per the skill's own rule, the brief wins.
+
+## 1. Kit canon (extracted)
+
+### Chrome invariants (page 33.5 — non-negotiable, ADR-level)
+1. **Titlebar carries truth** — workspace, branch, pending-gate count live in window chrome.
+2. **Rail badges are live state** — every badge is a real count; "a badge that can lie makes the whole shell a liar."
+3. **⌘K is the verb surface** — every shell action palette-reachable, named as a verb.
+4. **Gates are unmissable** — a pending gate renders somewhere that can't be scrolled/collapsed/docked away.
+5. **Evidence one chord away** — logs, tape tail, receipts always ⌘J.
+6. **Status bar tells mode and health** — runtime health, mode, offline state always in the bottom bar.
+
+### Shell decision (page 33.6)
+Direction A "command deck" is the default shell: intent column + dedicated evidence column (tape/diff/context); Direction B fleet table becomes an overlay mode (⌘⇧O). Build order: (1) evidence-column slots, (2) ⌘⇧O fleet overlay, (3) >3-run suggestion.
+
+### Product-screen grammar (page 10)
+- Rail labels are nouns; active view gets a **brass leading rule**, never a filled chip.
+- Status is **dot + word, never a badge** ("status is a dot + word, never a badge" — fig 10.2).
+- Top bar = workspace + journey context + gate count only.
+- Record ledger rows append-only; selected row = brass leading rule; denied entries stay visible.
+- Diff = mono 13px, **±8% tinted washes** on add/remove lines, never solid fills; context lines dim.
+- Never ships: decorative buttons, badge counts that open nothing, fake live data, gradient panels, avatar clusters, notification bells without a queue behind them.
+
+### Component grammar (page 35)
+- **Status chips**: dot + text, thin border, seven variants — neutral / verified / held·P-10 / failed / info / running (≤2s pulse) / gated.
+- **Receipt line**: hash never truncated mid-hash; verdict chips ALLOW green / DENY red / EVAL brass; `sig ✓` + timestamp.
+- **Stat card**: mono kicker + mono value + subline. `"unmeasured"` / `"not tracked"` are first-class display values — a number we don't have renders as absence, never estimated.
+- **List row**: attention = accent left border + dot; meta right-aligned.
+- **Loading**: skeleton mirrors final layout; no spinners except inline button submits; `aria-busy` on the region.
+- **Empty**: mono kicker + one line + one action — never "nothing here".
+- **Actions** (35.1): primary = brass fill, **one per view**; secondary = hairline border; tertiary = text-only accent; icon button 32px + aria-label + tooltip; destructive = error outline w/ confirm step — DENY in approval flow is **not** destructive; focus-visible = brass ring; density compresses padding, not type (13px held).
+
+## 2. Compliance table (verified in code / live)
+
+| Kit rule | Current state | Verdict |
+|---|---|---|
+| Rail active = brass leading rule | `PlatformViewList` `border-s-2 border-s-accent` on active | PASS |
+| ⌘J logs / ⌘K palette | `DevAppShell` keymap: ⌘J logs, ⌘K palette, ⌘⇧A gates, ⌘⇧R record | PASS |
+| Diff tinted washes | `--diff-add-bg` 12% / `--diff-del-bg` 14% alpha | PASS (slightly hot vs 8%) |
+| Notification queue honesty | `InboxPopover` backed by real pending gates | PASS |
+| Status = dot + word | `VerdictBadge`/`SemanticBadge` render **filled-tint pills without a leading dot**; many surfaces use pill badges where kit wants dot+word | FAIL |
+| One primary per view | Multiple brass/ochre filled buttons co-exist on several surfaces (queue header + rows, settings, modals) | FAIL |
+| Empty-state grammar | "No tasks in this workspace yet." / "Nothing here"-style lines without kicker + single action | FAIL |
+| Loading = layout-mirroring skeleton | `SurfaceState` loading + several fetch states render spinners / generic "Loading…" | FAIL |
+| Hash never truncated | Receipt/hash displays truncate mid-hash in several rows | FAIL |
+| Gates unmissable in chrome | Inbox button in sidebar + Approvals destination; no P-10 count in titlebar/top strip | PARTIAL |
+| Titlebar truth | Sidebar workspace card carries workspace/branch/model/role | PARTIAL (in rail, not chrome) |
+| Skeleton stat values | Stat strip shows real values; honest `unmeasured` for egress | PASS |
+| Skeleton loading regions | — | FAIL (above) |
+| Mono kickers | Eyebrows `RUNS · N SESSIONS`, `VERIFICATION HEALTH` match kit style | PASS |
+
+## 3. Fix backlog (stage order)
+
+- **U1 — Status grammar**: add leading status dot to `VerdictBadge`/`SemanticBadge`; downgrade pill-badges to dot+word where the kit grammar applies (list rows, ledger, table cells). Cap one brass-primary per view — demote secondary filled buttons to hairline.
+- **U2 — Empty + loading grammar**: `SurfaceState` loading → skeleton that mirrors final layout (`aria-busy`); empty states → mono kicker + one line + one action.
+- **U3 — Receipt/hash integrity**: never truncate mid-hash — mono scroll or copy affordance (kit's receipt-line pattern) on all `#seq`/receipt-hash displays.
+- **U4 — Chrome truth**: pending-gate count into the top/status chrome; verify titlebar carries workspace · branch · gates per invariant 1.
+- **U5 — Shell direction A**: evidence-column slots on the Runs workspace (tape/diff/receipt ride the right edge), ⌘⇧O fleet overlay — the 33.6 build order. Larger slice; after U1–U4.
+
+## 4. Non-goals
+
+- No color/token changes — canvas/ink/brass already match kit tokens exactly.
+- Uppercase mono kickers are kit house style (eyebrows) — keep; not slop here.
+- No marketing-site work in this task.
