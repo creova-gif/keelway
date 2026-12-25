@@ -208,7 +208,7 @@ export interface P10ApprovalDecisionPayload {
 
 export interface P10ApprovalReceipt {
   proposalId: string;
-  recordSeq: number;
+  recordSeq?: number;
   decision: P10DecisionAction;
   summary: string;
   modifiedByUser: boolean;

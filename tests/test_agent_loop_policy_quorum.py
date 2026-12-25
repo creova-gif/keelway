@@ -126,3 +126,61 @@ async def test_agent_loop_two_human_quorum_lifecycle(tmp_path):
     # Verify workspace was mutated under quorum authority
     read_back = fs.read_file("main.py")
     assert "production update" in read_back["content"]
+
+
+@pytest.mark.asyncio
+async def test_modified_arguments_denied_by_policy_restore_pending(tmp_path):
+    """Edit-then-approve: edited args re-run fail-closed gates; refusal restores the pending."""
+    fs = WorkspaceFilesystem(root_dir=str(tmp_path))
+    agent = AutonomousAgentLoop(
+        task_id="task_edit_then_approve_deny",
+        workspace_fs=fs,
+        policy=AutonomyPolicy.CONFIRM_MUTATION,
+        policy_engine=PolicyEngine(),
+    )
+    res = await agent.execute_tool("write_file", {"path": "note.txt", "content": "hi\n"})
+    assert res["status"] == "paused_for_approval"
+    original_pending = dict(agent.pending_approval)
+
+    # Reviewer edits the target onto a policy-forbidden path and approves.
+    rejected = await agent.approve_pending(
+        approved=True,
+        overridden_arguments={"path": ".env", "content": "SECRET=1\n"},
+    )
+    assert rejected["status"] == "arguments_rejected"
+    assert rejected["reason_code"] == "ERR_POLICY_SENSITIVE_TARGET_FORBIDDEN"
+
+    # Fail-closed: nothing executed, the original pending call is restored intact.
+    assert not (fs.root / ".env").exists()
+    assert agent.status == AgentLoopStatus.AWAITING_APPROVAL
+    assert agent.pending_approval == original_pending
+
+    # The original call can still be decided normally.
+    ok = await agent.approve_pending(approved=True)
+    assert ok["status"] == "success"
+    assert (fs.root / "note.txt").read_text() == "hi\n"
+
+
+@pytest.mark.asyncio
+async def test_quorum_gated_pending_rejects_modified_arguments(tmp_path):
+    """A quorum-gated call cannot be edited through the approve endpoint."""
+    fs = WorkspaceFilesystem(root_dir=str(tmp_path))
+    agent = AutonomousAgentLoop(
+        task_id="task_quorum_edit_reject",
+        workspace_fs=fs,
+        policy=AutonomyPolicy.CONFIRM_MUTATION,
+        policy_engine=PolicyEngine(),
+        quorum_service=TwoHumanQuorumService(signing_key=b"package-c-explicit-quorum-fixture-key"),
+        environment="production",
+    )
+    res = await agent.execute_tool("write_file", {"path": "main.py", "content": "x = 1\n"})
+    assert res["status"] == "paused_for_quorum"
+
+    rejected = await agent.approve_pending(
+        approved=True,
+        overridden_arguments={"path": "other.py", "content": "x = 2\n"},
+    )
+    assert rejected["status"] == "arguments_rejected"
+    assert agent.status == AgentLoopStatus.AWAITING_APPROVAL
+    assert agent.pending_approval is not None
+    assert agent.pending_approval["arguments"]["path"] == "main.py"

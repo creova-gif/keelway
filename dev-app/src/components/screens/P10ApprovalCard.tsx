@@ -413,7 +413,7 @@ export function P10ApprovalCard({
 
       const fallback: P10ApprovalReceipt = {
         proposalId: proposal.id,
-        recordSeq: proposal.recordSeqCandidate ?? 1284,
+        recordSeq: proposal.recordSeqCandidate,
         decision,
         summary: decision === "deny" && trimmedDeny ? `${proposal.title} — ${trimmedDeny}` : proposal.title,
         modifiedByUser: isModified,
@@ -525,19 +525,23 @@ export function P10ApprovalCard({
           ) : null}
         </div>
         <span className="flex shrink-0 items-center gap-2">
-          {onOpenEvidenceSeq ? (
-            <button
-              type="button"
-              onClick={() => onOpenEvidenceSeq(activeReceipt.recordSeq)}
-              title={`Open Record #${activeReceipt.recordSeq} in Evidence`}
-              className="rounded-xs px-1 py-0.5 font-mono tabular-nums text-fg-muted hover:bg-canvas hover:text-accent hover:underline"
-            >
-              {`Record #${activeReceipt.recordSeq}`}
-            </button>
+          {typeof activeReceipt.recordSeq === "number" ? (
+            onOpenEvidenceSeq ? (
+              <button
+                type="button"
+                onClick={() => onOpenEvidenceSeq(activeReceipt.recordSeq!)}
+                title={`Open Record #${activeReceipt.recordSeq} in Evidence`}
+                className="rounded-xs px-1 py-0.5 font-mono tabular-nums text-fg-muted hover:bg-canvas hover:text-accent hover:underline"
+              >
+                {`Record #${activeReceipt.recordSeq}`}
+              </button>
+            ) : (
+              <span className="font-mono tabular-nums text-fg-muted">
+                {`Record #${activeReceipt.recordSeq}`}
+              </span>
+            )
           ) : (
-            <span className="font-mono tabular-nums text-fg-muted">
-              {`Record #${activeReceipt.recordSeq}`}
-            </span>
+            <span className="font-mono text-[11px] text-fg-dim">recorded — see tape</span>
           )}
           {onInspect ? (
             <Button size="sm" variant="ghost" onClick={onInspect}>

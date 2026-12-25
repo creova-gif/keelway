@@ -293,7 +293,9 @@ function ReceiptInspectorBody({
     fields = (
       <>
         {receipt ? (
-          <InspectorField label="Record seq">{seqLink(receipt.recordSeq)}</InspectorField>
+          <InspectorField label="Record seq">
+            {typeof receipt.recordSeq === "number" ? seqLink(receipt.recordSeq) : "recorded — see tape"}
+          </InspectorField>
         ) : (
           <InspectorField label="Record seq">Pending — no sealed record yet</InspectorField>
         )}
@@ -717,7 +719,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     ): Promise<P10ApprovalReceipt | void> | P10ApprovalReceipt | void => {
       const fallbackReceipt: P10ApprovalReceipt = {
         proposalId: proposal.id,
-        recordSeq: proposal.recordSeqCandidate ?? 1284,
+        recordSeq: proposal.recordSeqCandidate,
         decision: payload.decision,
         summary:
           payload.decision === "deny" && payload.denyReason
@@ -738,20 +740,37 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
               prompt_version: payload.scopedRule.promptVersion || undefined,
             }
           : undefined;
+        const modifiedArguments =
+          approved && (payload.modifiedCommand || payload.modifiedTargetPath)
+            ? {
+                ...livePending.arguments,
+                ...(payload.modifiedCommand ? { command: payload.modifiedCommand } : {}),
+                ...(payload.modifiedTargetPath ? { path: payload.modifiedTargetPath } : {}),
+              }
+            : undefined;
+        const reason = !approved && payload.denyReason ? payload.denyReason : undefined;
         return Promise.resolve(
-          approveAgentStep(liveRun.taskId, { approved, remember }),
+          approveAgentStep(liveRun.taskId, { approved, remember, arguments: modifiedArguments, reason }),
         ).then((res) => {
-          if (!res.ok) {
-            setLogLines((prev) => [
-              ...prev,
-              `[agent] approve rejected: ${res.detail ?? `HTTP ${res.status}`}`,
-            ]);
-            return fallbackReceipt;
-          }
+          const result = res.data?.approval_result;
+          const resultStatus = typeof result?.status === "string" ? result.status : null;
+          const gateStillPending =
+            resultStatus === "arguments_rejected" ||
+            resultStatus === "quorum_not_satisfied" ||
+            resultStatus === "no_pending_approval" ||
+            (resultStatus === "error" && result != null && !("error" in result));
           if (res.data?.agent_state) {
             setLiveRun((prev) =>
               prev ? { ...prev, state: res.data!.agent_state! } : prev,
             );
+          }
+          if (!res.ok || gateStillPending) {
+            const resultReason = result && typeof result.reason === "string" ? result.reason : null;
+            const detail = !res.ok
+              ? (res.detail ?? `HTTP ${res.status}`)
+              : (resultReason ?? `approval refused (${resultStatus ?? "unknown"})`);
+            setLogLines((prev) => [...prev, `[agent] approve rejected: ${detail}`]);
+            throw new Error(`Approval rejected by runtime: ${detail}`);
           }
           const callerResult = onSubmitDecision?.(payload);
           if (isPromiseLike<P10ApprovalReceipt | void>(callerResult)) {
