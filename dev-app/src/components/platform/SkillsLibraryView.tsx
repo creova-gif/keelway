@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { BrandLoader } from "@/components/ui/BrandLoader";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
 import { FilterBar, FilterChips, SearchField } from "@/components/ui/FilterBar";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
@@ -209,11 +209,18 @@ export function SkillsLibraryView(): React.JSX.Element {
       </FilterBar>
 
       {!snapshot ? (
-        <BrandLoader motion="idle" size={24} label="Loading skills catalog…" className="py-10" />
+        <div role="status" aria-busy="true" className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, i) => (
+            <span key={i} aria-hidden="true" className="kw-skeleton block h-28 w-full" />
+          ))}
+          <span className="sr-only">Loading skills catalog…</span>
+        </div>
       ) : filtered.length === 0 ? (
-        <p className="py-6 text-center font-mono text-xs text-fg-muted">
-          No skills match the current filters.
-        </p>
+        <EmptyState
+          className="py-6"
+          kicker="Filtered · 0"
+          title="No skills match the current filters."
+        />
       ) : (
         <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((skill) => (

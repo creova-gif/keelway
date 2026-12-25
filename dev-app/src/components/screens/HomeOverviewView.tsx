@@ -363,6 +363,7 @@ export function HomeOverviewView({
         </h2>
         {attentionItems.length === 0 ? (
           <EmptyState
+            kicker="Attention · clear"
             title="Nothing needs your attention"
             body="No P-10 gates, failed sessions, or drifted approval rules right now. New gates and failures surface here first."
           />

@@ -218,3 +218,61 @@ describe("U1 focus grammar — brass ring", () => {
     expect(btn.className).toContain("focus-visible:ring-accent");
   });
 });
+
+/* ==========================================================================
+   U2 — Empty + loading grammar (docs/design/p4/UX_KIT_AUDIT.md)
+   Kit canon: empty = mono kicker + one line + one action; loading = static
+   skeleton blocks that mirror the final layout with aria-busy on the
+   region — never spinners, never shimmer.
+   ========================================================================== */
+
+import { EmptyState } from "@/components/ui/EmptyState";
+import { SurfaceState } from "@/components/ui/StateKit";
+
+describe("U2 empty grammar — kicker + line + action", () => {
+  it("EmptyState renders the mono kicker above title and body", () => {
+    render(
+      <EmptyState
+        kicker="Ledger · 0"
+        title="No entries recorded yet"
+        body="Approved actions append here."
+      />,
+    );
+    const el = screen.getByRole("status");
+    expect(el).toHaveTextContent("Ledger · 0");
+    expect(el).toHaveTextContent("No entries recorded yet");
+    const kicker = screen.getByText("Ledger · 0");
+    expect(kicker.className).toContain("font-mono");
+    expect(kicker.className).toContain("uppercase");
+  });
+
+  it("kicker is optional — bare title+body still renders", () => {
+    render(<EmptyState title="Nothing here" />);
+    expect(screen.getByRole("status")).toHaveTextContent("Nothing here");
+  });
+});
+
+describe("U2 loading grammar — skeleton, aria-busy, no spinner", () => {
+  it("SurfaceState kind=loading renders static skeleton blocks and marks the region busy", () => {
+    const { container } = render(
+      <SurfaceState kind="loading" title="Loading evidence…" />,
+    );
+    const el = screen.getByRole("status");
+    expect(el).toHaveAttribute("data-surface-state", "loading");
+    expect(el).toHaveAttribute("aria-busy", "true");
+    expect(container.querySelectorAll(".kw-skeleton").length).toBeGreaterThanOrEqual(3);
+    // static blocks only — no spin animation classes
+    expect(container.querySelector(".animate-spin")).toBeNull();
+    expect(el).toHaveTextContent("Loading evidence…");
+  });
+
+  it("non-loading kinds keep the icon + title treatment and stay un-busy", () => {
+    const { container } = render(
+      <SurfaceState kind="empty" kicker="Records · 0" title="No evidence yet" />,
+    );
+    const el = screen.getByRole("status");
+    expect(el).not.toHaveAttribute("aria-busy");
+    expect(container.querySelectorAll(".kw-skeleton").length).toBe(0);
+    expect(el).toHaveTextContent("Records · 0");
+  });
+});

@@ -12,6 +12,8 @@ export type SurfaceStateKind =
 export interface SurfaceStateProps extends React.HTMLAttributes<HTMLDivElement> {
   /** Which honest state the surface is in — drives icon, tone, and ARIA role. */
   kind: SurfaceStateKind;
+  /** Mono kicker above the title — kit grammar, e.g. "TAPES · 0" */
+  kicker?: string;
   /** Short headline, e.g. "Runtime unreachable" */
   title: string;
   /** Reassuring context — what the operator can expect or do next */
@@ -114,6 +116,7 @@ const KIND_SPECS: Record<SurfaceStateKind, KindSpec> = {
  */
 export function SurfaceState({
   kind,
+  kicker,
   title,
   body,
   action,
@@ -123,6 +126,29 @@ export function SurfaceState({
   ...rest
 }: SurfaceStateProps): React.JSX.Element {
   const spec = KIND_SPECS[kind];
+
+  if (kind === "loading") {
+    return (
+      <div
+        role="status"
+        data-surface-state="loading"
+        aria-busy="true"
+        className={`flex w-full flex-col items-center justify-center gap-2.5 py-12 ${className}`.trim()}
+        {...rest}
+      >
+        <div aria-hidden="true" className="flex w-full max-w-xs flex-col items-center gap-2.5 px-6">
+          <span className="kw-skeleton block h-2.5 w-24" />
+          <span className="kw-skeleton block h-3.5 w-full" />
+          <span className="kw-skeleton block h-3.5 w-4/5" />
+          <span className="kw-skeleton block h-3.5 w-3/5" />
+        </div>
+        <p className="mt-1 font-mono text-[10px] font-[560] uppercase tracking-[0.14em] text-fg-dim">
+          {title}
+        </p>
+        {body ? <p className="max-w-md text-center text-xs text-fg-muted">{body}</p> : null}
+      </div>
+    );
+  }
 
   return (
     <div
@@ -137,6 +163,11 @@ export function SurfaceState({
       >
         {spec.icon}
       </span>
+      {kicker ? (
+        <p className="font-mono text-[10px] font-[560] uppercase tracking-[0.14em] text-fg-dim">
+          {kicker}
+        </p>
+      ) : null}
       <p className="text-sm font-medium text-fg">{title}</p>
       {body ? <p className="max-w-md text-xs text-fg-muted">{body}</p> : null}
       {action || onRetry ? (

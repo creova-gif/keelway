@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { BrandMark } from "@/components/ui/BrandMark";
-import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { SurfaceState } from "@/components/ui/StateKit";
 import {
   fetchFlightTape,
   fetchFlightTapes,
@@ -107,15 +107,13 @@ export function RecordTracesTable({
 
   if (loadError) {
     return (
-      <EmptyState
+      <SurfaceState
+        kind="failed"
         className="m-4"
+        kicker="Tapes"
         title="Traces unavailable"
         body={`Could not load flight tapes — ${loadError}`}
-        action={
-          <Button size="sm" variant="secondary" onClick={() => void load()}>
-            Retry
-          </Button>
-        }
+        onRetry={() => void load()}
       />
     );
   }
@@ -135,6 +133,7 @@ export function RecordTracesTable({
     return (
       <EmptyState
         className="m-4"
+        kicker="Tapes · 0"
         title="No agent traces recorded yet"
         body="Completed agent runs seal a deterministic flight tape; each tape joins back to its ledger receipt here."
       />

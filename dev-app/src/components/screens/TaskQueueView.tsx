@@ -324,6 +324,7 @@ export function TaskQueueView({
           {visible.length === 0 ? (
             <EmptyState
               className="flex-1"
+              kicker={tasks.length === 0 ? "Queue · 0" : "Filtered · 0"}
               title={tasks.length === 0 ? "No tasks yet" : "No tasks match these filters"}
               body={
                 tasks.length === 0

@@ -590,12 +590,14 @@ export function RecordAuditLedger({
             </div>
           ) : entries.length === 0 ? (
             <EmptyState
+              kicker="Ledger · 0"
               title="No entries recorded yet"
               body="Approved P-10 actions, sandbox test runs, and 4D routing decisions are appended here with SHA-256 chain links."
             />
           ) : filteredEntries.length === 0 ? (
             <EmptyState
               className="gap-2.5"
+              kicker="Filtered · 0"
               title="No Record entries match the current filters"
               action={
                 <Button size="sm" variant="secondary" onClick={clearFilters}>

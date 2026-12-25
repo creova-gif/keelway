@@ -215,6 +215,7 @@ export function ApprovalQueueView({
       {queueEmpty ? (
         <EmptyState
           className="flex-1"
+          kicker="Pending gates · 0"
           title="No pending approvals"
           body="When an agent needs a human decision, the gate appears here. Decisions are always per-item — there is no bulk approve."
         />
@@ -363,6 +364,7 @@ export function ApprovalQueueView({
             ) : heldTasks.length > 0 ? (
               <div className="mx-auto max-w-2xl">
                 <EmptyState
+                  kicker="Gate detail"
                   title="Select a gate"
                   body="Choose a pending approval on the left to review the exact action, preview, and model binding before deciding."
                 />

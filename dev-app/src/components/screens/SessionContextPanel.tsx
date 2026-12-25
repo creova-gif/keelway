@@ -10,6 +10,7 @@
 import React, { useMemo, useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
 import type { AgentLoopEvent, AgentPendingApproval } from "@/lib/agentLoopApi";
 import type {
   FileDiffHunk,
@@ -100,7 +101,12 @@ export function SessionsRail({
       >
         {sessions.length === 0 ? (
           <p className="px-2 py-3 text-[11px] text-fg-dim">
-            No sessions yet — a run appears here after the first send.
+            <EmptyState
+              className="px-3 py-8"
+              kicker="Sessions · 0"
+              title="No sessions yet"
+              body="A run appears here after the first send."
+            />
           </p>
         ) : (
           sessions.map((task) => {

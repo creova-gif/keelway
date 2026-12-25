@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/Button";
 import { CodeBlock } from "@/components/ui/CodeBlock";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { Drawer } from "@/components/ui/Drawer";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { SurfaceState } from "@/components/ui/StateKit";
 import { TimelineView, type TimelineEvent } from "@/components/ui/TimelineView";
 import { VerdictBadge } from "@/components/ui/VerdictBadge";
@@ -477,15 +478,17 @@ export function EvidenceWorkspace({
                 ))}
               </div>
             ) : records.length === 0 ? (
-              <div role="status" className="px-2 py-8 text-center">
-                <p className="text-xs font-medium text-fg">No evidence yet</p>
-                <p className="mt-1 text-[11px] text-fg-muted">
-                  Bundles appear after a governed run or import.
-                </p>
-                <Button size="sm" className="mt-3" onClick={() => fileInputRef.current?.click()}>
-                  Import bundle
-                </Button>
-              </div>
+              <EmptyState
+                className="px-2 py-8"
+                kicker="Records · 0"
+                title="No evidence yet"
+                body="Bundles appear after a governed run or import."
+                action={
+                  <Button size="sm" className="mt-1" onClick={() => fileInputRef.current?.click()}>
+                    Import bundle
+                  </Button>
+                }
+              />
             ) : (
               <ul className="space-y-1">
                 {records.map((record) => {

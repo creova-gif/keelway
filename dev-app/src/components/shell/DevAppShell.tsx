@@ -8,6 +8,7 @@ import {
 import { DesktopTitleBar } from "@/components/shell/DesktopTitleBar";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { SemanticBadge, type SemanticBadgeKind } from "@/components/ui/SemanticBadge";
 import { bosunGlyph } from "@/components/screens/BosunAscii";
 import { COMPANION_LABEL, motionClass, type CompanionState } from "@/lib/companion";
@@ -124,7 +125,11 @@ function TasksQueueList({
       </div>
       <div className="flex-1 space-y-1 overflow-y-auto p-2">
         {tasks.length === 0 ? (
-          <p className="px-2 py-4 text-xs text-fg-muted">No tasks in this workspace yet.</p>
+          <EmptyState
+            className="px-3 py-8"
+            kicker="Tasks · 0"
+            title="No tasks in this workspace yet."
+          />
         ) : (
           tasks.map((task) => {
             const isPending = task.status === "needs_approval";
