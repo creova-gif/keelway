@@ -212,12 +212,14 @@ export function consoleDocumentTitle(route: {
   view?: string;
   section?: string;
   pane?: string;
+  pendingGates?: number;
 }): string {
-  if (route.view === "home" || route.view === "ide") {
-    return `Keelway — ${DESTINATION_META[destinationForRoute(route)].label}`;
-  }
-  if (route.view && isPlatformViewId(route.view)) {
-    return routeDocumentTitle(route.view);
-  }
-  return `Keelway — ${DESTINATION_META.overview.label}`;
+  const base =
+    route.view === "home" || route.view === "ide"
+      ? `Keelway — ${DESTINATION_META[destinationForRoute(route)].label}`
+      : route.view && isPlatformViewId(route.view)
+        ? routeDocumentTitle(route.view)
+        : `Keelway — ${DESTINATION_META.overview.label}`;
+  const gates = route.pendingGates ?? 0;
+  return gates > 0 ? `${base} · ${gates} gate${gates === 1 ? "" : "s"}` : base;
 }

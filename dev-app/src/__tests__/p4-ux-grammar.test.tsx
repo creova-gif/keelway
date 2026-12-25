@@ -305,3 +305,74 @@ describe("U3 hash integrity — never truncated mid-hash", () => {
     expect(btn.textContent).not.toContain("…");
   });
 });
+
+/* ==========================================================================
+   U4 — Chrome truth (docs/design/p4/UX_KIT_AUDIT.md)
+   Kit invariant: the titlebar carries workspace · branch · pending gates;
+   gates are unmissable in the status chrome, not only in the rail.
+   ========================================================================== */
+
+import { consoleDocumentTitle } from "@/lib/routing";
+import { DesktopTitleBar } from "@/components/shell/DesktopTitleBar";
+import { DevAppShell } from "@/components/shell/DevAppShell";
+
+describe("U4 chrome truth — pending gates live in chrome", () => {
+  it("document title appends the pending-gate count", () => {
+    expect(
+      consoleDocumentTitle({ view: "ide", section: "tasks", pane: "approvals", pendingGates: 3 }),
+    ).toBe("Keelway — Approvals · 3 gates");
+    expect(consoleDocumentTitle({ view: "ide", section: "tasks", pendingGates: 1 })).toBe(
+      "Keelway — Runs · 1 gate",
+    );
+    expect(consoleDocumentTitle({ view: "ide", section: "tasks" })).toBe("Keelway — Runs");
+  });
+
+  it("desktop titlebar composes workspace · branch · gates", () => {
+    window.history.pushState({}, "", "/?chrome=macos");
+    try {
+      render(
+        <DesktopTitleBar workspaceName="my-repo" workspaceBranch="feat/p4" pendingGates={2} />,
+      );
+      expect(
+        screen.getByText("Keelway · my-repo · ⎇ feat/p4 · 2 gates"),
+      ).toBeInTheDocument();
+    } finally {
+      window.history.pushState({}, "", "/");
+    }
+  });
+
+  it("titlebar omits absent parts and never invents a gate count", () => {
+    window.history.pushState({}, "", "/?chrome=macos");
+    try {
+      const { unmount } = render(<DesktopTitleBar workspaceName="my-repo" />);
+      expect(screen.getByText("Keelway · my-repo")).toBeInTheDocument();
+      unmount();
+      render(<DesktopTitleBar pendingGates={0} />);
+      expect(screen.getByText("Keelway")).toBeInTheDocument();
+    } finally {
+      window.history.pushState({}, "", "/");
+    }
+  });
+
+  it("status bar carries a visible pending-gate chip that opens the queue", async () => {
+    const onJump = vi.fn();
+    const tasks: SidebarTaskItem[] = [
+      { id: "t-1", title: "Fix flaky test", status: "running", updatedAt: "2m" },
+      { id: "t-2", title: "Review gate", status: "needs_approval", updatedAt: "5m" },
+    ];
+    render(
+      <DevAppShell
+        activeSection="tasks"
+        onSelectSection={vi.fn()}
+        tasks={tasks}
+        onJumpToApprovalHeading={onJump}
+      >
+        <div />
+      </DevAppShell>,
+    );
+    const chip = screen.getByRole("button", { name: "1 gate" });
+    expect(chip.querySelector("[data-status-dot], .bg-warning")).not.toBeNull();
+    chip.click();
+    expect(onJump).toHaveBeenCalledOnce();
+  });
+});

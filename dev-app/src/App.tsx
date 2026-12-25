@@ -235,6 +235,11 @@ export function App({
   const [composerValue, setComposerValue] = useState("");
   const [politeAnnouncement, setPoliteAnnouncement] = useState("");
 
+  const pendingApprovalCount = useMemo(
+    () => tasks.filter((t) => t.status === "needs_approval").length,
+    [tasks],
+  );
+
   const [reviewOpen, setReviewOpen] = useState(false);
   const [diffHunks, setDiffHunks] = useState<FileDiffHunk[]>(() =>
     isTestEnv ? getFallbackDiffHunks() : [],
@@ -479,9 +484,10 @@ export function App({
           activeSection === "tasks" && !taskDetailOpen && tasksPane === "approvals"
             ? "approvals"
             : undefined,
+        pendingGates: pendingApprovalCount,
       });
     }
-  }, [platformView, activeSection, taskDetailOpen, tasksPane]);
+  }, [platformView, activeSection, taskDetailOpen, tasksPane, pendingApprovalCount]);
 
   useEffect(() => {
     if (urlInit.invalidView) {
@@ -967,9 +973,9 @@ export function App({
         ? "Settings navigation"
         : undefined;
 
-  const pendingApprovalCount = useMemo(
-    () => tasks.filter((t) => t.status === "needs_approval").length,
-    [tasks],
+  const activeWorkspaceName = useMemo(
+    () => workspaces.find((w) => w.id === activeWorkspaceId)?.name,
+    [workspaces, activeWorkspaceId],
   );
 
   const routePane =
@@ -1170,6 +1176,7 @@ export function App({
         onGoOffline={() => void handleToggleAirGap(true)}
         onOpenCommandPalette={() => handlePaletteOpenChange(true)}
         onOpenNotificationTarget={handleOpenNotificationTarget}
+        workspaceName={activeWorkspaceName}
         workspaceBranch={workspaceBranch}
         activeModelLabel={activeModelLabel}
         recordSeqLatest={recordSeqLatest}

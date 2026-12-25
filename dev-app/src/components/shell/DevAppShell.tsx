@@ -56,6 +56,7 @@ export interface DevAppShellProps {
   onSwitchToLocalModel?: () => void;
   onGoOffline?: () => void;
   onOpenCommandPalette?: () => void;
+  workspaceName?: string;
   workspaceBranch?: string;
   activeModelLabel?: string;
   recordSeqLatest?: number;
@@ -243,7 +244,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     onOpenNotificationTarget,
     egress = DEFAULT_EGRESS,
     offlineSetting = true, deployPending = false, onSwitchToLocalModel, onGoOffline,
-    onOpenCommandPalette, workspaceBranch, activeModelLabel, recordSeqLatest, onOpenRecord,
+    onOpenCommandPalette, workspaceName, workspaceBranch, activeModelLabel, recordSeqLatest, onOpenRecord,
     mainAriaLabel = "Agent workspace", politeAnnouncement, isDesktopApp = false, isMobileCompanion,
     activeCompanionTab = "tasks", onSelectCompanionTab, workspaceHeader, sidebarHeader, hideSidebar = false, children,
   } = props;
@@ -603,7 +604,11 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
 
   return (
     <div className="flex h-screen w-full flex-col overflow-hidden bg-canvas text-fg">
-      <DesktopTitleBar />
+      <DesktopTitleBar
+        workspaceName={workspaceName}
+        workspaceBranch={workspaceBranch}
+        pendingGates={effectivePendingCount}
+      />
       <div className="flex items-center gap-2">
         <a
           href="#kw-main-workspace"
@@ -874,6 +879,17 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
         className="flex h-statusbar min-h-statusbar shrink-0 items-center justify-between gap-3 border-t border-border bg-chrome px-3 text-[11px] leading-none"
       >
         <div className="flex min-w-0 items-center gap-3">
+          {effectivePendingCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => onJumpToApprovalHeading?.()}
+              title="P-10 gates pending a human decision — open the queue"
+              className="flex shrink-0 items-center gap-1.5 rounded-xs px-1.5 py-0.5 font-mono text-[11px] font-medium text-warning hover:bg-surface-elevated"
+            >
+              <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-warning" />
+              {`${effectivePendingCount} gate${effectivePendingCount === 1 ? "" : "s"}`}
+            </button>
+          ) : null}
           <span
             className="flex shrink-0 items-center gap-1.5"
             title={
