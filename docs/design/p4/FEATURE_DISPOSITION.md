@@ -8,11 +8,11 @@
 | `ide` + `tasks` — queue + 12.13 workspace | `TasksWorkspace.tsx`, `SessionContextPanel.tsx` | **Keep → Runs** | Core execution surface (T4) |
 | `ide` + `files` — file explorer | `FilesExplorerSidebar.tsx` | **Keep → Runs** | Remains a rail inside Runs |
 | `ide` + `record` — Record/ledger rail | `ide` record section | **Promote → Evidence** | Becomes the flagship destination base (T3) |
-| `ide` + `settings` rail | `settings/navigation.tsx` sub-sections | **Fold → Environment** | Sub-tabs of Environment (T7) |
+| `ide` + `settings` rail | `settings/navigation.tsx` sub-sections | **Fold → Environment — SHIPPED (T7)** | Sub-tabs of Environment; per-sub `SETTINGS_SUB_PROVENANCE` kicker labels server/local/mixed source |
 | `approvals` pane (P-10 queue) | `tasksPane === "approvals"` | **Promote → Approvals** | Dedicated destination; actionable only on real authz (T6) |
-| `agents` — lifecycle agents & squads | `AgentsView` | **Fold → Environment** | Identity/agents tab (T7) |
-| `security` — compliance, RBAC, Record ledger | `SecurityView` | **Split** | RBAC/compliance → Environment; ledger surface → Evidence |
-| `operations` — fleet, BYOM, SLOs, canary | `OperationsView` | **Fold → Environment** | Infrastructure tab (T7) |
+| `agents` — lifecycle agents & squads | `AgentsView` | **Fold → Environment — SHIPPED (T7)** | "Agents & Squads" sub-tab; mounted via `renderPlatformCanvas({view:"agents"})` |
+| `security` — compliance, RBAC, Record ledger | `SecurityView` | **Split — SHIPPED (T7)** | RBAC/compliance → "RBAC & Compliance" sub-tab (`view:"security"`); ledger surface → Evidence |
+| `operations` — fleet, BYOM, SLOs, canary | `OperationsView` | **Fold → Environment — SHIPPED (T7)** | "Fleet & Infrastructure" sub-tab (`view:"operations"`) |
 | `chat` — standalone chat | `ChatView` | **Freeze** | Session messaging lives inside Runs workspace already (12.13) |
 | `pm` — issues/kanban/sprints | `PMView` | **Freeze** | Founder decision #7 |
 | `product` — PRDs, RICE, feedback | `ProductView` | **Freeze** | #7 |

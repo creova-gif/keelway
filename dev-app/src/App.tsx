@@ -1297,6 +1297,33 @@ export function App({
             onOpenRecordAudit={() => handleOpenRecordAudit()}
             subscriptionTier={subscriptionTier}
             onChangeSubscriptionTier={setSubscriptionTier}
+            agentsPanel={renderPlatformCanvas({
+              selectedSeq: recordSelectedSeq,
+              onSelectSeq: setRecordSelectedSeq,
+              profiledAgentId: activeAgentProfileId,
+              onProfiledAgentChange: setActiveAgentProfileId,
+              verifyRequestNonce: recordVerifyNonce,
+              onOpenDiffInReview: handleOpenDiffInReview,
+              view: "agents",
+            })}
+            infrastructurePanel={renderPlatformCanvas({
+              selectedSeq: recordSelectedSeq,
+              onSelectSeq: setRecordSelectedSeq,
+              profiledAgentId: activeAgentProfileId,
+              onProfiledAgentChange: setActiveAgentProfileId,
+              verifyRequestNonce: recordVerifyNonce,
+              onOpenDiffInReview: handleOpenDiffInReview,
+              view: "operations",
+            })}
+            compliancePanel={renderPlatformCanvas({
+              selectedSeq: recordSelectedSeq,
+              onSelectSeq: setRecordSelectedSeq,
+              profiledAgentId: activeAgentProfileId,
+              onProfiledAgentChange: setActiveAgentProfileId,
+              verifyRequestNonce: recordVerifyNonce,
+              onOpenDiffInReview: handleOpenDiffInReview,
+              view: "security",
+            })}
           />
         )}
         </Suspense>

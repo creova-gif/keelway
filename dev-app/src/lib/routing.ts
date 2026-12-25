@@ -45,6 +45,9 @@ export function isSettingsSubSection(value: string | null | undefined): value is
     value === "models" ||
     value === "governance" ||
     value === "network" ||
+    value === "agents" ||
+    value === "infrastructure" ||
+    value === "compliance" ||
     value === "appearance" ||
     value === "labs" ||
     value === "billing" ||

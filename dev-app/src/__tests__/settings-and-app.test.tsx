@@ -873,3 +873,43 @@ describe("Plan & Billing panel (Paper 18.2)", () => {
     expect(await screen.findByText("Free / Community")).toBeInTheDocument();
   });
 });
+
+describe("T7 — Environment fold (agents / compliance / infrastructure sub-tabs)", () => {
+  it("lists the three folded views in the settings sub-nav", () => {
+    render(<SettingsWorkspace defaultSubSection="permissions" />);
+    const nav = screen.getByRole("navigation", { name: /Settings sections/i });
+    expect(within(nav).getByRole("button", { name: "Agents & Squads" })).toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: "RBAC & Compliance" })).toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: "Fleet & Infrastructure" })).toBeInTheDocument();
+  });
+
+  it("renders the injected folded panel plus a provenance kicker", async () => {
+    const user = userEvent.setup();
+    render(
+      <SettingsWorkspace
+        defaultSubSection="permissions"
+        agentsPanel={<div data-testid="agents-fold-panel">agent registry panel</div>}
+      />,
+    );
+    // Provenance kicker labels the active sub's real source
+    expect(screen.getByLabelText("Data provenance").textContent).toContain("server");
+    expect(screen.getByLabelText("Data provenance").textContent).toContain("/v1/approval-rules");
+
+    await user.click(screen.getByRole("button", { name: "Agents & Squads" }));
+    expect(screen.getByTestId("agents-fold-panel")).toBeInTheDocument();
+    expect(screen.getByLabelText("Data provenance").textContent).toContain("server + local");
+    expect(screen.getByLabelText("Data provenance").textContent).toContain("/v1/agents/registry");
+  });
+
+  it("shows an honest empty state when a folded panel is not injected", async () => {
+    const user = userEvent.setup();
+    render(<SettingsWorkspace defaultSubSection="agents" />);
+    expect(await screen.findByText("Agents panel unavailable")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "RBAC & Compliance" }));
+    expect(await screen.findByText("Compliance panel unavailable")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Fleet & Infrastructure" }));
+    expect(await screen.findByText("Infrastructure panel unavailable")).toBeInTheDocument();
+  });
+});
