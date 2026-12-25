@@ -81,6 +81,27 @@ export const STATUS_RANK: Record<TaskStatus, number> = {
   done: 5,
 };
 
+/** U6 attention triage (Antigravity inbox / Devin board): the queue groups by
+ *  attention state, never recency. Groups render only with real members —
+ *  an empty group is never fabricated. */
+const ATTENTION_GROUPS: { id: string; label: string; statuses: TaskStatus[] }[] = [
+  { id: "needs-you", label: "Needs you", statuses: ["needs_approval", "failed"] },
+  { id: "working", label: "Working", statuses: ["running"] },
+  { id: "queued", label: "Queued", statuses: ["queued", "ready"] },
+  { id: "done", label: "Done", statuses: ["done"] },
+];
+
+/** Group index per status — the queue sorts group-first so the rendered DOM
+ *  order always equals the roving-index order (focus stays consistent). */
+const GROUP_RANK: Record<TaskStatus, number> = {
+  needs_approval: 0,
+  failed: 0,
+  running: 1,
+  queued: 2,
+  ready: 2,
+  done: 3,
+};
+
 const PRIORITY_RANK: Record<string, number> = { P1: 0, P2: 1, P3: 2 };
 
 function statusLabel(status: TaskStatus): string {
@@ -142,6 +163,7 @@ export function TaskQueueView({
       .slice()
       .sort(
         (a, b) =>
+          GROUP_RANK[a.status] - GROUP_RANK[b.status] ||
           STATUS_RANK[a.status] - STATUS_RANK[b.status] ||
           (PRIORITY_RANK[a.priority ?? ""] ?? 9) - (PRIORITY_RANK[b.priority ?? ""] ?? 9),
       );
@@ -186,6 +208,15 @@ export function TaskQueueView({
 
   const filterActive =
     filters.status.length > 0 || filters.agent.length > 0 || filters.priority.length > 0 || filters.q.trim().length > 0;
+
+  const groups = useMemo(
+    () =>
+      ATTENTION_GROUPS.map((g) => ({
+        ...g,
+        tasks: visible.filter((t) => g.statuses.includes(t.status)),
+      })).filter((g) => g.tasks.length > 0),
+    [visible],
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-task-queue-view="true">
@@ -362,12 +393,22 @@ export function TaskQueueView({
               onKeyDown={handleListKeyDown}
               className="min-h-0 flex-1 overflow-y-auto p-3"
             >
-              {visible.map((task, index) => {
-                const isAttention = task.status === "needs_approval";
-                const isFocused = index === focusedIndex;
-                return (
-                  <li key={task.id} role="presentation">
-                    <button
+              {groups.map((group) => (
+                <li key={group.id} role="presentation">
+                  <p
+                    className="px-1 pb-1 pt-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim first:pt-0"
+                    aria-hidden="true"
+                  >
+                    {`${group.label} · ${group.tasks.length}`}
+                  </p>
+                  <ul role="group" aria-label={`${group.label} — ${group.tasks.length}`}>
+                    {group.tasks.map((task) => {
+                      const index = visible.indexOf(task);
+                      const isAttention = task.status === "needs_approval" || task.status === "failed";
+                      const isFocused = index === focusedIndex;
+                      return (
+                        <li key={task.id} role="presentation">
+                          <button
                       type="button"
                       role="option"
                       aria-selected={task.id === activeTaskId}
@@ -404,10 +445,13 @@ export function TaskQueueView({
                         ) : null}
                         <SemanticBadge kind={STATUS_BADGE_KIND[task.status]} bare />
                       </span>
-                    </button>
-                  </li>
-                );
-              })}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </li>
+              ))}
             </ul>
           )}
         </section>

@@ -466,3 +466,65 @@ describe("U5 shell direction A — ⌘⇧O fleet overlay", () => {
     expect(onOpenFleet).toHaveBeenCalledOnce();
   });
 });
+
+/* ==========================================================================
+   U6 — Attention triage (competitor principle: Antigravity inbox, Devin board)
+   The queue groups by attention state — needs-you / working / queued / done —
+   with real counts. Empty groups are never rendered; failed gates join
+   needs-you because they demand the same human action.
+   ========================================================================== */
+
+describe("U6 attention triage — queue groups by attention state", () => {
+  const triageTasks: SidebarTaskItem[] = [
+    { id: "t-done", title: "Old task", status: "done", updatedAt: "1h" },
+    { id: "t-fail", title: "Failed task", status: "failed", updatedAt: "9m" },
+    { id: "t-run", title: "Running task", status: "running", updatedAt: "2m" },
+    { id: "t-gate", title: "Gated task", status: "needs_approval", updatedAt: "5m" },
+    { id: "t-queue", title: "Queued task", status: "queued", updatedAt: "7m" },
+  ];
+
+  const renderQueue = (tasks = triageTasks) =>
+    render(
+      <TaskQueueView
+        tasks={tasks}
+        onSelectTask={vi.fn()}
+        filters={EMPTY_TASK_QUEUE_FILTERS}
+        onFiltersChange={vi.fn()}
+      />,
+    );
+
+  it("renders attention groups with real counts, needs-you first", () => {
+    renderQueue();
+    const listbox = screen.getByRole("listbox", { name: "Tasks" });
+    const groups = within(listbox).getAllByRole("group");
+    expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual([
+      "Needs you — 2",
+      "Working — 1",
+      "Queued — 1",
+      "Done — 1",
+    ]);
+    const needsYou = groups[0]!;
+    expect(within(needsYou).getByText("Gated task")).toBeInTheDocument();
+    expect(within(needsYou).getByText("Failed task")).toBeInTheDocument();
+  });
+
+  it("empty groups are never rendered", () => {
+    renderQueue([triageTasks[0]!]);
+    const listbox = screen.getByRole("listbox", { name: "Tasks" });
+    const groups = within(listbox).getAllByRole("group");
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toHaveAttribute("aria-label", "Done — 1");
+    expect(screen.queryByText(/Needs you/)).toBeNull();
+  });
+
+  it("keyboard navigation still indexes options across group boundaries", () => {
+    renderQueue();
+    const listbox = screen.getByRole("listbox", { name: "Tasks" });
+    listbox.focus();
+    fireEvent.keyDown(listbox, { key: "ArrowDown" });
+    fireEvent.keyDown(listbox, { key: "ArrowDown" });
+    fireEvent.keyDown(listbox, { key: "Enter" });
+    const options = screen.getAllByRole("option");
+    expect(options.length).toBe(5);
+  });
+});
