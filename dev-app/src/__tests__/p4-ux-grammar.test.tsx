@@ -8,7 +8,8 @@ import {
   EMPTY_TASK_QUEUE_FILTERS,
 } from "@/components/screens/TaskQueueView";
 import { StepReceiptRow } from "@/components/screens/TaskTimeline";
-import type { SidebarTaskItem, StepReceiptItem } from "@/lib/types";
+import { P10ApprovalCard } from "@/components/screens/P10ApprovalCard";
+import type { P10ApprovalProposal, SidebarTaskItem, StepReceiptItem } from "@/lib/types";
 
 /* ==========================================================================
    U1 — Status grammar (docs/design/p4/UX_KIT_AUDIT.md)
@@ -526,5 +527,75 @@ describe("U6 attention triage — queue groups by attention state", () => {
     fireEvent.keyDown(listbox, { key: "Enter" });
     const options = screen.getAllByRole("option");
     expect(options.length).toBe(5);
+  });
+});
+
+/* ==========================================================================
+   U7 — Approval decision context (docs/design/p4/UX_KIT_AUDIT.md)
+   Capy pre-spend card: the pending gate carries the decision payload —
+   goal (title/summary/why), blast radius (files/tools touched), budget,
+   and the record plan — before any approve control is reachable.
+   ========================================================================== */
+
+describe("U7 — approval decision context", () => {
+  const baseProposal: P10ApprovalProposal = {
+    id: "prop-u7",
+    taskId: "task-u7",
+    kind: "command",
+    title: "Run pytest Studio CSP suite",
+    summary: "Execute isolated pytest verification.",
+    whyReason: "Confirm CSP headers pass before commit.",
+    command: "pytest tests/test_studio.py -q",
+    workingDir: "/workspace/keelway",
+    previewStatus: "ready",
+    modelId: "coder-7b",
+    modelVersion: "2.5.1",
+    promptVersion: "p-14",
+    createdAt: "2026-11-14T02:14:20Z",
+    recordSeqCandidate: 1284,
+  };
+
+  it("pending card carries blast radius and record plan with real values", () => {
+    render(<P10ApprovalCard proposal={baseProposal} />);
+    expect(screen.getByText("Blast radius")).toBeInTheDocument();
+    expect(screen.getByText(/shell · \/workspace\/keelway/)).toBeInTheDocument();
+    expect(screen.getByText("Record plan")).toBeInTheDocument();
+    expect(screen.getByText(/platform tape/)).toBeInTheDocument();
+    expect(screen.getByText("#1284")).toBeInTheDocument();
+  });
+
+  it("network proposals surface egress host and outbound budget", () => {
+    render(
+      <P10ApprovalCard
+        proposal={{
+          ...baseProposal,
+          kind: "network_deploy",
+          destinationHost: "deploy.partner.example",
+          payloadBytesEstimate: 18432,
+          command: undefined,
+          workingDir: undefined,
+        }}
+      />,
+    );
+    expect(screen.getByText(/egress → deploy\.partner\.example/)).toBeInTheDocument();
+    expect(screen.getByText("Budget")).toBeInTheDocument();
+    expect(screen.getByText("≤ 18,432 B outbound")).toBeInTheDocument();
+  });
+
+  it("omits context rows the proposal does not carry", () => {
+    render(
+      <P10ApprovalCard
+        proposal={{
+          ...baseProposal,
+          workingDir: undefined,
+          command: undefined,
+          kind: "file_edit",
+          recordSeqCandidate: undefined,
+        }}
+      />,
+    );
+    expect(screen.queryByText("Blast radius")).toBeNull();
+    expect(screen.queryByText("Budget")).toBeNull();
+    expect(screen.queryByText("Record plan")).toBeNull();
   });
 });

@@ -369,6 +369,24 @@ export function P10ApprovalCard({
         ? "Run workspace command"
         : "Edit workspace file";
 
+  const blastRadiusLabel = (() => {
+    const parts: string[] = [];
+    if (proposal.diffLines?.length) {
+      parts.push(`${proposal.diffLines.length} diff line${proposal.diffLines.length === 1 ? "" : "s"}`);
+    }
+    const effectiveTarget = editedTargetPath || proposal.targetPath;
+    if (effectiveTarget) parts.push(effectiveTarget);
+    if (proposal.kind === "command") {
+      parts.push(proposal.workingDir ? `shell · ${proposal.workingDir}` : "shell · workspace");
+    }
+    if (proposal.destinationHost) parts.push(`egress → ${proposal.destinationHost}`);
+    return parts.length > 0 ? parts.join(" · ") : null;
+  })();
+  const budgetLabel =
+    typeof proposal.payloadBytesEstimate === "number"
+      ? `≤ ${proposal.payloadBytesEstimate.toLocaleString("en-US")} B outbound`
+      : null;
+
   const dispatchDecision = useCallback(
     (
       decision: P10DecisionAction,
@@ -612,6 +630,27 @@ export function P10ApprovalCard({
           <dt className="font-medium text-fg-muted">Why</dt>
           <dd className="text-fg">{proposal.whyReason}</dd>
         </div>
+        {blastRadiusLabel ? (
+          <div>
+            <dt className="font-medium text-fg-muted">Blast radius</dt>
+            <dd className="break-all font-mono text-fg" dir="ltr">{blastRadiusLabel}</dd>
+          </div>
+        ) : null}
+        {budgetLabel ? (
+          <div>
+            <dt className="font-medium text-fg-muted">Budget</dt>
+            <dd className="tabular-nums text-fg">{budgetLabel}</dd>
+          </div>
+        ) : null}
+        {typeof proposal.recordSeqCandidate === "number" ? (
+          <div>
+            <dt className="font-medium text-fg-muted">Record plan</dt>
+            <dd className="text-fg">
+              Decision → platform tape{" "}
+              <span className="font-mono tabular-nums">{`#${proposal.recordSeqCandidate}`}</span>
+            </dd>
+          </div>
+        ) : null}
       </dl>
 
       <ProposalPreviewBox
