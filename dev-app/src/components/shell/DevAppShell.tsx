@@ -14,7 +14,7 @@ import { bosunGlyph } from "@/components/screens/BosunAscii";
 import { COMPANION_LABEL, motionClass, type CompanionState } from "@/lib/companion";
 import type { ChainVerificationState, EgressTelemetryState, RailSection, SidebarAgentItem, SidebarTaskItem, TaskStatus } from "@/lib/types";
 import { fetchAgentRuns, fetchRuntimeHealth, fetchVaultStatus, subscribeApiErrors, subscribeDataFallbacks, verifyAuditChain, type AgentRunSummary, type ApiRequestError, type VaultStatusInfo } from "@/lib/api";
-import { pushNotification, useNotifications, type NotificationTarget } from "@/lib/notifications";
+import { hasUnreadNotificationGroup, pushNotification, useNotifications, type NotificationTarget } from "@/lib/notifications";
 import { NotificationCenterDrawer } from "@/components/shell/NotificationCenterDrawer";
 
 export { formatEgressBytes, resolveEgressDisplay };
@@ -463,15 +463,40 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     }
     if (effectivePendingCount > prevPendingRef.current) {
       const added = effectivePendingCount - prevPendingRef.current;
-      pushNotification({
-        kind: "approval",
-        title: `${added} new approval${added === 1 ? "" : "s"} waiting`,
-        detail: `${effectivePendingCount} P-10 gate${effectivePendingCount === 1 ? "" : "s"} pending a human decision.`,
-        target: { type: "approvals" },
-      });
+      // U9 — one wake per need: while the approvals notification is unread,
+      // additional gates queue silently (the unread count still reflects them).
+      if (!hasUnreadNotificationGroup("approvals")) {
+        pushNotification({
+          kind: "approval",
+          title: `${added} new approval${added === 1 ? "" : "s"} waiting`,
+          detail: `${effectivePendingCount} P-10 gate${effectivePendingCount === 1 ? "" : "s"} pending a human decision.`,
+          target: { type: "approvals" },
+          group: "approvals",
+        });
+      }
     }
     prevPendingRef.current = effectivePendingCount;
   }, [effectivePendingCount]);
+
+  // Session completions — U9: multi-agent completions batch into a single
+  // wake; a second batch never stacks while the first is unread.
+  const prevDoneIdsRef = useRef<Set<string> | null>(null);
+  useEffect(() => {
+    const doneIds = new Set(tasks.filter((t) => t.status === "done").map((t) => t.id));
+    const prev = prevDoneIdsRef.current;
+    prevDoneIdsRef.current = doneIds;
+    if (prev === null) return; // mount baseline is not an event
+    const newlyDone = doneIds.size - [...prev].filter((id) => doneIds.has(id)).length;
+    if (newlyDone <= 0) return;
+    if (hasUnreadNotificationGroup("session-completions")) return;
+    pushNotification({
+      kind: "success",
+      title: `${newlyDone} session${newlyDone === 1 ? "" : "s"} completed`,
+      detail: "Finished runs are in the Done group of the task queue.",
+      target: { type: "view", view: "ide" },
+      group: "session-completions",
+    });
+  }, [tasks]);
 
   const setLogsOpen = useCallback(
     (next: boolean) => {

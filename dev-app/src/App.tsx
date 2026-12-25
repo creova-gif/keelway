@@ -7,7 +7,6 @@ import { CommandPalette, type CommandPaletteSettingItem } from "@/components/she
 import { DevAppShell, type CompanionTab, type LogsDrawerTab } from "@/components/shell/DevAppShell";
 import { FleetOverlay } from "@/components/shell/FleetOverlay";
 import { OnboardingModal } from "@/components/shell/OnboardingModal";
-import { ToastViewport } from "@/components/shell/ToastViewport";
 import {
   FilesExplorerSidebar, type FilesExplorerSidebarProps,
 } from "@/components/screens/FilesExplorerSidebar";
@@ -1359,8 +1358,6 @@ export function App({
           handleSelectSection("settings");
         }}
       />
-
-      <ToastViewport />
     </>
     </ViewErrorBoundary>
   );
