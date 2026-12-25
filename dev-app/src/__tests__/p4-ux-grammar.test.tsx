@@ -7,8 +7,9 @@ import {
   TaskQueueView,
   EMPTY_TASK_QUEUE_FILTERS,
 } from "@/components/screens/TaskQueueView";
-import { StepReceiptRow } from "@/components/screens/TaskTimeline";
+import { StepReceiptRow, TaskTimeline } from "@/components/screens/TaskTimeline";
 import { P10ApprovalCard } from "@/components/screens/P10ApprovalCard";
+import type { TaskTimelineEntry } from "@/lib/taskTimeline";
 import type { P10ApprovalProposal, SidebarTaskItem, StepReceiptItem } from "@/lib/types";
 
 /* ==========================================================================
@@ -597,5 +598,65 @@ describe("U7 — approval decision context", () => {
     expect(screen.queryByText("Blast radius")).toBeNull();
     expect(screen.queryByText("Budget")).toBeNull();
     expect(screen.queryByText("Record plan")).toBeNull();
+  });
+});
+
+/* ==========================================================================
+   U8 — Deliverables + folding (docs/design/p4/UX_KIT_AUDIT.md)
+   Qoder/Antigravity: observation receipts (read/searched) fold into a
+   milestone node; deliverable/verifiable receipts (edited, command, test)
+   always render inline.
+   ========================================================================== */
+
+describe("U8 — timeline folds observation noise", () => {
+  const receipt = (
+    id: string,
+    kind: StepReceiptItem["kind"],
+    title: string,
+    ts: number,
+  ): TaskTimelineEntry => ({
+    id,
+    ts,
+    seq: ts,
+    kind: "receipt",
+    item: { id, kind, title, target: "core/x.py", status: "ready" },
+  });
+
+  it("consecutive read/searched receipts fold into one expandable node", () => {
+    render(
+      <TaskTimeline
+        entries={[
+          receipt("r1", "read", "Read main.py", 1),
+          receipt("r2", "searched", "Searched auth", 2),
+          receipt("r3", "read", "Read policy.py", 3),
+        ]}
+      />,
+    );
+    const fold = screen.getByTestId("timeline-inspection-fold");
+    expect(within(fold).getByRole("button", { name: /3 inspection steps/ })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.queryByText("Read main.py")).toBeNull();
+    fireEvent.click(within(fold).getByRole("button"));
+    expect(screen.getByText("Read main.py")).toBeInTheDocument();
+    expect(screen.getByText("Searched auth")).toBeInTheDocument();
+  });
+
+  it("deliverable receipts stay inline and break the fold run", () => {
+    render(
+      <TaskTimeline
+        entries={[
+          receipt("r1", "read", "Read main.py", 1),
+          receipt("r2", "edited", "Edited main.py", 2),
+          receipt("r3", "read", "Read policy.py", 3),
+        ]}
+      />,
+    );
+    // Single-item runs render normally — no fold node at all here
+    expect(screen.queryByTestId("timeline-inspection-fold")).toBeNull();
+    expect(screen.getByText("Read main.py")).toBeInTheDocument();
+    expect(screen.getByText("Edited main.py")).toBeInTheDocument();
+    expect(screen.getByText("Read policy.py")).toBeInTheDocument();
   });
 });
