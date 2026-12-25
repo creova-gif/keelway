@@ -276,3 +276,32 @@ describe("U2 loading grammar — skeleton, aria-busy, no spinner", () => {
     expect(el).toHaveTextContent("Records · 0");
   });
 });
+
+/* ==========================================================================
+   U3 — Receipt/hash integrity (docs/design/p4/UX_KIT_AUDIT.md)
+   Kit canon: a hash is never truncated mid-hash — mono scroll or a copy
+   affordance, never `…` between head and tail.
+   ========================================================================== */
+
+import { HashCode } from "@/components/ui/HashCode";
+
+const FULL_HASH = "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2";
+
+describe("U3 hash integrity — never truncated mid-hash", () => {
+  it("HashCode renders the complete value with a scrollable mono field", () => {
+    render(<HashCode value={FULL_HASH} />);
+    const el = screen.getByText(FULL_HASH);
+    expect(el).toHaveTextContent(FULL_HASH);
+    expect(el.textContent).not.toContain("…");
+    expect(el.className).toContain("overflow-x-auto");
+    expect(el.className).toContain("whitespace-nowrap");
+    expect(el).toHaveAttribute("title", FULL_HASH);
+  });
+
+  it("copyable HashCode exposes a copy button labelled with the full value", () => {
+    render(<HashCode value={FULL_HASH} copyable />);
+    const btn = screen.getByRole("button", { name: `Copy hash ${FULL_HASH}` });
+    expect(btn).toHaveTextContent(FULL_HASH);
+    expect(btn.textContent).not.toContain("…");
+  });
+});

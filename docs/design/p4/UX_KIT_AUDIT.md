@@ -45,7 +45,7 @@ Direction A "command deck" is the default shell: intent column + dedicated evide
 | One primary per view | Audited across all destinations; secondary actions demoted to hairline | PASS (U1) |
 | Empty-state grammar | `EmptyState` kicker + title + action across all surfaces; rail empties converted | PASS (U2) |
 | Loading = layout-mirroring skeleton | `kw-skeleton` static blocks + `aria-busy`; Evidence rail, DataTable, Skills grid, `SurfaceState kind="loading"` | PASS (U2) |
-| Hash never truncated | Receipt/hash displays truncate mid-hash in several rows | FAIL |
+| Hash never truncated | `HashCode` primitive — full value, mono scroll, optional copy; applied to ledger rows, receipt rows, Merkle proofs, chain banners, tape detail | PASS (U3) |
 | Gates unmissable in chrome | Inbox button in sidebar + Approvals destination; no P-10 count in titlebar/top strip | PARTIAL |
 | Titlebar truth | Sidebar workspace card carries workspace/branch/model/role | PARTIAL (in rail, not chrome) |
 | Skeleton stat values | Stat strip shows real values; honest `unmeasured` for egress | PASS |
@@ -78,7 +78,7 @@ Already aligned: one accent = next step (Capy/Devin restraint ≙ kit's one-bras
 
 - **U1 — Status grammar**: add leading status dot to `VerdictBadge`/`SemanticBadge`; downgrade pill-badges to dot+word where the kit grammar applies (list rows, ledger, table cells). Cap one brass-primary per view — demote secondary filled buttons to hairline. **[DONE]**
 - **U2 — Empty + loading grammar**: `SurfaceState` loading → skeleton that mirrors final layout (`aria-busy`); empty states → mono kicker + one line + one action. **[DONE]**
-- **U3 — Receipt/hash integrity**: never truncate mid-hash — mono scroll or copy affordance (kit's receipt-line pattern) on all `#seq`/receipt-hash displays.
+- **U3 — Receipt/hash integrity**: never truncate mid-hash — mono scroll or copy affordance (kit's receipt-line pattern) on all `#seq`/receipt-hash displays. **[DONE]**
 - **U4 — Chrome truth**: pending-gate count into the top/status chrome; verify titlebar carries workspace · branch · gates per invariant 1.
 - **U5 — Shell direction A**: evidence-column slots on the Runs workspace (tape/diff/receipt ride the right edge), ⌘⇧O fleet overlay — the 33.6 build order. Larger slice; after U1–U4.
 - **U6 — Attention triage** *(Antigravity/Devin)*: group the Tasks queue and Approvals queue by attention state — needs-you (pending gates, failed) / running / done — not recency. Section headers with real counts, no fabricated groups.

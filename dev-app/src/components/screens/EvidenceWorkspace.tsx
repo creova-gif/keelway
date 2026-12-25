@@ -806,7 +806,9 @@ function MetaRow({ label, value }: { label: string; value: React.ReactNode }): R
   return (
     <div className="flex items-baseline justify-between gap-3 py-0.5">
       <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-fg-dim">{label}</span>
-      <span className="min-w-0 truncate text-right font-mono text-[11px] text-fg">{value}</span>
+      <span dir="ltr" className="min-w-0 max-w-[60%] overflow-x-auto whitespace-nowrap text-right font-mono text-[11px] text-fg unicode-bidi-isolate">
+        {value}
+      </span>
     </div>
   );
 }

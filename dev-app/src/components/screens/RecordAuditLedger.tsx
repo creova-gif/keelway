@@ -9,6 +9,7 @@ import {
 import { BrandMark } from "@/components/ui/BrandMark";
 import { RecordTracesTable } from "@/components/screens/RecordTracesTable";
 import { Button } from "@/components/ui/Button";
+import { HashCode } from "@/components/ui/HashCode";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar, FilterSelect, SearchField } from "@/components/ui/FilterBar";
 import {
@@ -682,6 +683,7 @@ export function RecordAuditLedger({
                         <RecordOutcomeBadge outcome={entry.outcome} />
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
                         <button
                           ref={(el) => {
                             rowButtonRefs.current[entry.seq] = el;
@@ -716,11 +718,13 @@ export function RecordAuditLedger({
                             </>
                           ) : null}
                           <span>{`#${entry.seq}`}</span>
-                          <span aria-hidden="true" className="text-fg-muted">·</span>
-                          <code dir="ltr" className="unicode-bidi-isolate">
-                            {`${entry.hash.slice(0, 8)}…`}
-                          </code>
                         </button>
+                        <HashCode
+                          value={entry.hash}
+                          className="min-w-0 max-w-[160px] text-[11px] text-fg-muted"
+                          aria-label={`Record hash ${entry.hash}`}
+                        />
+                        </div>
                       </td>
                     </tr>
                   );

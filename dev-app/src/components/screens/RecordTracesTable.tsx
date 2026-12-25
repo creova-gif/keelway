@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { HashCode } from "@/components/ui/HashCode";
 import { SurfaceState } from "@/components/ui/StateKit";
 import {
   fetchFlightTape,
@@ -185,15 +186,21 @@ export function RecordTracesTable({
                     ) : (
                       <span className="flex items-center gap-2">
                         {receipts.slice(0, 2).map((receipt) => (
-                          <button
-                            key={receipt.seq}
-                            type="button"
-                            onClick={() => onOpenReceipt?.(receipt.seq)}
-                            aria-label={`Receipt for ${tape.taskId}, entry ${receipt.seq}, sealed`}
-                            className="font-mono text-accent underline decoration-dotted underline-offset-2 hover:text-fg"
-                          >
-                            #{receipt.seq} · {receipt.hash.slice(0, 8)}…
-                          </button>
+                          <span key={receipt.seq} className="inline-flex min-w-0 items-baseline gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => onOpenReceipt?.(receipt.seq)}
+                              aria-label={`Receipt for ${tape.taskId}, entry ${receipt.seq}, sealed`}
+                              className="font-mono text-accent underline decoration-dotted underline-offset-2 hover:text-fg"
+                            >
+                              #{receipt.seq}
+                            </button>
+                            <HashCode
+                              value={receipt.hash}
+                              className="max-w-[140px] text-fg-muted"
+                              aria-label={`Receipt hash ${receipt.hash}`}
+                            />
+                          </span>
                         ))}
                         {receipts.length > 2 ? (
                           <span className="text-fg-dim">+{receipts.length - 2} more</span>
@@ -218,7 +225,15 @@ export function RecordTracesTable({
                         <div>
                           <p className="mb-2 font-mono text-[11px] text-fg-muted">
                             {detail.eventCount} events · recorded {formatRecordedAt(detail.recordedAt)}
-                            {detail.tapeSha256 ? ` · sha256 ${detail.tapeSha256.slice(0, 12)}…` : " · tape hash unrecorded"}
+                            {detail.tapeSha256 ? (
+                              <span className="inline-flex items-baseline gap-1">
+                                {" "}
+                                · sha256{" "}
+                                <HashCode value={detail.tapeSha256} className="max-w-[220px]" />
+                              </span>
+                            ) : (
+                              " · tape hash unrecorded"
+                            )}
                           </p>
                           <table aria-label={`Events for ${tape.taskId}`} className="w-full border-collapse font-mono text-[11px]">
                             <thead>
