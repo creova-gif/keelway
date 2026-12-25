@@ -444,6 +444,9 @@ export function TaskQueueView({
                           <span className="font-mono text-[10px] text-accent">gate pending</span>
                         ) : null}
                         <SemanticBadge kind={STATUS_BADGE_KIND[task.status]} bare />
+                        {task.status === "running" ? (
+                          <SemanticBadge kind="locked" bare />
+                        ) : null}
                       </span>
                           </button>
                         </li>

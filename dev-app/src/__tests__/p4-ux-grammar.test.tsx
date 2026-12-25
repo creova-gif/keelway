@@ -9,7 +9,8 @@ import {
 } from "@/components/screens/TaskQueueView";
 import { StepReceiptRow, TaskTimeline } from "@/components/screens/TaskTimeline";
 import { P10ApprovalCard } from "@/components/screens/P10ApprovalCard";
-import type { TaskTimelineEntry } from "@/lib/taskTimeline";
+import { segmentActivity, type TaskTimelineEntry } from "@/lib/taskTimeline";
+import { ReviewChangesContent } from "@/components/screens/TasksDrawers";
 import type { P10ApprovalProposal, SidebarTaskItem, StepReceiptItem } from "@/lib/types";
 
 /* ==========================================================================
@@ -658,5 +659,80 @@ describe("U8 — timeline folds observation noise", () => {
     expect(screen.getByText("Read main.py")).toBeInTheDocument();
     expect(screen.getByText("Edited main.py")).toBeInTheDocument();
     expect(screen.getByText("Read policy.py")).toBeInTheDocument();
+  });
+});
+
+/* ==========================================================================
+   U10 — Session lock + activity strip (docs/design/p4/UX_KIT_AUDIT.md)
+   Devin/Kilo: running sessions are read-only until finish; the run header
+   carries a segmented read/write/tool/error strip and honest context usage.
+   ========================================================================== */
+
+describe("U10 — session lock + activity strip", () => {
+  it("segmentActivity buckets real tool events into read/write/tool/error", () => {
+    const ev = (type: string, tool?: string, exitCode?: number) => ({
+      event_type: type,
+      timestamp: 1,
+      data: {
+        ...(tool ? { tool } : {}),
+        ...(exitCode !== undefined ? { result: { exit_code: exitCode } } : {}),
+      },
+    });
+    const seg = segmentActivity([
+      ev("tool_call", "read_file"),
+      ev("tool_call", "list_dir"),
+      ev("tool_call", "write_file"),
+      ev("tool_call", "run_command"),
+      ev("tool_error", "run_command"),
+      ev("tool_success", "run_command", 1),
+      ev("tool_success", "read_file", 0),
+      ev("plan_initialized"),
+    ]);
+    expect(seg).toEqual({ read: 2, write: 1, tool: 1, error: 2 });
+  });
+
+  it("running queue rows carry the locked badge", () => {
+    render(
+      <TaskQueueView
+        tasks={[
+          { id: "t-run", title: "Running task", status: "running", updatedAt: "2m" },
+          { id: "t-done", title: "Done task", status: "done", updatedAt: "5m" },
+        ]}
+        onSelectTask={vi.fn()}
+        filters={EMPTY_TASK_QUEUE_FILTERS}
+        onFiltersChange={vi.fn()}
+      />,
+    );
+    const listbox = screen.getByRole("listbox", { name: "Tasks" });
+    const running = within(listbox).getByRole("option", { name: /Running task/ });
+    expect(within(running).getByText("Locked")).toBeInTheDocument();
+    const done = within(listbox).getByRole("option", { name: /Done task/ });
+    expect(within(done).queryByText("Locked")).toBeNull();
+  });
+
+  it("sessionLocked disables review actions and explains why", () => {
+    render(
+      <ReviewChangesContent
+        hunks={[
+          {
+            path: "core/main.py",
+            oldStart: 4,
+            newStart: 4,
+            additions: 1,
+            deletions: 1,
+            lines: [{ type: "hunk", content: "@@ -4 +4 @@" }],
+          },
+        ]}
+        reviewStatus="pending"
+        sessionLocked={true}
+        onKeepChanges={vi.fn()}
+        onRevertAll={vi.fn()}
+        onAskForChanges={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Keep all" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Revert all" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Ask for changes" })).toBeDisabled();
+    expect(screen.getByText(/session running — review unlocks/)).toBeInTheDocument();
   });
 });

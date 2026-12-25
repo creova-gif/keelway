@@ -18,6 +18,9 @@ export interface TerminalExecEntry {
 export interface ReviewChangesContentProps {
   hunks: FileDiffHunk[];
   reviewStatus: "pending" | "kept" | "reverted";
+  /** U10 — true while a live run owns the workspace: keep/revert/ask stay
+   *  read-only until the run finishes. */
+  sessionLocked?: boolean;
   onKeepChanges: () => void;
   onRevertAll: () => void;
   onAskForChanges: (hunk: FileDiffHunk) => void;
@@ -26,6 +29,7 @@ export interface ReviewChangesContentProps {
 export function ReviewChangesContent({
   hunks,
   reviewStatus,
+  sessionLocked = false,
   onKeepChanges,
   onRevertAll,
   onAskForChanges,
@@ -93,7 +97,12 @@ export function ReviewChangesContent({
                     >
                       {isOpen ? "hide diff" : "view diff"}
                     </button>
-                    <Button size="sm" variant="ghost" onClick={() => onAskForChanges(hunk)}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={sessionLocked}
+                      onClick={() => onAskForChanges(hunk)}
+                    >
                       Ask for changes
                     </Button>
                   </div>
@@ -111,13 +120,15 @@ export function ReviewChangesContent({
 
       <div className="mt-auto space-y-2 border-t border-border pt-2.5">
         <p className="text-[11px] text-fg-muted">
-          keep/revert writes a receipt — reviewed changes are audited, not silent
+          {sessionLocked
+            ? "session running — review unlocks when the run finishes"
+            : "keep/revert writes a receipt — reviewed changes are audited, not silent"}
         </p>
         <div className="flex items-center justify-between gap-2">
-          <Button size="sm" variant="ghost" onClick={onRevertAll}>
+          <Button size="sm" variant="ghost" disabled={sessionLocked} onClick={onRevertAll}>
             Revert all
           </Button>
-          <Button size="sm" variant="primary" onClick={onKeepChanges}>
+          <Button size="sm" variant="primary" disabled={sessionLocked} onClick={onKeepChanges}>
             Keep all
           </Button>
         </div>
