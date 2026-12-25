@@ -33,6 +33,8 @@ export interface DevAppShellProps {
   onSelectAgent?: () => void;
   pendingApprovalCount?: number;
   onJumpToApprovalHeading?: () => void;
+  /** Opens the ⌘⇧O fleet overlay — Direction-B session table as overlay mode. */
+  onOpenFleetOverlay?: () => void;
   contextSidebarContent?: React.ReactNode;
   contextSidebarLabel?: string;
   viewNavContent?: React.ReactNode;
@@ -236,7 +238,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
   const {
     activeSection, onSelectSection, tasks = [], activeTaskId, onSelectTask, onNewTask,
     agents = [], onSelectAgent,
-    pendingApprovalCount, onJumpToApprovalHeading, contextSidebarContent, contextSidebarLabel, viewNavContent,
+    pendingApprovalCount, onJumpToApprovalHeading, onOpenFleetOverlay, contextSidebarContent, contextSidebarLabel, viewNavContent,
     reviewDrawerOpen = false, onToggleReviewDrawer, reviewDrawerContent, reviewDrawerTitle = "Review",
     logsDrawerOpen: controlledLogsOpen, defaultLogsDrawerOpen = false, onToggleLogsDrawer,
     logsTab: controlledLogsTab, onSelectLogsTab, logsDrawerContent,
@@ -549,6 +551,13 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
         }
         return;
       }
+      if (event.shiftKey && lowerKey === "o") {
+        if (onOpenFleetOverlay) {
+          event.preventDefault();
+          onOpenFleetOverlay();
+        }
+        return;
+      }
       if (event.shiftKey) return;
       if (event.key === "1") {
         event.preventDefault();
@@ -571,7 +580,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
     effectivePendingCount, isDesktopApp, isLogsOpen, onJumpToApprovalHeading,
-    onOpenCommandPalette, onSelectSection, reviewDrawerOpen, setLogsOpen,
+    onOpenCommandPalette, onOpenFleetOverlay, onSelectSection, reviewDrawerOpen, setLogsOpen,
   ]);
 
   const renderLogsTabBody = (tab: LogsDrawerTab): React.ReactNode => {
@@ -997,9 +1006,14 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
             </span>
           ) : null}
           {runningCount > 0 ? (
-            <span className="font-mono text-[11px] text-fg-muted" title="Tasks currently running">
+            <button
+              type="button"
+              onClick={() => onOpenFleetOverlay?.()}
+              title={`${runningCount} session${runningCount === 1 ? "" : "s"} running — open the fleet overlay (⌘⇧O)`}
+              className="rounded-xs px-1.5 py-0.5 font-mono text-[11px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
+            >
               {`${runningCount} running`}
-            </span>
+            </button>
           ) : null}
           {liveRunCount > 0 ? (
             <span className="font-mono text-[11px] text-fg-muted" title="Active agent-loop runs">

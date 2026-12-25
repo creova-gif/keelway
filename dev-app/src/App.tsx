@@ -5,6 +5,7 @@ import { PLATFORM_VIEWS, PlatformViewList } from "@/components/platform/Platform
 import { useUnifiedPlatformState } from "@/components/platform/useUnifiedPlatformState";
 import { CommandPalette, type CommandPaletteSettingItem } from "@/components/shell/CommandPalette";
 import { DevAppShell, type CompanionTab, type LogsDrawerTab } from "@/components/shell/DevAppShell";
+import { FleetOverlay } from "@/components/shell/FleetOverlay";
 import { OnboardingModal } from "@/components/shell/OnboardingModal";
 import { ToastViewport } from "@/components/shell/ToastViewport";
 import {
@@ -182,6 +183,7 @@ export function App({
     } catch { /* private mode */ }
   }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [fleetOverlayOpen, setFleetOverlayOpen] = useState(false);
   // The palette opens programmatically (no Dialog.Trigger), so Radix cannot
   // restore focus on close — capture the invoker and return focus ourselves
   // (WCAG 2.4.3 focus order continuity).
@@ -1037,6 +1039,7 @@ export function App({
         setTaskDetailOpen(false);
         setTasksPane("approvals");
       }}
+      onOpenFleet={() => setFleetOverlayOpen(true)}
     />
   );
 
@@ -1175,6 +1178,7 @@ export function App({
         onSwitchToLocalModel={() => handleSelectActiveModel("keelway-core:7b", "coder-7b v2.5.1")}
         onGoOffline={() => void handleToggleAirGap(true)}
         onOpenCommandPalette={() => handlePaletteOpenChange(true)}
+        onOpenFleetOverlay={() => setFleetOverlayOpen((v) => !v)}
         onOpenNotificationTarget={handleOpenNotificationTarget}
         workspaceName={activeWorkspaceName}
         workspaceBranch={workspaceBranch}
@@ -1299,6 +1303,13 @@ export function App({
         </Suspense>
         </ViewErrorBoundary>
       </DevAppShell>
+
+      <FleetOverlay
+        open={fleetOverlayOpen}
+        onOpenChange={setFleetOverlayOpen}
+        tasks={tasks}
+        onSelectTask={openTaskDetail}
+      />
 
       <CommandPalette
         open={paletteOpen}

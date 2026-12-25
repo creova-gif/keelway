@@ -49,6 +49,8 @@ export interface TaskQueueViewProps {
   /** Pending P-10 gate count — shows the Approvals queue entry point. */
   approvalsCount?: number;
   onOpenApprovals?: () => void;
+  /** Shell direction A: suggested once >3 sessions run — opens the ⌘⇧O fleet overlay. */
+  onOpenFleet?: () => void;
 }
 
 const ALL_STATUSES: TaskStatus[] = [
@@ -60,7 +62,7 @@ const ALL_STATUSES: TaskStatus[] = [
   "done",
 ];
 
-const STATUS_BADGE_KIND: Record<TaskStatus, "needs-approval" | "running" | "queued" | "ready" | "failed" | "done"> = {
+export const STATUS_BADGE_KIND: Record<TaskStatus, "needs-approval" | "running" | "queued" | "ready" | "failed" | "done"> = {
   needs_approval: "needs-approval",
   running: "running",
   queued: "queued",
@@ -70,7 +72,7 @@ const STATUS_BADGE_KIND: Record<TaskStatus, "needs-approval" | "running" | "queu
 };
 
 /** Attention-first ordering: gates and live work sort above history. */
-const STATUS_RANK: Record<TaskStatus, number> = {
+export const STATUS_RANK: Record<TaskStatus, number> = {
   needs_approval: 0,
   running: 1,
   queued: 2,
@@ -95,6 +97,7 @@ export function TaskQueueView({
   onFiltersChange,
   approvalsCount = 0,
   onOpenApprovals,
+  onOpenFleet,
 }: TaskQueueViewProps): React.JSX.Element {
   const listRef = useRef<HTMLUListElement | null>(null);
   const [focusedIndex, setFocusedIndex] = useState(-1);
@@ -198,6 +201,17 @@ export function TaskQueueView({
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {onOpenFleet && tasks.filter((t) => t.status === "running").length > 3 ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              shortcutHint="⌘⇧O"
+              title="More than 3 sessions running — the fleet overlay triages them attention-first"
+              onClick={onOpenFleet}
+            >
+              Fleet
+            </Button>
+          ) : null}
           {onOpenApprovals ? (
             <Button size="sm" variant="secondary" onClick={onOpenApprovals} disabled={offline}>
               Approvals{approvalsCount > 0 ? ` (${approvalsCount})` : ""}

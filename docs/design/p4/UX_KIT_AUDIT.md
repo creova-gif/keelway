@@ -14,7 +14,7 @@ Source of truth: Paper file `01M7T488WTKN3AQNQ2K9DB40TN` ("Keelway — Brand Kit
 6. **Status bar tells mode and health** — runtime health, mode, offline state always in the bottom bar.
 
 ### Shell decision (page 33.6)
-Direction A "command deck" is the default shell: intent column + dedicated evidence column (tape/diff/context); Direction B fleet table becomes an overlay mode (⌘⇧O). Build order: (1) evidence-column slots, (2) ⌘⇧O fleet overlay, (3) >3-run suggestion.
+Direction A "command deck" is the default shell: intent column + dedicated evidence column (tape/diff/context); Direction B fleet table becomes an overlay mode (⌘⇧O). Build order: (1) evidence-column slots — **already shipped** as `SessionContextPanel` (Files diffs / Activity tape / Plan + LAST RECEIPT seq deep-link); (2) ⌘⇧O fleet overlay — `FleetOverlay`, attention-first rows, bare dot+word status; (3) >3-run suggestion — `Fleet ⌘⇧O` affordance appears in the Runs header once >3 sessions run; status-bar `N running` opens it too.
 
 ### Product-screen grammar (page 10)
 - Rail labels are nouns; active view gets a **brass leading rule**, never a filled chip.
@@ -80,7 +80,7 @@ Already aligned: one accent = next step (Capy/Devin restraint ≙ kit's one-bras
 - **U2 — Empty + loading grammar**: `SurfaceState` loading → skeleton that mirrors final layout (`aria-busy`); empty states → mono kicker + one line + one action. **[DONE]**
 - **U3 — Receipt/hash integrity**: never truncate mid-hash — mono scroll or copy affordance (kit's receipt-line pattern) on all `#seq`/receipt-hash displays. **[DONE]**
 - **U4 — Chrome truth**: pending-gate count into the top/status chrome; verify titlebar carries workspace · branch · gates per invariant 1. **[DONE]**
-- **U5 — Shell direction A**: evidence-column slots on the Runs workspace (tape/diff/receipt ride the right edge), ⌘⇧O fleet overlay — the 33.6 build order. Larger slice; after U1–U4.
+- **U5 — Shell direction A**: evidence-column slots on the Runs workspace (tape/diff/receipt ride the right edge), ⌘⇧O fleet overlay — the 33.6 build order. Larger slice; after U1–U4. **[DONE]** — slot (1) pre-existed as `SessionContextPanel`; shipped `FleetOverlay` (⌘⇧O, attention-first) + >3-run suggestion + status-bar `N running` opener.
 - **U6 — Attention triage** *(Antigravity/Devin)*: group the Tasks queue and Approvals queue by attention state — needs-you (pending gates, failed) / running / done — not recency. Section headers with real counts, no fabricated groups.
 - **U7 — Approval decision context** *(Capy)*: P-10 approval card carries the decision payload — scope, estimated cost/budget, blast radius (files/tools touched), and the receipt/verify plan. Nothing starts until approve; budget extension asks again with in-use vs added. Lands with T6 (`/v1/agent/approve`).
 - **U8 — Deliverables + strong folding** *(Qoder/Antigravity)*: Tasks workspace gains a deliverables lane (changed files, spec, receipts as first-class artifacts); `TaskTimeline` folds tool/thinking noise to milestone nodes by default, expandable.

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { SemanticBadge, type SemanticBadgeKind } from "@/components/ui/SemanticBadge";
 import { VerdictBadge, type EvidenceVerdict } from "@/components/ui/VerdictBadge";
 import { Button } from "@/components/ui/Button";
@@ -374,5 +374,95 @@ describe("U4 chrome truth — pending gates live in chrome", () => {
     expect(chip.querySelector("[data-status-dot], .bg-warning")).not.toBeNull();
     chip.click();
     expect(onJump).toHaveBeenCalledOnce();
+  });
+});
+
+/* ==========================================================================
+   U5 — Shell direction A (docs/design/p4/UX_KIT_AUDIT.md §33.6)
+   The evidence column (diff/tape/receipt) already rides the right edge via
+   SessionContextPanel. Direction B's fleet table becomes the ⌘⇧O overlay;
+   >3 running sessions suggest it in the queue header.
+   ========================================================================== */
+
+import { FleetOverlay } from "@/components/shell/FleetOverlay";
+
+const FLEET_TASKS: SidebarTaskItem[] = [
+  { id: "t-done", title: "Done task", status: "done", updatedAt: "1h" },
+  { id: "t-run", title: "Running task", status: "running", updatedAt: "2m" },
+  { id: "t-gate", title: "Gated task", status: "needs_approval", updatedAt: "5m" },
+];
+
+describe("U5 shell direction A — ⌘⇧O fleet overlay", () => {
+  it("fleet overlay lists sessions attention-first with bare dot+word status", () => {
+    const { container } = render(
+      <FleetOverlay open onOpenChange={vi.fn()} tasks={FLEET_TASKS} onSelectTask={vi.fn()} />,
+    );
+    const dialog = screen.getByRole("dialog", { name: "Fleet" });
+    const rows = within(dialog).getAllByRole("button").filter((b) => b.textContent?.includes("task"));
+    expect(rows[0]).toHaveTextContent("Gated task");
+    expect(rows[1]).toHaveTextContent("Running task");
+    expect(rows[2]).toHaveTextContent("Done task");
+    for (const badge of container.querySelectorAll("[data-badge-kind]")) {
+      expect(badge).toHaveAttribute("data-badge-bare");
+      expect(badge.querySelector("[data-status-dot]")).not.toBeNull();
+    }
+  });
+
+  it("selecting a row hands off the task id and closes", () => {
+    const onSelect = vi.fn();
+    const onOpenChange = vi.fn();
+    render(<FleetOverlay open onOpenChange={onOpenChange} tasks={FLEET_TASKS} onSelectTask={onSelect} />);
+    screen.getByRole("button", { name: /Gated task/ }).click();
+    expect(onSelect).toHaveBeenCalledWith("t-gate");
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("empty fleet renders the honest empty state, never fabricated rows", () => {
+    render(<FleetOverlay open onOpenChange={vi.fn()} tasks={[]} onSelectTask={vi.fn()} />);
+    expect(screen.getByText("No sessions")).toBeInTheDocument();
+    expect(screen.getAllByRole("button").length).toBeLessThanOrEqual(1);
+  });
+
+  it("⌘⇧O in the shell opens the fleet overlay", () => {
+    const onOpenFleet = vi.fn();
+    render(
+      <DevAppShell activeSection="tasks" onSelectSection={vi.fn()} onOpenFleetOverlay={onOpenFleet}>
+        <div />
+      </DevAppShell>,
+    );
+    fireEvent.keyDown(window, { key: "o", metaKey: true, shiftKey: true });
+    expect(onOpenFleet).toHaveBeenCalledOnce();
+  });
+
+  it("queue header suggests the fleet overlay only when >3 sessions run", () => {
+    const many = [
+      ...FLEET_TASKS,
+      { id: "t-r2", title: "R2", status: "running" as const, updatedAt: "1m" },
+      { id: "t-r3", title: "R3", status: "running" as const, updatedAt: "1m" },
+      { id: "t-r4", title: "R4", status: "running" as const, updatedAt: "1m" },
+    ];
+    const { unmount } = render(
+      <TaskQueueView
+        tasks={FLEET_TASKS}
+        onSelectTask={vi.fn()}
+        filters={EMPTY_TASK_QUEUE_FILTERS}
+        onFiltersChange={vi.fn()}
+        onOpenFleet={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: /Fleet ⌘⇧O|Fleet/ })).toBeNull();
+    unmount();
+    const onOpenFleet = vi.fn();
+    render(
+      <TaskQueueView
+        tasks={many}
+        onSelectTask={vi.fn()}
+        filters={EMPTY_TASK_QUEUE_FILTERS}
+        onFiltersChange={vi.fn()}
+        onOpenFleet={onOpenFleet}
+      />,
+    );
+    screen.getByRole("button", { name: /Fleet/ }).click();
+    expect(onOpenFleet).toHaveBeenCalledOnce();
   });
 });
