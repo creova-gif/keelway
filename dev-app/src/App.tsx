@@ -1210,7 +1210,8 @@ export function App({
             platformHydration={platformHydration}
             workspaceBranch={workspaceBranch}
             activeModelLabel={activeModelLabel}
-            onSelectView={handleSelectPlatformView}
+            onOpenDestination={handleSelectDestination}
+            onOpenEvidenceSeq={handleOpenEvidenceSeq}
             onNewTask={handleNewTask}
             onSetupWorkspace={() => handleSelectSettingsSubSection("models")}
             onOpenSession={openTaskDetail}

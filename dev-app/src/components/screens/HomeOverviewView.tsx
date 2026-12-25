@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { fetchAuditMerkleProof } from "@/lib/api";
+import { VerdictBadge, type EvidenceVerdict } from "@/components/ui/VerdictBadge";
+import { fetchAuditMerkleProof, fetchEvidenceVerifierStatus } from "@/lib/api";
+import type { ConsoleDestinationId } from "@/lib/console";
 import type {
   EgressTelemetryState,
-  PlatformViewId,
+  EvidenceVerifierStatus,
   SidebarTaskItem,
 } from "@/lib/types";
 import type { LifecycleAgentItem } from "@/lib/platformData";
@@ -19,7 +21,13 @@ export interface HomeOverviewViewProps {
   platformHydration: "loading" | "live" | "example";
   workspaceBranch: string;
   activeModelLabel: string;
-  onSelectView: (view: PlatformViewId) => void;
+  /** Destination-level navigation — attention items, stat cards and health
+   *  rows deep-link to the console destination where the human acts, never
+   *  to a frozen view ("security"/"agents" render a restricted state). */
+  onOpenDestination: (dest: Exclude<ConsoleDestinationId, "overview">) => void;
+  /** Record-ledger deep link — lands on the Evidence destination with
+   *  `?seq=N` selected. Only call with a real sealed seq (> 0). */
+  onOpenEvidenceSeq: (seq: number) => void;
   onNewTask: () => void;
   onSetupWorkspace: () => void;
   onOpenSession: (taskId: string) => void;
@@ -57,6 +65,67 @@ const IN_FLIGHT_STATUSES = new Set<SidebarTaskItem["status"]>([
   "needs_approval",
   "queued",
 ]);
+
+type LedgerState = "checking" | "verified" | "unverified";
+
+/** Honest capability probe — "checking" and "unreachable" are deliberately
+ *  indistinguishable from a verdict: the console never claims a verifier
+ *  it could not reach. */
+type VerifierProbe =
+  | { kind: "checking" }
+  | { kind: "unreachable" }
+  | { kind: "loaded"; status: EvidenceVerifierStatus };
+
+interface HealthRowSpec {
+  verdict: EvidenceVerdict;
+  label: string;
+  detail?: string;
+}
+
+function auditTapeHealth(ledgerState: LedgerState, recordSeqLatest: number): HealthRowSpec {
+  switch (ledgerState) {
+    case "verified":
+      return { verdict: "integrity-verified", label: "Verified", detail: `seq ${recordSeqLatest}` };
+    case "checking":
+      return { verdict: "unverified", label: "Checking…", detail: `seq ${recordSeqLatest}` };
+    case "unverified":
+      return recordSeqLatest <= 0
+        ? { verdict: "missing", label: "No tape entries" }
+        : { verdict: "failed", label: "Unverified", detail: `seq ${recordSeqLatest}` };
+    default: {
+      const _exhaustive: never = ledgerState;
+      return _exhaustive;
+    }
+  }
+}
+
+function verifierHealth(probe: VerifierProbe): HealthRowSpec {
+  switch (probe.kind) {
+    case "checking":
+      return { verdict: "unverified", label: "Checking…" };
+    case "unreachable":
+      return { verdict: "unverified", label: "Status unreachable" };
+    case "loaded": {
+      const { status } = probe;
+      if (!status.verifierAvailable) {
+        return { verdict: "failed", label: "Verifier unavailable" };
+      }
+      if (!status.trustConfigured) {
+        return { verdict: "unverified", label: "Signer trust not configured" };
+      }
+      const pinned = status.pinnedOrgs.length;
+      return {
+        verdict: "signer-trusted",
+        label: "Verifier available",
+        detail: `${pinned} org${pinned === 1 ? "" : "s"} pinned`,
+      };
+    }
+    default: {
+      const _exhaustive: never = probe;
+      return _exhaustive;
+    }
+  }
+}
 
 function sessionStatusDetail(task: SidebarTaskItem): string {
   const step =
@@ -107,14 +176,16 @@ export function HomeOverviewView({
   platformHydration,
   workspaceBranch,
   activeModelLabel,
-  onSelectView,
+  onOpenDestination,
+  onOpenEvidenceSeq,
   onNewTask,
   onSetupWorkspace,
   onOpenSession,
 }: HomeOverviewViewProps): React.JSX.Element {
-  const [ledgerState, setLedgerState] = useState<"checking" | "verified" | "unverified">(
+  const [ledgerState, setLedgerState] = useState<LedgerState>(
     recordSeqLatest > 0 ? "checking" : "unverified",
   );
+  const [verifierProbe, setVerifierProbe] = useState<VerifierProbe>({ kind: "checking" });
 
   useEffect(() => {
     if (recordSeqLatest <= 0) {
@@ -134,6 +205,35 @@ export function HomeOverviewView({
       cancelled = true;
     };
   }, [recordSeqLatest]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchEvidenceVerifierStatus()
+      .then((status) => {
+        if (!cancelled) setVerifierProbe({ kind: "loaded", status });
+      })
+      .catch(() => {
+        if (!cancelled) setVerifierProbe({ kind: "unreachable" });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const openEvidence = () => {
+    if (recordSeqLatest > 0) onOpenEvidenceSeq(recordSeqLatest);
+    else onOpenDestination("evidence");
+  };
+
+  const tapeHealth = auditTapeHealth(ledgerState, recordSeqLatest);
+  const verifierSpec = verifierHealth(verifierProbe);
+  const recordLedgerLabel =
+    recordSeqLatest <= 0
+      ? "empty"
+      : ledgerState === "checking"
+        ? `seq ${recordSeqLatest}`
+        : ledgerState;
+  const egressLabel = egressPostureLabel(egress);
 
   const inFlightTasks = tasks.filter((t) => IN_FLIGHT_STATUSES.has(t.status));
   const gatedAgents = agents.filter((a) => a.status === "needs_approval");
@@ -165,11 +265,11 @@ export function HomeOverviewView({
   if (driftedRulesCount > 0) {
     attentionItems.push({
       id: "drifted-rules",
-      source: "security · approvals",
+      source: "approvals · scoped rules",
       label: `${driftedRulesCount} scoped approval rule${driftedRulesCount === 1 ? "" : "s"} drifted from the active prompt version`,
       detail: "Rules minted against an older prompt no longer auto-approve — re-scoped review required.",
       tone: "drift",
-      onAction: () => onSelectView("security"),
+      onAction: () => onOpenDestination("approvals"),
     });
   }
   for (const agent of gatedAgents) {
@@ -179,7 +279,7 @@ export function HomeOverviewView({
       label: `${agent.name} is holding at a P-10 checkpoint`,
       detail: agent.plainSummary,
       tone: "gate",
-      onAction: () => onSelectView("agents"),
+      onAction: () => onOpenDestination("approvals"),
     });
   }
 
@@ -187,7 +287,10 @@ export function HomeOverviewView({
     <div className="flex h-full min-h-0 flex-col overflow-y-auto" data-home-view="true">
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-5 py-4">
         <div>
-          <h1 className="text-base font-semibold text-fg">Home · Start work</h1>
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+            Overview
+          </p>
+          <h1 className="text-base font-semibold text-fg">Start work</h1>
           <p className="mt-0.5 font-mono text-[11px] text-fg-muted">
             {workspaceBranch} · {activeModelLabel}
           </p>
@@ -298,42 +401,132 @@ export function HomeOverviewView({
         )}
       </section>
 
+      <section aria-labelledby="home-verification-heading" className="px-5 pb-3 pt-4">
+        <h2
+          id="home-verification-heading"
+          className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted"
+        >
+          Verification health
+        </h2>
+        <ul className="mt-2 space-y-1.5">
+          <li>
+            <button
+              type="button"
+              onClick={openEvidence}
+              className="flex w-full items-center gap-3 rounded-sm border border-border bg-canvas px-3 py-2 text-left transition-colors duration-fast ease-state hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+            >
+              <span className="w-28 shrink-0 font-mono text-[10px] uppercase tracking-wider text-fg-muted">
+                Audit tape
+              </span>
+              <VerdictBadge
+                verdict={tapeHealth.verdict}
+                labelOverride={tapeHealth.label}
+                detail={tapeHealth.detail}
+              />
+              <span aria-hidden="true" className="ml-auto font-mono text-[11px] text-fg-muted">
+                →
+              </span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              onClick={() => onOpenDestination("evidence")}
+              className="flex w-full items-center gap-3 rounded-sm border border-border bg-canvas px-3 py-2 text-left transition-colors duration-fast ease-state hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+            >
+              <span className="w-28 shrink-0 font-mono text-[10px] uppercase tracking-wider text-fg-muted">
+                Evidence verifier
+              </span>
+              <VerdictBadge
+                verdict={verifierSpec.verdict}
+                labelOverride={verifierSpec.label}
+                detail={verifierSpec.detail}
+              />
+              <span aria-hidden="true" className="ml-auto font-mono text-[11px] text-fg-muted">
+                →
+              </span>
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              onClick={() => onOpenDestination("environment")}
+              className="flex w-full items-center gap-3 rounded-sm border border-border bg-canvas px-3 py-2 text-left transition-colors duration-fast ease-state hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+            >
+              <span className="w-28 shrink-0 font-mono text-[10px] uppercase tracking-wider text-fg-muted">
+                Egress
+              </span>
+              <span className="font-mono text-[11px] text-fg">{egressLabel}</span>
+              <span aria-hidden="true" className="ml-auto font-mono text-[11px] text-fg-muted">
+                →
+              </span>
+            </button>
+          </li>
+        </ul>
+      </section>
+
       <dl className="grid grid-cols-2 gap-x-4 border-t border-border px-5 pb-4 pt-3 md:grid-cols-4">
         <div className="border-t border-border-strong pt-2">
           <dt className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
             Gates awaiting
           </dt>
-          <dd
-            className={`mt-1 text-lg font-semibold ${pendingApprovalCount > 0 ? "text-ochre" : "text-fg"}`}
-          >
-            {pendingApprovalCount}
+          <dd className="mt-1">
+            <button
+              type="button"
+              onClick={() => onOpenDestination("approvals")}
+              aria-label={`Gates awaiting: ${pendingApprovalCount} — open Approvals`}
+              className={`text-lg font-semibold transition-colors duration-fast ease-state hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${pendingApprovalCount > 0 ? "text-ochre" : "text-fg"}`}
+            >
+              {pendingApprovalCount}
+            </button>
           </dd>
         </div>
         <div className="border-t border-border-strong pt-2">
           <dt className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
             Record ledger
           </dt>
-          <dd
-            className={`mt-1 text-lg font-semibold ${
-              ledgerState === "verified"
-                ? "text-status-ok"
-                : "text-fg"
-            }`}
-          >
-            {recordSeqLatest <= 0 ? "empty" : ledgerState === "checking" ? `seq ${recordSeqLatest}` : ledgerState}
+          <dd className="mt-1">
+            <button
+              type="button"
+              onClick={openEvidence}
+              aria-label={`Record ledger: ${recordLedgerLabel} — open Evidence`}
+              className={`text-lg font-semibold transition-colors duration-fast ease-state hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${
+                ledgerState === "verified" ? "text-status-ok" : "text-fg"
+              }`}
+            >
+              {recordLedgerLabel}
+            </button>
           </dd>
         </div>
         <div className="border-t border-border-strong pt-2">
           <dt className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
             Egress posture
           </dt>
-          <dd className="mt-1 text-lg font-semibold text-fg">{egressPostureLabel(egress)}</dd>
+          <dd className="mt-1">
+            <button
+              type="button"
+              onClick={() => onOpenDestination("environment")}
+              aria-label={`Egress posture: ${egressLabel} — open Environment`}
+              className="text-lg font-semibold text-fg transition-colors duration-fast ease-state hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+            >
+              {egressLabel}
+            </button>
+          </dd>
         </div>
         <div className="border-t border-border-strong pt-2">
           <dt className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
             Agents registered
           </dt>
-          <dd className="mt-1 text-lg font-semibold text-fg">{agents.length}</dd>
+          <dd className="mt-1">
+            <button
+              type="button"
+              onClick={() => onOpenDestination("environment")}
+              aria-label={`Agents registered: ${agents.length} — open Environment`}
+              className="text-lg font-semibold text-fg transition-colors duration-fast ease-state hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+            >
+              {agents.length}
+            </button>
+          </dd>
         </div>
       </dl>
     </div>
