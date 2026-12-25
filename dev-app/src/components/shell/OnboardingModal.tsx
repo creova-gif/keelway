@@ -32,19 +32,19 @@ export interface OnboardingModalProps {
 const STEP_TITLES: Record<number, { title: string; desc: string }> = {
   1: {
     title: "Welcome to Keelway — Verify Runtime",
-    desc: "Step 1 of 4 · Review sovereign defaults and verify the local runtime, OS sandbox, and audit ledger.",
+    desc: "Step 1 of 4 · Review sovereign defaults and verify the runtime — every check lands on the Evidence tape.",
   },
   2: {
     title: "Model Provider & Routing",
-    desc: "Step 2 of 4 · Choose the default model and how requests route between local and cloud providers.",
+    desc: "Step 2 of 4 · Choose the default model and how requests route — adjustable later under Environment.",
   },
   3: {
     title: "Bind a Workspace",
-    desc: "Step 3 of 4 · Point Keelway at the local directory the agent may inspect and modify.",
+    desc: "Step 3 of 4 · Point Keelway at the directory the agent may inspect and modify — every action is recorded.",
   },
   4: {
     title: "First Task",
-    desc: "Step 4 of 4 · Optionally seed the first task objective — it lands in the task composer, nothing runs yet.",
+    desc: "Step 4 of 4 · Optionally seed the first task objective — it lands in Runs, gated until a person approves.",
   },
 };
 
@@ -499,8 +499,8 @@ export function OnboardingModal({
                   className="w-full rounded-sm border border-border-control bg-canvas px-3 py-2 text-xs text-fg focus:outline-none"
                 />
                 <p className="text-xs text-fg-muted">
-                  Placed in the task composer for review — the agent does not start until
-                  you dispatch it.
+                  Lands in Runs for review — nothing executes until a person approves the
+                  plan, and every step writes a verifiable receipt to Evidence.
                 </p>
               </div>
 

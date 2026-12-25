@@ -227,4 +227,23 @@ describe("OnboardingModal — 4-step first-launch flow (25.4)", () => {
       document.documentElement.setAttribute("data-theme", "dark");
     }
   });
+
+  it("frames the first run around evidence and verification (T8)", async () => {
+    const fetchDoctorSpy = vi.fn<() => Promise<DoctorCheckItem[]>>().mockResolvedValue([]);
+    render(
+      <OnboardingModal
+        open={true}
+        onComplete={() => {}}
+        fetchDoctorFn={fetchDoctorSpy}
+      />,
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText(/every check lands on the Evidence tape/i)).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(within(dialog).getByRole("button", { name: "Continue to provider" }));
+    await user.click(within(dialog).getByRole("button", { name: "Continue to workspace" }));
+    await user.click(within(dialog).getByRole("button", { name: "Continue to first task" }));
+    expect(within(dialog).getByText(/every step writes a verifiable receipt to Evidence/i)).toBeInTheDocument();
+  });
 });
