@@ -520,7 +520,7 @@ export function RecordAuditLedger({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Button size="sm" variant="secondary" loading={isVerifying} onClick={() => void handleVerifyChain()}>
+            <Button size="sm" variant="primary" loading={isVerifying} onClick={() => void handleVerifyChain()}>
               Verify chain
             </Button>
             <Button size="sm" variant="secondary" loading={isExporting} onClick={() => void handleExportBundle()}>

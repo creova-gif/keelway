@@ -189,7 +189,7 @@ export function SettingsNetworkPanel({
 
           <Button
             size="md"
-            variant={airGapEnabled ? "primary" : "secondary"}
+            variant={airGapEnabled ? "secondary" : "primary"}
             aria-pressed={airGapEnabled}
             shortcutHint="Alt+A"
             onClick={onToggleAirGap}
@@ -249,9 +249,9 @@ export function SettingsNetworkPanel({
                     </code>
                   ) : null}
                   {chk.passed ? (
-                    <SemanticBadge kind="passed" labelOverride="Pass" />
+                    <SemanticBadge kind="passed" labelOverride="Pass" bare />
                   ) : (
-                    <SemanticBadge kind="reconfirm" labelOverride="Drift" />
+                    <SemanticBadge kind="reconfirm" labelOverride="Drift" bare />
                   )}
                 </div>
               </li>
@@ -607,7 +607,7 @@ export function SettingsLabsPanel({
                 <div className="flex justify-end pt-1">
                   <Button
                     size="sm"
-                    variant={card.epistemicStatus === "live" ? "secondary" : "primary"}
+                    variant="secondary"
                     loading={Boolean(runningIds[card.id])}
                     onClick={() => void handleRunCard(card)}
                   >

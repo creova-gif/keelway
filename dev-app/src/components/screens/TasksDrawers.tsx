@@ -75,7 +75,7 @@ export function ReviewChangesContent({
                       {hunk.path}
                     </code>
                     {typeof hunk.aiRecordSeq === "number" ? (
-                      <SemanticBadge kind="ai" detail={`#${hunk.aiRecordSeq}`} />
+                      <SemanticBadge kind="ai" detail={`#${hunk.aiRecordSeq}`} bare />
                     ) : null}
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -238,7 +238,7 @@ export function buildLogsDrawerTabPanels(
         </div>
         <Button
           size="sm"
-          variant={airGapEnabled ? "primary" : "secondary"}
+          variant={airGapEnabled ? "secondary" : "primary"}
           aria-pressed={airGapEnabled}
           onClick={onToggleAirGap}
         >

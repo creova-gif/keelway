@@ -145,7 +145,7 @@ function TasksQueueList({
               >
                 <span className="line-clamp-2 text-xs font-medium text-fg">{task.title}</span>
                 <div className="flex w-full flex-wrap items-center justify-between gap-1.5">
-                  <SemanticBadge kind={TASK_STATUS_TO_BADGE[task.status]} />
+                  <SemanticBadge kind={TASK_STATUS_TO_BADGE[task.status]} bare />
                   <span className="font-mono text-[10px] text-fg-dim">{task.updatedAt}</span>
                 </div>
                 {task.branch ? (

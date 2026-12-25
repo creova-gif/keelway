@@ -52,15 +52,42 @@ Direction A "command deck" is the default shell: intent column + dedicated evide
 | Skeleton loading regions | — | FAIL (above) |
 | Mono kickers | Eyebrows `RUNS · N SESSIONS`, `VERIFICATION HEALTH` match kit style | PASS |
 
-## 3. Fix backlog (stage order)
+## 3. Competitor benchmark (2026-12)
 
-- **U1 — Status grammar**: add leading status dot to `VerdictBadge`/`SemanticBadge`; downgrade pill-badges to dot+word where the kit grammar applies (list rows, ledger, table cells). Cap one brass-primary per view — demote secondary filled buttons to hairline.
+Benchmarked against Devin Desktop, Google Antigravity, Capy, Qoder, and Kilo Code. Principles worth adopting, mapped to Keelway surfaces:
+
+| Product | Principle | Detail |
+|---|---|---|
+| Antigravity | **Attention-first grouping** | Agent Manager inbox groups threads by state — needs input / running / unread / idle — never by recency. "Keep the work that needs you in front; background tasks take a backseat." |
+| Devin Desktop | **Spaces group the unit of work** | A space = sessions + PRs + files + shared context for one task. Sessions grouped by workspace, not a flat list. |
+| Devin Desktop | **Status columns over lists** | Board groups sessions under Running / Waiting for review / Done — state is the grouping axis. |
+| Devin Desktop | **Session lock while running** | Running sessions render greyed + read-only until the agent finishes — no accidental edits into a live run. |
+| Capy | **Pre-spend approval cards** | Approval card shows goal, budget, estimate, crew size, models, and the proof per step — "nothing starts until you approve." Budget extension = second card showing what's in use vs what each choice adds. |
+| Capy | **Live goal tabs** | A goal opens as a pinnable live tab beside chat: current value, per-part progress, chart over time, budget spent. |
+| Capy | **Quiet batching** | Crew completions batch into a single wake — "swarms stay quieter as they scale." One notification per session per need (Devin does the same). |
+| Qoder | **Three-column delegation** | Task list · conversation · deliverables (Summary checklist + Changed Files + diff). "Define the goal. Review the result." |
+| Qoder | **Strong folding** | Conversation aggressively collapses thinking/tool noise — only core progress nodes stay visible. |
+| Qoder | **Spec review with annotations** | Structured Spec artifact reviewed in-place; annotate specific sections, feedback goes straight to the agent. |
+| Kilo Code | **Granular per-tool permissions** | Allow/Ask/Deny per tool with glob rules; enforcement fails closed when policy can't be verified — mirrors our P-10/APPROVE_AGENT_STEPS posture. |
+| Kilo Code | **Activity + context strip** | Task timeline bar colored by activity type (read/write/tool/error) + context-window segments (used/reserved/available) atop the chat. |
+| Devin Desktop | **One notification per session** | Single OS notification when a session finishes or needs input — no per-event spam. |
+
+Already aligned: one accent = next step (Capy/Devin restraint ≙ kit's one-brass-primary); three-column workspaces (Evidence workspace ≙ Qoder delegation layout); approval gating (P-10 ≙ Capy pre-spend card, Kilo fail-closed).
+
+## 4. Fix backlog (stage order)
+
+- **U1 — Status grammar**: add leading status dot to `VerdictBadge`/`SemanticBadge`; downgrade pill-badges to dot+word where the kit grammar applies (list rows, ledger, table cells). Cap one brass-primary per view — demote secondary filled buttons to hairline. **[DONE]**
 - **U2 — Empty + loading grammar**: `SurfaceState` loading → skeleton that mirrors final layout (`aria-busy`); empty states → mono kicker + one line + one action.
 - **U3 — Receipt/hash integrity**: never truncate mid-hash — mono scroll or copy affordance (kit's receipt-line pattern) on all `#seq`/receipt-hash displays.
 - **U4 — Chrome truth**: pending-gate count into the top/status chrome; verify titlebar carries workspace · branch · gates per invariant 1.
 - **U5 — Shell direction A**: evidence-column slots on the Runs workspace (tape/diff/receipt ride the right edge), ⌘⇧O fleet overlay — the 33.6 build order. Larger slice; after U1–U4.
+- **U6 — Attention triage** *(Antigravity/Devin)*: group the Tasks queue and Approvals queue by attention state — needs-you (pending gates, failed) / running / done — not recency. Section headers with real counts, no fabricated groups.
+- **U7 — Approval decision context** *(Capy)*: P-10 approval card carries the decision payload — scope, estimated cost/budget, blast radius (files/tools touched), and the receipt/verify plan. Nothing starts until approve; budget extension asks again with in-use vs added. Lands with T6 (`/v1/agent/approve`).
+- **U8 — Deliverables + strong folding** *(Qoder/Antigravity)*: Tasks workspace gains a deliverables lane (changed files, spec, receipts as first-class artifacts); `TaskTimeline` folds tool/thinking noise to milestone nodes by default, expandable.
+- **U9 — Notification discipline** *(Devin/Capy)*: one notification per session per need; batch multi-agent completions into a single wake. Formalize `InboxPopover` as the only queue; no per-event chrome.
+- **U10 — Session lock + activity strip** *(Devin/Kilo)*: running sessions render read-only/greyed until finish; run header gains an activity-segmented strip (read/write/tool/error) and context/token usage where the runtime reports it — `unmeasured` when it doesn't.
 
-## 4. Non-goals
+## 5. Non-goals
 
 - No color/token changes — canvas/ink/brass already match kit tokens exactly.
 - Uppercase mono kickers are kit house style (eyebrows) — keep; not slop here.

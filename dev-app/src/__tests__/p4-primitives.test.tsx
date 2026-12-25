@@ -347,6 +347,34 @@ describe("VerdictBadge", () => {
     const chip = container.querySelector('[data-verdict="failed"]')!;
     expect(chip.className).toContain("text-danger");
   });
+
+  it("leads with an 8px status dot in chip form (kit: status = dot + word)", () => {
+    const { container } = render(<VerdictBadge verdict="signature-valid" />);
+    const chip = container.querySelector('[data-verdict="signature-valid"]')!;
+    const dot = chip.querySelector("[data-status-dot]");
+    expect(dot).not.toBeNull();
+    expect(chip.firstElementChild).toBe(dot);
+    expect(dot!.className).toContain("h-2");
+    expect(dot!.className).toContain("w-2");
+    expect(dot!.className).toContain("rounded-full");
+  });
+
+  it("missing renders a dashed hollow dot matching the dashed hollow chip", () => {
+    const { container } = render(<VerdictBadge verdict="missing" />);
+    const dot = container.querySelector('[data-verdict="missing"] [data-status-dot]')!;
+    expect(dot.className).toContain("border-dashed");
+    expect(dot.className).toContain("bg-transparent");
+  });
+
+  it("bare renders dot + word with no pill chrome and no glyph (dense rows)", () => {
+    const { container } = render(<VerdictBadge verdict="failed" labelOverride="failed" bare />);
+    const el = container.querySelector('[data-verdict="failed"]')!;
+    expect(el.className).not.toContain("rounded-xs");
+    expect(el.className).not.toContain("px-1.5");
+    expect(el.className).not.toContain("border ");
+    expect(el.querySelector("[data-status-dot]")).not.toBeNull();
+    expect(el).toHaveTextContent("failed");
+  });
 });
 
 /* ================================= FormKit =============================== */

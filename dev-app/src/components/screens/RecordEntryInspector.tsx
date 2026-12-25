@@ -74,7 +74,7 @@ export function RecordChainCallouts({
           }
           actions={
             <>
-              <Button size="sm" variant="danger" onClick={() => onOpenBrokenEntry(brokenSeq)}>
+              <Button size="sm" variant="secondary" onClick={() => onOpenBrokenEntry(brokenSeq)}>
                 {`Open entry #${brokenSeq}`}
               </Button>
               <Button size="sm" variant="secondary" loading={isExporting} onClick={onExportBundle}>

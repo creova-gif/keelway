@@ -419,6 +419,7 @@ export function HomeOverviewView({
                 Audit tape
               </span>
               <VerdictBadge
+                bare
                 verdict={tapeHealth.verdict}
                 labelOverride={tapeHealth.label}
                 detail={tapeHealth.detail}
@@ -438,6 +439,7 @@ export function HomeOverviewView({
                 Evidence verifier
               </span>
               <VerdictBadge
+                bare
                 verdict={verifierSpec.verdict}
                 labelOverride={verifierSpec.label}
                 detail={verifierSpec.detail}

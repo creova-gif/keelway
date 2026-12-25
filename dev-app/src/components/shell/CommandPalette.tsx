@@ -344,7 +344,7 @@ export function CommandPalette({
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-medium text-fg">{entry.primaryLabel}</span>
-                            {entry.badgeKind ? <SemanticBadge kind={entry.badgeKind} /> : null}
+                            {entry.badgeKind ? <SemanticBadge kind={entry.badgeKind} bare /> : null}
                           </div>
                           {entry.codeTarget || entry.secondaryDetail ? (
                             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-fg-muted">

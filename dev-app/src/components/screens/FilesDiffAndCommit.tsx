@@ -99,7 +99,7 @@ export function FilesDiffView({
                   {hunk.path}
                 </code>
                 {typeof hunk.aiRecordSeq === "number" ? (
-                  <SemanticBadge kind="ai" detail={`#${hunk.aiRecordSeq}`} />
+                  <SemanticBadge kind="ai" detail={`#${hunk.aiRecordSeq}`} bare />
                 ) : null}
               </div>
               <div className="flex items-center gap-2 font-mono tabular-nums">

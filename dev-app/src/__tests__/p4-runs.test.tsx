@@ -89,7 +89,7 @@ describe("T4 Runs — receipt → evidence deep links", () => {
 
     // Real seq → deep link (row + session-stream tape row + LAST RECEIPT card).
     const row = screen.getByTestId("step-receipt-step-read-1");
-    await user.click(within(row).getByRole("button", { name: "#1280" }));
+    await user.click(within(row).getByRole("button", { name: "Open Record #1280 in Evidence" }));
     expect(onOpenEvidenceSeq).toHaveBeenCalledWith(1280);
 
     const lastReceipt = screen.getByTestId("session-last-receipt");

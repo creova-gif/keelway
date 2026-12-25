@@ -171,7 +171,7 @@ export function FilesExplorerSidebar({
           </code>
           <span className="flex shrink-0 items-center gap-1">
             {err ? (
-              <SemanticBadge kind="not-saved" />
+              <SemanticBadge kind="not-saved" bare />
             ) : isDirty ? (
               <span className="rounded-xs border border-border-control/60 bg-surface-elevated px-1 font-mono text-[10px] text-fg-muted">
                 Unsaved
@@ -247,7 +247,7 @@ export function FilesExplorerSidebar({
                 {node.path}
               </code>
               <span className="flex shrink-0 items-center gap-1">
-                {saveErrorsByPath[node.path] ? <SemanticBadge kind="not-saved" /> : null}
+                {saveErrorsByPath[node.path] ? <SemanticBadge kind="not-saved" bare /> : null}
                 {renderGitBadge(node.gitStatus)}
               </span>
             </button>

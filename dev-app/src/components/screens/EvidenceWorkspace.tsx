@@ -509,6 +509,7 @@ export function EvidenceWorkspace({
                                 {record.bundle.policy.bundle_id || record.fileName}
                               </span>
                               <VerdictBadge
+                                bare
                                 verdict={
                                   record.verdict === null
                                     ? "unverified"
@@ -574,7 +575,7 @@ export function EvidenceWorkspace({
             />
             <Button
               size="sm"
-              variant="secondary"
+              variant="primary"
               className="w-full"
               loading={importing}
               onClick={() => fileInputRef.current?.click()}
@@ -653,11 +654,11 @@ export function EvidenceWorkspace({
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[11px] text-fg">integrity</span>
                     {chainState?.status === "verified" ? (
-                      <VerdictBadge verdict="integrity-verified" labelOverride="structural integrity" />
+                      <VerdictBadge verdict="integrity-verified" labelOverride="structural integrity" bare />
                     ) : chainState?.status === "broken" ? (
-                      <VerdictBadge verdict="failed" labelOverride="integrity broken" />
+                      <VerdictBadge verdict="failed" labelOverride="integrity broken" bare />
                     ) : (
-                      <VerdictBadge verdict="unverified" labelOverride="not checked" />
+                      <VerdictBadge verdict="unverified" labelOverride="not checked" bare />
                     )}
                   </div>
                   <p className="mt-1 font-mono text-[10px] text-fg-dim">
@@ -667,13 +668,13 @@ export function EvidenceWorkspace({
                 <li className="rounded-xs border border-dashed border-border-control px-2.5 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[11px] text-fg-muted">signature</span>
-                    <VerdictBadge verdict="missing" labelOverride="missing" />
+                    <VerdictBadge verdict="missing" labelOverride="missing" bare />
                   </div>
                 </li>
                 <li className="rounded-xs border border-dashed border-border-control px-2.5 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[11px] text-fg-muted">signer</span>
-                    <VerdictBadge verdict="missing" labelOverride="missing" />
+                    <VerdictBadge verdict="missing" labelOverride="missing" bare />
                   </div>
                 </li>
               </ol>
@@ -784,11 +785,11 @@ function LadderRowView({ row }: { row: LadderRow }): React.JSX.Element {
           <span className="text-fg-dim">{row.n}.</span> {row.label}
         </span>
         {row.state === "passed" ? (
-          <VerdictBadge verdict={row.passVerdict} labelOverride="passed" />
+          <VerdictBadge verdict={row.passVerdict} labelOverride="passed" bare />
         ) : row.state === "failed" ? (
-          <VerdictBadge verdict="failed" labelOverride="failed" />
+          <VerdictBadge verdict="failed" labelOverride="failed" bare />
         ) : (
-          <VerdictBadge verdict="missing" labelOverride="not evaluated" />
+          <VerdictBadge verdict="missing" labelOverride="not evaluated" bare />
         )}
       </div>
       {row.finding ? (

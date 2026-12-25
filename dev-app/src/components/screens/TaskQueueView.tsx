@@ -332,7 +332,7 @@ export function TaskQueueView({
               }
               action={
                 tasks.length === 0 && onNewTask ? (
-                  <Button size="sm" variant="primary" onClick={onNewTask} disabled={offline}>
+                  <Button size="sm" variant="secondary" onClick={onNewTask} disabled={offline}>
                     Describe a task
                   </Button>
                 ) : undefined
@@ -368,20 +368,6 @@ export function TaskQueueView({
                         task.id === activeTaskId ? "border-accent/50" : ""
                       } disabled:cursor-not-allowed disabled:opacity-60`}
                     >
-                      <span
-                        aria-hidden="true"
-                        className={`h-2 w-2 shrink-0 rounded-full ${
-                          task.status === "needs_approval"
-                            ? "bg-accent"
-                            : task.status === "running"
-                              ? "bg-running"
-                              : task.status === "failed"
-                                ? "bg-danger"
-                                : task.status === "done"
-                                  ? "bg-ok"
-                                  : "bg-fg-dim"
-                        }`}
-                      />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-xs font-medium text-fg">{task.title}</span>
                         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-fg-dim">
@@ -401,7 +387,7 @@ export function TaskQueueView({
                         {task.pendingApprovalId ? (
                           <span className="font-mono text-[10px] text-accent">gate pending</span>
                         ) : null}
-                        <SemanticBadge kind={STATUS_BADGE_KIND[task.status]} />
+                        <SemanticBadge kind={STATUS_BADGE_KIND[task.status]} bare />
                       </span>
                     </button>
                   </li>

@@ -522,7 +522,7 @@ export function SettingsPermissionsPanel({
             {scopedRules.length > 0 ? (
               <Button
                 size="sm"
-                variant={armedRevokeAll ? "primary" : "danger-ghost"}
+                variant={armedRevokeAll ? "danger" : "danger-ghost"}
                 disabled={rulesBusy}
                 onClick={() => void handleRevokeAll()}
               >
@@ -592,7 +592,7 @@ export function SettingsPermissionsPanel({
               </label>
               <Button
                 size="sm"
-                variant="primary"
+                variant="secondary"
                 type="submit"
                 disabled={grantBusy || !grantPreview.ok}
               >
@@ -718,11 +718,11 @@ export function SettingsPermissionsPanel({
                       </td>
                       <td className="px-3 py-2">
                         {rule.expired ? (
-                          <SemanticBadge kind="failed" labelOverride="Expired" />
+                          <SemanticBadge kind="failed" labelOverride="Expired" bare />
                         ) : drifted ? (
-                          <SemanticBadge kind="reconfirm" />
+                          <SemanticBadge kind="reconfirm" bare />
                         ) : (
-                          <SemanticBadge kind="ready" labelOverride="Active" />
+                          <SemanticBadge kind="ready" labelOverride="Active" bare />
                         )}
                       </td>
                       <td className="px-3 py-2 text-end">
@@ -731,7 +731,7 @@ export function SettingsPermissionsPanel({
                             <Button
                               ref={attachRef ? firstReconfirmRef : undefined}
                               size="sm"
-                              variant="primary"
+                              variant="secondary"
                               disabled={rulesBusy}
                               onClick={() => void handleReconfirmOne(rule.id)}
                             >
@@ -740,7 +740,7 @@ export function SettingsPermissionsPanel({
                           ) : null}
                           <Button
                             size="sm"
-                            variant={armedRevokeId === rule.id ? "primary" : "danger-ghost"}
+                            variant={armedRevokeId === rule.id ? "danger" : "danger-ghost"}
                             disabled={rulesBusy}
                             onClick={() => void handleRevokeOne(rule.id)}
                           >
@@ -782,7 +782,7 @@ export function SettingsPermissionsPanel({
                 External sockets, git push, package publish, and cloud deployment commands require click-only Variant C confirmation.
               </div>
             </div>
-            <SemanticBadge kind="locked" labelOverride="Always ask" />
+            <SemanticBadge kind="locked" labelOverride="Always ask" bare />
           </li>
           <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
             <div>
@@ -793,7 +793,7 @@ export function SettingsPermissionsPanel({
                 Healthcare, financial ledger, and tenant boundary mutations never accept standing Allow always rules.
               </div>
             </div>
-            <SemanticBadge kind="locked" labelOverride="Always ask" />
+            <SemanticBadge kind="locked" labelOverride="Always ask" bare />
           </li>
           <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
             <div>
@@ -803,7 +803,7 @@ export function SettingsPermissionsPanel({
                 Agents and CLI scripts cannot approve P-10 gates; synthetic untrusted events are rejected.
               </div>
             </div>
-            <SemanticBadge kind="locked" />
+            <SemanticBadge kind="locked" bare />
           </li>
         </ul>
       </section>
@@ -935,7 +935,7 @@ export function SettingsPermissionsPanel({
               >
                 Insert example manifest
               </Button>
-              <Button type="submit" size="sm" variant="primary" loading={inspecting}>
+              <Button type="submit" size="sm" variant="secondary" loading={inspecting}>
                 Validate manifest
               </Button>
             </div>

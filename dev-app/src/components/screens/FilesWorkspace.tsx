@@ -602,7 +602,7 @@ export function FilesWorkspace({
                 >
                   <code dir="ltr" className="unicode-bidi-isolate font-mono">{basenameOf(path)}</code>
                   {fileErr ? (
-                    <SemanticBadge kind="not-saved" detail={fileErr} />
+                    <SemanticBadge kind="not-saved" detail={fileErr} bare />
                   ) : isDirty ? (
                     <span className="rounded-xs border border-border-control/50 bg-surface-elevated px-1 font-mono text-[10px] text-fg-muted">
                       Modified
@@ -651,7 +651,7 @@ export function FilesWorkspace({
               description="Your edits are still held safely in the in-memory buffer. Free disk space or save to another path."
               actions={
                 <>
-                  <Button size="sm" variant="primary" shortcutHint="⌘S" loading={saving} onClick={() => void handleSave(activePath)}>
+                  <Button size="sm" variant="secondary" shortcutHint="⌘S" loading={saving} onClick={() => void handleSave(activePath)}>
                     Retry save
                   </Button>
                   <Button size="sm" variant="secondary" onClick={() => { setSaveAsTarget(`${activePath}.bak`); setSaveAsOpen((prev) => !prev); }}>
@@ -674,7 +674,7 @@ export function FilesWorkspace({
                   onChange={(e) => setSaveAsTarget(e.target.value)}
                   className="unicode-bidi-isolate min-h-ctrl-sm flex-1 rounded-xs border border-border-control bg-canvas px-2.5 py-1 font-mono text-xs text-fg"
                 />
-                <Button type="submit" size="sm" variant="primary" loading={saving}>Save copy</Button>
+                <Button type="submit" size="sm" variant="secondary" loading={saving}>Save copy</Button>
               </form>
             ) : null}
           </div>
@@ -741,7 +741,7 @@ export function FilesWorkspace({
                 {egressMode ? <span className="text-fg-muted">{`egress: ${egressMode}`}</span> : null}
               </>
             ) : null}
-            {typeof activeAiSeq === "number" ? <SemanticBadge kind="ai" detail={`#${activeAiSeq}`} /> : null}
+            {typeof activeAiSeq === "number" ? <SemanticBadge kind="ai" detail={`#${activeAiSeq}`} bare /> : null}
           </div>
           <div className="flex items-center gap-3">
             {statusMessage ? <span role="status" className="font-mono text-fg">{statusMessage}</span> : null}

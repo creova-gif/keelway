@@ -71,6 +71,7 @@ export function StepReceiptRow({
             onOpenEvidenceSeq ? (
               <button
                 type="button"
+                aria-label={`Open Record #${item.recordSeq} in Evidence`}
                 onClick={() => onOpenEvidenceSeq(item.recordSeq!)}
                 title={`Open Record #${item.recordSeq} in Evidence`}
                 className="rounded-xs px-0.5 font-mono tabular-nums text-fg-dim hover:text-accent hover:underline"
@@ -81,7 +82,7 @@ export function StepReceiptRow({
               <span className="font-mono tabular-nums text-fg-dim">{`#${item.recordSeq}`}</span>
             )
           ) : null}
-          <SemanticBadge kind={badgeKind} />
+          <SemanticBadge kind={badgeKind} bare />
         </div>
       </div>
       {expanded ? (

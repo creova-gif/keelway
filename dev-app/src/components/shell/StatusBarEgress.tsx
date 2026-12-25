@@ -151,7 +151,7 @@ export function StatusBarEgress({
           </span>
         </>
       ) : null}
-      <SemanticBadge kind={display.badgeKind} />
+      <SemanticBadge kind={display.badgeKind} bare />
       {display.showCloudDetails ? (
         <Popover.Root>
           <Popover.Trigger asChild>
@@ -175,7 +175,7 @@ export function StatusBarEgress({
                   <h2 id={egressPopoverHeadingId} className="text-xs font-semibold text-fg">
                     Data sent this session
                   </h2>
-                  <SemanticBadge kind={display.badgeKind} />
+                  <SemanticBadge kind={display.badgeKind} bare />
                 </div>
                 {egress.endpoints.length > 0 ? (
                   <ul className="divide-y divide-border rounded-sm border border-border bg-canvas/60">
