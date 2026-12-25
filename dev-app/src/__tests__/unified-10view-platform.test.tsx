@@ -50,7 +50,9 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
 
     // 1b. Visit Home — first-class rail entry above IDE (artboard 12.8): attention items, fleet, sovereignty, ledger
     await user.click(within(platformNav).getByRole("button", { name: /^Home$/i }));
-    expect(await screen.findByRole("heading", { name: /Home · Start work/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: /^Start work$/i }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("main", { name: "Home overview dashboard" })).toBeInTheDocument();
     // 1c. Artboard 12.12: start-work hero + per-task attention rows
     expect(screen.getByRole("button", { name: /New agent session/i })).toBeInTheDocument();
