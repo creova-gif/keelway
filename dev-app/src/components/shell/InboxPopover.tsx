@@ -36,7 +36,10 @@ export function InboxPopover({
   const unreadCount = pendingApprovals.length;
 
   useEffect(() => {
-    if (!open || denials !== null || denialsError) return;
+    // denialsError intentionally absent from the skip-guard — a failed fetch
+    // must not latch; reopening the popover retries the Record endpoint.
+    if (!open || denials !== null) return;
+    if (denialsError) setDenialsError(false);
     let mounted = true;
     fetchAuditEntriesFn()
       .then((entries) => {
@@ -54,7 +57,9 @@ export function InboxPopover({
     return () => {
       mounted = false;
     };
-  }, [open, denials, denialsError, fetchAuditEntriesFn]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- denialsError re-arms
+    // the effect only via the `open` toggle; listing it would refetch in a loop.
+  }, [open, denials, fetchAuditEntriesFn]);
 
   useEffect(() => {
     if (!open) return;
@@ -94,8 +99,9 @@ export function InboxPopover({
         <div
           id={panelId}
           role="dialog"
+          aria-modal="false"
           aria-label="Inbox — what needs you"
-          className="absolute end-0 top-full z-popover mt-1 w-80 rounded-md border border-border-strong bg-chrome text-xs text-fg shadow-modal"
+          className="absolute start-0 top-full z-popover mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-md border border-border-strong bg-chrome text-xs text-fg shadow-modal"
         >
           <div className="border-b border-border px-3 py-2">
             <span className="font-semibold text-fg">Inbox — what needs you</span>

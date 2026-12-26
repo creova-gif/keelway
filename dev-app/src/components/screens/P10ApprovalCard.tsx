@@ -26,8 +26,8 @@ export const NETWORK_ESCALATION_PATTERN =
 export interface P10ApprovalCardActions {
   /** allow_once, or opens the external-send confirm region for click-only gates. */
   allowOnce: () => void;
-  /** Opens the scoped-rule popover when scoped grants are permitted. */
-  openScopedRule: () => void;
+  /** Opens the scoped-rule popover; returns false when scoped grants aren't offered (click-only gates). */
+  openScopedRule: () => boolean;
   /** deny — fail-safe, so it fires on every gate including click-only. */
   deny: () => void;
 }
@@ -456,7 +456,7 @@ export function P10ApprovalCard({
     if (!enableKeyboardShortcuts || activeReceipt) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || document.querySelector('[role="dialog"]')) return;
+      if (event.defaultPrevented || document.querySelector('[role="dialog"]:not([aria-modal="false"])')) return;
       if (!isTrustedUserEvent(event)) return;
       if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey) return;
       const focusedCard = document.activeElement?.closest("[data-p10-card]");
@@ -492,8 +492,9 @@ export function P10ApprovalCard({
         dispatchDecision("allow_once");
       },
       openScopedRule: () => {
-        if (activeReceipt || isPreviewLocked || isClickOnlyGate || submitting) return;
+        if (activeReceipt || isPreviewLocked || isClickOnlyGate || submitting) return false;
         setScopeOpen(true);
+        return true;
       },
       deny: () => {
         if (activeReceipt || submitting) return;

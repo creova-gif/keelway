@@ -306,7 +306,7 @@ export function RecordAuditLedger({
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
-        document.querySelector('[role="dialog"], [role="alertdialog"]')
+        document.querySelector('[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]')
       ) {
         return;
       }

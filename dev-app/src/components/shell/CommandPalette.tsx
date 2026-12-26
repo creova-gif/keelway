@@ -153,7 +153,7 @@ export function CommandPalette({
   useEffect(() => {
     if (disableGlobalShortcut) return;
     const handleGlobalKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || (!isOpen && document.querySelector('[role="dialog"]'))) return;
+      if (event.defaultPrevented || (!isOpen && document.querySelector('[role="dialog"]:not([aria-modal="false"])'))) return;
       if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setOpen(!isOpen);

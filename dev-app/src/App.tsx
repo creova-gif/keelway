@@ -4,8 +4,9 @@ import { GoldenThreadJourneyBar, isGoldenThreadScopedView } from "@/components/p
 import { PLATFORM_VIEWS, PlatformViewList } from "@/components/platform/PlatformViewList";
 import { useUnifiedPlatformState } from "@/components/platform/useUnifiedPlatformState";
 import { CommandPalette, type CommandPaletteSettingItem } from "@/components/shell/CommandPalette";
-import { AgentsRailList, DevAppShell, type CompanionTab, type LogsDrawerTab } from "@/components/shell/DevAppShell";
+import { AgentsRailList, DevAppShell, type CompanionTab, type LogsDrawerTab, type RuntimeHealthState } from "@/components/shell/DevAppShell";
 import { FleetOverlay } from "@/components/shell/FleetOverlay";
+import { ToastViewport } from "@/components/shell/ToastViewport";
 import { OnboardingModal } from "@/components/shell/OnboardingModal";
 import {
   FilesExplorerSidebar, type FilesExplorerSidebarProps,
@@ -123,6 +124,8 @@ export function App({
       : false,
   );
   const effectiveMobileCompanion = isMobileCompanion ?? (urlInit.companion || isNarrowViewport);
+  const [runtimeHealth, setRuntimeHealth] = useState<RuntimeHealthState>("checking");
+  const runtimeOffline = runtimeHealth === "unreachable";
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
@@ -734,7 +737,7 @@ export function App({
     if (typeof window === "undefined") return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      if (document.querySelector('[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]')) return;
       if (isEditableKeyboardTarget(event.target)) return;
       if (
         event.altKey &&
@@ -1018,6 +1021,7 @@ export function App({
       onToggleReview={setReviewOpen}
       renderReviewInShell={!effectiveMobileCompanion}
       isCompanion={effectiveMobileCompanion}
+      runtimeReachable={!runtimeOffline}
       onSelectActiveModel={handleSelectActiveModel}
       logsOpen={logsOpen}
       onToggleLogs={setLogsOpen}
@@ -1053,6 +1057,7 @@ export function App({
       }}
       onOpenFleet={() => setFleetOverlayOpen(true)}
       isCompanion={effectiveMobileCompanion}
+      offline={runtimeOffline}
     />
   );
 
@@ -1067,6 +1072,8 @@ export function App({
       onOpenTask={openTaskDetail}
       onOpenAgent={() => handleSelectPlatformView("agents")}
       onBackToQueue={() => setTasksPane("queue")}
+      offline={runtimeOffline}
+      isCompanion={effectiveMobileCompanion}
     />
   );
 
@@ -1193,6 +1200,7 @@ export function App({
         onSwitchToLocalModel={() => handleSelectActiveModel("keelway-core:7b", "coder-7b v2.5.1")}
         onGoOffline={() => void handleToggleAirGap(true)}
         onOpenCommandPalette={() => handlePaletteOpenChange(true)}
+        onRuntimeHealthChange={setRuntimeHealth}
         onOpenFleetOverlay={() => setFleetOverlayOpen((v) => !v)}
         onOpenNotificationTarget={handleOpenNotificationTarget}
         workspaceName={activeWorkspaceName}
@@ -1398,6 +1406,8 @@ export function App({
         }}
         onSelectSettingOrModel={handleSelectSettingOrModel}
       />
+
+      <ToastViewport />
 
       <OnboardingModal
         open={onboardingOpen}

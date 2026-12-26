@@ -366,7 +366,7 @@ export function SettingsWorkspace({
     }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      if (document.querySelector('[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]')) return;
       if (isEditableKeyboardTarget(event.target)) return;
       if (
         event.altKey &&

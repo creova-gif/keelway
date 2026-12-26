@@ -50,6 +50,8 @@ export interface ApprovalQueueViewProps {
   agents?: LifecycleAgentItem[];
   /** Read-only mode when the local runtime is unreachable. */
   offline?: boolean;
+  /** Companion (touch) surface — hides keyboard-only hints. */
+  isCompanion?: boolean;
   onSubmitDecision?: (
     payload: P10ApprovalDecisionPayload,
   ) => Promise<P10ApprovalReceipt | void> | P10ApprovalReceipt | void;
@@ -104,6 +106,7 @@ export function ApprovalQueueView({
   tasks,
   agents = [],
   offline = false,
+  isCompanion = false,
   onSubmitDecision,
   onCreateScopedRule,
   onOpenTask,
@@ -114,6 +117,7 @@ export function ApprovalQueueView({
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const cardActionsRef = useRef<P10ApprovalCardActions | null>(null);
   const [focusedIndex, setFocusedIndex] = useState(-1);
+  const [escCleared, setEscCleared] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -138,7 +142,10 @@ export function ApprovalQueueView({
   // first pending gate; when the operand is decided away its index slides
   // onto the next pending gate, so a/s/d advance through the queue.
   const operandIndex = Math.min(Math.max(focusedIndex, 0), ordered.length - 1);
-  const selectedProposal = ordered[operandIndex] ?? null;
+  // Esc disarms the operand — the card drops to "Select a gate" and a/s/d
+  // go dead until j/k or a click re-arms. Without focus or a clear, the
+  // operand falls back to the first pending gate.
+  const selectedProposal = escCleared ? null : (ordered[operandIndex] ?? null);
 
   const taskById = useMemo(() => {
     const map = new Map<string, SidebarTaskItem>();
@@ -169,9 +176,11 @@ export function ApprovalQueueView({
   const handleListKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "j" || event.key === "ArrowDown") {
       event.preventDefault();
+      setEscCleared(false);
       setFocusedIndex((i) => Math.min(i + 1, ordered.length - 1));
     } else if (event.key === "k" || event.key === "ArrowUp") {
       event.preventDefault();
+      setEscCleared(false);
       setFocusedIndex((i) => Math.max(i - 1, 0));
     } else if ((event.key === "Enter" || event.key === "v") && focusedIndex >= 0 && ordered[focusedIndex]) {
       event.preventDefault();
@@ -182,10 +191,15 @@ export function ApprovalQueueView({
       const action = cardActionsRef.current;
       if (!action) return;
       if (event.key === "a") action.allowOnce();
-      else if (event.key === "s") action.openScopedRule();
-      else action.deny();
+      else if (event.key === "s") {
+        // Scoped grants aren't offered on click-only gates — land the
+        // operator inside the card where the pointer-only verbs are visible
+        // rather than silently swallowing the key.
+        if (!action.openScopedRule()) headingRef.current?.focus();
+      } else action.deny();
     } else if (event.key === "Escape") {
       setFocusedIndex(-1);
+      setEscCleared(true);
       listRef.current?.blur();
     }
   };
@@ -269,10 +283,15 @@ export function ApprovalQueueView({
                         role="option"
                         aria-selected={isSelected}
                         data-focused={isFocused || undefined}
+                        tabIndex={-1}
                         onClick={() => {
+                          setEscCleared(false);
                           setFocusedIndex(index);
                         }}
-                        onFocus={() => setFocusedIndex(index)}
+                        onFocus={() => {
+                          setEscCleared(false);
+                          setFocusedIndex(index);
+                        }}
                         disabled={offline}
                         className={`mb-1.5 flex w-full items-start gap-3 rounded-sm border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                           gateRiskTier(proposal) === "tier3"
@@ -412,7 +431,7 @@ export function ApprovalQueueView({
                   />
                 )}
               </div>
-            ) : heldTasks.length > 0 || heldAgents.length > 0 ? (
+            ) : ordered.length > 0 || heldTasks.length > 0 || heldAgents.length > 0 ? (
               <div className="mx-auto max-w-2xl">
                 <EmptyState
                   kicker="Gate detail"
@@ -426,12 +445,16 @@ export function ApprovalQueueView({
       )}
 
       <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-5 py-2 font-mono text-[11px] text-fg-dim">
-        <span>j/k move</span>
-        <span>Enter review</span>
-        <span>a allow once</span>
-        <span>s scoped grant</span>
-        <span>d deny</span>
-        <span>Esc clear</span>
+        {isCompanion ? null : (
+          <>
+            <span>j/k move</span>
+            <span>Enter review</span>
+            <span>a allow once</span>
+            <span>s scoped grant</span>
+            <span>d deny</span>
+            <span>Esc clear</span>
+          </>
+        )}
         <span className="ml-auto">per-decision only — no bulk approve</span>
       </footer>
     </div>

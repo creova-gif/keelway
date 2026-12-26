@@ -365,7 +365,9 @@ export function EvidenceWorkspace({
     }
   }, []);
 
-  const canExport = principal === null || principal.permissions.includes("export_datasets");
+  // Fail-closed: a missing principal means whoami never resolved — export
+  // stays off until the runtime proves the permission, not the other way.
+  const canExport = principal !== null && principal.permissions.includes("export_datasets");
 
   const handleExport = useCallback(async () => {
     if (!selectedRecord) return;

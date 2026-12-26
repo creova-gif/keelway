@@ -71,6 +71,8 @@ export interface DevAppShellProps {
   isMobileCompanion?: boolean;
   activeCompanionTab?: CompanionTab;
   onSelectCompanionTab?: (tab: CompanionTab) => void;
+  /** Reports the runtime health probe result so parent views can gate mutating chrome (offline read-only honesty). */
+  onRuntimeHealthChange?: (health: RuntimeHealthState) => void;
   workspaceHeader?: React.ReactNode;
   sidebarHeader?: React.ReactNode;
   hideSidebar?: boolean;
@@ -81,7 +83,7 @@ const DEFAULT_EGRESS: EgressTelemetryState = {
   mode: "unmeasured", cloudCallsCount: 0, bytesSent: null, airGapLocked: false, endpoints: [],
 };
 
-type RuntimeHealthState = "checking" | "ok" | "degraded" | "unreachable";
+export type RuntimeHealthState = "checking" | "ok" | "degraded" | "unreachable";
 type ChainBarState = ChainVerificationState["status"] | "idle" | "unreachable";
 
 const TASK_STATUS_PRIORITY: Record<TaskStatus, number> = {
@@ -266,7 +268,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     offlineSetting = true, deployPending = false, onSwitchToLocalModel, onGoOffline,
     onOpenCommandPalette, workspaceName, workspaceBranch, activeModelLabel, recordSeqLatest, onOpenRecord,
     mainAriaLabel = "Agent workspace", politeAnnouncement, isDesktopApp = false, isMobileCompanion,
-    activeCompanionTab = "tasks", onSelectCompanionTab, workspaceHeader, sidebarHeader, hideSidebar = false, children,
+    activeCompanionTab = "tasks", onSelectCompanionTab, onRuntimeHealthChange, workspaceHeader, sidebarHeader, hideSidebar = false, children,
   } = props;
 
   const [uncontrolledLogsOpen, setUncontrolledLogsOpen] = useState(defaultLogsDrawerOpen);
@@ -298,6 +300,9 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
   const [chainState, setChainState] = useState<ChainBarState>("idle");
 
   useEffect(() => subscribeDataFallbacks(setFallbackResponseCount), []);
+  useEffect(() => {
+    onRuntimeHealthChange?.(runtimeHealth);
+  }, [runtimeHealth, onRuntimeHealthChange]);
   useEffect(() => subscribeApiErrors(setLastApiError), []);
 
   const checkRuntimeHealth = useCallback(async (): Promise<RuntimeHealthState> => {
@@ -585,7 +590,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
-      if (document.querySelector('[role="dialog"]')) return;
+      if (document.querySelector('[role="dialog"]:not([aria-modal="false"])')) return;
       if (event.key === "F6") {
         event.preventDefault();
         const slots = [
@@ -1062,8 +1067,6 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
         ref={statusBarRef}
         role="contentinfo"
         aria-label="Workspace status bar"
-        aria-live="polite"
-        aria-atomic="false"
         tabIndex={-1}
         data-programmatic-focus="true"
         className="flex h-statusbar min-h-statusbar shrink-0 items-center justify-between gap-3 border-t border-border bg-chrome px-3 text-[11px] leading-none"

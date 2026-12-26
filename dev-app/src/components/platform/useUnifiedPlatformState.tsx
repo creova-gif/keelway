@@ -46,7 +46,7 @@ import {
 } from "@/lib/platformApi";
 import { fetchAgentRegistry, postAgentRegistryToggle } from "@/lib/api";
 import { initialAgentPool, persistCustomAgent } from "@/lib/customAgents";
-import { initialWorkspacePool, isKnownWorkspaceId, persistWorkspace } from "@/lib/workspaceLinks";
+import { initialWorkspacePool, isKnownWorkspaceId, persistWorkspace, unpersistWorkspace } from "@/lib/workspaceLinks";
 import { recordDiagnostic } from "@/lib/diagnostics";
 import type { AgentRegistryRecord } from "@/lib/types";
 import {
@@ -226,7 +226,7 @@ export function useUnifiedPlatformState(options: {
   }, []);
 
   const handleCreateWorkspace = useCallback(
-    (ws: { id: string; name: string; branch: string }) => {
+    async (ws: { id: string; name: string; branch: string }): Promise<boolean> => {
       const entry: WorkspaceDirectoryItem = {
         id: ws.id,
         name: ws.name,
@@ -237,9 +237,16 @@ export function useUnifiedPlatformState(options: {
       setWorkspaces((prev) => [entry, ...prev.filter((w) => w.id !== ws.id)]);
       persistWorkspace(entry);
       setActiveWorkspaceId(ws.id);
-      void postCreateWorkspace(ws);
+      const { ok } = await postCreateWorkspace(ws);
+      if (ok) return true;
+      // The runtime rejected the create — roll the optimistic entry back so
+      // the directory never claims a workspace the backend doesn't hold.
+      setWorkspaces((prev) => prev.filter((w) => w.id !== ws.id));
+      unpersistWorkspace(ws.id);
+      setActiveWorkspaceId((prev) => (prev === ws.id ? "default" : prev));
+      return false;
     },
-    [],
+    [setWorkspaces, setActiveWorkspaceId],
   );
 
   const handleCreateCustomAgent = useCallback((agent: LifecycleAgentItem) => {

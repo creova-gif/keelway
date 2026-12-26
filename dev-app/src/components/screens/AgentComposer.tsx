@@ -135,6 +135,22 @@ export function AgentComposer({
     };
   }, [modelMenuOpen, models, fetchModelsFn]);
 
+  const insertTrigger = (trigger: string) => {
+    const el = textareaRef?.current;
+    if (!el) {
+      onChange(trigger);
+      return;
+    }
+    const start = el.selectionStart ?? value.length;
+    const end = el.selectionEnd ?? start;
+    const next = value.slice(0, start) + trigger + value.slice(end);
+    onChange(next);
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + trigger.length, start + trigger.length);
+    });
+  };
+
   const insertSlashSkill = (skillName: string) => {
     onChange(`${skillName} `);
     setActiveIndex(0);
@@ -300,20 +316,14 @@ export function AgentComposer({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => {
-              onChange("@");
-              textareaRef?.current?.focus();
-            }}
+            onClick={() => insertTrigger("@")}
             className="rounded-sm border border-border-strong px-2 py-1 font-mono text-[11px] font-semibold text-fg-muted hover:bg-surface-elevated hover:text-fg"
           >
             @ file / symbol
           </button>
           <button
             type="button"
-            onClick={() => {
-              onChange("/");
-              textareaRef?.current?.focus();
-            }}
+            onClick={() => insertTrigger("/")}
             className="rounded-sm border border-border-strong px-2 py-1 font-mono text-[11px] font-semibold text-fg-muted hover:bg-surface-elevated hover:text-fg"
           >
             / command
@@ -333,7 +343,7 @@ export function AgentComposer({
                 aria-expanded={modelMenuOpen}
                 className="font-mono text-[11px] text-fg-muted hover:text-fg disabled:cursor-default"
               >
-                local · {activeModelLabel} <span className="text-fg-muted">Model ▾</span>
+                {activeModelLabel} <span className="text-fg-muted">Model ▾</span>
               </button>
               {modelMenuOpen && onSelectActiveModel ? (
                 <ul
@@ -381,7 +391,7 @@ export function AgentComposer({
         </div>
       </div>
 
-      {preflight ? (
+      {preflight && value.trim().length === 0 ? (
         <div className="mt-3 rounded-sm border border-border bg-canvas px-3 py-2">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-xs font-semibold text-fg">Pre-flight strip</span>

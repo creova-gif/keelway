@@ -479,7 +479,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   const [logsTab, setLogsTab] = useState<LogsDrawerTab>("logs");
 
   const [activeHunks, setActiveHunks] = useState<FileDiffHunk[]>(
-    () => diffHunks ?? getFallbackDiffHunks(),
+    () => diffHunks ?? (isTestEnv ? getFallbackDiffHunks() : []),
   );
   const [reviewStatus, setReviewStatus] = useState<"pending" | "kept" | "reverted">("pending");
   const [logLines, setLogLines] = useState<string[]>(() =>
@@ -590,7 +590,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     setTrackedTaskId(taskId);
     setTrackedDiffHunks(diffHunks);
     setMessages(initialMessages);
-    setActiveHunks(diffHunks ?? getFallbackDiffHunks());
+    setActiveHunks(diffHunks ?? (isTestEnv ? getFallbackDiffHunks() : []));
     setReviewStatus("pending");
     setFocusedPendingId(null);
     setInspected(null);
@@ -599,7 +599,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     setLiveRun(null);
   } else if (trackedDiffHunks !== diffHunks) {
     setTrackedDiffHunks(diffHunks);
-    setActiveHunks(diffHunks ?? getFallbackDiffHunks());
+    setActiveHunks(diffHunks ?? (isTestEnv ? getFallbackDiffHunks() : []));
   }
 
   const updateComposerValue = useCallback(
@@ -679,7 +679,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
 
   useEffect(() => {
     const handleWindowKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || document.querySelector('[role="dialog"]')) return;
+      if (event.defaultPrevented || document.querySelector('[role="dialog"]:not([aria-modal="false"])')) return;
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
 
       if (!event.shiftKey && event.key === "." && effectiveRunning) {

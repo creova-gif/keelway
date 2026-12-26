@@ -262,6 +262,11 @@ export function NotificationCenterDrawer({
                   {!item.read ? (
                     <span aria-hidden="true" className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
                   ) : null}
+                  {item.target ? (
+                    <span aria-hidden="true" className="mt-0.5 shrink-0 font-mono text-[11px] text-fg-dim">
+                      ↗
+                    </span>
+                  ) : null}
                 </>
               );
               const rowClass = `flex w-full items-start gap-2 px-3 py-2 text-start transition-colors duration-fast ease-state hover:bg-surface-elevated ${
@@ -283,8 +288,9 @@ export function NotificationCenterDrawer({
                   ) : (
                     <button
                       type="button"
+                      aria-label={`${item.title} — mark as read`}
                       onClick={() => markNotificationRead(item.id)}
-                      className={rowClass}
+                      className={`${rowClass} cursor-default`}
                     >
                       {body}
                     </button>

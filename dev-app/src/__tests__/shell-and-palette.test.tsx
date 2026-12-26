@@ -276,8 +276,10 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
 
     const bar = screen.getByRole("contentinfo", { name: /Workspace status bar/i });
     expect(bar).toHaveAttribute("id", "keelway-status-bar");
-    expect(bar).toHaveAttribute("aria-live", "polite");
-    expect(bar).toHaveAttribute("aria-atomic", "false");
+    // No live region on the bar itself — the 30s runtime probe mutates it
+    // constantly and re-announced the whole strip. Announcements go through
+    // shell-polite-announcer + per-element status roles instead.
+    expect(bar).not.toHaveAttribute("aria-live");
     expect(bar).toHaveClass("h-statusbar");
     expect(bar).toHaveTextContent("Offline (setting)");
     expect(bar).toHaveTextContent("sent: unmeasured");

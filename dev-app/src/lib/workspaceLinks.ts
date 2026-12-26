@@ -45,6 +45,15 @@ export function persistWorkspace(ws: WorkspaceDirectoryItem): void {
   }
 }
 
+export function unpersistWorkspace(id: string): void {
+  try {
+    const rest = readPersistedWorkspaces().filter((w) => w.id !== id);
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(rest));
+  } catch {
+    /* best-effort */
+  }
+}
+
 /** Boot-time pool: default directory ∪ locally-created persisted entries. */
 export function initialWorkspacePool(): WorkspaceDirectoryItem[] {
   const seen = new Set(DEFAULT_WORKSPACES.map((w) => w.id));

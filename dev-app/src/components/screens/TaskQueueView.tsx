@@ -413,25 +413,23 @@ export function TaskQueueView({
         ) : null}
 
         <section aria-label="Run list" className="flex min-w-0 flex-1 flex-col">
-          {tasks.length > 0 ? (
-            <FilterBar className="border-b border-border px-5 py-3">
-              <SearchField
-                label="Search runs"
-                labelClassName="sr-only"
-                id="task-queue-search"
-                placeholder="Search title, ID, agent, branch…"
-                value={filters.q}
-                onChange={(e) => setFilter({ q: e.target.value })}
-                disabled={offline}
-                className="w-full max-w-sm"
-              />
-              {filterActive ? (
-                <Button size="sm" variant="ghost" onClick={() => onFiltersChange({ status: "", agent: "", priority: "", branch: "", q: "" })}>
-                  Clear filters
-                </Button>
-              ) : null}
-            </FilterBar>
-          ) : null}
+          <FilterBar className="border-b border-border px-5 py-3">
+            <SearchField
+              label="Search runs"
+              labelClassName="sr-only"
+              id="task-queue-search"
+              placeholder="Search title, ID, agent, branch…"
+              value={filters.q}
+              onChange={(e) => setFilter({ q: e.target.value })}
+              disabled={offline}
+              className="w-full max-w-sm"
+            />
+            {filterActive ? (
+              <Button size="sm" variant="ghost" onClick={() => onFiltersChange({ status: "", agent: "", priority: "", branch: "", q: "" })}>
+                Clear filters
+              </Button>
+            ) : null}
+          </FilterBar>
 
           {visible.length === 0 ? (
             <EmptyState
@@ -483,6 +481,7 @@ export function TaskQueueView({
                       aria-selected={isSelected}
                       aria-current={task.id === activeTaskId ? "page" : undefined}
                       data-focused={isFocused || undefined}
+                      tabIndex={-1}
                       onClick={(e) => {
                         if (e.shiftKey || e.metaKey) toggleSelected(task.id);
                         else onSelectTask(task.id);

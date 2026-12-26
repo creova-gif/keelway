@@ -26,7 +26,7 @@ export interface PlatformSidebarHeaderProps {
   activeWorkspaceId?: string;
   workspaces?: WorkspaceDirectoryItem[];
   onSelectWorkspaceId?: (workspaceId: string) => void;
-  onCreateWorkspace?: (ws: { id: string; name: string; branch: string }) => void;
+  onCreateWorkspace?: (ws: { id: string; name: string; branch: string }) => Promise<boolean> | boolean;
   activeRbacRole?: RbacRoleId;
   onChangeRbacRole?: (role: RbacRoleId) => void;
   platformHydration?: "loading" | "live" | "example";
@@ -68,6 +68,8 @@ export function PlatformSidebarHeader({
   const [pendingRole, setPendingRole] = useState<RbacRoleId | null>(null);
   const [creatingWs, setCreatingWs] = useState(false);
   const [newWsName, setNewWsName] = useState("");
+  const [createWsError, setCreateWsError] = useState<string | null>(null);
+  const [createWsBusy, setCreateWsBusy] = useState(false);
 
   useEffect(() => { if (workspaces?.length) setLocalWorkspaces(workspaces); }, [workspaces]);
   useEffect(() => { if (activeWorkspaceId) setLocalWsId(activeWorkspaceId); }, [activeWorkspaceId]);
@@ -122,20 +124,33 @@ export function PlatformSidebarHeader({
     handleSelectRole(role);
   };
 
-  const handleCreateWorkspaceSubmit = (e: React.FormEvent) => {
+  const handleCreateWorkspaceSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = newWsName.trim();
-    if (!cleanName) return;
+    if (!cleanName || createWsBusy) return;
     const slug = cleanName.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || `ws-${Date.now()}`;
     const created: WorkspaceDirectoryItem = { id: slug, name: cleanName, branch: `feat/${slug}`, path: `/workspace/${slug}` };
-    setLocalWorkspaces((prev) => [...prev.filter((w) => w.id !== slug), created]);
-    setLocalWsId(slug);
-    onCreateWorkspace?.({ id: slug, name: cleanName, branch: created.branch });
-    onSelectWorkspaceId?.(slug);
-    void postCreateWorkspace({ id: slug, name: cleanName, branch: created.branch });
-    setNewWsName("");
-    setCreatingWs(false);
-    setWorkspaceMenuOpen(false);
+    setCreateWsError(null);
+    setCreateWsBusy(true);
+    try {
+      const ok = onCreateWorkspace
+        ? await onCreateWorkspace({ id: slug, name: cleanName, branch: created.branch })
+        : (await postCreateWorkspace({ id: slug, name: cleanName, branch: created.branch })).ok;
+      if (ok) {
+        setLocalWorkspaces((prev) => [...prev.filter((w) => w.id !== slug), created]);
+        setLocalWsId(slug);
+        onSelectWorkspaceId?.(slug);
+        setNewWsName("");
+        setCreatingWs(false);
+        setWorkspaceMenuOpen(false);
+      } else {
+        setCreateWsError(`Workspace "${cleanName}" was rejected by the runtime — it was not created.`);
+      }
+    } catch {
+      setCreateWsError(`Workspace "${cleanName}" could not be created — the runtime did not confirm it.`);
+    } finally {
+      setCreateWsBusy(false);
+    }
   };
 
   const workspaceMenuPanelId = useId();
@@ -220,6 +235,7 @@ export function PlatformSidebarHeader({
             <div
               id={workspaceMenuPanelId}
               role="dialog"
+              aria-modal="false"
               aria-label="Workspace menu"
               className="absolute start-0 top-full z-popover mt-1 w-80 max-w-[90vw] rounded-md border border-border-strong bg-chrome text-xs text-fg shadow-modal"
             >
@@ -252,11 +268,16 @@ export function PlatformSidebarHeader({
               </div>
               <div className="border-t border-border px-3 py-2.5">
                 {creatingWs ? (
-                  <form onSubmit={handleCreateWorkspaceSubmit} className="flex flex-wrap items-center gap-2">
-                    <input type="text" aria-label="New workspace name" value={newWsName} onChange={(e) => setNewWsName(e.target.value)} placeholder="e.g. PCI Audit Enclave" className="min-h-ctrl-sm rounded-xs border border-border-control bg-canvas px-2 py-0.5 text-xs text-fg" />
-                    <Button type="submit" size="sm" variant="primary">Create</Button>
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setCreatingWs(false)}>Cancel</Button>
-                  </form>
+                  <div className="flex flex-col gap-1.5">
+                    <form onSubmit={handleCreateWorkspaceSubmit} className="flex flex-wrap items-center gap-2">
+                      <input type="text" aria-label="New workspace name" value={newWsName} onChange={(e) => setNewWsName(e.target.value)} placeholder="e.g. PCI Audit Enclave" className="min-h-ctrl-sm rounded-xs border border-border-control bg-canvas px-2 py-0.5 text-xs text-fg" />
+                      <Button type="submit" size="sm" variant="primary" disabled={createWsBusy}>{createWsBusy ? "Creating…" : "Create"}</Button>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => { setCreatingWs(false); setCreateWsError(null); }}>Cancel</Button>
+                    </form>
+                    {createWsError ? (
+                      <p role="alert" className="font-mono text-[11px] text-danger">{createWsError}</p>
+                    ) : null}
+                  </div>
                 ) : (
                   <button type="button" aria-label="New workspace" aria-expanded={creatingWs} onClick={() => setCreatingWs(true)} className="rounded-xs px-1 py-0.5 font-mono text-[11px] font-semibold text-accent hover:bg-accent-subtle">
                     + New workspace
