@@ -12,9 +12,12 @@ export const SETTINGS_SUB_SECTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { id: "permissions", label: "Permissions & Manifests" },
-  { id: "models", label: "Models & 4D Routing" },
+  { id: "models", label: "Models & Routing" },
+  { id: "agents", label: "Agents & Squads" },
   { id: "governance", label: "Governance & Keys" },
   { id: "network", label: "Network & Egress" },
+  { id: "compliance", label: "RBAC & Compliance" },
+  { id: "infrastructure", label: "Fleet & Infrastructure" },
   { id: "general", label: "General & Workspace" },
   { id: "appearance", label: "Appearance & Density" },
   { id: "keyboard", label: "Keyboard Shortcuts" },
@@ -24,6 +27,27 @@ export const SETTINGS_SUB_SECTIONS: ReadonlyArray<{
   { id: "labs", label: "Labs" },
   { id: "danger", label: "Danger zone" },
 ];
+
+/** Where each sub-section's data actually comes from — server endpoint,
+ *  local preference, or a mix. Rendered as the provenance kicker above each
+ *  panel so "configured" never masquerades as "verified live" (contract §7). */
+export const SETTINGS_SUB_PROVENANCE: Readonly<Record<SettingsSubSection, { source: "server" | "local" | "mixed"; detail: string }>> = {
+  permissions: { source: "server", detail: "/v1/approval-rules · /v1/agents/manifests" },
+  models: { source: "server", detail: "/v1/models · open-core weights" },
+  agents: { source: "mixed", detail: "registry /v1/agents/registry · squads on this device" },
+  governance: { source: "server", detail: "/v1/governance · /v1/rbac/matrix" },
+  network: { source: "server", detail: "/v1/airgap/audit · /v1/studio/airgap" },
+  compliance: { source: "server", detail: "/v1/rbac/matrix · /v1/governance/persistence" },
+  infrastructure: { source: "mixed", detail: "/v1/runner/* · deployments" },
+  general: { source: "local", detail: "workspace metadata on this device" },
+  appearance: { source: "local", detail: "this device only" },
+  keyboard: { source: "local", detail: "this device only" },
+  health: { source: "server", detail: "/v1/doctor · runtime health" },
+  updates: { source: "local", detail: "update channel on this device" },
+  billing: { source: "local", detail: "plan state on this device" },
+  labs: { source: "local", detail: "benchmarks run on demand" },
+  danger: { source: "local", detail: "resets preferences on this device" },
+};
 
 /** Grouped navigation per artboard 25.19 — sections clustered by concern with
  *  the destructive Danger zone visually and semantically separated last. */
@@ -37,7 +61,8 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
     tone: "default",
     items: [
       { id: "permissions", label: "Permissions & Manifests" },
-      { id: "models", label: "Models & 4D Routing" },
+      { id: "models", label: "Models & Routing" },
+      { id: "agents", label: "Agents & Squads" },
     ],
   },
   {
@@ -46,6 +71,8 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
     items: [
       { id: "governance", label: "Governance & Keys" },
       { id: "network", label: "Network & Egress" },
+      { id: "compliance", label: "RBAC & Compliance" },
+      { id: "infrastructure", label: "Fleet & Infrastructure" },
       { id: "health", label: "Runtime Health" },
       { id: "updates", label: "Desktop Updates" },
     ],
@@ -157,7 +184,7 @@ export function SettingsSubNav({
         {SETTINGS_NAV_GROUPS.map((group) => (
           <div key={group.label} role="group" aria-label={group.label} className="pb-2">
             <div
-              className={`px-5 pb-1 pt-3 font-mono text-[10px] uppercase tracking-[0.14em] ${
+              className={`px-5 pb-1 pt-3 font-mono text-[11px] uppercase tracking-[0.14em] ${
                 group.tone === "danger" ? "text-danger" : "text-fg-dim"
               }`}
             >

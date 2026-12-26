@@ -163,7 +163,7 @@ export function NotificationCenterDrawer({
           {unreadCount > 0 ? (
             <span
               aria-hidden="true"
-              className="rounded-full bg-ochre px-1.5 py-0.5 font-mono text-[10px] font-[640] leading-none text-ochre-ink"
+              className="rounded-full bg-ochre px-1.5 py-0.5 font-mono text-[11px] font-[640] leading-none text-ochre-ink"
             >
               {unreadCount}
             </span>
@@ -251,7 +251,7 @@ export function NotificationCenterDrawer({
                       <span className={`truncate text-xs ${item.read ? "text-fg-muted" : "font-semibold text-fg"}`}>
                         {item.title}
                       </span>
-                      <span className="shrink-0 font-mono text-[10px] text-fg-muted">
+                      <span className="shrink-0 font-mono text-[11px] text-fg-muted">
                         {formatTimestamp(item.timestamp)}
                       </span>
                     </span>
@@ -297,7 +297,7 @@ export function NotificationCenterDrawer({
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
-        <p className="text-[10px] leading-snug text-fg-muted">
+        <p className="text-[11px] leading-snug text-fg-muted">
           {osOn
             ? "Stored locally and mirrored to OS notifications — no server-side feed in this build."
             : "Stored locally in this browser — no server-side notification feed in this build."}

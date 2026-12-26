@@ -297,7 +297,7 @@ export function ProjectManagerView({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs font-semibold text-accent">{issue.id}</span>
                   <h3 className="text-xs font-semibold text-fg">{issue.title}</h3>
-                  <span className="font-mono text-[10px] uppercase text-fg-muted">{issue.priority}</span>
+                  <span className="font-mono text-[11px] uppercase text-fg-muted">{issue.priority}</span>
                   {issue.seeded ? <SemanticBadge kind="seeded" /> : null}
                   {issue.status === "in_progress" ? (
                     <span className="inline-flex items-center gap-1.5 text-[11px] text-running">
@@ -313,7 +313,7 @@ export function ProjectManagerView({
                   {issue.linkedPrdId ? <span className="text-accent">{`· ${issue.linkedPrdId}`}</span> : null}
                   {issue.assignedAgentId ? <span className="text-fg-muted">{`· Agent: ${issue.assignedAgentId}`}</span> : null}
                   {issue.dependencies.length > 0 ? (
-                    <span className="rounded-xs border border-warning/40 bg-warning-subtle px-1.5 py-0.5 text-[10px] text-warning">
+                    <span className="rounded-xs border border-warning/40 bg-warning-subtle px-1.5 py-0.5 text-[11px] text-warning">
                       {`Depends on ${issue.dependencies.join(", ")}`}
                     </span>
                   ) : null}
@@ -342,7 +342,7 @@ export function ProjectManagerView({
               <div key={col.id} className="flex flex-col gap-2 rounded-md border border-border-strong bg-chrome p-2.5">
                 <div className="flex items-center justify-between border-b border-border pb-1.5">
                   <h2 className="text-xs font-semibold text-fg">{col.label}</h2>
-                  <span className="rounded-xs bg-surface px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">{colIssues.length}</span>
+                  <span className="rounded-xs bg-surface px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">{colIssues.length}</span>
                 </div>
                 <div className="space-y-2">
                   {colIssues.map((issue) => (
@@ -350,7 +350,7 @@ export function ProjectManagerView({
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-mono font-semibold text-accent">{issue.id}</span>
                         <span className="flex items-center gap-1.5">
-                          <span className="font-mono text-[10px] uppercase text-fg-muted">{issue.priority}</span>
+                          <span className="font-mono text-[11px] uppercase text-fg-muted">{issue.priority}</span>
                           {issue.seeded ? <SemanticBadge kind="seeded" /> : null}
                         </span>
                       </div>
@@ -569,8 +569,8 @@ export function ProductWorkspaceView({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-xs font-semibold text-accent">{prd.id}</span>
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg">{`RICE ${prd.riceScore}`}</span>
-                    <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 font-mono text-[10px] uppercase text-accent">
+                    <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg">{`RICE ${prd.riceScore}`}</span>
+                    <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 font-mono text-[11px] uppercase text-accent">
                       {prd.releaseStage.replace("_", " ")}
                     </span>
                     {prd.seeded ? <SemanticBadge kind="seeded" /> : null}
@@ -593,13 +593,13 @@ export function ProductWorkspaceView({
                 <div className="flex flex-wrap items-center gap-1">
                   <span className="text-[11px] text-fg-muted">Linked issues:</span>
                   {allIssueIds.map((id) => (
-                    <button key={id} type="button" onClick={onJumpToPm} className="rounded-xs border border-border-control bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-accent hover:bg-surface-elevated">
+                    <button key={id} type="button" onClick={onJumpToPm} className="rounded-xs border border-border-control bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-accent hover:bg-surface-elevated">
                       {id}
                     </button>
                   ))}
                 </div>
                 <div className="flex items-center gap-2">
-                  {extraIssues.length > 0 ? <span role="status" className="font-mono text-[10px] text-ok">Sprint Issues Synced</span> : null}
+                  {extraIssues.length > 0 ? <span role="status" className="font-mono text-[11px] text-ok">Sprint Issues Synced</span> : null}
                   <Button size="sm" variant="secondary" aria-label={`Generate Sprint Issues for ${prd.id}`} onClick={() => handleGenerateIssues(prd)}>
                     Generate Sprint Issues
                   </Button>

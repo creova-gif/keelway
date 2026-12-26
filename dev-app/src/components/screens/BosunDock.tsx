@@ -99,7 +99,7 @@ export function BosunDock({ state, rawStatus, onAsk, className }: BosunDockProps
           type="button"
           onClick={toggleVisible}
           aria-label="Show Bosun companion"
-          className="rounded-xs border border-border px-2 py-1 text-[10px] font-medium text-fg-muted hover:bg-surface-elevated hover:text-fg"
+          className="rounded-xs border border-border px-2 py-1 text-[11px] font-medium text-fg-muted hover:bg-surface-elevated hover:text-fg"
         >
           Show Bosun
         </button>
@@ -122,7 +122,7 @@ export function BosunDock({ state, rawStatus, onAsk, className }: BosunDockProps
             <div className="text-[11px] font-semibold text-fg">Bosun</div>
             <BosunAscii state={state} rawStatus={rawStatus} />
           </div>
-          <div className="truncate text-[10px] text-fg-muted" data-testid="bosun-label">
+          <div className="truncate text-[11px] text-fg-muted" data-testid="bosun-label">
             {label}
           </div>
         </div>
@@ -133,7 +133,7 @@ export function BosunDock({ state, rawStatus, onAsk, className }: BosunDockProps
             aria-pressed={animated}
             aria-label={animated ? "Pause Bosun animation" : "Resume Bosun animation"}
             title={animated ? "Animation on" : "Animation off"}
-            className="rounded-xs border border-border px-1.5 py-0.5 text-[10px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
+            className="rounded-xs border border-border px-1.5 py-0.5 text-[11px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
           >
             {animated ? "anim" : "still"}
           </button>
@@ -142,7 +142,7 @@ export function BosunDock({ state, rawStatus, onAsk, className }: BosunDockProps
             onClick={toggleVisible}
             aria-label="Hide Bosun companion"
             title="Hide companion"
-            className="rounded-xs border border-border px-1.5 py-0.5 text-[10px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
+            className="rounded-xs border border-border px-1.5 py-0.5 text-[11px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
           >
             hide
           </button>
@@ -170,7 +170,7 @@ export function BosunDock({ state, rawStatus, onAsk, className }: BosunDockProps
           <button
             type="submit"
             disabled={!askText.trim()}
-            className="rounded-xs border border-border px-2 py-1 text-[10px] font-medium text-fg-muted hover:bg-surface-elevated hover:text-fg disabled:opacity-40"
+            className="rounded-xs border border-border px-2 py-1 text-[11px] font-medium text-fg-muted hover:bg-surface-elevated hover:text-fg disabled:opacity-40"
           >
             Draft
           </button>

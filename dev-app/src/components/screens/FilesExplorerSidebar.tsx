@@ -117,7 +117,7 @@ export function FilesExplorerSidebar({
     return (
       <span
         title={spec.label}
-        className={`inline-flex shrink-0 items-center rounded-xs border px-1 py-0 font-mono text-[10px] font-semibold leading-4 ${spec.classes}`}
+        className={`inline-flex shrink-0 items-center rounded-xs border px-1 py-0 font-mono text-[11px] font-semibold leading-4 ${spec.classes}`}
       >
         {status}
       </span>
@@ -137,7 +137,7 @@ export function FilesExplorerSidebar({
               style={{ paddingInlineStart: `${8 + depth * 12}px` }}
               className="flex min-h-row w-full items-center gap-1.5 rounded-xs pe-2 py-1 text-start text-xs font-medium text-fg-muted hover:bg-surface-elevated hover:text-fg"
             >
-              <span aria-hidden="true" className="font-mono text-[10px] text-fg-muted">
+              <span aria-hidden="true" className="font-mono text-[11px] text-fg-muted">
                 {isOpen ? "▾" : "▸"}
               </span>
               <code dir="ltr" className="unicode-bidi-isolate truncate font-mono">
@@ -171,9 +171,9 @@ export function FilesExplorerSidebar({
           </code>
           <span className="flex shrink-0 items-center gap-1">
             {err ? (
-              <SemanticBadge kind="not-saved" />
+              <SemanticBadge kind="not-saved" bare />
             ) : isDirty ? (
-              <span className="rounded-xs border border-border-control/60 bg-surface-elevated px-1 font-mono text-[10px] text-fg-muted">
+              <span className="rounded-xs border border-border-control/60 bg-surface-elevated px-1 font-mono text-[11px] text-fg-muted">
                 Unsaved
               </span>
             ) : null}
@@ -204,7 +204,7 @@ export function FilesExplorerSidebar({
           className="inline-flex items-center justify-center gap-1 rounded-xs px-2 py-1 text-xs font-medium text-fg-muted data-[state=active]:bg-surface-elevated data-[state=active]:text-fg"
         >
           <span>Changes</span>
-          <span className="rounded-full border border-border-control/60 bg-canvas px-1.5 py-0 font-mono text-[10px] tabular-nums text-fg">
+          <span className="rounded-full border border-border-control/60 bg-canvas px-1.5 py-0 font-mono text-[11px] tabular-nums text-fg">
             {changedFiles.length}
           </span>
         </Tabs.Trigger>
@@ -247,7 +247,7 @@ export function FilesExplorerSidebar({
                 {node.path}
               </code>
               <span className="flex shrink-0 items-center gap-1">
-                {saveErrorsByPath[node.path] ? <SemanticBadge kind="not-saved" /> : null}
+                {saveErrorsByPath[node.path] ? <SemanticBadge kind="not-saved" bare /> : null}
                 {renderGitBadge(node.gitStatus)}
               </span>
             </button>
@@ -278,18 +278,18 @@ export function FilesExplorerSidebar({
               >
                 <div className="flex items-center justify-between gap-1.5">
                   <span className="inline-flex min-w-0 items-center gap-1.5 font-mono font-medium text-fg">
-                    <span className="rounded-xs border border-border-control/50 bg-surface px-1 text-[10px] text-accent">
+                    <span className="rounded-xs border border-border-control/50 bg-surface px-1 text-[11px] text-accent">
                       {SYMBOL_KIND_SHORT[sym.kind]}
                     </span>
                     <code dir="ltr" className="unicode-bidi-isolate truncate">
                       {sym.name}
                     </code>
                   </span>
-                  <span className="shrink-0 font-mono text-[10px] tabular-nums text-fg-muted">
+                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-fg-muted">
                     {`:${sym.line}`}
                   </span>
                 </div>
-                <code dir="ltr" className="unicode-bidi-isolate truncate font-mono text-[10px] text-fg-muted">
+                <code dir="ltr" className="unicode-bidi-isolate truncate font-mono text-[11px] text-fg-muted">
                   {sym.path}
                 </code>
               </button>

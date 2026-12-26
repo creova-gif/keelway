@@ -55,8 +55,10 @@ import {
   applyReduceMotionToDocument,
   applyThemeToDocument,
   isEditableKeyboardTarget,
+  SETTINGS_SUB_PROVENANCE,
   SettingsSubNav,
 } from "@/components/screens/settings/navigation";
+import { SurfaceState } from "@/components/ui/StateKit";
 
 export { ORLA_UNMEASURED_NETWORK_COPY };
 export {
@@ -118,6 +120,12 @@ export interface SettingsWorkspaceProps {
   subscriptionTier?: SubscriptionTierId;
   onChangeSubscriptionTier?: (tier: SubscriptionTierId) => void;
   runBenchmarkFn?: typeof runLabsBenchmark;
+  /** Folded destinations (T7 Environment): the console host injects the
+   *  platform canvas node for each folded view. When absent the sub-tab shows
+   *  an honest empty state rather than fabricating the view. */
+  agentsPanel?: React.ReactNode;
+  infrastructurePanel?: React.ReactNode;
+  compliancePanel?: React.ReactNode;
 }
 
 export function SettingsWorkspace({
@@ -167,6 +175,9 @@ export function SettingsWorkspace({
     subscriptionTier = "pro",
     onChangeSubscriptionTier,
   runBenchmarkFn,
+  agentsPanel,
+  infrastructurePanel,
+  compliancePanel,
 }: SettingsWorkspaceProps): React.JSX.Element {
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -405,6 +416,17 @@ export function SettingsWorkspace({
       ) : null}
 
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto px-8 py-7">
+        <aside
+          aria-label="Data provenance"
+          className="mb-4 font-mono text-[11px] text-fg-dim"
+        >
+          {SETTINGS_SUB_PROVENANCE[currentSubSection].source === "server"
+            ? "server"
+            : SETTINGS_SUB_PROVENANCE[currentSubSection].source === "mixed"
+              ? "server + local"
+              : "local"}{" "}
+          · {SETTINGS_SUB_PROVENANCE[currentSubSection].detail}
+        </aside>
         <div>
           {currentSubSection === "permissions" ? (
             <SettingsPermissionsPanel
@@ -440,6 +462,30 @@ export function SettingsWorkspace({
               fetchAirGapAuditFn={fetchAirGapAuditFn}
               onOpenRecordAudit={onOpenRecordAudit}
             />
+          ) : currentSubSection === "agents" ? (
+            agentsPanel ?? (
+              <SurfaceState
+                kind="empty"
+                title="Agents panel unavailable"
+                body="The agent registry view is provided by the console host; it was not injected into this Settings mount."
+              />
+            )
+          ) : currentSubSection === "compliance" ? (
+            compliancePanel ?? (
+              <SurfaceState
+                kind="empty"
+                title="Compliance panel unavailable"
+                body="The RBAC & compliance view is provided by the console host; it was not injected into this Settings mount."
+              />
+            )
+          ) : currentSubSection === "infrastructure" ? (
+            infrastructurePanel ?? (
+              <SurfaceState
+                kind="empty"
+                title="Infrastructure panel unavailable"
+                body="The fleet & deployments view is provided by the console host; it was not injected into this Settings mount."
+              />
+            )
           ) : currentSubSection === "appearance" ? (
             <SettingsAppearancePanel
               themeMode={currentTheme}

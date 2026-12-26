@@ -57,7 +57,7 @@ describe("P4 console — five-destination information architecture", () => {
     }
     // Default landing is the Runs destination (level-1 task queue).
     expect(viewNav().getByRole("button", { name: "Runs" })).toHaveAttribute("aria-current", "page");
-    expect(document.title).toBe("Keelway — Runs");
+    expect(document.title).toBe("Keelway — Runs · 2 gates");
   });
 
   it("deep link: ?view=approvals renders the P-10 approvals queue and marks Approvals current", async () => {
@@ -70,7 +70,7 @@ describe("P4 console — five-destination information architecture", () => {
     expect(window.location.search).toContain("view=ide");
     expect(window.location.search).toContain("section=tasks");
     expect(window.location.search).toContain("pane=approvals");
-    expect(document.title).toBe("Keelway — Approvals");
+    expect(document.title).toBe("Keelway — Approvals · 2 gates");
   });
 
   it("deep link: ?view=evidence selects the record section", async () => {
@@ -81,7 +81,7 @@ describe("P4 console — five-destination information architecture", () => {
     await screen.findByRole("heading", { name: /EVIDENCE · \d+ records?/i });
     expect(viewNav().getByRole("button", { name: "Evidence" })).toHaveAttribute("aria-current", "page");
     expect(window.location.search).toContain("section=record");
-    expect(document.title).toBe("Keelway — Evidence");
+    expect(document.title).toBe("Keelway — Evidence · 2 gates");
   });
 
   it("deep link: ?view=pm renders the restricted surface state, never the PM content", async () => {
@@ -112,12 +112,12 @@ describe("P4 console — five-destination information architecture", () => {
     await user.click(viewNav().getByRole("button", { name: "Approvals" }));
     expect(window.location.search).toContain("pane=approvals");
     expect(viewNav().getByRole("button", { name: "Approvals" })).toHaveAttribute("aria-current", "page");
-    expect(document.title).toBe("Keelway — Approvals");
+    expect(document.title).toBe("Keelway — Approvals · 2 gates");
 
     await user.click(viewNav().getByRole("button", { name: "Environment" }));
     expect(window.location.search).toContain("section=settings");
     expect(viewNav().getByRole("button", { name: "Environment" })).toHaveAttribute("aria-current", "page");
-    expect(document.title).toBe("Keelway — Environment");
+    expect(document.title).toBe("Keelway — Environment · 2 gates");
   });
 
   it("kw.frozen_views=off restores the legacy grouped 12-view nav and PM content", async () => {

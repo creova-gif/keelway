@@ -92,12 +92,12 @@ export function AgentProfilePanel({
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section aria-label={`Permission envelope for ${agent.name}`} className="rounded-sm border border-border bg-canvas p-3">
-          <h3 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
+          <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
             Permission envelope
           </h3>
           <div className="mt-2 flex flex-wrap gap-1">
             {agent.tools.map((tool) => (
-              <code key={tool} className="rounded-xs border border-border px-1 py-0.5 font-mono text-[10px] text-fg-muted">
+              <code key={tool} className="rounded-xs border border-border px-1 py-0.5 font-mono text-[11px] text-fg-muted">
                 {tool}
               </code>
             ))}
@@ -115,7 +115,7 @@ export function AgentProfilePanel({
         </section>
 
         <section aria-label={`Run history for ${agent.name}`} className="rounded-sm border border-border bg-canvas p-3">
-          <h3 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
+          <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
             Squad run history
           </h3>
           {memberships.length === 0 ? (
@@ -130,13 +130,13 @@ export function AgentProfilePanel({
                   <li key={team.id} className="flex items-center justify-between gap-3 rounded-xs border border-border px-2.5 py-1.5">
                     <div className="min-w-0">
                       <p className="truncate text-xs font-medium text-fg">{team.name}</p>
-                      <p className="truncate font-mono text-[10px] text-fg-muted">
+                      <p className="truncate font-mono text-[11px] text-fg-muted">
                         {step ? `step: ${step.action}` : "member (no step receipt)"}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
                       {step ? (
-                        <span className="rounded-xs border border-border-strong px-1 py-px font-mono text-[9px] uppercase tracking-wide text-fg-muted">
+                        <span className="rounded-xs border border-border-strong px-1 py-px font-mono text-[11px] uppercase tracking-wide text-fg-muted">
                           {STEP_STATUS_LABEL[step.status]}
                         </span>
                       ) : null}

@@ -192,6 +192,60 @@ export class ApiRequestError extends Error {
   }
 }
 
+export interface ApiFailureDescription {
+  /** Plain-language diagnosis + recovery for user-facing copy. */
+  sentence: string;
+  /** Whether a bare retry can plausibly succeed — false affordances are worse
+   *  than no affordance. */
+  retryable: boolean;
+  /** Transport truth for mono detail lines — never the headline. */
+  detail: string;
+}
+
+/** Status → sentence mapping: transport codes are never user copy. */
+export function describeApiFailure(err: {
+  status: number;
+  kind: "http" | "decode" | "network" | string;
+  path: string;
+}): ApiFailureDescription {
+  const detail = `${err.kind} error${err.status ? ` · HTTP ${err.status}` : ""} · ${err.path}`;
+  if (err.status === 401) {
+    return {
+      sentence: "Session token rejected — re-authenticate the local API",
+      retryable: false,
+      detail,
+    };
+  }
+  if (err.status === 403) {
+    return {
+      sentence: "Permission denied for this role — check RBAC grants",
+      retryable: false,
+      detail,
+    };
+  }
+  if (err.status === 404) {
+    return { sentence: "Not found on the local runtime", retryable: false, detail };
+  }
+  if (err.status >= 500) {
+    return {
+      sentence: "Local runtime error — the request can be retried",
+      retryable: true,
+      detail,
+    };
+  }
+  if (err.kind === "network") {
+    return {
+      sentence: "Local runtime unreachable — check the API is running",
+      retryable: true,
+      detail,
+    };
+  }
+  if (err.status > 0) {
+    return { sentence: `Request failed · HTTP ${err.status}`, retryable: true, detail };
+  }
+  return { sentence: `${err.kind} error`, retryable: true, detail };
+}
+
 let lastApiError: ApiRequestError | null = null;
 const apiErrorListeners = new Set<(err: ApiRequestError | null) => void>();
 

@@ -38,6 +38,17 @@ class AutonomyPolicy(str, Enum):
     CONFIRM_ALL = "confirm_all"          # Require approval for every tool invocation
 
 
+# Maps agent-loop tool names to the policy-engine action vocabulary (FR-02).
+TOOL_POLICY_MAP = {
+    "read_file": "git.read",
+    "write_file": "git.write_patch",
+    "edit_file": "git.write_patch",
+    "exec_command": "sandbox.exec_test",
+    "list_dir": "git.read",
+    "eval_benchmark": "eval.run",
+}
+
+
 @dataclass
 class PlanStep:
     id: str
@@ -394,18 +405,10 @@ class AutonomousAgentLoop:
 
         # Policy Engine Evaluation (FR-02)
         if self.policy_engine is not None:
-            tool_policy_map = {
-                "read_file": "git.read",
-                "write_file": "git.write_patch",
-                "edit_file": "git.write_patch",
-                "exec_command": "sandbox.exec_test",
-                "list_dir": "git.read",
-                "eval_benchmark": "eval.run",
-            }
             active_rule = self.policy_engine.rules.get(getattr(self.policy_engine, "policy_id", "default_governed_v1"))
             policy_tool = tool_name
-            if active_rule and tool_name not in active_rule.allowed_tools and tool_name in tool_policy_map:
-                policy_tool = tool_policy_map[tool_name]
+            if active_rule and tool_name not in active_rule.allowed_tools and tool_name in TOOL_POLICY_MAP:
+                policy_tool = TOOL_POLICY_MAP[tool_name]
 
             action_bytes = json.dumps({"tool": policy_tool, "args": arguments}, sort_keys=True).encode("utf-8")
             action_digest = hashlib.sha256(action_bytes).hexdigest()
@@ -530,20 +533,108 @@ class AutonomousAgentLoop:
             "signatures_remaining": list(q_req.required_roles - set(q_req.signatures.keys())),
         }
 
-    async def approve_pending(self, approved: bool) -> Dict[str, Any]:
-        """User grants or denies permission for pending tool execution."""
+    async def approve_pending(
+        self,
+        approved: bool,
+        overridden_arguments: Optional[Dict[str, Any]] = None,
+        deny_reason: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """User grants or denies permission for pending tool execution.
+
+        ``overridden_arguments`` lets a reviewer approve an *edited* version of
+        the pending call (edit-then-approve). The edited arguments are re-checked
+        against the fail-closed manifest and policy gates; on refusal the pending
+        approval is restored so nothing executes. Quorum-gated calls refuse edits.
+        ``deny_reason`` is recorded verbatim on the ``approval_denied`` event.
+        """
         if not self.pending_approval:
             return {"status": "no_pending_approval"}
 
         pending = self.pending_approval
         self.pending_approval = None
 
+        def _restore_pending() -> None:
+            self.pending_approval = pending
+            self.status = AgentLoopStatus.AWAITING_APPROVAL
+
         if not approved:
             self.status = AgentLoopStatus.IDLE
-            self._record_event("approval_denied", pending)
+            denied_event = dict(pending)
+            if deny_reason:
+                denied_event["deny_reason"] = str(deny_reason)[:500]
+            self._record_event("approval_denied", denied_event)
             if pending.get("step_id"):
                 self._update_step_status(pending["step_id"], "failed", "User denied permission.")
             return {"status": "denied", "tool_name": pending["tool_name"]}
+
+        arguments = pending["arguments"]
+        arguments_modified = (
+            isinstance(overridden_arguments, dict)
+            and overridden_arguments != arguments
+        )
+
+        if arguments_modified:
+            if pending.get("requires_quorum"):
+                _restore_pending()
+                return {
+                    "status": "arguments_rejected",
+                    "reason": "Quorum-gated calls cannot be edited; deny or approve the call as proposed.",
+                }
+            # The reviewer approved the *edited* call — the edited arguments must
+            # pass the same fail-closed gates the original did before executing.
+            step_id = pending.get("step_id")
+            tool_name = pending["tool_name"]
+            if self.guard is not None:
+                decision = self.guard.check(tool_name, overridden_arguments)
+                if not decision.allowed:
+                    self._record_event("policy_denied", {
+                        "task_id": self.task_id, "tool_name": tool_name,
+                        "arguments": overridden_arguments, "step_id": step_id,
+                        "code": decision.code, "reason": decision.reason,
+                        "manifest_digest": self.guard.manifest_digest,
+                        "arguments_modified": True,
+                    })
+                    _restore_pending()
+                    return {
+                        "status": "arguments_rejected",
+                        "code": decision.code,
+                        "reason": f"Edited arguments refused by agent manifest: {decision.reason}",
+                    }
+            if self.policy_engine is not None:
+                active_rule = self.policy_engine.rules.get(getattr(self.policy_engine, "policy_id", "default_governed_v1"))
+                policy_tool = tool_name
+                if active_rule and tool_name not in active_rule.allowed_tools and tool_name in TOOL_POLICY_MAP:
+                    policy_tool = TOOL_POLICY_MAP[tool_name]
+                action_bytes = json.dumps({"tool": policy_tool, "args": overridden_arguments}, sort_keys=True).encode("utf-8")
+                action_digest = hashlib.sha256(action_bytes).hexdigest()
+                auth_req = ToolAuthorizationRequest(
+                    run_id=self.task_id,
+                    tool=policy_tool,
+                    action_digest=f"sha256:{action_digest}",
+                    scope={
+                        "path": overridden_arguments.get("path", ""),
+                        "repo": overridden_arguments.get("repo", "."),
+                        "network_egress": overridden_arguments.get("network_egress", False),
+                    },
+                    actor_id=self.actor_id,
+                    policy_version=getattr(self.policy_engine, "policy_id", "default_governed_v1"),
+                )
+                policy_decision = self.policy_engine.evaluate(auth_req)
+                if policy_decision.decision == DecisionEnum.DENY:
+                    self._record_event("policy_denied", {
+                        "task_id": self.task_id, "tool_name": tool_name, "policy_tool": policy_tool,
+                        "arguments": overridden_arguments, "step_id": step_id,
+                        "reason_code": policy_decision.reason_code,
+                        "decision_id": policy_decision.decision_id,
+                        "arguments_modified": True,
+                    })
+                    _restore_pending()
+                    return {
+                        "status": "arguments_rejected",
+                        "reason_code": policy_decision.reason_code,
+                        "reason": f"Edited arguments refused by policy engine: {policy_decision.reason_code}",
+                    }
+            arguments = overridden_arguments
 
         # If pending item requires two-human quorum, verify that quorum is fully satisfied
         if pending.get("requires_quorum"):
@@ -561,9 +652,14 @@ class AutonomousAgentLoop:
                     "pending_roles": pending_roles,
                 }
 
-        self._record_event("approval_granted", pending)
+        granted_event = dict(pending)
+        granted_event["arguments"] = arguments
+        if arguments_modified:
+            granted_event["arguments_modified"] = True
+            granted_event["original_arguments"] = pending["arguments"]
+        self._record_event("approval_granted", granted_event)
         tool = self.tools[pending["tool_name"]]
-        return await self._run_approved_tool(tool, pending["arguments"], pending.get("step_id"))
+        return await self._run_approved_tool(tool, arguments, pending.get("step_id"))
 
     async def _run_approved_tool(self, tool: AgentTool, arguments: Dict[str, Any], step_id: Optional[str]) -> Dict[str, Any]:
         """Internal execution of an approved tool."""

@@ -78,6 +78,45 @@ function str(v: unknown): string | undefined {
   return typeof v === "string" && v.trim() ? v.trim() : undefined;
 }
 
+/* ======================= U10 — activity segmentation ======================
+ * Run-header strip: bucket real tool events into read / write / tool /
+ * error segments. Calls count once (tool_call), failures count once
+ * (tool_error, or tool_success carrying a nonzero exit code). */
+
+export interface ActivitySegments {
+  read: number;
+  write: number;
+  tool: number;
+  error: number;
+}
+
+const READ_TOOLS = new Set(["read_file", "list_dir", "search_codebase"]);
+const WRITE_TOOLS = new Set(["edit_file", "write_file"]);
+
+export function segmentActivity(events: AgentLoopEvent[]): ActivitySegments {
+  const seg: ActivitySegments = { read: 0, write: 0, tool: 0, error: 0 };
+  for (const ev of events) {
+    const data = isRecord(ev.data) ? ev.data : {};
+    const tool = str(data.tool);
+    if (ev.event_type === "tool_call" && tool) {
+      if (READ_TOOLS.has(tool)) seg.read += 1;
+      else if (WRITE_TOOLS.has(tool)) seg.write += 1;
+      else seg.tool += 1;
+      continue;
+    }
+    if (ev.event_type === "tool_error") {
+      seg.error += 1;
+      continue;
+    }
+    if (ev.event_type === "tool_success") {
+      const result = isRecord(data.result) ? data.result : {};
+      const exitCode = typeof result.exit_code === "number" ? result.exit_code : undefined;
+      if (exitCode !== undefined && exitCode !== 0) seg.error += 1;
+    }
+  }
+  return seg;
+}
+
 const GATE_REQUEST_TYPES = new Set(["approval_requested", "quorum_approval_requested"]);
 
 function gateEventLabel(ev: AgentLoopEvent): { label: string; detail?: string; tone: "ok" | "warn" | "danger" | "info" } | null {

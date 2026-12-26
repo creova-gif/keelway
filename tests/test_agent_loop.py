@@ -83,6 +83,33 @@ class TestAutonomousAgentLoop(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(state["plan"]), 3)
         self.assertEqual(state["plan"][0]["status"], "pending")
 
+    async def test_approve_with_modified_arguments_executes_edited_call(self):
+        # Reviewer edits the target path then approves — the *edited* call runs.
+        res = await self.agent.execute_tool("write_file", {"path": "orig.txt", "content": "orig"})
+        self.assertEqual(res["status"], "paused_for_approval")
+
+        app_res = await self.agent.approve_pending(
+            approved=True,
+            overridden_arguments={"path": "edited.txt", "content": "edited-by-reviewer"},
+        )
+        self.assertEqual(app_res["status"], "success")
+        self.assertFalse((self.fs.root / "orig.txt").exists())
+        self.assertEqual((self.fs.root / "edited.txt").read_text(), "edited-by-reviewer")
+
+        granted = [e for e in self.agent.events if e["event_type"] == "approval_granted"][-1]
+        self.assertTrue(granted["data"]["arguments_modified"])
+        self.assertEqual(granted["data"]["original_arguments"], {"path": "orig.txt", "content": "orig"})
+        self.assertEqual(granted["data"]["arguments"]["path"], "edited.txt")
+
+    async def test_deny_with_reason_records_reason_on_event(self):
+        res = await self.agent.execute_tool("write_file", {"path": "x.txt", "content": "x"})
+        self.assertEqual(res["status"], "paused_for_approval")
+
+        app_res = await self.agent.approve_pending(approved=False, deny_reason="unsafe target")
+        self.assertEqual(app_res["status"], "denied")
+        denied = [e for e in self.agent.events if e["event_type"] == "approval_denied"][-1]
+        self.assertEqual(denied["data"]["deny_reason"], "unsafe target")
+
 
 if __name__ == "__main__":
     unittest.main()

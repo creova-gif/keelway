@@ -9,6 +9,7 @@ import {
 import { BrandMark } from "@/components/ui/BrandMark";
 import { RecordTracesTable } from "@/components/screens/RecordTracesTable";
 import { Button } from "@/components/ui/Button";
+import { HashCode } from "@/components/ui/HashCode";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar, FilterSelect, SearchField } from "@/components/ui/FilterBar";
 import {
@@ -520,7 +521,7 @@ export function RecordAuditLedger({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Button size="sm" variant="secondary" loading={isVerifying} onClick={() => void handleVerifyChain()}>
+            <Button size="sm" variant="primary" loading={isVerifying} onClick={() => void handleVerifyChain()}>
               Verify chain
             </Button>
             <Button size="sm" variant="secondary" loading={isExporting} onClick={() => void handleExportBundle()}>
@@ -590,12 +591,14 @@ export function RecordAuditLedger({
             </div>
           ) : entries.length === 0 ? (
             <EmptyState
+              kicker="Ledger · 0"
               title="No entries recorded yet"
               body="Approved P-10 actions, sandbox test runs, and 4D routing decisions are appended here with SHA-256 chain links."
             />
           ) : filteredEntries.length === 0 ? (
             <EmptyState
               className="gap-2.5"
+              kicker="Filtered · 0"
               title="No Record entries match the current filters"
               action={
                 <Button size="sm" variant="secondary" onClick={clearFilters}>
@@ -647,7 +650,7 @@ export function RecordAuditLedger({
                       <td className="px-3 py-2 whitespace-nowrap">
                         <div className="flex items-baseline gap-1.5">
                           <span className="font-medium text-fg">{entry.actorLabel}</span>
-                          <span className="font-mono text-[10px] text-fg-muted">
+                          <span className="font-mono text-[11px] text-fg-muted">
                             {`· ${entry.actorKind}`}
                           </span>
                         </div>
@@ -680,6 +683,7 @@ export function RecordAuditLedger({
                         <RecordOutcomeBadge outcome={entry.outcome} />
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
                         <button
                           ref={(el) => {
                             rowButtonRefs.current[entry.seq] = el;
@@ -714,11 +718,13 @@ export function RecordAuditLedger({
                             </>
                           ) : null}
                           <span>{`#${entry.seq}`}</span>
-                          <span aria-hidden="true" className="text-fg-muted">·</span>
-                          <code dir="ltr" className="unicode-bidi-isolate">
-                            {`${entry.hash.slice(0, 8)}…`}
-                          </code>
                         </button>
+                        <HashCode
+                          value={entry.hash}
+                          className="min-w-0 max-w-[160px] text-[11px] text-fg-muted"
+                          aria-label={`Record hash ${entry.hash}`}
+                        />
+                        </div>
                       </td>
                     </tr>
                   );

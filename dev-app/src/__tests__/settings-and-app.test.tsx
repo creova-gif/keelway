@@ -40,7 +40,8 @@ describe("Screen 08 — SettingsPermissionsPanel (Permissions & Agent Manifests)
 
     // Immutable invariants card
     expect(screen.getByText("Network and deploy")).toBeInTheDocument();
-    expect(screen.getByText(/Domain-regulated actions CRE-231 \/ CRE-42/i)).toBeInTheDocument();
+    expect(screen.getByText("Domain-regulated actions")).toBeInTheDocument();
+    expect(screen.getByText(/Policy refs CRE-231 · CRE-42/)).toBeInTheDocument();
     expect(screen.getAllByText("Always ask").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Only a person, at this keyboard")).toBeInTheDocument();
     expect(screen.getByText(/Agents and CLI scripts cannot approve P-10 gates/i)).toBeInTheDocument();
@@ -192,9 +193,9 @@ describe("Screen 09 — SettingsModelsPanel (Models & 4D Hybrid Routing)", () =>
     await user.click(await screen.findByRole("button", { name: /Re-confirm all/i }));
     expect(screen.queryByText(/Allow always rules are paused/i)).toBeNull();
 
-    // Navigate to Models & 4D Routing
+    // Navigate to Models & Routing
     const nav = screen.getByRole("navigation", { name: /Settings sections/i });
-    await user.click(within(nav).getByRole("button", { name: /Models & 4D Routing/i }));
+    await user.click(within(nav).getByRole("button", { name: /Models & Routing/i }));
 
     expect(
       await screen.findByText("Changing the active model pauses standing Allow always rules until re-confirmed."),
@@ -555,7 +556,7 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
 
     // 1. Starts on Tasks with seeded pending P-10 approval & 0 axe violations
     const rail = screen.getByRole("navigation", { name: /Primary navigation/i });
-    expect(within(rail).getByRole("button", { name: /^Tasks$/i })).toHaveAttribute("aria-current", "page");
+    expect(within(rail).getByRole("button", { name: /^Runs$/i })).toHaveAttribute("aria-current", "page");
     expect(await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i })).toBeInTheDocument();
     expect(await runAxe(document.body)).toHaveNoViolations();
 
@@ -580,20 +581,20 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
     await user.type(paletteInput2, ">Verify chain");
     await user.click(await screen.findByRole("option", { name: /Verify chain/i }));
 
-    expect(within(rail).getByRole("button", { name: /^Record$/i })).toHaveAttribute("aria-current", "page");
+    expect(within(rail).getByRole("button", { name: /^Evidence$/i })).toHaveAttribute("aria-current", "page");
     // T3: the Record section mounts the Evidence workspace (bundles + tape).
     expect(await screen.findByRole("heading", { name: /EVIDENCE · \d+ records?/i })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: /Files explorer/i })).toBeNull();
     expect(window.location.search).toContain("token=test-tok");
 
     // 4. Select tape row #1283 -> "Open diff in Review" -> opens Review changes drawer
-    await user.click(await screen.findByRole("button", { name: /#1283 · Edited file/i }));
+    await user.click(await screen.findByRole("option", { name: /#1283 · Edited file/i }));
     await user.click(await screen.findByRole("button", { name: /Open diff in Review/i }));
     const reviewDrawer = await screen.findByRole("complementary", { name: /Review changes/i });
     expect(within(reviewDrawer).getByText("core/main.py")).toBeInTheDocument();
 
     // 5. Switch to Settings -> Governance -> open Mint scoped key modal + run axe in dark, light, and dir="rtl"
-    await user.click(within(rail).getByRole("button", { name: /^Settings$/i }));
+    await user.click(within(rail).getByRole("button", { name: /^Environment$/i }));
     const settingsSidebar = await screen.findByRole("complementary", { name: /Settings navigation/i });
     await user.click(within(settingsSidebar).getByRole("button", { name: /Governance & Keys/i }));
     await user.click(await screen.findByRole("button", { name: /\+ Mint scoped key/i }));
@@ -748,7 +749,7 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
     expect(await screen.findByText("2 Allow always rules are paused until you re-confirm them.")).toBeInTheDocument();
 
     const settingsSidebar = screen.getByRole("complementary", { name: /Settings navigation/i });
-    await user.click(within(settingsSidebar).getByRole("button", { name: /Models & 4D Routing/i }));
+    await user.click(within(settingsSidebar).getByRole("button", { name: /Models & Routing/i }));
     const weightsTable = await screen.findByRole("table", { name: /OpenCore local weights/i });
     const reasonerRow = within(weightsTable).getByText("keelway-reasoning:14b").closest("tr");
     expect(reasonerRow).not.toBeNull();
@@ -808,8 +809,8 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
 
       // Switch to Record in Companion nav -> select tape row #1301 -> "Open diff in Review" for core/security/policy.py -> inline Review opens with that path
       const companionNav = screen.getByRole("navigation", { name: /Companion navigation/i });
-      await user.click(within(companionNav).getByRole("button", { name: /^Record$/i }));
-      await user.click(await screen.findByRole("button", { name: /#1301 · file_edit/i }));
+      await user.click(within(companionNav).getByRole("button", { name: /^Evidence$/i }));
+      await user.click(await screen.findByRole("option", { name: /#1301 · file_edit/i }));
       await user.click(await screen.findByRole("button", { name: /Open diff in Review/i }));
 
       const inlineReview = await screen.findByRole("complementary", { name: /Review changes/i });
@@ -871,5 +872,45 @@ describe("Plan & Billing panel (Paper 18.2)", () => {
     );
     // Default injected fns resolve via fallbacks — tiers still render honestly
     expect(await screen.findByText("Free / Community")).toBeInTheDocument();
+  });
+});
+
+describe("T7 — Environment fold (agents / compliance / infrastructure sub-tabs)", () => {
+  it("lists the three folded views in the settings sub-nav", () => {
+    render(<SettingsWorkspace defaultSubSection="permissions" />);
+    const nav = screen.getByRole("navigation", { name: /Settings sections/i });
+    expect(within(nav).getByRole("button", { name: "Agents & Squads" })).toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: "RBAC & Compliance" })).toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: "Fleet & Infrastructure" })).toBeInTheDocument();
+  });
+
+  it("renders the injected folded panel plus a provenance kicker", async () => {
+    const user = userEvent.setup();
+    render(
+      <SettingsWorkspace
+        defaultSubSection="permissions"
+        agentsPanel={<div data-testid="agents-fold-panel">agent registry panel</div>}
+      />,
+    );
+    // Provenance kicker labels the active sub's real source
+    expect(screen.getByLabelText("Data provenance").textContent).toContain("server");
+    expect(screen.getByLabelText("Data provenance").textContent).toContain("/v1/approval-rules");
+
+    await user.click(screen.getByRole("button", { name: "Agents & Squads" }));
+    expect(screen.getByTestId("agents-fold-panel")).toBeInTheDocument();
+    expect(screen.getByLabelText("Data provenance").textContent).toContain("server + local");
+    expect(screen.getByLabelText("Data provenance").textContent).toContain("/v1/agents/registry");
+  });
+
+  it("shows an honest empty state when a folded panel is not injected", async () => {
+    const user = userEvent.setup();
+    render(<SettingsWorkspace defaultSubSection="agents" />);
+    expect(await screen.findByText("Agents panel unavailable")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "RBAC & Compliance" }));
+    expect(await screen.findByText("Compliance panel unavailable")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Fleet & Infrastructure" }));
+    expect(await screen.findByText("Infrastructure panel unavailable")).toBeInTheDocument();
   });
 });

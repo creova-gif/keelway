@@ -6,7 +6,7 @@
  * moment they were requested), tool receipts, and lifecycle/gate events —
  * all merged by `buildTaskTimeline` in lib/taskTimeline.ts.
  */
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { SemanticBadge, type SemanticBadgeKind } from "@/components/ui/SemanticBadge";
 import type { TaskTimelineEntry } from "@/lib/taskTimeline";
 import type { P10ApprovalProposal, StepReceiptItem } from "@/lib/types";
@@ -54,7 +54,7 @@ export function StepReceiptRow({
           className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 px-2.5 py-1 text-start hover:bg-surface-elevated"
         >
           <div className="flex min-w-0 items-center gap-2">
-            <span aria-hidden="true" className="font-mono text-[10px] text-fg-dim">
+            <span aria-hidden="true" className="font-mono text-[11px] text-fg-dim">
               {expanded ? "▾" : "▸"}
             </span>
             <span className="font-medium text-fg">{item.title}</span>
@@ -71,6 +71,7 @@ export function StepReceiptRow({
             onOpenEvidenceSeq ? (
               <button
                 type="button"
+                aria-label={`Open Record #${item.recordSeq} in Evidence`}
                 onClick={() => onOpenEvidenceSeq(item.recordSeq!)}
                 title={`Open Record #${item.recordSeq} in Evidence`}
                 className="rounded-xs px-0.5 font-mono tabular-nums text-fg-dim hover:text-accent hover:underline"
@@ -81,7 +82,7 @@ export function StepReceiptRow({
               <span className="font-mono tabular-nums text-fg-dim">{`#${item.recordSeq}`}</span>
             )
           ) : null}
-          <SemanticBadge kind={badgeKind} />
+          <SemanticBadge kind={badgeKind} bare />
         </div>
       </div>
       {expanded ? (
@@ -164,7 +165,7 @@ function TimelinePlanBlock({
               <li key={step.id} className="flex items-center gap-2">
                 <span
                   aria-hidden="true"
-                  className="w-5 shrink-0 font-mono text-[10px] tabular-nums text-fg-dim"
+                  className="w-5 shrink-0 font-mono text-[11px] tabular-nums text-fg-dim"
                 >
                   {String(idx + 1).padStart(2, "0")}
                 </span>
@@ -183,6 +184,93 @@ function TimelinePlanBlock({
             );
           })}
         </ol>
+      ) : null}
+    </div>
+  );
+}
+
+/** U8 — observation receipts fold into milestone nodes; deliverable and
+ *  verifiable receipts (edited, command, test) and all other entry kinds
+ *  always render inline. */
+const FOLDABLE_RECEIPT_KINDS = new Set<StepReceiptItem["kind"]>(["read", "searched"]);
+
+type TimelineRenderItem =
+  | { type: "entry"; entry: TaskTimelineEntry }
+  | { type: "fold"; id: string; ts: number; items: StepReceiptItem[] };
+
+function groupTimelineEntries(entries: TaskTimelineEntry[]): TimelineRenderItem[] {
+  const out: TimelineRenderItem[] = [];
+  let run: { ts: number; entries: TaskTimelineEntry[] } | null = null;
+  const flush = () => {
+    if (!run) return;
+    if (run.entries.length > 1) {
+      out.push({
+        type: "fold",
+        id: `fold-${run.entries[0]!.id}`,
+        ts: run.ts,
+        items: run.entries.map((e) => (e as { kind: "receipt"; item: StepReceiptItem }).item),
+      });
+    } else {
+      out.push({ type: "entry", entry: run.entries[0]! });
+    }
+    run = null;
+  };
+  for (const entry of entries) {
+    if (entry.kind === "receipt" && FOLDABLE_RECEIPT_KINDS.has(entry.item.kind)) {
+      if (!run) run = { ts: entry.ts, entries: [] };
+      run.entries.push(entry);
+    } else {
+      flush();
+      out.push({ type: "entry", entry });
+    }
+  }
+  flush();
+  return out;
+}
+
+function InspectionFold({
+  items,
+  onInspectReceipt,
+  onOpenEvidenceSeq,
+}: {
+  items: StepReceiptItem[];
+  onInspectReceipt?: (item: StepReceiptItem) => void;
+  onOpenEvidenceSeq?: (seq: number) => void;
+}): React.JSX.Element {
+  const [expanded, setExpanded] = useState(false);
+  const counts = new Map<string, number>();
+  for (const item of items) counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
+  const summary = [...counts.entries()]
+    .map(([kind, n]) => `${n} ${kind}${n === 1 ? "" : "s"}`)
+    .join(" · ");
+  return (
+    <div
+      data-testid="timeline-inspection-fold"
+      className="rounded-sm border border-border bg-surface text-xs"
+    >
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((prev) => !prev)}
+        className="flex min-h-row w-full items-center gap-2 px-2.5 py-1 text-start hover:bg-surface-elevated"
+      >
+        <span aria-hidden="true" className="font-mono text-[11px] text-fg-dim">
+          {expanded ? "▾" : "▸"}
+        </span>
+        <span className="font-medium text-fg">{`${items.length} inspection steps`}</span>
+        <span className="truncate text-fg-muted">{summary}</span>
+      </button>
+      {expanded ? (
+        <div className="space-y-1.5 border-t border-border p-2">
+          {items.map((item) => (
+            <StepReceiptRow
+              key={item.id}
+              item={item}
+              onInspect={onInspectReceipt}
+              onOpenEvidenceSeq={onOpenEvidenceSeq}
+            />
+          ))}
+        </div>
       ) : null}
     </div>
   );
@@ -207,6 +295,7 @@ export function TaskTimeline({
   onInspectReceipt,
   onOpenEvidenceSeq,
 }: TaskTimelineProps): React.JSX.Element {
+  const renderItems = useMemo(() => groupTimelineEntries(entries), [entries]);
   return (
     <ol aria-label="Session timeline" className="flex-1 space-y-3 overflow-y-auto">
       {entries.length === 0 ? (
@@ -214,21 +303,30 @@ export function TaskTimeline({
           No timeline events recorded yet — run a step to populate the session.
         </li>
       ) : null}
-      {entries.map((entry) => {
-        const time = formatEntryTime(entry.ts);
+      {renderItems.map((renderItem) => {
+        const entry = renderItem.type === "entry" ? renderItem.entry : null;
+        const time = formatEntryTime(renderItem.type === "fold" ? renderItem.ts : renderItem.entry.ts);
         return (
-          <li key={entry.id} className="min-w-0">
+          <li key={renderItem.type === "fold" ? renderItem.id : renderItem.entry.id} className="min-w-0">
             <div className="mb-1 flex items-center gap-2">
               <span
                 aria-hidden="true"
-                className="w-10 shrink-0 text-right font-mono text-[10px] tabular-nums text-fg-dim"
+                className="w-10 shrink-0 text-right font-mono text-[11px] tabular-nums text-fg-dim"
               >
                 {time ?? "—"}
               </span>
               <span aria-hidden="true" className="h-px flex-1 bg-border" />
             </div>
             <div className="pl-12">
-              {entry.kind === "message" ? (
+              {renderItem.type === "fold" ? (
+                <InspectionFold
+                  items={renderItem.items}
+                  onInspectReceipt={onInspectReceipt}
+                  onOpenEvidenceSeq={onOpenEvidenceSeq}
+                />
+              ) : null}
+
+              {entry?.kind === "message" ? (
                 <div
                   className={`rounded-sm border px-3 py-2 text-xs ${
                     entry.role === "user"
@@ -236,18 +334,18 @@ export function TaskTimeline({
                       : "border-border bg-surface text-fg"
                   }`}
                 >
-                  <div className="mb-0.5 font-mono text-[10px] uppercase text-fg-dim">
+                  <div className="mb-0.5 font-mono text-[11px] uppercase text-fg-dim">
                     {entry.role === "user" ? "You" : "Agent"}
                   </div>
                   <p className="whitespace-pre-wrap">{entry.content}</p>
                 </div>
               ) : null}
 
-              {entry.kind === "plan" ? (
+              {entry?.kind === "plan" ? (
                 <TimelinePlanBlock steps={entry.steps} pendingApprovalCount={pendingApprovalCount} />
               ) : null}
 
-              {entry.kind === "receipt" ? (
+              {entry?.kind === "receipt" ? (
                 <StepReceiptRow
                   item={entry.item}
                   onInspect={onInspectReceipt}
@@ -255,7 +353,7 @@ export function TaskTimeline({
                 />
               ) : null}
 
-              {entry.kind === "gate_event" ? (
+              {entry?.kind === "gate_event" ? (
                 <div
                   data-testid={`timeline-gate-${entry.id}`}
                   className="flex items-center gap-2 rounded-sm border border-border bg-surface px-3 py-1.5 text-xs"
@@ -272,7 +370,7 @@ export function TaskTimeline({
                 </div>
               ) : null}
 
-              {entry.kind === "gate_proposal" ? (
+              {entry?.kind === "gate_proposal" ? (
                 <div data-testid={`timeline-gate-card-${entry.id}`}>
                   {renderApprovalCard ? renderApprovalCard(entry.proposal) : null}
                 </div>

@@ -7,6 +7,7 @@ import {
   P10ApprovalCard,
   type P10ApprovalCardActions,
 } from "@/components/screens/P10ApprovalCard";
+import type { LifecycleAgentItem } from "@/lib/platformData";
 import {
   isTrustedUserEvent,
   type P10ApprovalDecisionPayload,
@@ -42,6 +43,8 @@ export interface ApprovalQueueViewProps {
   receipts: Record<string, P10ApprovalReceipt>;
   /** All sidebar tasks — used for row context and ungated needs_approval rows. */
   tasks: SidebarTaskItem[];
+  /** Registered lifecycle agents — needs_approval holds surface as their own group. */
+  agents?: LifecycleAgentItem[];
   /** Read-only mode when the local runtime is unreachable. */
   offline?: boolean;
   onSubmitDecision?: (
@@ -50,6 +53,8 @@ export interface ApprovalQueueViewProps {
   onCreateScopedRule?: (rule: P10ScopedRuleSpec) => void;
   /** Deep-link into the Level-2 workspace for gates that have no proposal object. */
   onOpenTask: (taskId: string) => void;
+  /** Open the agents surface — where an agent-level P-10 hold is decided. */
+  onOpenAgent?: () => void;
   onBackToQueue: () => void;
 }
 
@@ -94,10 +99,12 @@ export function ApprovalQueueView({
   proposals,
   receipts,
   tasks,
+  agents = [],
   offline = false,
   onSubmitDecision,
   onCreateScopedRule,
   onOpenTask,
+  onOpenAgent,
   onBackToQueue,
 }: ApprovalQueueViewProps): React.JSX.Element {
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -147,6 +154,13 @@ export function ApprovalQueueView({
     [tasks, proposals],
   );
 
+  // Agent-level P-10 holds — the gate lives on the agents surface, so the
+  // honest action is to open it there rather than fabricate a decision here.
+  const heldAgents = useMemo(
+    () => agents.filter((a) => a.status === "needs_approval"),
+    [agents],
+  );
+
   const pendingCount = proposals.length;
 
   const handleListKeyDown = (event: React.KeyboardEvent) => {
@@ -182,7 +196,8 @@ export function ApprovalQueueView({
     }
   }, [focusedIndex]);
 
-  const queueEmpty = ordered.length === 0 && heldTasks.length === 0;
+  const queueEmpty =
+    ordered.length === 0 && heldTasks.length === 0 && heldAgents.length === 0;
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-approval-queue-view="true">
@@ -192,6 +207,7 @@ export function ApprovalQueueView({
           <p className="mt-0.5 font-mono text-[11px] text-fg-dim">
             {pendingCount} pending gate{pendingCount === 1 ? "" : "s"}
             {heldTasks.length > 0 ? ` · ${heldTasks.length} held in workspace` : ""}
+            {heldAgents.length > 0 ? ` · ${heldAgents.length} held by agent` : ""}
             {offline ? " · offline — read-only" : ""}
           </p>
           <p className="sr-only" role="status">
@@ -215,6 +231,7 @@ export function ApprovalQueueView({
       {queueEmpty ? (
         <EmptyState
           className="flex-1"
+          kicker="Pending gates · 0"
           title="No pending approvals"
           body="When an agent needs a human decision, the gate appears here. Decisions are always per-item — there is no bulk approve."
         />
@@ -268,14 +285,14 @@ export function ApprovalQueueView({
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-1.5">
-                            <span className="rounded-sm border border-border px-1.5 py-px font-mono text-[10px] uppercase tracking-wide text-fg-muted">
+                            <span className="rounded-sm border border-border px-1.5 py-px font-mono text-[11px] uppercase tracking-wide text-fg-muted">
                               {KIND_LABEL[proposal.kind]}
                             </span>
-                            <span className="rounded-sm border border-border px-1.5 py-px font-mono text-[10px] text-fg-dim">
+                            <span className="rounded-sm border border-border px-1.5 py-px font-mono text-[11px] text-fg-dim">
                               {tier.label}
                             </span>
                             {proposal.domainPolicyCode ? (
-                              <span className="rounded-sm border border-warning/45 bg-warning-subtle px-1.5 py-px font-mono text-[10px] text-warning">
+                              <span className="rounded-sm border border-warning/45 bg-warning-subtle px-1.5 py-px font-mono text-[11px] text-warning">
                                 regulated
                               </span>
                             ) : null}
@@ -301,7 +318,7 @@ export function ApprovalQueueView({
 
             {heldTasks.length > 0 ? (
               <div className={ordered.length > 0 ? "border-t border-border" : ""}>
-                <h2 className="px-5 pb-1 pt-3 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+                <h2 className="px-5 pb-1 pt-3 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
                   Held at workspace gate
                 </h2>
                 <ul aria-label="Gates held in task workspaces" className="px-3 pb-3">
@@ -319,7 +336,37 @@ export function ApprovalQueueView({
                             Live agent-loop gate — decide in the task workspace
                           </span>
                         </span>
-                        <span className="shrink-0 font-mono text-[10px] text-accent">open →</span>
+                        <span className="shrink-0 font-mono text-[11px] text-accent">open →</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+
+            {heldAgents.length > 0 ? (
+              <div className={ordered.length > 0 || heldTasks.length > 0 ? "border-t border-border" : ""}>
+                <h2 className="px-5 pb-1 pt-3 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
+                  Held by agent
+                </h2>
+                <ul aria-label="Gates held by registered agents" className="px-3 pb-3">
+                  {heldAgents.map((agent) => (
+                    <li key={agent.id}>
+                      <button
+                        type="button"
+                        onClick={onOpenAgent}
+                        disabled={offline || !onOpenAgent}
+                        className="mb-1.5 flex w-full items-center gap-3 rounded-sm border border-border bg-canvas px-3 py-2.5 text-left transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-xs font-medium text-fg">
+                            {agent.name}
+                          </span>
+                          <span className="mt-0.5 block truncate text-[11px] text-fg-dim">
+                            P-10 checkpoint — decide on the agents surface
+                          </span>
+                        </span>
+                        <span className="shrink-0 font-mono text-[11px] text-accent">open →</span>
                       </button>
                     </li>
                   ))}
@@ -360,9 +407,10 @@ export function ApprovalQueueView({
                   />
                 )}
               </div>
-            ) : heldTasks.length > 0 ? (
+            ) : heldTasks.length > 0 || heldAgents.length > 0 ? (
               <div className="mx-auto max-w-2xl">
                 <EmptyState
+                  kicker="Gate detail"
                   title="Select a gate"
                   body="Choose a pending approval on the left to review the exact action, preview, and model binding before deciding."
                 />
@@ -372,7 +420,7 @@ export function ApprovalQueueView({
         </div>
       )}
 
-      <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-5 py-2 font-mono text-[10px] text-fg-dim">
+      <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border px-5 py-2 font-mono text-[11px] text-fg-dim">
         <span>j/k move</span>
         <span>Enter review</span>
         <span>a allow once</span>

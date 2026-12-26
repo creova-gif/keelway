@@ -240,7 +240,7 @@ export function MarketplaceWorkspaceView({
                   <span className="font-mono text-xs font-semibold text-accent">{pkg.priceLabel}</span>
                 </div>
                 <p className="text-xs text-fg-muted">{pkg.summary}</p>
-                <div className="flex flex-wrap items-center gap-1.5 pt-1 font-mono text-[10px]">
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 font-mono text-[11px]">
                   {pkg.securityVerified ? (
                     <span className="rounded-xs border border-ok/40 bg-ok-subtle px-1.5 py-0.5 text-ok">
                       SHA-256 + Prompt-Injection Verified
@@ -256,7 +256,7 @@ export function MarketplaceWorkspaceView({
                   <code className="text-fg-muted">{pkg.manifestSha256}</code>
                 </div>
                 {isInstalled ? (
-                  <div className="mt-1.5 rounded-xs border border-accent/35 bg-accent-subtle px-2 py-1 font-mono text-[10px] text-accent">
+                  <div className="mt-1.5 rounded-xs border border-accent/35 bg-accent-subtle px-2 py-1 font-mono text-[11px] text-accent">
                     {`Installed · manifest ${pkg.manifestSha256} · scoped writes editable via Configure`}
                   </div>
                 ) : null}
@@ -290,7 +290,7 @@ export function MarketplaceWorkspaceView({
                     <Button size="sm" variant="primary" onClick={() => updatePkgConfig(pkg.id, { saved: true })}>
                       Save Config
                     </Button>
-                    {cfg.saved ? <span role="status" className="font-mono text-[10px] text-ok">Config Saved to Seatbelt</span> : null}
+                    {cfg.saved ? <span role="status" className="font-mono text-[11px] text-ok">Config Saved to Seatbelt</span> : null}
                   </div>
                 </div>
               ) : null}

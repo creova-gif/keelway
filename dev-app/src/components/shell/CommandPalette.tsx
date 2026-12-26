@@ -73,11 +73,21 @@ export const DEFAULT_MODELS_AND_SETTINGS: CommandPaletteSettingItem[] = [
   { id: "model-coder-7b", label: "Local OpenCore · coder-7b v2.5.1", kind: "model", detail: "Loopback 127.0.0.1 · Q4_K_M · 0 B external egress", modelId: "keelway-core:7b", modelLabel: "coder-7b v2.5.1" },
   { id: "model-reasoning-14b", label: "Local OpenCore · reasoning-14b v1.4.0", kind: "model", detail: "Loopback 127.0.0.1 · Q4_K_M · 9.1 GB unified memory", modelId: "keelway-reasoning:14b", modelLabel: "reasoning-14b v1.4.0" },
   { id: "settings-permissions", label: "Settings · Permissions & Scoped Rules", kind: "settings", detail: "Review P-10 human-only gates and prompt-bound scopes", settingsSection: "permissions" },
-  { id: "settings-models", label: "Settings · Models & 4D Routing", kind: "settings", detail: "Inspect OpenCore weights and dry-run routing policies", settingsSection: "models" },
+  { id: "settings-models", label: "Settings · Models & Routing", kind: "settings", detail: "Inspect OpenCore weights and dry-run routing policies", settingsSection: "models" },
   { id: "settings-governance", label: "Settings · Governance & Residency", kind: "settings", detail: "Data residency zones, budget caps, and scoped API keys", settingsSection: "governance" },
   { id: "settings-network", label: "Settings · Network & Air-Gap", kind: "settings", detail: "Offline setting, egress verification, and endpoint audit", settingsSection: "network" },
   { id: "settings-appearance", label: "Settings · Appearance, Density & Locale", kind: "settings", detail: "Dark/Light theme, Compact/Comfortable density, RTL locale", settingsSection: "appearance" },
 ];
+
+/** Help is a console facility — survives the frozen-view filter so ⌘K always
+ *  has a help verb, under the freeze and in the legacy 12-view layout. */
+const HELP_CENTER_COMMAND: CommandPaletteActionItem = {
+  id: "open-help-center",
+  label: "Open Help center",
+  category: "workspace",
+  description: "Operator guides, recovery paths & console vocabulary",
+  platformView: "docs",
+};
 
 const FORBIDDEN_APPROVAL_PATTERN = /\b(allow once|allow always|deny|approve proposal)\b/i;
 const TASK_STATUS_PRIORITY: Record<TaskStatus, number> = { needs_approval: 0, running: 1, queued: 2, ready: 3, failed: 4, done: 5 };
@@ -162,6 +172,9 @@ export function CommandPalette({
     const merged = hasViewNav
       ? [...base, ...viewCommands.filter((vc) => !base.some((c) => c.id === vc.id))]
       : base;
+    if (onSelectPlatformView && !merged.some((c) => c.id === HELP_CENTER_COMMAND.id)) {
+      merged.push(HELP_CENTER_COMMAND);
+    }
     return merged.filter((cmd) => !FORBIDDEN_APPROVAL_PATTERN.test(cmd.id) && !FORBIDDEN_APPROVAL_PATTERN.test(cmd.label));
   }, [commands, onSelectDestination, onSelectPlatformView]);
 
@@ -344,7 +357,7 @@ export function CommandPalette({
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-medium text-fg">{entry.primaryLabel}</span>
-                            {entry.badgeKind ? <SemanticBadge kind={entry.badgeKind} /> : null}
+                            {entry.badgeKind ? <SemanticBadge kind={entry.badgeKind} bare /> : null}
                           </div>
                           {entry.codeTarget || entry.secondaryDetail ? (
                             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-fg-muted">
@@ -354,7 +367,7 @@ export function CommandPalette({
                           ) : null}
                         </div>
                         {entry.shortcut ? (
-                          <kbd className="shrink-0 rounded-xs border border-border-control bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">{entry.shortcut}</kbd>
+                          <kbd className="shrink-0 rounded-xs border border-border-control bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">{entry.shortcut}</kbd>
                         ) : null}
                       </div>
                     );
@@ -377,7 +390,7 @@ export function CommandPalette({
 
           <div className="flex items-center justify-between gap-2 border-t border-border bg-chrome px-3 py-2 text-[11px] text-fg-muted">
             <span className="font-medium text-fg-muted">Approvals are never run from here</span>
-            <span className="font-mono text-[10px] text-fg-muted">↑↓ select · ↵ navigate · Esc close</span>
+            <span className="font-mono text-[11px] text-fg-muted">↑↓ select · ↵ navigate · Esc close</span>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

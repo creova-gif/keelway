@@ -4,9 +4,9 @@ import { GoldenThreadJourneyBar, isGoldenThreadScopedView } from "@/components/p
 import { PLATFORM_VIEWS, PlatformViewList } from "@/components/platform/PlatformViewList";
 import { useUnifiedPlatformState } from "@/components/platform/useUnifiedPlatformState";
 import { CommandPalette, type CommandPaletteSettingItem } from "@/components/shell/CommandPalette";
-import { DevAppShell, type CompanionTab, type LogsDrawerTab } from "@/components/shell/DevAppShell";
+import { AgentsRailList, DevAppShell, type CompanionTab, type LogsDrawerTab } from "@/components/shell/DevAppShell";
+import { FleetOverlay } from "@/components/shell/FleetOverlay";
 import { OnboardingModal } from "@/components/shell/OnboardingModal";
-import { ToastViewport } from "@/components/shell/ToastViewport";
 import {
   FilesExplorerSidebar, type FilesExplorerSidebarProps,
 } from "@/components/screens/FilesExplorerSidebar";
@@ -36,6 +36,8 @@ import { publishAirGapState, subscribeCrossTabState } from "@/lib/crossTabSync";
 import { ShellErrorFallback, ViewErrorBoundary } from "@/components/shell/ViewErrorBoundary";
 import { BrandLoader } from "@/components/ui/BrandLoader";
 import { SurfaceState } from "@/components/ui/StateKit";
+import { Button } from "@/components/ui/Button";
+import { OperatorHelpCenter } from "@/components/platform/OperatorHelpCenter";
 import { pushToast } from "@/lib/toasts";
 import type { NotificationTarget } from "@/lib/notifications";
 import {
@@ -182,6 +184,7 @@ export function App({
     } catch { /* private mode */ }
   }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [fleetOverlayOpen, setFleetOverlayOpen] = useState(false);
   // The palette opens programmatically (no Dialog.Trigger), so Radix cannot
   // restore focus on close — capture the invoker and return focus ourselves
   // (WCAG 2.4.3 focus order continuity).
@@ -375,6 +378,16 @@ export function App({
     initialWorkspaceId: urlInit.workspace,
   });
 
+  // Canonical gate count: task gates + agent-level P-10 holds. Every chrome
+  // surface (title, rail chip, Overview stat, queue) derives from this so the
+  // numbers can never disagree.
+  const pendingApprovalCount = useMemo(
+    () =>
+      tasks.filter((t) => t.status === "needs_approval").length +
+      agents.filter((a) => a.status === "needs_approval").length,
+    [tasks, agents],
+  );
+
   useEffect(() => {
     if (typeof window === "undefined") return;
     const onPopState = () => {
@@ -479,9 +492,10 @@ export function App({
           activeSection === "tasks" && !taskDetailOpen && tasksPane === "approvals"
             ? "approvals"
             : undefined,
+        pendingGates: pendingApprovalCount,
       });
     }
-  }, [platformView, activeSection, taskDetailOpen, tasksPane]);
+  }, [platformView, activeSection, taskDetailOpen, tasksPane, pendingApprovalCount]);
 
   useEffect(() => {
     if (urlInit.invalidView) {
@@ -929,6 +943,11 @@ export function App({
   );
 
   const contextSidebarContent = useMemo(() => {
+    // F6: the queue view already renders the full run listbox in the canvas —
+    // the sidebar keeps only the agents rail there instead of a duplicate list.
+    if (activeSection === "tasks" && !taskDetailOpen && tasksPane === "queue") {
+      return <AgentsRailList agents={agents} onSelectAgent={() => handleSelectPlatformView("agents")} />;
+    }
     if (activeSection === "files") {
       const effectiveProps: FilesExplorerSidebarProps = filesSidebarProps ?? {
         tree: workspaceFiles,
@@ -956,8 +975,9 @@ export function App({
     }
     return undefined;
   }, [
-    activeSection, driftedRulesCount, filesNavTarget?.path, filesSidebarProps,
-    handleSelectSettingsSubSection, settingsSubSection, workspaceFiles, workspaceSymbols,
+    activeSection, agents, driftedRulesCount, filesNavTarget?.path, filesSidebarProps,
+    handleSelectPlatformView, handleSelectSettingsSubSection, settingsSubSection,
+    taskDetailOpen, tasksPane, workspaceFiles, workspaceSymbols,
   ]);
 
   const contextSidebarLabel =
@@ -967,9 +987,9 @@ export function App({
         ? "Settings navigation"
         : undefined;
 
-  const pendingApprovalCount = useMemo(
-    () => tasks.filter((t) => t.status === "needs_approval").length,
-    [tasks],
+  const activeWorkspaceName = useMemo(
+    () => workspaces.find((w) => w.id === activeWorkspaceId)?.name,
+    [workspaces, activeWorkspaceId],
   );
 
   const routePane =
@@ -1031,6 +1051,7 @@ export function App({
         setTaskDetailOpen(false);
         setTasksPane("approvals");
       }}
+      onOpenFleet={() => setFleetOverlayOpen(true)}
     />
   );
 
@@ -1039,9 +1060,11 @@ export function App({
       proposals={pendingProposals}
       receipts={receiptsByProposalId}
       tasks={tasks}
+      agents={agents}
       onSubmitDecision={handleProposalDecision}
       onCreateScopedRule={handleCreateScopedRule}
       onOpenTask={openTaskDetail}
+      onOpenAgent={() => handleSelectPlatformView("agents")}
       onBackToQueue={() => setTasksPane("queue")}
     />
   );
@@ -1169,7 +1192,9 @@ export function App({
         onSwitchToLocalModel={() => handleSelectActiveModel("keelway-core:7b", "coder-7b v2.5.1")}
         onGoOffline={() => void handleToggleAirGap(true)}
         onOpenCommandPalette={() => handlePaletteOpenChange(true)}
+        onOpenFleetOverlay={() => setFleetOverlayOpen((v) => !v)}
         onOpenNotificationTarget={handleOpenNotificationTarget}
+        workspaceName={activeWorkspaceName}
         workspaceBranch={workspaceBranch}
         activeModelLabel={activeModelLabel}
         recordSeqLatest={recordSeqLatest}
@@ -1189,6 +1214,22 @@ export function App({
         <Suspense fallback={lazyScreenFallback}>
         {faultView === platformView ? (
           <FaultThrower view={platformView} />
+        ) : frozenViewsEnabled() && platformView === "docs" ? (
+          // The docs studio is frozen, but the operator Help center is a
+          // console facility — the route serves help-only under the freeze.
+          <div className="h-full overflow-y-auto">
+            <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+                <div className="space-y-1">
+                  <h1 className="text-base font-semibold text-fg">Help center</h1>
+                  <p className="text-xs text-fg-muted">
+                    Operator guides, recovery paths and the console's vocabulary. The legacy docs studio stays frozen.
+                  </p>
+                </div>
+              </div>
+              <OperatorHelpCenter />
+            </div>
+          </div>
         ) : frozenViewsEnabled() && isFrozenView(platformView) ? (
           // Frozen surface — route stays live; the P4 console hides it behind
           // an honest restricted state instead of a 404 or deleted code.
@@ -1197,6 +1238,11 @@ export function App({
               kind="restricted"
               title={`${PLATFORM_VIEWS.find((v) => v.id === platformView)?.label ?? platformView} is frozen in the P4 console`}
               body="This surface was frozen by the P4 information-architecture consolidation. Its route stays live for deep links and recovery — set VITE_KW_FROZEN_VIEWS=off or localStorage kw.frozen_views=off to unfreeze it."
+              action={
+                <Button size="sm" variant="secondary" onClick={() => handleSelectPlatformView("docs")}>
+                  Open Help center
+                </Button>
+              }
             />
           </div>
         ) : platformView === "home" ? (
@@ -1258,6 +1304,7 @@ export function App({
             onSelectSeq={setRecordSelectedSeq}
             verifyRequestNonce={recordVerifyNonce}
             onOpenDiffInReview={handleOpenDiffInReview}
+            onOpenHelp={() => handleSelectPlatformView("docs")}
           />
         ) : (
           <SettingsWorkspace
@@ -1287,11 +1334,45 @@ export function App({
             onOpenRecordAudit={() => handleOpenRecordAudit()}
             subscriptionTier={subscriptionTier}
             onChangeSubscriptionTier={setSubscriptionTier}
+            agentsPanel={renderPlatformCanvas({
+              selectedSeq: recordSelectedSeq,
+              onSelectSeq: setRecordSelectedSeq,
+              profiledAgentId: activeAgentProfileId,
+              onProfiledAgentChange: setActiveAgentProfileId,
+              verifyRequestNonce: recordVerifyNonce,
+              onOpenDiffInReview: handleOpenDiffInReview,
+              view: "agents",
+            })}
+            infrastructurePanel={renderPlatformCanvas({
+              selectedSeq: recordSelectedSeq,
+              onSelectSeq: setRecordSelectedSeq,
+              profiledAgentId: activeAgentProfileId,
+              onProfiledAgentChange: setActiveAgentProfileId,
+              verifyRequestNonce: recordVerifyNonce,
+              onOpenDiffInReview: handleOpenDiffInReview,
+              view: "operations",
+            })}
+            compliancePanel={renderPlatformCanvas({
+              selectedSeq: recordSelectedSeq,
+              onSelectSeq: setRecordSelectedSeq,
+              profiledAgentId: activeAgentProfileId,
+              onProfiledAgentChange: setActiveAgentProfileId,
+              verifyRequestNonce: recordVerifyNonce,
+              onOpenDiffInReview: handleOpenDiffInReview,
+              view: "security",
+            })}
           />
         )}
         </Suspense>
         </ViewErrorBoundary>
       </DevAppShell>
+
+      <FleetOverlay
+        open={fleetOverlayOpen}
+        onOpenChange={setFleetOverlayOpen}
+        tasks={tasks}
+        onSelectTask={openTaskDetail}
+      />
 
       <CommandPalette
         open={paletteOpen}
@@ -1341,8 +1422,6 @@ export function App({
           handleSelectSection("settings");
         }}
       />
-
-      <ToastViewport />
     </>
     </ViewErrorBoundary>
   );

@@ -215,7 +215,7 @@ export function KSpacesCrdtAndKflowPanel({
                 <span className="font-mono text-[11px] text-fg-muted">0 peers synced</span>
               ) : (
                 vectorEntries.map(([peer, lamport]) => (
-                  <span key={peer} className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 font-mono text-[10px] text-accent">{`${peer}: ${lamport}`}</span>
+                  <span key={peer} className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 font-mono text-[11px] text-accent">{`${peer}: ${lamport}`}</span>
                 ))
               )}
             </div>
@@ -228,7 +228,7 @@ export function KSpacesCrdtAndKflowPanel({
                 {crdtState.entries.map((entry) => (
                   <li key={`${entry.namespace}:${entry.key}`} className="flex items-center justify-between gap-2 text-fg">
                     <span className="truncate">{`${entry.key} = ${entry.tombstone ? "[TOMBSTONE]" : String(entry.value ?? "")}`}</span>
-                    <span className="shrink-0 text-[10px] text-fg-muted">{`${entry.peer_id}@L${entry.lamport_ts}`}</span>
+                    <span className="shrink-0 text-[11px] text-fg-muted">{`${entry.peer_id}@L${entry.lamport_ts}`}</span>
                   </li>
                 ))}
               </ul>

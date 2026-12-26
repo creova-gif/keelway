@@ -10,6 +10,7 @@
 import React, { useMemo, useState } from "react";
 import * as Tabs from "@radix-ui/react-tabs";
 import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
 import type { AgentLoopEvent, AgentPendingApproval } from "@/lib/agentLoopApi";
 import type {
   FileDiffHunk,
@@ -87,21 +88,24 @@ export function SessionsRail({
 }: SessionsRailProps): React.JSX.Element {
   return (
     <nav
-      aria-label="Sessions"
+      aria-label="Runs"
       className="flex w-56 shrink-0 flex-col overflow-hidden border-e border-border bg-surface max-md:hidden"
     >
-      <p className="border-b border-border px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
-        Sessions
+      <p className="border-b border-border px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
+        Runs
       </p>
       <div
         role="listbox"
-        aria-label="Workspace sessions"
+        aria-label="Workspace runs"
         className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1.5"
       >
         {sessions.length === 0 ? (
-          <p className="px-2 py-3 text-[11px] text-fg-dim">
-            No sessions yet — a run appears here after the first send.
-          </p>
+          <EmptyState
+            className="px-3 py-8"
+            kicker="Runs · 0"
+            title="No runs yet"
+            body="A run appears here after the first send."
+          />
         ) : (
           sessions.map((task) => {
             const isActive = task.id === activeTaskId;
@@ -121,10 +125,10 @@ export function SessionsRail({
               >
                 <span className="w-full truncate text-xs font-medium">{task.title}</span>
                 <span className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] text-fg-dim">
+                  <span className="font-mono text-[11px] text-fg-dim">
                     {sessionStatusLine(task)}
                   </span>
-                  <span className="shrink-0 font-mono text-[9px] text-fg-dim">
+                  <span className="shrink-0 font-mono text-[11px] text-fg-dim">
                     {task.updatedAt}
                   </span>
                 </span>
@@ -351,7 +355,7 @@ export function SessionPlanList({ steps }: { steps: PlanStepItem[] }): React.JSX
           <li key={step.id} className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="w-5 shrink-0 font-mono text-[10px] tabular-nums text-fg-dim"
+              className="w-5 shrink-0 font-mono text-[11px] tabular-nums text-fg-dim"
             >
               {String(idx + 1).padStart(2, "0")}
             </span>
@@ -430,22 +434,40 @@ export function SessionContextPanel({
     return [...byPath.values()];
   }, [hunks]);
 
+  // When nothing at all is recorded, one composed statement replaces three
+  // disconnected per-tab zero-lines. Per-tab empties stay once any source
+  // has data — then each tab's emptiness is itself information. Log-only
+  // tapes (runtime noise, not agent work) still count as empty — the Logs
+  // drawer keeps those lines.
+  const contextEmpty =
+    fileRows.length === 0 &&
+    planSteps.length === 0 &&
+    activity.every((row) => row.tag === "log");
+
   return (
     <aside
-      aria-label="Session context"
+      aria-label="Run context"
       className="flex w-inspector shrink-0 flex-col overflow-hidden border-s border-border bg-surface max-md:hidden"
     >
-      <p className="border-b border-border px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
+      <p className="border-b border-border px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
         Session context
       </p>
 
+      {contextEmpty ? (
+        <EmptyState
+          className="m-3"
+          kicker="Session context"
+          title="No run context yet"
+          body="Changed files, the event tape, and the plan appear here as the agent works."
+        />
+      ) : (
       <Tabs.Root
         value={tab}
         onValueChange={(v) => setTab(v as SessionContextTab)}
         className="flex min-h-0 flex-1 flex-col"
       >
         <Tabs.List
-          aria-label="Session context tabs"
+          aria-label="Run context tabs"
           className="flex items-center gap-1 border-b border-border px-2 py-1"
         >
           {SESSION_CONTEXT_TABS.map((t) => (
@@ -461,7 +483,7 @@ export function SessionContextPanel({
 
         <Tabs.Content value="files" className="min-h-0 flex-1 overflow-y-auto p-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
               {`Changed · ${fileRows.length}`}
             </p>
             {onOpenReview ? (
@@ -515,10 +537,11 @@ export function SessionContextPanel({
           )}
         </Tabs.Content>
       </Tabs.Root>
+      )}
 
       {lastReceipt ? (
         <div className="border-t border-border p-3" data-testid="session-last-receipt">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
             Last receipt
           </p>
           <div className="mt-1.5 rounded-sm border border-border bg-canvas px-2.5 py-2">
@@ -551,7 +574,7 @@ export function SessionContextPanel({
                 </Button>
               ) : null}
             </div>
-            <p className="mt-0.5 truncate font-mono text-[10px] text-fg-muted">
+            <p className="mt-0.5 truncate font-mono text-[11px] text-fg-muted">
               {lastReceipt.detail}
             </p>
           </div>

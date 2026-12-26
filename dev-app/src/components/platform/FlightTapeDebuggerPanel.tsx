@@ -229,7 +229,7 @@ export function FlightTapeDebuggerPanel({
               <li key={`${activeTape?.trace_id}-${st.step_index}`} className="space-y-1 rounded-sm border border-border bg-chrome p-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex flex-wrap items-center gap-1.5 font-mono">
-                    <span className="rounded-xs border border-border bg-canvas px-1.5 py-0.5 text-[10px] text-fg">{`#${st.step_index}`}</span>
+                    <span className="rounded-xs border border-border bg-canvas px-1.5 py-0.5 text-[11px] text-fg">{`#${st.step_index}`}</span>
                     <span className="font-semibold text-fg">{st.node_name}</span>
                     <span className="text-[11px] text-accent">{`${st.span_kind} · ${st.model_id}`}</span>
                   </div>
@@ -239,7 +239,7 @@ export function FlightTapeDebuggerPanel({
                   </div>
                 </div>
                 <p className="truncate font-mono text-[11px] text-fg-muted">{st.prompt}</p>
-                <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-fg-muted">
+                <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-fg-muted">
                   <span>{`${st.duration_ms}ms · ${st.input_tokens + st.output_tokens} tok`}</span>
                   <code title={st.step_sha256} className="max-w-[240px] truncate text-accent">{st.step_sha256}</code>
                 </div>
@@ -280,7 +280,7 @@ export function FlightTapeDebuggerPanel({
                 {evalCases.slice(0, 4).map((c) => (
                   <li key={c.case_id} className="flex items-center justify-between gap-2 rounded-xs border border-border bg-canvas px-2 py-1 text-fg">
                     <span className="truncate">{`${c.case_id} · ${c.title}`}</span>
-                    <code title={c.case_sha256} className="max-w-[240px] truncate text-[10px] text-accent">{c.case_sha256}</code>
+                    <code title={c.case_sha256} className="max-w-[240px] truncate text-[11px] text-accent">{c.case_sha256}</code>
                   </li>
                 ))}
               </ul>

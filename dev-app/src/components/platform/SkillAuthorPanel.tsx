@@ -97,7 +97,7 @@ export function SkillAuthorPanel({
       <div className="flex items-center justify-between gap-2">
         <div>
           <h3 className="text-xs font-semibold text-fg">Author custom skill</h3>
-          <p className="font-mono text-[10px] text-fg-muted">
+          <p className="font-mono text-[11px] text-fg-muted">
             SKILL.md source — validated against the KStack contract before
             registration, then persisted under .keelway/kstack/imported/.
           </p>
@@ -159,7 +159,7 @@ export function SkillAuthorPanel({
         >
           {authoring ? "Registering…" : "Register skill"}
         </Button>
-        <p className="font-mono text-[10px] text-fg-muted">{registerNote}</p>
+        <p className="font-mono text-[11px] text-fg-muted">{registerNote}</p>
       </div>
     </section>
   );

@@ -23,7 +23,7 @@ The console MUST NOT call the runtime path expecting bundle verification. **T3 r
 ### F-3 · Approvals: actionable path is real, queue path is local
 - `POST /v1/agent/approve/{task_id}` — real authz (`require(Permission.APPROVE_AGENT_STEPS)`), fail-closed on missing boolean `approved`, audit-recorded via `record_audit`, PHONE role barred from `remember` (standing rules), `quorum-approve` gated by `APPROVE_TIER3`. Called from `TasksWorkspace` via `approveAgentStep` (`lib/agentLoopApi.ts:199`).
 - **404 on non-live tasks** — approval only resolves for `_active_agent_loops`; imported/persisted items are structurally read-only (matches founder decision #3 by construction).
-- **Gap (T6)**: `ApprovalQueueView.onSubmitDecision` → `handleProposalDecision` builds a *local* `P10ApprovalReceipt` (App.tsx ~line 675) with no server call. T6 must route live-run decisions through `approveAgentStep` and render non-live items read-only. Local receipts may remain only as signed display artifacts, never as decision records.
+- **T6 (done)**: `TasksWorkspace.handleProposalDecision` posts live decisions through `approveAgentStep` with `{approved, remember?, arguments?, reason?}`. Reviewer edits (edit-then-approve) now reach the runtime: `approve_pending` re-runs manifest + policy deny gates on the overridden args and *restores the pending* on refusal (`arguments_rejected`); quorum-gated calls refuse edits. Deny `reason` records verbatim on `approval_denied`. Server refusals throw → card `submitError`, gate stays pending — no fabricated receipt. `recordSeq` is optional; live receipts render "recorded — see tape" instead of a guessed seq. Non-live (imported/persisted) proposals stay local display artifacts — never decision records (unchanged by design).
 
 ## 2. Overview destination
 | UI action | Backing endpoint | Authz | Class |
@@ -51,7 +51,7 @@ The console MUST NOT call the runtime path expecting bundle verification. **T3 r
 | UI action | Backing endpoint | Authz | Class |
 |---|---|---|---|
 | Pending queue | live run states via `GET /v1/agent/runs` + `GET /v1/agent/status/{id}` | `current_principal` | working |
-| Decide live gate | `POST /v1/agent/approve/{task_id}` | `APPROVE_AGENT_STEPS` | working — **queue submit path is `local` today (F-3), fix in T6** |
+| Decide live gate | `POST /v1/agent/approve/{task_id}` | `APPROVE_AGENT_STEPS` | working — live decisions post `{approved, remember?, arguments?, reason?}`; reviewer-edited args re-check fail-closed server-side (T6) |
 | Standing rules list/create/delete/reconfirm | `GET/POST/DELETE /v1/approval-rules{,/{id},/{id}/reconfirm}` | `current_principal` / `APPROVE_TIER3` | working |
 | Imported/persisted approval evidence | — | — | absent-by-design → render read-only, never actionable |
 

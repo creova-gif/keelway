@@ -112,7 +112,7 @@ export function KHubAirgapMirrorPanel({
 
         <div className="flex flex-wrap items-center gap-2">
           {!canVerify ? (
-            <span className="font-mono text-[10px] text-fg-muted">
+            <span className="font-mono text-[11px] text-fg-muted">
               {`RBAC Lock (${activeRbacRole}): non-viewer role required`}
             </span>
           ) : null}
@@ -162,7 +162,7 @@ export function KHubAirgapMirrorPanel({
                   {skill.skill_id}
                 </code>
                 {skill.source_type !== "kstack_builtin" ? (
-                  <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+                  <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
                     {skill.source_type}
                   </span>
                 ) : null}
@@ -171,7 +171,7 @@ export function KHubAirgapMirrorPanel({
             </div>
             <div className="border-t border-border pt-1.5">
               <code
-                className="block max-w-[220px] truncate font-mono text-[10px] text-fg-muted"
+                className="block max-w-[220px] truncate font-mono text-[11px] text-fg-muted"
                 title={skill.bundle_digest_sha256}
               >
                 {skill.bundle_digest_sha256}

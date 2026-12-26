@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { BrandLoader } from "@/components/ui/BrandLoader";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
 import { FilterBar, FilterChips, SearchField } from "@/components/ui/FilterBar";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
@@ -23,7 +23,7 @@ function SkillContract({ skill }: { skill: KstackSkillItem }) {
     <div className="space-y-2 border-t border-border pt-2">
       {inputEntries.length > 0 ? (
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-muted">inputs</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-fg-muted">inputs</p>
           <dl className="mt-1 space-y-0.5">
             {inputEntries.map(([key, desc]) => (
               <div key={key} className="flex gap-2 font-mono text-[11px]">
@@ -36,7 +36,7 @@ function SkillContract({ skill }: { skill: KstackSkillItem }) {
       ) : null}
       {outputEntries.length > 0 ? (
         <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-fg-muted">outputs</p>
+          <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-fg-muted">outputs</p>
           <dl className="mt-1 space-y-0.5">
             {outputEntries.map(([key, desc]) => (
               <div key={key} className="flex gap-2 font-mono text-[11px]">
@@ -47,7 +47,7 @@ function SkillContract({ skill }: { skill: KstackSkillItem }) {
           </dl>
         </div>
       ) : null}
-      <p className="font-mono text-[10px] text-fg-muted" title={skill.digestSha256 ?? undefined}>
+      <p className="font-mono text-[11px] text-fg-muted" title={skill.digestSha256 ?? undefined}>
         {truncateDigest(skill.digestSha256)}
         {skill.pinned ? " · pinned" : ""}
       </p>
@@ -65,7 +65,7 @@ function SkillCard({ skill }: { skill: KstackSkillItem }) {
           <code className="font-mono text-[11px] font-semibold text-accent">{skill.name}</code>
           <h3 className="mt-0.5 truncate text-xs font-semibold text-fg">{skill.id}</h3>
         </div>
-        <span className="shrink-0 rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+        <span className="shrink-0 rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
           {skill.role}
         </span>
       </div>
@@ -75,7 +75,7 @@ function SkillCard({ skill }: { skill: KstackSkillItem }) {
           {skill.permissions.map((perm) => (
             <span
               key={perm}
-              className="rounded-xs border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-fg-muted"
+              className="rounded-xs border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] text-fg-muted"
             >
               {perm}
             </span>
@@ -209,11 +209,18 @@ export function SkillsLibraryView(): React.JSX.Element {
       </FilterBar>
 
       {!snapshot ? (
-        <BrandLoader motion="idle" size={24} label="Loading skills catalog…" className="py-10" />
+        <div role="status" aria-busy="true" className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, i) => (
+            <span key={i} aria-hidden="true" className="kw-skeleton block h-28 w-full" />
+          ))}
+          <span className="sr-only">Loading skills catalog…</span>
+        </div>
       ) : filtered.length === 0 ? (
-        <p className="py-6 text-center font-mono text-xs text-fg-muted">
-          No skills match the current filters.
-        </p>
+        <EmptyState
+          className="py-6"
+          kicker="Filtered · 0"
+          title="No skills match the current filters."
+        />
       ) : (
         <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((skill) => (
@@ -222,7 +229,7 @@ export function SkillsLibraryView(): React.JSX.Element {
         </div>
       )}
 
-      <p className="font-mono text-[10px] text-fg-muted">
+      <p className="font-mono text-[11px] text-fg-muted">
         {snapshot?.source === "registry"
           ? "Source: live /v1/kstack registry"
           : "Source: bundled catalog shipped with this build (registry unreachable)"}

@@ -702,8 +702,11 @@ export function useUnifiedPlatformState(options: {
     onOpenDiffInReview: (diffPath: string, seq?: number) => void;
     profiledAgentId?: string | null;
     onProfiledAgentChange?: (agentId: string | null) => void;
+    /** Renders a specific canvas regardless of the active destination — used by
+     *  the Environment fold to mount folded views inside Settings sub-tabs. */
+    view?: PlatformViewId;
   }): React.ReactNode => {
-    switch (platformView) {
+    switch (recordProps.view ?? platformView) {
       case "agents":
         return (
           <AgentsWorkspaceView

@@ -61,10 +61,10 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
     const primaryNav = screen.getByRole("navigation", { name: /Primary/i });
     expect(primaryNav).toHaveClass("w-rail");
 
-    const tasksRailBtn = within(primaryNav).getByRole("button", { name: "Tasks" });
+    const tasksRailBtn = within(primaryNav).getByRole("button", { name: "Runs" });
     const filesRailBtn = within(primaryNav).getByRole("button", { name: "Files" });
-    const recordRailBtn = within(primaryNav).getByRole("button", { name: "Record" });
-    const settingsRailBtn = within(primaryNav).getByRole("button", { name: "Settings" });
+    const recordRailBtn = within(primaryNav).getByRole("button", { name: "Evidence" });
+    const settingsRailBtn = within(primaryNav).getByRole("button", { name: "Environment" });
 
     expect(tasksRailBtn).toHaveAttribute("aria-current", "page");
     expect(filesRailBtn).not.toHaveAttribute("aria-current");
@@ -76,7 +76,7 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
     expect(screen.queryByRole("complementary", { name: /Gate/i })).toBeNull();
 
     // Needs approval queue pinning inside <aside aria-label="Tasks">
-    const tasksSidebar = screen.getByRole("complementary", { name: "Tasks" });
+    const tasksSidebar = screen.getByRole("complementary", { name: "Runs" });
     expect(tasksSidebar).toHaveClass("w-sidebar");
 
     const taskButtons = within(tasksSidebar).getAllByRole("button", {
@@ -120,9 +120,9 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
         <div>Full-width SHA-256 Record table</div>
       </DevAppShell>,
     );
-    expect(screen.queryByRole("complementary", { name: "Tasks" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Runs" })).toBeNull();
     expect(screen.queryByRole("complementary", { name: "Should not render" })).toBeNull();
-    expect(within(primaryNav).getByRole("button", { name: "Record" })).toHaveAttribute(
+    expect(within(primaryNav).getByRole("button", { name: "Evidence" })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -166,7 +166,7 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
     fireEvent.keyDown(window, { key: "j", metaKey: true });
     expect(onToggleLogsDrawer).toHaveBeenCalledWith(true);
 
-    const sidebar = screen.getByRole("complementary", { name: "Tasks" });
+    const sidebar = screen.getByRole("complementary", { name: "Runs" });
     const main = screen.getByRole("main", { name: "Agent workspace" });
     const review = screen.getByRole("complementary", { name: "Review" });
     const logs = screen.getByRole("region", { name: /Logs and terminal/i });
@@ -543,7 +543,7 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
     expect(politeRegion).toHaveTextContent("New approval proposal arrived for core/main.py");
 
     const companionNav = screen.getByRole("navigation", { name: "Companion navigation" });
-    for (const label of ["Approvals", "Tasks", "Record", "Status"]) {
+    for (const label of ["Approvals", "Runs", "Evidence", "Status"]) {
       const btn = within(companionNav).getByRole("button", { name: new RegExp(`^${label}`, "i") });
       expect(btn).toHaveClass("min-h-11");
     }

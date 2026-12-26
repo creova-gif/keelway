@@ -23,6 +23,7 @@ import {
 import { StepReceiptRow, TaskTimeline } from "@/components/screens/TaskTimeline";
 import { Button } from "@/components/ui/Button";
 import { CalloutBanner } from "@/components/ui/CalloutBanner";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { CodeBlock } from "@/components/ui/CodeBlock";
 import { Drawer } from "@/components/ui/Drawer";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
@@ -44,7 +45,7 @@ import {
 } from "@/lib/agentLoopApi";
 import { getFallbackDiffHunks } from "@/lib/apiFallbacks";
 import { mapAgentLoopStatus } from "@/lib/companion";
-import { buildTaskTimeline } from "@/lib/taskTimeline";
+import { buildTaskTimeline, segmentActivity } from "@/lib/taskTimeline";
 import type {
   EgressBarMode,
   FileDiffHunk,
@@ -189,7 +190,7 @@ function InspectorField({
 }): React.JSX.Element {
   return (
     <div>
-      <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+      <dt className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
         {label}
       </dt>
       <dd className="mt-0.5 text-xs text-fg">{children}</dd>
@@ -293,7 +294,9 @@ function ReceiptInspectorBody({
     fields = (
       <>
         {receipt ? (
-          <InspectorField label="Record seq">{seqLink(receipt.recordSeq)}</InspectorField>
+          <InspectorField label="Record seq">
+            {typeof receipt.recordSeq === "number" ? seqLink(receipt.recordSeq) : "recorded — see tape"}
+          </InspectorField>
         ) : (
           <InspectorField label="Record seq">Pending — no sealed record yet</InspectorField>
         )}
@@ -358,6 +361,42 @@ const DEFAULT_PLAN_STEPS: PlanStepItem[] = [
   { id: "plan-2", label: "Prepare minimal diff with P-10 human gate", done: false },
 ];
 const EMPTY_PLAN_STEPS: PlanStepItem[] = [];
+
+/** U10 — segmented activity strip: read/write/tool/error shares of real
+ *  tool events, plus a legend. Renders nothing when no tool events exist. */
+function ActivityStrip({
+  segments,
+}: {
+  segments: { read: number; write: number; tool: number; error: number };
+}): React.JSX.Element | null {
+  const parts = [
+    { n: segments.read, label: "read", cls: "bg-fg-dim" },
+    { n: segments.write, label: "write", cls: "bg-accent" },
+    { n: segments.tool, label: "tool", cls: "bg-running" },
+    { n: segments.error, label: "error", cls: "bg-danger" },
+  ].filter((p) => p.n > 0);
+  const total = parts.reduce((sum, p) => sum + p.n, 0);
+  if (total === 0) return null;
+  const legend = parts.map((p) => `${p.n} ${p.label}`).join(" · ");
+  return (
+    <span
+      role="img"
+      aria-label={`Run activity: ${legend}`}
+      className="flex items-center gap-1.5"
+    >
+      <span aria-hidden="true" className="flex h-1.5 w-16 overflow-hidden rounded-full bg-border">
+        {parts.map((p) => (
+          <span
+            key={p.label}
+            className={`h-full ${p.cls}`}
+            style={{ width: `${(p.n / total) * 100}%` }}
+          />
+        ))}
+      </span>
+      <span className="font-mono text-[11px] text-fg-muted">{legend}</span>
+    </span>
+  );
+}
 
 export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   const {
@@ -515,6 +554,22 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   // not steppable until explicitly resumed via `/v1/agent/resume/{id}`.
   const liveRunIsLive = liveRun ? liveRun.state.live !== false : true;
   const livePending = liveRunIsLive ? (liveRun?.state.pending_approval ?? null) : null;
+
+  // U10 — session lock: a live run owns the workspace until it finishes;
+  // keep/revert stays read-only while it can still write.
+  const sessionLocked = Boolean(
+    liveRun &&
+      liveRunIsLive &&
+      liveRun.state.status !== "completed" &&
+      liveRun.state.status !== "cancelled" &&
+      liveRun.state.status !== "failed",
+  );
+
+  // U10 — activity strip: real tool events segmented read/write/tool/error.
+  const activitySegments = useMemo(
+    () => (liveRun ? segmentActivity(liveRun.state.recent_events) : null),
+    [liveRun],
+  );
   // Bosun companion: deterministic projection of the live run status (or
   // idle/offline when no run exists). Never fabricates execution state.
   const companionState = mapAgentLoopStatus(liveRun?.state.status, runtimeReachable);
@@ -665,7 +720,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     ): Promise<P10ApprovalReceipt | void> | P10ApprovalReceipt | void => {
       const fallbackReceipt: P10ApprovalReceipt = {
         proposalId: proposal.id,
-        recordSeq: proposal.recordSeqCandidate ?? 1284,
+        recordSeq: proposal.recordSeqCandidate,
         decision: payload.decision,
         summary:
           payload.decision === "deny" && payload.denyReason
@@ -686,20 +741,37 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
               prompt_version: payload.scopedRule.promptVersion || undefined,
             }
           : undefined;
+        const modifiedArguments =
+          approved && (payload.modifiedCommand || payload.modifiedTargetPath)
+            ? {
+                ...livePending.arguments,
+                ...(payload.modifiedCommand ? { command: payload.modifiedCommand } : {}),
+                ...(payload.modifiedTargetPath ? { path: payload.modifiedTargetPath } : {}),
+              }
+            : undefined;
+        const reason = !approved && payload.denyReason ? payload.denyReason : undefined;
         return Promise.resolve(
-          approveAgentStep(liveRun.taskId, { approved, remember }),
+          approveAgentStep(liveRun.taskId, { approved, remember, arguments: modifiedArguments, reason }),
         ).then((res) => {
-          if (!res.ok) {
-            setLogLines((prev) => [
-              ...prev,
-              `[agent] approve rejected: ${res.detail ?? `HTTP ${res.status}`}`,
-            ]);
-            return fallbackReceipt;
-          }
+          const result = res.data?.approval_result;
+          const resultStatus = typeof result?.status === "string" ? result.status : null;
+          const gateStillPending =
+            resultStatus === "arguments_rejected" ||
+            resultStatus === "quorum_not_satisfied" ||
+            resultStatus === "no_pending_approval" ||
+            (resultStatus === "error" && result != null && !("error" in result));
           if (res.data?.agent_state) {
             setLiveRun((prev) =>
               prev ? { ...prev, state: res.data!.agent_state! } : prev,
             );
+          }
+          if (!res.ok || gateStillPending) {
+            const resultReason = result && typeof result.reason === "string" ? result.reason : null;
+            const detail = !res.ok
+              ? (res.detail ?? `HTTP ${res.status}`)
+              : (resultReason ?? `approval refused (${resultStatus ?? "unknown"})`);
+            setLogLines((prev) => [...prev, `[agent] approve rejected: ${detail}`]);
+            throw new Error(`Approval rejected by runtime: ${detail}`);
           }
           const callerResult = onSubmitDecision?.(payload);
           if (isPromiseLike<P10ApprovalReceipt | void>(callerResult)) {
@@ -989,6 +1061,18 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     };
   }, [liveReceipts, receipts, decidedReceipts, effectiveProposals]);
 
+  // A session with zero recorded content gets ONE composed statement —
+  // not a blank conversation beside four scattered "No X yet" lines.
+  // Log-only streams are runtime noise, not session content; the Logs
+  // drawer keeps them.
+  const sessionIsEmpty =
+    !liveRun &&
+    messages.length === 0 &&
+    liveReceipts.length === 0 &&
+    effectiveProposals.length === 0 &&
+    livePlanSteps.length === 0 &&
+    streamRows.every((row) => row.tag === "log");
+
   const renderProposalCard = useCallback(
     (proposal: P10ApprovalProposal) => {
       const effectiveReceipt =
@@ -1055,7 +1139,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                 </Button>
               ) : null}
               <div className="min-w-0">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
                   {`Session · ${activeModelLabel}`}
                 </p>
                 <div className="flex min-w-0 items-center gap-2">
@@ -1122,17 +1206,24 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                   <code dir="ltr" className="unicode-bidi-isolate font-mono text-[11px] text-fg-muted">
                     {liveRun.taskId}
                   </code>
-                  <span className="rounded-xs border border-border px-1.5 py-0.5 font-mono text-[10px] uppercase text-fg-muted">
+                  <span className="rounded-xs border border-border px-1.5 py-0.5 font-mono text-[11px] uppercase text-fg-muted">
                     {liveRun.state.status}
                   </span>
                   {liveRun.state.live === false ? (
-                    <span className="rounded-xs border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-warning">
+                    <span className="rounded-xs border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[11px] uppercase text-warning">
                       persisted
                     </span>
                   ) : null}
                   <span className="text-[11px] text-fg-muted">
                     {`${liveRun.state.events_count} events · policy ${liveRun.state.policy}`}
                   </span>
+                  {activitySegments ? (
+                    <ActivityStrip segments={activitySegments} />
+                  ) : null}
+                  <SemanticBadge kind="unmeasured" labelOverride="context · unmeasured" bare />
+                  {sessionLocked ? (
+                    <SemanticBadge kind="locked" labelOverride="run locked" bare />
+                  ) : null}
                 </div>
                 <div className="flex items-center gap-2">
                   {liveRun.state.live === false ? (
@@ -1143,8 +1234,8 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                       onClick={handleResumeRun}
                     >
                       {liveRun.state.resumable === false || liveRun.state.ended === true
-                        ? "Session closed"
-                        : "Resume session"}
+                        ? "Run closed"
+                        : "Resume run"}
                     </Button>
                   ) : null}
                   <Button
@@ -1165,7 +1256,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
               <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2">
                 {liveRun.state.live === false ? (
                   <span className="text-[11px] text-fg-muted">
-                    Persisted session — resume to step or decide pending approvals.
+                    Persisted run — resume to step or decide pending approvals.
                   </span>
                 ) : (
                   <>
@@ -1220,6 +1311,19 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
             </div>
           ) : null}
 
+          {sessionIsEmpty ? (
+            <EmptyState
+              className="my-8"
+              kicker="Empty run"
+              title="Nothing in this run yet"
+              body={
+                isCompanion
+                  ? "This session has no recorded events — the plan, activity, and receipts appear here as the agent works."
+                  : "Describe an outcome below — the plan, activity stream, and receipts appear here as the agent works."
+              }
+            />
+          ) : (
+            <>
           {!liveRun && livePlanSteps.length > 0 ? (
             <div className="mb-3 rounded-sm border border-border-strong bg-surface">
               <button
@@ -1283,7 +1387,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                     : "border-border bg-surface text-fg"
                 }`}
               >
-                <div className="mb-0.5 font-mono text-[10px] uppercase text-fg-dim">
+                <div className="mb-0.5 font-mono text-[11px] uppercase text-fg-dim">
                   {msg.role === "user" ? "You" : "Agent"}
                 </div>
                 <p className="whitespace-pre-wrap">{msg.content}</p>
@@ -1294,8 +1398,8 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
           </div>
           )}
 
-          <section aria-label="Session event stream" className="mt-4">
-            <h2 className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+          <section aria-label="Run event stream" className="mt-4">
+            <h2 className="mb-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
               Stream
             </h2>
             {streamRows.length === 0 ? (
@@ -1308,6 +1412,8 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
               />
             )}
           </section>
+            </>
+          )}
 
           {isCompanion ? (
             <p className="border-t border-border px-2 py-2 text-[11px] text-fg-dim">
@@ -1379,6 +1485,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
             <ReviewChangesContent
               hunks={activeHunks}
               reviewStatus={reviewStatus}
+              sessionLocked={sessionLocked}
               onKeepChanges={() => setReviewStatus("kept")}
               onRevertAll={() => {
                 setActiveHunks([]);

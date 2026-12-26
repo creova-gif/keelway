@@ -435,7 +435,7 @@ export function AgentsWorkspaceView({
                     {`${agent.stage} · prompt:${agent.promptVersion} · ${agent.tools.map((tool) => String(tool)).join(", ")}`}
                   </p>
                 ) : null}
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 font-mono text-[10px] text-fg-dim">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 font-mono text-[11px] text-fg-dim">
                   <span title={grantTools.join(", ")}>
                     {`grants:${grantTools.length} tool${grantTools.length === 1 ? "" : "s"}`}
                   </span>
@@ -476,7 +476,7 @@ export function AgentsWorkspaceView({
                   ) : agent.defaultModel.startsWith("keelway-") ? (
                     <SemanticBadge kind="live" labelOverride="Local alias" />
                   ) : null}
-                  <span className="font-mono text-[10px] text-fg-muted">
+                  <span className="font-mono text-[11px] text-fg-muted">
                     {agent.requiresP10 ? "P-10 Human Gate" : "Read/Plan Scope"}
                   </span>
                 </div>
@@ -644,18 +644,18 @@ export function AgentsWorkspaceView({
                 ) : (
                   <div className="flex flex-wrap gap-1">
                     {team.memberAgentIds.map((m) => (
-                      <span key={m} className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-accent">{m}</span>
+                      <span key={m} className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-accent">{m}</span>
                     ))}
                   </div>
                 )}
-                <div className="rounded-xs border border-ochre/35 bg-ochre-subtle/30 px-2 py-1 font-mono text-[10px] text-ochre">
+                <div className="rounded-xs border border-ochre/35 bg-ochre-subtle/30 px-2 py-1 font-mono text-[11px] text-ochre">
                   {team.p10CheckpointLabel}
                 </div>
                 <ol className="space-y-1 pt-1 text-[11px] text-fg-muted">
                   {team.executionSteps.map((step) => (
                     <li key={step.id} className="flex items-center justify-between gap-2">
                       <span className="truncate"><code className={`font-mono ${experienceMode === "builder" ? "text-fg-muted" : "text-fg"}`}>{step.agentId}</code>: {step.action}</span>
-                      <span className="shrink-0 font-mono text-[10px] uppercase text-fg-muted">{step.status.replace("_", " ")}</span>
+                      <span className="shrink-0 font-mono text-[11px] uppercase text-fg-muted">{step.status.replace("_", " ")}</span>
                     </li>
                   ))}
                 </ol>
@@ -891,7 +891,7 @@ export function AgentsWorkspaceView({
                     <td className="py-1.5">
                       <span className="flex flex-wrap gap-1">
                         {customTools.split(",").map((t) => t.trim()).filter(Boolean).map((tool) => (
-                          <code key={tool} className="rounded-sm border border-border bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-fg">{tool}</code>
+                          <code key={tool} className="rounded-sm border border-border bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-fg">{tool}</code>
                         ))}
                       </span>
                     </td>
@@ -913,7 +913,7 @@ export function AgentsWorkspaceView({
               {compiledSpec ? (
                 <details className="mt-1">
                   <summary className="cursor-pointer text-xs text-fg-muted">Preview compiled AgentSpec v1</summary>
-                  <pre className="mt-1.5 max-h-52 overflow-auto rounded-sm border border-border bg-canvas p-2 font-mono text-[10px] text-fg-muted">
+                  <pre className="mt-1.5 max-h-52 overflow-auto rounded-sm border border-border bg-canvas p-2 font-mono text-[11px] text-fg-muted">
                     {JSON.stringify(compiledSpec, null, 2)}
                   </pre>
                 </details>

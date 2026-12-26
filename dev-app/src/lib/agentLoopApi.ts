@@ -198,10 +198,19 @@ export async function stepAgentTool(
 
 export async function approveAgentStep(
   taskId: string,
-  decision: { approved: boolean; remember?: { scope?: string; model_id?: string; prompt_version?: string } },
+  decision: {
+    approved: boolean;
+    remember?: { scope?: string; model_id?: string; prompt_version?: string };
+    /** Reviewer-edited tool arguments (edit-then-approve). Re-checked server-side. */
+    arguments?: Record<string, unknown>;
+    /** Human deny reason, recorded verbatim on the approval_denied event. */
+    reason?: string;
+  },
 ): Promise<AgentApiResult<AgentApproveResponse>> {
   const body: Record<string, unknown> = { approved: decision.approved };
   if (decision.remember) body.remember = decision.remember;
+  if (decision.arguments) body.arguments = decision.arguments;
+  if (decision.reason) body.reason = decision.reason;
   const res = await requestAgentJson<AgentApproveResponse>(`/v1/agent/approve/${encodeURIComponent(taskId)}`, {
     method: "POST",
     body: JSON.stringify(body),

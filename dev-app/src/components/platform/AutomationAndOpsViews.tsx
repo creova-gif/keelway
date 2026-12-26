@@ -270,24 +270,24 @@ export function AutomationWorkspaceView({
                         <span className="font-medium text-fg">{node.label}</span>
                         <div className="flex items-center gap-1.5">
                           {node.requiresP10 ? (
-                            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-ochre">
+                            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-ochre">
                               <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-ochre" />
                               P-10 Gate
                             </span>
                           ) : null}
-                          <span className={`inline-flex items-center gap-1 font-mono text-[10px] ${node.status === "failed" ? "text-danger" : node.status === "passed" ? "text-ok" : "text-fg-muted"}`}>
+                          <span className={`inline-flex items-center gap-1 font-mono text-[11px] ${node.status === "failed" ? "text-danger" : node.status === "passed" ? "text-ok" : "text-fg-muted"}`}>
                             <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${node.status === "failed" ? "bg-danger" : node.status === "passed" ? "bg-ok" : "bg-fg-muted"}`} />
                             {node.status === "passed" ? "Passed" : node.status === "failed" ? "Failed" : "Ready"}
                           </span>
                         </div>
                       </div>
-                      <div className="font-mono text-[10px] text-fg-muted">
+                      <div className="font-mono text-[11px] text-fg-muted">
                         {`Agent: ${node.agentId}${node.dependsOn.length ? ` · after ${node.dependsOn.join(", ")}` : ""}`}
                       </div>
                       {node.errorDetail ? (
                         <p className="rounded-xs border border-danger/40 bg-danger-subtle px-2 py-1 text-[11px] text-danger">{node.errorDetail}</p>
                       ) : node.lastOutput ? (
-                        <p className="font-mono text-[10px] text-fg-muted">{node.lastOutput}</p>
+                        <p className="font-mono text-[11px] text-fg-muted">{node.lastOutput}</p>
                       ) : null}
                     </div>
                     {node.status === "failed" && simulationEnabled ? (

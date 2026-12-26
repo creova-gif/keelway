@@ -3,11 +3,14 @@ import { Button } from "@/components/ui/Button";
 import { CodeBlock } from "@/components/ui/CodeBlock";
 import { DataTable, type DataTableColumn } from "@/components/ui/DataTable";
 import { Drawer } from "@/components/ui/Drawer";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { SurfaceState } from "@/components/ui/StateKit";
 import { TimelineView, type TimelineEvent } from "@/components/ui/TimelineView";
 import { VerdictBadge } from "@/components/ui/VerdictBadge";
 import {
   ApiRequestError,
+  describeApiFailure,
+  type ApiFailureDescription,
   exportAuditBundle,
   fetchAuditEntries,
   fetchAuditMerkleRoot,
@@ -47,6 +50,8 @@ export interface EvidenceWorkspaceProps {
   verifyRequestNonce?: number;
   /** Tape entries may carry a real `diff_path` — opens it in the Review surface. */
   onOpenDiffInReview?: (diffPath: string, seq: number) => void;
+  /** Recovery link on restricted/error states — routes to the help surface. */
+  onOpenHelp?: () => void;
 }
 
 interface BundleRecord {
@@ -196,8 +201,13 @@ function isForbidden(err: unknown): boolean {
   return err instanceof ApiRequestError && err.status === 403;
 }
 
-function errorMessage(err: unknown, fallback: string): string {
-  return err instanceof Error ? err.message : fallback;
+function describeFailure(err: unknown, fallback: string): ApiFailureDescription {
+  if (err instanceof ApiRequestError) return describeApiFailure(err);
+  return {
+    sentence: err instanceof Error ? err.message : fallback,
+    retryable: true,
+    detail: "",
+  };
 }
 
 const POLICY_COLUMNS: ReadonlyArray<DataTableColumn<{ field: string; value: string }>> = [
@@ -210,13 +220,14 @@ export function EvidenceWorkspace({
   onSelectSeq,
   verifyRequestNonce,
   onOpenDiffInReview,
+  onOpenHelp,
 }: EvidenceWorkspaceProps): React.JSX.Element {
   const [bundles, setBundles] = useState<BundleRecord[]>([]);
   const [tapeEntries, setTapeEntries] = useState<RecordLedgerEntry[]>([]);
   const [status, setStatus] = useState<EvidenceVerifierStatus | null>(null);
   const [statusUnreachable, setStatusUnreachable] = useState(false);
   const [tapeLoading, setTapeLoading] = useState(true);
-  const [tapeError, setTapeError] = useState<string | null>(null);
+  const [tapeError, setTapeError] = useState<ApiFailureDescription | null>(null);
   const [restricted, setRestricted] = useState<string | null>(null);
   const [recovering, setRecovering] = useState(false);
   const [chainState, setChainState] = useState<ChainVerificationState | null>(null);
@@ -256,7 +267,7 @@ export function EvidenceWorkspace({
       } else if (isForbidden(tapeRes.reason)) {
         setRestricted("view_audit_logs");
       } else {
-        setTapeError(errorMessage(tapeRes.reason, "Audit tape endpoint did not respond."));
+        setTapeError(describeFailure(tapeRes.reason, "Audit tape endpoint did not respond."));
       }
       if (chainRes.status === "fulfilled") {
         setChainState(chainRes.value);
@@ -372,7 +383,7 @@ export function EvidenceWorkspace({
         JSON.stringify(bundle, null, 2),
       );
     } catch (err) {
-      setTapeError(errorMessage(err, "Audit bundle export failed."));
+      setTapeError(describeFailure(err, "Audit bundle export failed."));
     }
   }, [selectedRecord]);
 
@@ -404,6 +415,13 @@ export function EvidenceWorkspace({
           kind="restricted"
           title="Evidence requires elevated audit access"
           body={`Your role lacks the '${restricted}' permission. Ask an admin or owner to grant it, or use an auditor token.`}
+          action={
+            onOpenHelp ? (
+              <Button size="sm" variant="secondary" onClick={onOpenHelp}>
+                Open Help center
+              </Button>
+            ) : undefined
+          }
         />
       </div>
     );
@@ -429,7 +447,7 @@ export function EvidenceWorkspace({
     <div className="flex h-full min-h-[480px] w-full flex-col overflow-hidden bg-canvas text-ui text-fg">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-chrome px-4 py-2.5">
         <div className="min-w-0">
-          <h1 className="text-sm font-semibold text-fg">
+          <h1 className="text-base font-semibold text-fg">
             EVIDENCE · {records.length} {records.length === 1 ? "record" : "records"}
           </h1>
           <p className="text-xs text-fg-muted">
@@ -477,24 +495,22 @@ export function EvidenceWorkspace({
                 ))}
               </div>
             ) : records.length === 0 ? (
-              <div role="status" className="px-2 py-8 text-center">
-                <p className="text-xs font-medium text-fg">No evidence yet</p>
-                <p className="mt-1 text-[11px] text-fg-muted">
-                  Bundles appear after a governed run or import.
-                </p>
-                <Button size="sm" className="mt-3" onClick={() => fileInputRef.current?.click()}>
-                  Import bundle
-                </Button>
-              </div>
+              <EmptyState
+                className="px-2 py-8"
+                kicker="Records · 0"
+                title="No evidence yet"
+                body="Bundles appear after a governed run or import."
+              />
             ) : (
-              <ul className="space-y-1">
+              <ul className="space-y-1" role="listbox" aria-label="Evidence records">
                 {records.map((record) => {
                   const selected = record.id === selectedId;
                   return (
                     <li key={record.id}>
                       <button
                         type="button"
-                        aria-pressed={selected}
+                        role="option"
+                        aria-selected={selected}
                         onClick={() => handleSelectRecord(record)}
                         className={`w-full rounded-xs border px-2.5 py-2 text-start transition-colors duration-fast ${
                           selected
@@ -509,6 +525,7 @@ export function EvidenceWorkspace({
                                 {record.bundle.policy.bundle_id || record.fileName}
                               </span>
                               <VerdictBadge
+                                bare
                                 verdict={
                                   record.verdict === null
                                     ? "unverified"
@@ -574,7 +591,7 @@ export function EvidenceWorkspace({
             />
             <Button
               size="sm"
-              variant="secondary"
+              variant="primary"
               className="w-full"
               loading={importing}
               onClick={() => fileInputRef.current?.click()}
@@ -594,10 +611,17 @@ export function EvidenceWorkspace({
           {tapeError ? (
             <div className="p-4">
               <div role="alert" className="flex items-center justify-between gap-3 rounded-sm border border-danger/50 bg-danger-subtle px-3 py-2.5 text-xs text-fg">
-                <span>{tapeError}</span>
-                <Button size="sm" variant="secondary" onClick={() => void load()}>
-                  Retry
-                </Button>
+                <span className="min-w-0 flex-1">
+                  <span className="block">{tapeError.sentence}</span>
+                  {tapeError.detail ? (
+                    <span className="mt-0.5 block font-mono text-[11px] text-fg-dim">{tapeError.detail}</span>
+                  ) : null}
+                </span>
+                {tapeError.retryable ? (
+                  <Button size="sm" variant="secondary" onClick={() => void load()}>
+                    Retry
+                  </Button>
+                ) : null}
               </div>
             </div>
           ) : null}
@@ -615,7 +639,7 @@ export function EvidenceWorkspace({
                 action={
                   !tapeLoading ? (
                     <Button size="sm" onClick={() => fileInputRef.current?.click()}>
-                      Import bundle
+                      Choose a bundle file
                     </Button>
                   ) : undefined
                 }
@@ -653,27 +677,27 @@ export function EvidenceWorkspace({
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[11px] text-fg">integrity</span>
                     {chainState?.status === "verified" ? (
-                      <VerdictBadge verdict="integrity-verified" labelOverride="structural integrity" />
+                      <VerdictBadge verdict="integrity-verified" labelOverride="structural integrity" bare />
                     ) : chainState?.status === "broken" ? (
-                      <VerdictBadge verdict="failed" labelOverride="integrity broken" />
+                      <VerdictBadge verdict="failed" labelOverride="integrity broken" bare />
                     ) : (
-                      <VerdictBadge verdict="unverified" labelOverride="not checked" />
+                      <VerdictBadge verdict="unverified" labelOverride="not checked" bare />
                     )}
                   </div>
-                  <p className="mt-1 font-mono text-[10px] text-fg-dim">
+                  <p className="mt-1 font-mono text-[11px] text-fg-dim">
                     internal chain + merkle — not independently signed
                   </p>
                 </li>
                 <li className="rounded-xs border border-dashed border-border-control px-2.5 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[11px] text-fg-muted">signature</span>
-                    <VerdictBadge verdict="missing" labelOverride="missing" />
+                    <VerdictBadge verdict="missing" labelOverride="missing" bare />
                   </div>
                 </li>
                 <li className="rounded-xs border border-dashed border-border-control px-2.5 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[11px] text-fg-muted">signer</span>
-                    <VerdictBadge verdict="missing" labelOverride="missing" />
+                    <VerdictBadge verdict="missing" labelOverride="missing" bare />
                   </div>
                 </li>
               </ol>
@@ -738,7 +762,7 @@ export function EvidenceWorkspace({
                 Copy entry hash
               </Button>
             ) : null}
-            <p role="status" aria-live="polite" className="min-h-4 font-mono text-[10px] text-ok">
+            <p role="status" aria-live="polite" className="min-h-4 font-mono text-[11px] text-ok">
               {copyNote ?? ""}
             </p>
           </div>
@@ -784,15 +808,15 @@ function LadderRowView({ row }: { row: LadderRow }): React.JSX.Element {
           <span className="text-fg-dim">{row.n}.</span> {row.label}
         </span>
         {row.state === "passed" ? (
-          <VerdictBadge verdict={row.passVerdict} labelOverride="passed" />
+          <VerdictBadge verdict={row.passVerdict} labelOverride="passed" bare />
         ) : row.state === "failed" ? (
-          <VerdictBadge verdict="failed" labelOverride="failed" />
+          <VerdictBadge verdict="failed" labelOverride="failed" bare />
         ) : (
-          <VerdictBadge verdict="missing" labelOverride="not evaluated" />
+          <VerdictBadge verdict="missing" labelOverride="not evaluated" bare />
         )}
       </div>
       {row.finding ? (
-        <p className="mt-1 break-all font-mono text-[10px] text-danger">{row.finding}</p>
+        <p className="mt-1 break-all font-mono text-[11px] text-danger">{row.finding}</p>
       ) : null}
     </li>
   );
@@ -801,8 +825,10 @@ function LadderRowView({ row }: { row: LadderRow }): React.JSX.Element {
 function MetaRow({ label, value }: { label: string; value: React.ReactNode }): React.JSX.Element {
   return (
     <div className="flex items-baseline justify-between gap-3 py-0.5">
-      <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-fg-dim">{label}</span>
-      <span className="min-w-0 truncate text-right font-mono text-[11px] text-fg">{value}</span>
+      <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-fg-dim">{label}</span>
+      <span dir="ltr" className="min-w-0 max-w-[60%] overflow-x-auto whitespace-nowrap text-right font-mono text-[11px] text-fg unicode-bidi-isolate">
+        {value}
+      </span>
     </div>
   );
 }

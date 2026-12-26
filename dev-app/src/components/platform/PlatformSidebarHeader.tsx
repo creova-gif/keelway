@@ -39,6 +39,16 @@ export interface PlatformSidebarHeaderProps {
   egress?: EgressTelemetryState;
 }
 
+/** Privilege order — switching up the ladder expands what this session may
+ *  mutate, so elevation asks for a confirm step; downgrade applies at once. */
+const RBAC_PRIVILEGE_RANK: Record<RbacRoleId, number> = {
+  viewer: 0,
+  operator: 1,
+  builder: 2,
+  admin: 3,
+  owner: 4,
+};
+
 const EGRESS_POSTURE_CHIP: Record<string, { label: string; classes: string }> = {
   air_gapped_verified: { label: "Restricted", classes: "border-accent/40 bg-accent-subtle text-accent" },
   measured_offline: { label: "Local verification", classes: "border-ok/40 bg-ok-subtle text-ok" },
@@ -55,12 +65,18 @@ export function PlatformSidebarHeader({
   const [localWorkspaces, setLocalWorkspaces] = useState<WorkspaceDirectoryItem[]>(workspaces ?? DEFAULT_WORKSPACES);
   const [localWsId, setLocalWsId] = useState<string>(activeWorkspaceId ?? "default");
   const [localRole, setLocalRole] = useState<RbacRoleId>(activeRbacRole ?? "owner");
+  const [pendingRole, setPendingRole] = useState<RbacRoleId | null>(null);
   const [creatingWs, setCreatingWs] = useState(false);
   const [newWsName, setNewWsName] = useState("");
 
   useEffect(() => { if (workspaces?.length) setLocalWorkspaces(workspaces); }, [workspaces]);
   useEffect(() => { if (activeWorkspaceId) setLocalWsId(activeWorkspaceId); }, [activeWorkspaceId]);
-  useEffect(() => { if (activeRbacRole) setLocalRole(activeRbacRole); }, [activeRbacRole]);
+  useEffect(() => {
+    if (activeRbacRole) {
+      setLocalRole(activeRbacRole);
+      setPendingRole(null);
+    }
+  }, [activeRbacRole]);
 
   useEffect(() => {
     if (workspaces?.length) return;
@@ -89,7 +105,21 @@ export function PlatformSidebarHeader({
 
   const handleSelectRole = (role: RbacRoleId) => {
     setLocalRole(role);
+    setPendingRole(null);
     onChangeRbacRole?.(role);
+  };
+
+  const handleRoleOption = (role: RbacRoleId) => {
+    if (role === effectiveRole) {
+      setPendingRole(null);
+      return;
+    }
+    if (RBAC_PRIVILEGE_RANK[role] > RBAC_PRIVILEGE_RANK[effectiveRole]) {
+      // Elevation widens mutation rights — hold for confirmation.
+      setPendingRole(role);
+      return;
+    }
+    handleSelectRole(role);
   };
 
   const handleCreateWorkspaceSubmit = (e: React.FormEvent) => {
@@ -149,7 +179,7 @@ export function PlatformSidebarHeader({
             </span>
           ) : null}
           {pendingApprovalCount > 0 ? (
-            <span className="rounded-xs border border-ochre/40 bg-ochre-subtle px-1.5 py-0.5 text-[10px] font-semibold text-ochre">
+            <span className="rounded-xs border border-ochre/40 bg-ochre-subtle px-1.5 py-0.5 text-[11px] font-semibold text-ochre">
               {`${pendingApprovalCount} P-10 pending`}
             </span>
           ) : null}
@@ -157,7 +187,7 @@ export function PlatformSidebarHeader({
             <span
               role="status"
               title="Network posture — reflects server-reported egress telemetry only; hidden until measured"
-              className={`rounded-xs border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${EGRESS_POSTURE_CHIP[egress.mode]!.classes}`}
+              className={`rounded-xs border px-1.5 py-0.5 font-mono text-[11px] font-semibold ${EGRESS_POSTURE_CHIP[egress.mode]!.classes}`}
             >
               {EGRESS_POSTURE_CHIP[egress.mode]!.label}
             </span>
@@ -195,10 +225,10 @@ export function PlatformSidebarHeader({
             >
               <div className="flex items-baseline justify-between gap-2 border-b border-border px-3 py-2">
                 <span className="font-semibold text-fg">Workspace &amp; access</span>
-                <span className="font-mono text-[10px] text-fg-dim">secondary controls</span>
+                <span className="font-mono text-[11px] text-fg-dim">secondary controls</span>
               </div>
               <div className="flex items-center justify-between gap-2 px-3 py-2.5">
-                <span className="font-mono text-[10px] uppercase tracking-wide text-fg-muted">Persona</span>
+                <span className="font-mono text-[11px] uppercase tracking-wide text-fg-muted">Persona</span>
                 <div role="group" aria-label="Experience persona" className="inline-flex items-center gap-0.5">
                   <button type="button" aria-pressed={experienceMode === "builder"} onClick={() => onChangeExperienceMode("builder")} className={`rounded-xs px-1.5 py-0.5 text-[11px] font-medium transition-colors duration-fast ease-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${experienceMode === "builder" ? "bg-accent-subtle text-accent" : "text-fg-muted hover:text-fg"}`}>
                     Builder
@@ -209,7 +239,7 @@ export function PlatformSidebarHeader({
                 </div>
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2.5">
-                <span className="font-mono text-[10px] uppercase tracking-wide text-fg-muted">Tier</span>
+                <span className="font-mono text-[11px] uppercase tracking-wide text-fg-muted">Tier</span>
                 <span className="inline-flex items-center gap-1.5">
                   <select aria-label="Subscription tier" value={subscriptionTier} onChange={(e) => onChangeSubscriptionTier(e.target.value as SubscriptionTierId)} className="bg-transparent font-mono text-[11px] font-semibold text-accent focus:outline-none focus-visible:underline">
                     <option value="community">Community</option>
@@ -217,7 +247,7 @@ export function PlatformSidebarHeader({
                     <option value="byom">BYOM · 0% Markup</option>
                     <option value="enterprise">Enterprise</option>
                   </select>
-                  <span className="shrink-0 font-mono text-[10px] text-fg-dim">{tierMeta.priceLabel}</span>
+                  <span className="shrink-0 font-mono text-[11px] text-fg-dim">{tierMeta.priceLabel}</span>
                 </span>
               </div>
               <div className="border-t border-border px-3 py-2.5">
@@ -228,7 +258,7 @@ export function PlatformSidebarHeader({
                     <Button type="button" size="sm" variant="ghost" onClick={() => setCreatingWs(false)}>Cancel</Button>
                   </form>
                 ) : (
-                  <button type="button" aria-label="New workspace" aria-expanded={creatingWs} onClick={() => setCreatingWs(true)} className="rounded-xs px-1 py-0.5 font-mono text-[10px] font-semibold text-accent hover:bg-accent-subtle">
+                  <button type="button" aria-label="New workspace" aria-expanded={creatingWs} onClick={() => setCreatingWs(true)} className="rounded-xs px-1 py-0.5 font-mono text-[11px] font-semibold text-accent hover:bg-accent-subtle">
                     + New workspace
                   </button>
                 )}
@@ -238,7 +268,7 @@ export function PlatformSidebarHeader({
         </div>
       </div>
 
-      <div className="flex flex-col gap-0.5 font-mono text-[10px] text-fg-muted">
+      <div className="flex flex-col gap-0.5 font-mono text-[11px] text-fg-muted">
         <code dir="ltr" className="unicode-bidi-isolate truncate text-fg" title={workspacePath}>{workspacePath}</code>
         <div className="flex items-center gap-1.5">
           <span className="inline-flex items-center gap-0.5">
@@ -251,8 +281,8 @@ export function PlatformSidebarHeader({
           <select
             aria-label="Active RBAC role"
             title="Active RBAC role — gates what this session may mutate"
-            value={effectiveRole}
-            onChange={(e) => handleSelectRole(e.target.value as RbacRoleId)}
+            value={pendingRole ?? effectiveRole}
+            onChange={(e) => handleRoleOption(e.target.value as RbacRoleId)}
             className="bg-transparent font-semibold text-accent focus:outline-none focus-visible:underline"
           >
             <option value="owner">owner</option>
@@ -262,6 +292,32 @@ export function PlatformSidebarHeader({
             <option value="viewer">viewer</option>
           </select>
         </div>
+        {pendingRole ? (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 rounded-xs border border-warning/40 bg-warning/10 px-1.5 py-1 text-warning"
+          >
+            <span className="min-w-0 truncate">
+              {`Role → ${pendingRole} · widens mutation rights`}
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => handleSelectRole(pendingRole)}
+                className="font-semibold underline underline-offset-2 hover:text-fg focus-visible:outline-1 focus-visible:outline-accent"
+              >
+                Apply
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingRole(null)}
+                className="hover:text-fg focus-visible:outline-1 focus-visible:outline-accent"
+              >
+                Cancel
+              </button>
+            </span>
+          </div>
+        ) : null}
       </div>
 
       {inboxTasks || showNoCodeCta ? (

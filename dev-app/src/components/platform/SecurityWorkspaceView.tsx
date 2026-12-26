@@ -283,7 +283,7 @@ export function SecurityWorkspaceView({
                 <li key={ctrl.id} className="rounded-xs bg-canvas px-2.5 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-fg">{ctrl.title}</span>
-                    <span className={`font-mono text-[10px] font-semibold uppercase ${ctrl.passed ? "text-ok" : "text-danger"}`}>
+                    <span className={`font-mono text-[11px] font-semibold uppercase ${ctrl.passed ? "text-ok" : "text-danger"}`}>
                       {ctrl.passed ? "PASS" : "FAIL"}
                     </span>
                   </div>

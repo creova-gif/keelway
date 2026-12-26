@@ -94,14 +94,14 @@ describe("routing — deep links, history and refresh-safe state", () => {
     render(<App />);
     await screen.findByRole("button", { name: "Agents" });
     expect(viewNav().getByRole("button", { name: "Agents" })).toHaveAttribute("aria-current", "page");
-    expect(document.title).toBe(routeDocumentTitle("agents"));
+    expect(document.title).toBe(`${routeDocumentTitle("agents")} · 2 gates`);
   });
 
   it("deep link: ?view=ide&section=settings&settings=models lands in model settings", async () => {
     setUrl("/app/?view=ide&section=settings&settings=models");
     render(<App />);
     await screen.findByRole("main");
-    expect(document.title).toBe("Keelway — Environment");
+    expect(document.title).toBe("Keelway — Environment · 2 gates");
     expect(window.location.search).toContain("settings=models");
   });
 
@@ -130,12 +130,12 @@ describe("routing — deep links, history and refresh-safe state", () => {
 
     await user.click(viewNav().getByRole("button", { name: "Marketplace" }));
     expect(window.location.search).toContain("view=marketplace");
-    expect(document.title).toBe("Keelway — Marketplace");
+    expect(document.title).toBe("Keelway — Marketplace · 2 gates");
     expect(viewNav().getByRole("button", { name: "Marketplace" })).toHaveAttribute("aria-current", "page");
 
     await user.click(viewNav().getByRole("button", { name: "Security" }));
     expect(window.location.search).toContain("view=security");
-    expect(document.title).toBe("Keelway — Security");
+    expect(document.title).toBe("Keelway — Security · 2 gates");
   });
 
   it("browser back/forward replays view state from the URL", async () => {
@@ -235,17 +235,17 @@ describe("routing — per-agent deep links (?agent=)", () => {
 });
 
 describe("routing — task queue ↔ workspace composer", () => {
-  it('"New task" from the queue reopens the workspace composer in a fresh draft', async () => {
+  it('"New run" from the queue reopens the workspace composer in a fresh draft', async () => {
     setUrl("/app/?view=ide&section=tasks");
     const user = userEvent.setup();
     render(<App />);
 
     await user.click(await screen.findByRole("button", { name: "← Queue" }));
-    await screen.findByRole("listbox", { name: "Tasks" });
+    await screen.findByRole("listbox", { name: "Runs" });
     expect(screen.queryByLabelText(/Ask agent or follow up/i)).not.toBeInTheDocument();
 
     const main = screen.getByRole("main");
-    await user.click(within(main).getByRole("button", { name: "New task" }));
+    await user.click(within(main).getByRole("button", { name: "New run" }));
     await screen.findByLabelText(/Ask agent or follow up/i);
     expect(screen.getByText("New agent run")).toBeInTheDocument();
   });

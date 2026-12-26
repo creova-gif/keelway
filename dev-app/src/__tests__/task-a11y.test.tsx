@@ -129,7 +129,7 @@ describe("Task surfaces accessibility (axe-core WCAG)", () => {
     for (const theme of ["dark", "light"] as const) {
       document.documentElement.setAttribute("data-theme", theme);
       const { container, unmount } = render(<QueueHarness />);
-      expect(await screen.findByRole("heading", { name: "Tasks" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Runs" })).toBeInTheDocument();
       expect(await axe(container)).toHaveNoViolations();
       unmount();
     }
@@ -144,10 +144,10 @@ describe("Task surfaces accessibility (axe-core WCAG)", () => {
   it("TaskQueueView: filtered-empty state passes axe", async () => {
     const user = userEvent.setup();
     const { container } = render(<QueueHarness />);
-    const filters = screen.getByRole("complementary", { name: /Task filters/i });
+    const filters = screen.getByRole("complementary", { name: /Run filters/i });
     await user.click(within(filters).getByRole("checkbox", { name: "failed" }));
-    await user.type(screen.getByLabelText(/Search tasks/i), "zzz-no-match");
-    expect(await screen.findByText(/No tasks match these filters/)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Search runs/i), "zzz-no-match");
+    expect(await screen.findByText(/No runs match these filters/)).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
 

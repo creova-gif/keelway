@@ -124,16 +124,16 @@ function LockfileFirewallTabContent(props: LockfileFirewallTabProps): React.JSX.
               <span className="font-semibold text-fg" data-testid="lockfile-id">{`lockfile_id: ${activeLockfile.lockfile_id ?? "blocked"}`}</span>
               <span className="text-accent" data-testid="lockfile-tool-count">{`tool_count: ${activeLockfile.tool_count}`}</span>
             </div>
-            <div className="flex items-center justify-between gap-2 text-[10px]">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
               <span className="text-fg-muted">merkle_root_sha256:</span>
               <code data-testid="lockfile-merkle-root" title={activeLockfile.merkle_root_sha256} className="max-w-[230px] truncate text-accent">{formatDigestPrefix(activeLockfile.merkle_root_sha256)}</code>
             </div>
             {activeLockfile.findings.length > 0 ? (
-              <ul aria-label="Day-1 lockfile poisoning findings" className="list-inside list-disc text-[10px] text-danger">
+              <ul aria-label="Day-1 lockfile poisoning findings" className="list-inside list-disc text-[11px] text-danger">
                 {activeLockfile.findings.map((f, idx) => <li key={`${idx}-${f}`}>{f}</li>)}
               </ul>
             ) : null}
-            <pre aria-label="Pinned MCP lockfile JSON" tabIndex={0} className="max-h-32 overflow-auto rounded-xs border border-border bg-code p-2 text-[10px] text-fg">
+            <pre aria-label="Pinned MCP lockfile JSON" tabIndex={0} className="max-h-32 overflow-auto rounded-xs border border-border bg-code p-2 text-[11px] text-fg">
               <code>{activeLockfile.lockfile_json || "// Poisoned lockfile refused pre-storage"}</code>
             </pre>
           </div>
@@ -151,11 +151,11 @@ function LockfileFirewallTabContent(props: LockfileFirewallTabProps): React.JSX.
         </div>
         {latestVerification ? (
           <div className="space-y-2 rounded-xs border border-border bg-canvas p-2.5 font-mono text-[11px]">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <span className="text-fg" data-testid="verify-lockfile-ref">{`lockfile: ${latestVerification.lockfile_id}`}</span>
               <span className="text-fg-muted">{`dlp_redactions: ${latestVerification.dlp_redactions}`}</span>
             </div>
-            <div className="space-y-1 text-[10px]">
+            <div className="space-y-1 text-[11px]">
               <div className="text-fg" data-testid="verify-drifted-tools">
                 {`drifted_tools: ${latestVerification.drifted_tools.length > 0 ? latestVerification.drifted_tools.join(", ") : "none"}`}
               </div>
@@ -163,7 +163,7 @@ function LockfileFirewallTabContent(props: LockfileFirewallTabProps): React.JSX.
                 {`poisoning_findings: ${latestVerification.poisoning_findings.length > 0 ? latestVerification.poisoning_findings.join(" | ") : "none"}`}
               </div>
             </div>
-            <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[10px]">
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[11px]">
               <span className="text-fg-muted">verification_sha256:</span>
               <code data-testid="verify-receipt-sha256" title={latestVerification.verification_sha256} className="max-w-[230px] truncate text-accent">{formatDigestPrefix(latestVerification.verification_sha256)}</code>
             </div>
@@ -221,7 +221,7 @@ function ConformanceBenchTabContent(props: ConformanceBenchTabProps): React.JSX.
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <span className="font-mono text-[10px] text-fg-muted">Schema + determinism + P95 latency SLO certificate</span>
+          <span className="font-mono text-[11px] text-fg-muted">Schema + determinism + P95 latency SLO certificate</span>
           <Button type="button" size="sm" variant="primary" aria-label="Run conformance benchmark" loading={busyAction === "run_bench"} disabled={isReadOnlyRole || busyAction !== null} onClick={props.onRunBenchmark}>
             Run conformance benchmark
           </Button>
@@ -239,11 +239,11 @@ function ConformanceBenchTabContent(props: ConformanceBenchTabProps): React.JSX.
               <span className="font-semibold text-fg" data-testid="bench-conformance-score">{`conformance_score: ${latestBench.conformance_score.toFixed(2)} (min ${latestBench.min_conformance_score.toFixed(2)})`}</span>
               <span className="text-accent" data-testid="bench-cost-saved-usd">{`frontier_cost_saved_usd: $${latestBench.frontier_cost_saved_usd.toFixed(3)}`}</span>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <span className="text-fg" data-testid="bench-p95-latency">{`p95_latency_ms: ${latestBench.p95_latency_ms} ms (budget ${latestBench.latency_budget_ms} ms)`}</span>
               <span className="text-fg-muted">{`${latestBench.target_kind} · ${latestBench.model_id}`}</span>
             </div>
-            <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[10px]">
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[11px]">
               <span className="text-fg-muted">cert_sha256:</span>
               <code data-testid="bench-cert-sha256" title={latestBench.cert_sha256} className="max-w-[230px] truncate text-accent">{formatDigestPrefix(latestBench.cert_sha256)}</code>
             </div>
@@ -253,7 +253,7 @@ function ConformanceBenchTabContent(props: ConformanceBenchTabProps): React.JSX.
             Run deterministic schema-validity, replay-parity, and P95 latency checks to mint a SHA-256 conformance certificate.
           </div>
         )}
-        <ul aria-label="Recent conformance benchmark runs" className="space-y-1.5 rounded-xs border border-border bg-canvas p-2 font-mono text-[10px]">
+        <ul aria-label="Recent conformance benchmark runs" className="space-y-1.5 rounded-xs border border-border bg-canvas p-2 font-mono text-[11px]">
           {benchRuns.length > 0 ? benchRuns.slice(0, 4).map((run) => (
             <li key={run.benchmark_id} className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border pb-1 last:border-b-0 last:pb-0">
               <span className="font-semibold text-fg">{`${run.target_id} (${run.target_kind})`}</span>
@@ -361,7 +361,7 @@ export function McpLockfileAndBenchPanel({
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-semibold text-fg">Cryptographic MCP Lockfile, Rug-Pull Firewall &amp; Conformance Benchmark</h2>
             <SemanticBadge kind="opencore" labelOverride="SQLite WAL · keelway.lock/v1 + Bench" />
-            {isReadOnlyRole ? <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">{`RBAC: ${activeRbacRole} (read-only)`}</span> : null}
+            {isReadOnlyRole ? <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">{`RBAC: ${activeRbacRole} (read-only)`}</span> : null}
           </div>
           <p className="text-xs text-fg-muted">Pin MCP tool schemas into SHA-256 Merkle lockfiles, block silent post-install rug-pulls &amp; zero-width Unicode poisoning, and certify deterministic OpenCore conformance.</p>
         </div>
@@ -371,10 +371,10 @@ export function McpLockfileAndBenchPanel({
       {errorAlert ? <div role="alert" className="rounded-xs border border-danger/55 bg-danger-subtle px-3 py-2 font-mono text-xs text-fg"><span className="font-semibold text-danger">{errorAlert}</span></div> : null}
 
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" aria-label="Supply chain lockfile and benchmark KPI summary">
-        <div className="rounded-xs border border-border bg-chrome px-3 py-2 font-mono"><div className="text-[10px] text-fg-muted">Pinned Lockfiles</div><div className="text-xs font-semibold text-fg" data-testid="kpi-pinned-lockfiles">{lockfiles.length}</div></div>
-        <div className="rounded-xs border border-border bg-chrome px-3 py-2 font-mono"><div className="text-[10px] text-fg-muted">Latest Merkle Root</div><div className="truncate text-xs font-semibold text-accent" data-testid="kpi-latest-merkle-root">{latestMerkle ? formatDigestPrefix(latestMerkle) : "unpinned"}</div></div>
-        <div className="rounded-xs border border-border bg-chrome px-3 py-2 font-mono"><div className="text-[10px] text-fg-muted">Firewall Verifications</div><div className="text-xs font-semibold text-fg" data-testid="kpi-firewall-verifications">{verifications.length}</div></div>
-        <div className="rounded-xs border border-border bg-chrome px-3 py-2 font-mono"><div className="text-[10px] text-fg-muted">Certified Benchmarks</div><div className="text-xs font-semibold text-accent" data-testid="kpi-certified-benchmarks">{certifiedCount}</div></div>
+        <div className="rounded-xs border border-border bg-chrome px-3 py-2 font-mono"><div className="text-[11px] text-fg-muted">Pinned Lockfiles</div><div className="text-xs font-semibold text-fg" data-testid="kpi-pinned-lockfiles">{lockfiles.length}</div></div>
+        <div className="rounded-xs border border-border bg-chrome px-3 py-2 font-mono"><div className="text-[11px] text-fg-muted">Latest Merkle Root</div><div className="truncate text-xs font-semibold text-accent" data-testid="kpi-latest-merkle-root">{latestMerkle ? formatDigestPrefix(latestMerkle) : "unpinned"}</div></div>
+        <div className="rounded-xs border border-border bg-chrome px-3 py-2 font-mono"><div className="text-[11px] text-fg-muted">Firewall Verifications</div><div className="text-xs font-semibold text-fg" data-testid="kpi-firewall-verifications">{verifications.length}</div></div>
+        <div className="rounded-xs border border-border bg-chrome px-3 py-2 font-mono"><div className="text-[11px] text-fg-muted">Certified Benchmarks</div><div className="text-xs font-semibold text-accent" data-testid="kpi-certified-benchmarks">{certifiedCount}</div></div>
       </div>
 
       <div role="tablist" aria-label="MCP lockfile firewall and conformance benchmark tabs" className="flex flex-wrap gap-2 border-b border-border pb-2">

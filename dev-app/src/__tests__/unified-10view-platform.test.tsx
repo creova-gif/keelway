@@ -33,13 +33,13 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
 
     // 1. Boots in IDE (Tasks) with shared project context & pending P-10 approval intact
     const primaryRail = screen.getByRole("navigation", { name: /Primary navigation/i });
-    expect(within(primaryRail).getByRole("button", { name: /^Tasks$/i })).toHaveAttribute("aria-current", "page");
+    expect(within(primaryRail).getByRole("button", { name: /^Runs$/i })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("main", { name: "Agent workspace" })).toBeInTheDocument();
 
     const contextBar = screen.getByRole("region", { name: /Workspace & session/i });
     expect(within(contextBar).getByText("/workspace/keelway")).toBeInTheDocument();
     expect(within(contextBar).getByText("feat/unified-dev-app")).toBeInTheDocument();
-    expect(within(contextBar).getByText(/1 P-10 pending/i)).toBeInTheDocument();
+    expect(within(contextBar).getByText(/2 P-10 pending/i)).toBeInTheDocument();
 
     const composer = screen.getByRole("textbox", { name: /Ask agent|Instruction|Composer/i });
     await user.type(composer, "Preserve this draft across all 12 platform views");

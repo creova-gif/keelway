@@ -58,11 +58,11 @@ export function CycloneDxSbomPanel({
         <div className="space-y-3">
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-sm border border-border bg-chrome px-3 py-2">
-              <div className="font-mono text-[10px] uppercase text-fg-muted">Format &amp; Spec</div>
+              <div className="font-mono text-[11px] uppercase text-fg-muted">Format &amp; Spec</div>
               <div className="mt-0.5 font-mono text-xs font-semibold text-fg">{`${sbom.bom_format} · v${sbom.spec_version}`}</div>
             </div>
             <div className="rounded-sm border border-border bg-chrome px-3 py-2">
-              <div className="font-mono text-[10px] uppercase text-fg-muted">Provenance Status</div>
+              <div className="font-mono text-[11px] uppercase text-fg-muted">Provenance Status</div>
               <div className="mt-0.5">
                 <SemanticBadge
                   kind={sbom.verified ? "passed" : "failed"}
@@ -71,11 +71,11 @@ export function CycloneDxSbomPanel({
               </div>
             </div>
             <div className="rounded-sm border border-border bg-chrome px-3 py-2">
-              <div className="font-mono text-[10px] uppercase text-fg-muted">Component Inventory</div>
+              <div className="font-mono text-[11px] uppercase text-fg-muted">Component Inventory</div>
               <div className="mt-0.5 font-mono text-xs font-semibold text-accent">{`${sbom.component_count} components`}</div>
             </div>
             <div className="rounded-sm border border-border bg-chrome px-3 py-2">
-              <div className="font-mono text-[10px] uppercase text-fg-muted">Root Merkle Digest</div>
+              <div className="font-mono text-[11px] uppercase text-fg-muted">Root Merkle Digest</div>
               <code className="mt-0.5 block max-w-[260px] truncate font-mono text-xs font-semibold text-accent">
                 {sbom.root_digest_sha256}
               </code>

@@ -239,9 +239,9 @@ export function SettingsModelsPanel({
                           {` · ${weight.license}`}
                         </div>
                         {weight.runtimeAlias ? (
-                          <SemanticBadge kind="live" labelOverride="Runtime alias — served via installed local model" />
+                          <SemanticBadge kind="live" labelOverride="Runtime alias — served via installed local model" bare />
                         ) : weight.simulated ? (
-                          <SemanticBadge kind="simulated" labelOverride="Simulated weights — not real model" />
+                          <SemanticBadge kind="simulated" labelOverride="Simulated weights — not real model" bare />
                         ) : null}
                       </td>
                       <td className="px-3 py-2 font-mono text-fg-muted">
@@ -257,9 +257,10 @@ export function SettingsModelsPanel({
                       </td>
                       <td className="px-3 py-2">
                         {isActive ? (
-                          <SemanticBadge kind="opencore" labelOverride="Active" />
+                          <SemanticBadge kind="opencore" labelOverride="Active" bare />
                         ) : (
                           <SemanticBadge
+                            bare
                             kind="ready"
                             labelOverride={
                               weight.status === "loaded"
@@ -430,14 +431,14 @@ export function SettingsModelsPanel({
                 <button
                   type="button"
                   onClick={() => setCandidateEndpoint("http://127.0.0.1:7420")}
-                  className="rounded-xs border border-border-control bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-fg-muted hover:text-fg"
+                  className="rounded-xs border border-border-control bg-surface-elevated px-1.5 py-0.5 font-mono text-[11px] text-fg-muted hover:text-fg"
                 >
                   Preset: 127.0.0.1:7420
                 </button>
                 <button
                   type="button"
                   onClick={() => setCandidateEndpoint("https://api.external-vendor.example/v1")}
-                  className="rounded-xs border border-border-control bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-fg-muted hover:text-fg"
+                  className="rounded-xs border border-border-control bg-surface-elevated px-1.5 py-0.5 font-mono text-[11px] text-fg-muted hover:text-fg"
                 >
                   Preset: external-vendor cloud
                 </button>
@@ -555,9 +556,9 @@ export function SettingsModelsPanel({
                         </td>
                         <td className="px-2.5 py-1.5">
                           {cand.passed ? (
-                            <SemanticBadge kind="passed" labelOverride="Eligible" />
+                            <SemanticBadge kind="passed" labelOverride="Eligible" bare />
                           ) : (
-                            <SemanticBadge kind="failed" labelOverride="Rejected" />
+                            <SemanticBadge kind="failed" labelOverride="Rejected" bare />
                           )}
                         </td>
                         <td className="px-2.5 py-1.5 text-fg-muted">{cand.reason}</td>

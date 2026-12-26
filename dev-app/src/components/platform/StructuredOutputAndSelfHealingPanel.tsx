@@ -131,14 +131,14 @@ function StructuredNormalizerColumn({
               {envelope.content_blocks.map((blk) => {
                 const spec = resolveBlockBadge(blk.kind);
                 return (
-                  <li key={`${blk.index}-${blk.kind}`} className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-fg">
+                  <li key={`${blk.index}-${blk.kind}`} className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-fg">
                     <SemanticBadge kind={spec.kind} labelOverride={spec.labelOverride} />
                     <span className="max-w-[260px] truncate text-fg-muted">{blk.content}</span>
                   </li>
                 );
               })}
             </ul>
-            <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[10px]">
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[11px]">
               <span className="text-fg-muted">envelope_sha256:</span>
               <code data-testid="healing-envelope-sha256" title={envelope.envelope_sha256} className="max-w-[200px] truncate text-accent">
                 {envelope.envelope_sha256}
@@ -159,17 +159,17 @@ function StructuredNormalizerColumn({
             <SemanticBadge kind={runBadge.kind} labelOverride={runBadge.labelOverride} />
           </div>
           {activeRun.repair_actions.length > 0 ? (
-            <div className="text-[10px] text-accent">{`repair_actions: ${activeRun.repair_actions.join(", ")}`}</div>
+            <div className="text-[11px] text-accent">{`repair_actions: ${activeRun.repair_actions.join(", ")}`}</div>
           ) : null}
           {activeRun.validation_errors.length > 0 ? (
-            <div className="text-[10px] text-danger">{`validation_errors: ${activeRun.validation_errors.join(" | ")}`}</div>
+            <div className="text-[11px] text-danger">{`validation_errors: ${activeRun.validation_errors.join(" | ")}`}</div>
           ) : null}
           {activeRun.validated_data ? (
-            <pre aria-label="Validated JSON contract preview" className="overflow-x-auto rounded-xs border border-border bg-code p-2 text-[10px] text-fg">
+            <pre aria-label="Validated JSON contract preview" className="overflow-x-auto rounded-xs border border-border bg-code p-2 text-[11px] text-fg">
               <code>{JSON.stringify(activeRun.validated_data, null, 2)}</code>
             </pre>
           ) : null}
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[10px]">
+          <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[11px]">
             <span className="text-fg-muted">run_sha256:</span>
             <code data-testid="structured-run-sha256" title={activeRun.run_sha256} className="max-w-[200px] truncate text-accent">
               {activeRun.run_sha256}
@@ -240,12 +240,12 @@ function SelfHealingRootCauserColumn({
 
           <p className="font-sans text-xs text-fg">{diagnosis.summary}</p>
 
-          <pre aria-label="Proposed self-healing unified diff" className="overflow-x-auto rounded-xs border border-border bg-code p-2 text-[10px] text-fg">
+          <pre aria-label="Proposed self-healing unified diff" className="overflow-x-auto rounded-xs border border-border bg-code p-2 text-[11px] text-fg">
             <code>{diagnosis.proposed_patch.unified_diff}</code>
           </pre>
 
           {diagnosis.status === "VERIFIED_HEALED" || applyReceipt ? (
-            <div role="status" className="space-y-1 rounded-xs border border-ok/40 bg-ok-subtle px-2.5 py-1.5 text-[10px] text-fg">
+            <div role="status" className="space-y-1 rounded-xs border border-ok/40 bg-ok-subtle px-2.5 py-1.5 text-[11px] text-fg">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-ok">VERIFIED_HEALED · Counterfactual Replay Verified</span>
                 <span>{`$${(applyReceipt?.replay_cost_usd ?? 0).toFixed(2)} cached replay (${applyReceipt?.cached_steps_reused ?? 2} steps reused)`}</span>
@@ -259,7 +259,7 @@ function SelfHealingRootCauserColumn({
             </div>
           ) : null}
 
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[10px]">
+          <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[11px]">
             <span className="text-fg-muted">diagnosis_sha256:</span>
             <code data-testid="healing-diagnosis-sha256" title={diagnosis.diagnosis_sha256} className="max-w-[200px] truncate text-accent">
               {diagnosis.diagnosis_sha256}
@@ -367,7 +367,7 @@ export function StructuredOutputAndSelfHealingPanel({
             <h2 className="text-sm font-semibold text-fg">Structured-Output Normalizer &amp; Self-Healing Root-Causer</h2>
             <SemanticBadge kind="opencore" labelOverride="SQLite WAL · Zero-Egress Repair" />
             {!canMutate ? (
-              <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+              <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
                 {`RBAC: ${activeRbacRole} (read-only)`}
               </span>
             ) : null}

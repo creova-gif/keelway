@@ -243,8 +243,8 @@ export function DocumentationWorkspaceView({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] uppercase text-accent">{doc.quadrant}</span>
-                    <span className="font-mono text-[10px] text-fg-dim">{doc.updatedAt}</span>
+                    <span className="font-mono text-[11px] uppercase text-accent">{doc.quadrant}</span>
+                    <span className="font-mono text-[11px] text-fg-dim">{doc.updatedAt}</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-fg">
                     {doc.title}
@@ -359,7 +359,7 @@ export function DocumentationWorkspaceView({
                 />
               </div>
               <div className="mt-1 font-medium text-fg">{st.title}</div>
-              <div className="mt-0.5 font-mono text-[10px] text-fg-dim">{`${st.leadAgent} · ${st.crossAgentHarness}`}</div>
+              <div className="mt-0.5 font-mono text-[11px] text-fg-dim">{`${st.leadAgent} · ${st.crossAgentHarness}`}</div>
             </div>
           ))}
         </div>

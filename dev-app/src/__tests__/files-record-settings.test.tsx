@@ -785,7 +785,7 @@ describe("SettingsWorkspace & App Integration (Screens 08-11)", () => {
     const appRender = render(<App />);
     try {
       const rail = screen.getByRole("navigation", { name: /Primary navigation/i });
-      await user.click(within(rail).getByRole("button", { name: /^Settings$/i }));
+      await user.click(within(rail).getByRole("button", { name: /^Environment$/i }));
       expect(await screen.findByText("Prompt version changed: p-13 → p-14")).toBeInTheDocument();
       expect(window.location.search).toContain("token=smoke-tok");
     } finally {

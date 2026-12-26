@@ -237,7 +237,7 @@ export function KBrainMemoryGraphPanel({
             </label>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[10px] text-fg-muted">
+              <span className="font-mono text-[11px] text-fg-muted">
                 {canRecord
                   ? `Active author role: ${activeRbacRole}`
                   : `RBAC Lock (${activeRbacRole}): Viewer role is read-only`}
@@ -286,7 +286,7 @@ export function KBrainMemoryGraphPanel({
               </select>
             </label>
             <div className="flex items-center justify-between gap-2 sm:col-span-12">
-              <span className="font-mono text-[10px] text-fg-muted">
+              <span className="font-mono text-[11px] text-fg-muted">
                 {`${facts.length} matching fact${facts.length === 1 ? "" : "s"}`}
               </span>
               <Button type="submit" size="sm" variant="secondary" loading={searchBusy}>
@@ -311,7 +311,7 @@ export function KBrainMemoryGraphPanel({
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex flex-wrap items-center gap-1.5 font-mono">
                         <span className="font-semibold text-accent">{fact.key}</span>
-                        <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 text-[10px] text-fg-muted">
+                        <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 text-[11px] text-fg-muted">
                           {fact.scope}
                         </span>
                         <SemanticBadge

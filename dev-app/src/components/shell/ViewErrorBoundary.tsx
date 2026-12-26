@@ -75,7 +75,7 @@ export class ViewErrorBoundary extends React.Component<ViewErrorBoundaryProps, B
         aria-label={`${this.props.boundaryName} failed to render`}
         className="flex h-full flex-col items-center justify-center gap-3 px-6 py-10 text-center"
       >
-        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-fg-muted">
+        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-fg-muted">
           {this.props.boundaryName}
         </p>
         <p className="text-sm font-medium text-fg">This view hit a rendering error</p>
@@ -123,7 +123,7 @@ export function ShellErrorFallback({ boundaryName }: { boundaryName: string }): 
       role="alert"
       className="flex h-screen w-full flex-col items-center justify-center gap-3 bg-canvas px-6 text-center text-fg"
     >
-      <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-fg-muted">
+      <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-fg-muted">
         {boundaryName}
       </p>
       <p className="text-sm font-medium">The application shell hit an unrecoverable error</p>

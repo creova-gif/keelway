@@ -275,7 +275,7 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
 
       <div className="grid gap-3 lg:grid-cols-[170px_minmax(0,1fr)_200px]">
         <div className="rounded-lg border border-edge bg-surface p-2" aria-label="Node palette">
-          <p className="px-1 pb-1.5 font-mono text-[9px] tracking-widest text-fg-dim">PALETTE</p>
+          <p className="px-1 pb-1.5 font-mono text-[11px] tracking-widest text-fg-dim">PALETTE</p>
           <ul className="space-y-1.5">
             {PALETTE.map((entry) => (
               <li key={entry.tone}>
@@ -343,13 +343,13 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
                     stroke={tone.stroke}
                     strokeWidth={isSelected ? 2 : 1}
                   />
-                  <text x={p.x + 10} y={p.y + 15} fontSize={8} letterSpacing={1.2} fill={tone.stroke} fontWeight={600}>
+                  <text x={p.x + 10} y={p.y + 15} fontSize={11} letterSpacing={1.2} fill={tone.stroke} fontWeight={600}>
                     {tone.label}
                   </text>
                   <text x={p.x + 10} y={p.y + 31} fontSize={11} fill="var(--fg)" fontWeight={600}>
                     {(n.name || n.nodeId).slice(0, 18)}
                   </text>
-                  <text x={p.x + 10} y={p.y + 45} fontSize={9} fill="var(--fg-muted)">
+                  <text x={p.x + 10} y={p.y + 45} fontSize={11} fill="var(--fg-muted)">
                     {n.assignedRole} · {n.tool}
                   </text>
                 </g>
@@ -359,7 +359,7 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 px-1" data-testid="workflow-tone-legend">
             {(Object.keys(TONE_STYLE) as NodeTone[]).map((tone) =>
               nodes.some((n) => nodeTone(n) === tone) ? (
-                <span key={tone} className="flex items-center gap-1.5 font-mono text-[9px] tracking-widest text-fg-muted">
+                <span key={tone} className="flex items-center gap-1.5 font-mono text-[11px] tracking-widest text-fg-muted">
                   <span className="inline-block size-1.5 rounded-full" style={{ background: TONE_STYLE[tone].stroke }} />
                   {TONE_STYLE[tone].label}
                 </span>
@@ -375,13 +375,13 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
         </div>
 
         <div className="rounded-lg border border-edge bg-surface p-3" aria-label="Node inspector">
-          <p className="pb-1.5 font-mono text-[9px] tracking-widest text-fg-dim">
+          <p className="pb-1.5 font-mono text-[11px] tracking-widest text-fg-dim">
             INSPECTOR{selected ? ` · ${selected.nodeId}` : ""}
           </p>
           {selected ? (
             <div className="space-y-2 text-xs">
               <p className="font-semibold text-fg">{selected.name || selected.nodeId}</p>
-              <dl className="space-y-1 font-mono text-[10px]">
+              <dl className="space-y-1 font-mono text-[11px]">
                 <div className="flex justify-between gap-2"><dt className="text-fg-muted">type</dt><dd style={{ color: TONE_STYLE[nodeTone(selected)].stroke }}>{TONE_STYLE[nodeTone(selected)].label}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-fg-muted">role</dt><dd className="truncate text-fg">{selected.assignedRole}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-fg-muted">tool</dt><dd className="truncate text-fg">{selected.tool}</dd></div>
@@ -389,7 +389,7 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
                 <div className="flex justify-between gap-2"><dt className="text-fg-muted">deps</dt><dd className="truncate text-fg">{selected.dependencies.length ? selected.dependencies.join(", ") : "none"}</dd></div>
               </dl>
               {nodeTone(selected) === "gate" ? (
-                <p className="rounded-sm border px-2 py-1.5 text-[10px] text-fg-muted" style={{ borderColor: "var(--red-danger)", background: "var(--red-surface)" }}>
+                <p className="rounded-sm border px-2 py-1.5 text-[11px] text-fg-muted" style={{ borderColor: "var(--red-danger)", background: "var(--red-surface)" }}>
                   Per-decision human approval — downstream nodes stay blocked until an approval receipt exists. Bulk approval is not offered.
                 </p>
               ) : null}
@@ -401,7 +401,7 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
       </div>
 
       {nodes.length > 0 && layers ? (
-        <p className="font-mono text-[10px] tracking-wide text-fg-muted">
+        <p className="font-mono text-[11px] tracking-wide text-fg-muted">
           NODE SEQUENCE ·{" "}
           {[...nodes]
             .sort((a, b) => (layers.get(a.nodeId) ?? 0) - (layers.get(b.nodeId) ?? 0))
@@ -424,7 +424,7 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
               }`}
             >
               <span
-                className="font-mono text-[9px] tracking-widest"
+                className="font-mono text-[11px] tracking-widest"
                 style={{ color: TONE_STYLE[nodeTone(node)].stroke }}
               >
                 {TONE_STYLE[nodeTone(node)].label}
