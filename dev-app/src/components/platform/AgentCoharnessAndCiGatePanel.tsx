@@ -112,7 +112,7 @@ function PreToolUseCoharnessSubCard({
         </div>
 
         {hookManifest ? (
-          <div className="space-y-1 rounded-xs border border-border bg-canvas p-2 font-mono text-[10px]">
+          <div className="space-y-1 rounded-xs border border-border bg-canvas p-2 font-mono text-[11px]">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-fg">{hookManifest.target_config_path}</span>
               <code data-testid="harness-hook-config-sha256" title={hookManifest.config_sha256} className="text-accent">
@@ -153,15 +153,15 @@ function PreToolUseCoharnessSubCard({
             <span className="font-semibold text-fg">{`reason_code: ${interception.reason_code}`}</span>
             <SemanticBadge kind={verdictSpec.kind} labelOverride={verdictSpec.labelOverride} />
           </div>
-          <div className="text-[10px] text-fg">
+          <div className="text-[11px] text-fg">
             <span className="text-fg-muted">scrubbed_command: </span>
             <code data-testid="harness-scrubbed-command">{interception.scrubbed_command}</code>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <span className="text-fg-muted">ticket_id:</span>
             <code data-testid="harness-ticket-id" className="text-fg">{interception.ticket_id ?? "none"}</code>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-1.5 text-[10px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-1.5 text-[11px]">
             <span className="text-fg-muted">event_sha256:</span>
             <code data-testid="harness-event-sha256" title={interception.event_sha256} className="max-w-[220px] truncate text-accent">
               {formatDigestPrefix(interception.event_sha256)}
@@ -175,7 +175,7 @@ function PreToolUseCoharnessSubCard({
       )}
 
       {tickets.length > 0 ? (
-        <ul aria-label="Single-use P-10 approval tickets" className="space-y-1 rounded-xs border border-border bg-canvas p-2 font-mono text-[10px]">
+        <ul aria-label="Single-use P-10 approval tickets" className="space-y-1 rounded-xs border border-border bg-canvas p-2 font-mono text-[11px]">
           {tickets.slice(0, 3).map((tkt) => {
             const stSpec = resolveTicketStatusBadge(tkt.status);
             return (
@@ -226,7 +226,7 @@ function WorktreeCiGateSubCard({ gateRun, canMutate, busyAction, onEvaluate }: W
             <span className="font-semibold text-accent">{`$${gateRun.cost_saved_usd.toFixed(4)} saved vs Frontier BYOM`}</span>
           </div>
 
-          <ul aria-label="Candidate worktree comparison" className="space-y-1.5 border-t border-border pt-1.5 text-[10px]">
+          <ul aria-label="Candidate worktree comparison" className="space-y-1.5 border-t border-border pt-1.5 text-[11px]">
             {gateRun.candidates.map((cand) => {
               const tierSpec = resolveProviderTierBadge(cand.provider_tier);
               const isWinner = gateRun.winner_candidate_id === cand.candidate_id;
@@ -244,7 +244,7 @@ function WorktreeCiGateSubCard({ gateRun, canMutate, busyAction, onEvaluate }: W
             })}
           </ul>
 
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[10px]">
+          <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[11px]">
             <span className="text-fg-muted">gate_sha256:</span>
             <code data-testid="cigate-sha256" title={gateRun.gate_sha256} className="max-w-[220px] truncate text-accent">
               {formatDigestPrefix(gateRun.gate_sha256)}
@@ -334,7 +334,7 @@ export function AgentCoharnessAndCiGatePanel({
             <h2 className="text-sm font-semibold text-fg">Universal Coding-Agent Co-Harness &amp; Worktree CI Gate</h2>
             <SemanticBadge kind="opencore" labelOverride="SQLite WAL · <10ms PreToolUse" />
             {!canMutate ? (
-              <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+              <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
                 {`RBAC: ${activeRbacRole} (read-only)`}
               </span>
             ) : null}

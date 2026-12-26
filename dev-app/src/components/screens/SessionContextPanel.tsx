@@ -91,7 +91,7 @@ export function SessionsRail({
       aria-label="Sessions"
       className="flex w-56 shrink-0 flex-col overflow-hidden border-e border-border bg-surface max-md:hidden"
     >
-      <p className="border-b border-border px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
+      <p className="border-b border-border px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
         Sessions
       </p>
       <div
@@ -127,10 +127,10 @@ export function SessionsRail({
               >
                 <span className="w-full truncate text-xs font-medium">{task.title}</span>
                 <span className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] text-fg-dim">
+                  <span className="font-mono text-[11px] text-fg-dim">
                     {sessionStatusLine(task)}
                   </span>
-                  <span className="shrink-0 font-mono text-[9px] text-fg-dim">
+                  <span className="shrink-0 font-mono text-[11px] text-fg-dim">
                     {task.updatedAt}
                   </span>
                 </span>
@@ -357,7 +357,7 @@ export function SessionPlanList({ steps }: { steps: PlanStepItem[] }): React.JSX
           <li key={step.id} className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="w-5 shrink-0 font-mono text-[10px] tabular-nums text-fg-dim"
+              className="w-5 shrink-0 font-mono text-[11px] tabular-nums text-fg-dim"
             >
               {String(idx + 1).padStart(2, "0")}
             </span>
@@ -441,7 +441,7 @@ export function SessionContextPanel({
       aria-label="Session context"
       className="flex w-inspector shrink-0 flex-col overflow-hidden border-s border-border bg-surface max-md:hidden"
     >
-      <p className="border-b border-border px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
+      <p className="border-b border-border px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
         Session context
       </p>
 
@@ -467,7 +467,7 @@ export function SessionContextPanel({
 
         <Tabs.Content value="files" className="min-h-0 flex-1 overflow-y-auto p-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
               {`Changed · ${fileRows.length}`}
             </p>
             {onOpenReview ? (
@@ -524,7 +524,7 @@ export function SessionContextPanel({
 
       {lastReceipt ? (
         <div className="border-t border-border p-3" data-testid="session-last-receipt">
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
             Last receipt
           </p>
           <div className="mt-1.5 rounded-sm border border-border bg-canvas px-2.5 py-2">
@@ -557,7 +557,7 @@ export function SessionContextPanel({
                 </Button>
               ) : null}
             </div>
-            <p className="mt-0.5 truncate font-mono text-[10px] text-fg-muted">
+            <p className="mt-0.5 truncate font-mono text-[11px] text-fg-muted">
               {lastReceipt.detail}
             </p>
           </div>

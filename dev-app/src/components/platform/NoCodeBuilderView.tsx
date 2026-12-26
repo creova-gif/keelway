@@ -235,16 +235,16 @@ export function NoCodeBuilderView({
               </div>
               <div className="text-xs text-fg">{activeBlueprint.assignedTeamName}</div>
               {activeBlueprint.teamRunStatus ? (
-                <div className="font-mono text-[10px] text-fg-muted">{`Team run: ${activeBlueprint.teamRunStatus}`}</div>
+                <div className="font-mono text-[11px] text-fg-muted">{`Team run: ${activeBlueprint.teamRunStatus}`}</div>
               ) : null}
               {activeBlueprint.previewUrl ? (
                 <div className="font-mono text-[11px] text-accent">{`Preview: ${activeBlueprint.previewUrl}`}</div>
               ) : (
-                <div className="font-mono text-[10px] text-fg-muted">
+                <div className="font-mono text-[11px] text-fg-muted">
                   No live preview yet — artifacts are committed to the workspace; managed deploy is gated by P-10 approval.
                 </div>
               )}
-              <div className="font-mono text-[10px] text-ochre">P-10 Human Approval Required before external production promotion</div>
+              <div className="font-mono text-[11px] text-ochre">P-10 Human Approval Required before external production promotion</div>
             </article>
           </div>
         </section>
@@ -353,7 +353,7 @@ export function NoCodeBuilderView({
                           Approve Entry
                         </Button>
                       ) : (
-                        <span className="font-mono text-[10px] text-fg-muted">Signed</span>
+                        <span className="font-mono text-[11px] text-fg-muted">Signed</span>
                       )}
                     </td>
                   </tr>

@@ -548,7 +548,7 @@ export function SettingsPermissionsPanel({
           <form className="mt-2.5 space-y-2.5" onSubmit={(e) => void handleGrantRule(e)}>
             <div className="flex flex-wrap items-end gap-2.5">
               <label className="space-y-1">
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-fg-muted">
+                <span className="block text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
                   Capability
                 </span>
                 <select
@@ -562,7 +562,7 @@ export function SettingsPermissionsPanel({
                 </select>
               </label>
               <label className="min-w-56 flex-1 space-y-1">
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-fg-muted">
+                <span className="block text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
                   {grantTool === "run_command" ? "Exact command" : "Path pattern"}
                 </span>
                 <input
@@ -576,7 +576,7 @@ export function SettingsPermissionsPanel({
                 />
               </label>
               <label className="space-y-1">
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-fg-muted">
+                <span className="block text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
                   Expires
                 </span>
                 <select
@@ -650,7 +650,7 @@ export function SettingsPermissionsPanel({
                   return (
                     <tr key={rule.id} className="min-h-table-row hover:bg-surface-elevated">
                       <td className="px-3 py-2">
-                        <div className="text-[10px] font-semibold uppercase tracking-wide text-fg-muted">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
                           {categoryLabelForTool(rule.toolName)}
                         </div>
                         <div className="font-medium text-fg">{capabilityLabelForTool(rule.toolName)}</div>
@@ -867,7 +867,7 @@ export function SettingsPermissionsPanel({
                         </code>
                       </div>
                       <div className="text-[11px] text-fg-muted">{item.description}</div>
-                      <div className="mt-0.5 font-mono text-[10px] text-fg-muted">
+                      <div className="mt-0.5 font-mono text-[11px] text-fg-muted">
                         <code dir="ltr" className="unicode-bidi-isolate">{item.schemaVersion}</code>
                       </div>
                       {item.securityWarnings && item.securityWarnings.length > 0 ? (

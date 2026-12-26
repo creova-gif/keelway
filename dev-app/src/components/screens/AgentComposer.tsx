@@ -304,7 +304,7 @@ export function AgentComposer({
               onChange("@");
               textareaRef?.current?.focus();
             }}
-            className="rounded-sm border border-border-strong px-2 py-1 font-mono text-[10px] font-semibold text-fg-muted hover:bg-surface-elevated hover:text-fg"
+            className="rounded-sm border border-border-strong px-2 py-1 font-mono text-[11px] font-semibold text-fg-muted hover:bg-surface-elevated hover:text-fg"
           >
             + Attach files
           </button>
@@ -314,7 +314,7 @@ export function AgentComposer({
               onChange("@");
               textareaRef?.current?.focus();
             }}
-            className="rounded-sm border border-border-strong px-2 py-1 font-mono text-[10px] font-semibold text-fg-muted hover:bg-surface-elevated hover:text-fg"
+            className="rounded-sm border border-border-strong px-2 py-1 font-mono text-[11px] font-semibold text-fg-muted hover:bg-surface-elevated hover:text-fg"
           >
             @ file / symbol
           </button>
@@ -324,7 +324,7 @@ export function AgentComposer({
               onChange("/");
               textareaRef?.current?.focus();
             }}
-            className="rounded-sm border border-border-strong px-2 py-1 font-mono text-[10px] font-semibold text-fg-muted hover:bg-surface-elevated hover:text-fg"
+            className="rounded-sm border border-border-strong px-2 py-1 font-mono text-[11px] font-semibold text-fg-muted hover:bg-surface-elevated hover:text-fg"
           >
             / command
           </button>
@@ -341,7 +341,7 @@ export function AgentComposer({
                 disabled={!onSelectActiveModel}
                 aria-haspopup="listbox"
                 aria-expanded={modelMenuOpen}
-                className="font-mono text-[10px] text-fg-muted hover:text-fg disabled:cursor-default"
+                className="font-mono text-[11px] text-fg-muted hover:text-fg disabled:cursor-default"
               >
                 local · {activeModelLabel} <span className="text-fg-muted">Model ▾</span>
               </button>
@@ -371,7 +371,7 @@ export function AgentComposer({
                         className="flex cursor-pointer items-center justify-between gap-2 rounded-xs px-2.5 py-1.5 text-xs text-fg hover:bg-surface"
                       >
                         <span className="font-mono font-semibold">{w.name} v{w.version}</span>
-                        <span className="text-[10px] text-fg-muted">{w.status}</span>
+                        <span className="text-[11px] text-fg-muted">{w.status}</span>
                       </li>
                     ))
                   )}
@@ -395,7 +395,7 @@ export function AgentComposer({
         <div className="mt-3 rounded-sm border border-border bg-canvas px-3 py-2">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-xs font-semibold text-fg">Pre-flight strip</span>
-            <span className="font-mono text-[10px] text-fg-muted">simulated, zero tokens</span>
+            <span className="font-mono text-[11px] text-fg-muted">simulated, zero tokens</span>
           </div>
           {preflight.status === "simulated" ? (
             <p className="mt-1 font-mono text-[11px] text-fg-muted">
@@ -410,7 +410,7 @@ export function AgentComposer({
               Routing simulation unavailable — the run still starts; no estimates shown.
             </p>
           )}
-          <p className="mt-1 text-[10px] text-fg-muted">
+          <p className="mt-1 text-[11px] text-fg-muted">
             Estimates are labeled estimates. If routing can&apos;t be simulated, the strip says so —
             never guesses.
           </p>

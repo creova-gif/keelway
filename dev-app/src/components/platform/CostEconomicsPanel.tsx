@@ -110,26 +110,26 @@ export function CostEconomicsPanel({
         <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <article className="space-y-1 rounded-sm border border-border bg-chrome p-3">
-              <h3 className="font-mono text-[10px] uppercase tracking-wide text-fg-muted">Quantified savings</h3>
+              <h3 className="font-mono text-[11px] uppercase tracking-wide text-fg-muted">Quantified savings</h3>
               <div className="font-mono text-lg font-semibold text-ok">{usd(report.quantified_local_savings_usd)}</div>
-              <div className="font-mono text-[10px] text-fg-dim">vs {report.savings_baseline_model || "cloud baseline"}</div>
+              <div className="font-mono text-[11px] text-fg-dim">vs {report.savings_baseline_model || "cloud baseline"}</div>
             </article>
             <article className="space-y-1 rounded-sm border border-border bg-chrome p-3">
-              <h3 className="font-mono text-[10px] uppercase tracking-wide text-fg-muted">Billed cloud spend</h3>
+              <h3 className="font-mono text-[11px] uppercase tracking-wide text-fg-muted">Billed cloud spend</h3>
               <div className="font-mono text-lg font-semibold text-fg">{usd(report.billed_cloud_expenditure_usd)}</div>
-              <div className="font-mono text-[10px] text-fg-dim">{report.cloud_inferences} cloud inferences</div>
+              <div className="font-mono text-[11px] text-fg-dim">{report.cloud_inferences} cloud inferences</div>
             </article>
             <article className="space-y-1 rounded-sm border border-border bg-chrome p-3">
-              <h3 className="font-mono text-[10px] uppercase tracking-wide text-fg-muted">Net benefit / ROI</h3>
+              <h3 className="font-mono text-[11px] uppercase tracking-wide text-fg-muted">Net benefit / ROI</h3>
               <div className={`font-mono text-lg font-semibold ${report.net_economic_benefit_usd >= 0 ? "text-ok" : "text-danger"}`}>
                 {usd(report.net_economic_benefit_usd)} · {report.sovereign_roi_percent.toFixed(0)}%
               </div>
-              <div className="font-mono text-[10px] text-fg-dim">SEI {report.sovereign_efficiency_index.toFixed(0)}/100</div>
+              <div className="font-mono text-[11px] text-fg-dim">SEI {report.sovereign_efficiency_index.toFixed(0)}/100</div>
             </article>
             <article className="space-y-1 rounded-sm border border-border bg-chrome p-3">
-              <h3 className="font-mono text-[10px] uppercase tracking-wide text-fg-muted">Local ratio / projection</h3>
+              <h3 className="font-mono text-[11px] uppercase tracking-wide text-fg-muted">Local ratio / projection</h3>
               <div className="font-mono text-lg font-semibold text-fg">{(report.local_inference_ratio * 100).toFixed(0)}%</div>
-              <div className="font-mono text-[10px] text-fg-dim">
+              <div className="font-mono text-[11px] text-fg-dim">
                 {`~${usd(report.projections.projected_monthly_savings_usd)}/mo · ${usd(report.projections.projected_annual_savings_usd)}/yr`}
               </div>
             </article>

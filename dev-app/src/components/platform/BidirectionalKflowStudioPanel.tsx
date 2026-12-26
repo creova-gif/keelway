@@ -288,7 +288,7 @@ export function BidirectionalKflowStudioPanel({
                     <g key={`cyc-${edge.from}-${edge.to}-${idx}`}>
                       <path d={`M ${startX} ${startY} C ${startX} ${arcY}, ${endX} ${arcY}, ${endX} ${endY}`} fill="none" stroke="var(--fg-primary)" strokeWidth="2" strokeDasharray="5 3" markerEnd={`url(#arrow-cyc-${uid})`} />
                       <rect x={midX - 58} y={arcY - 18} width="116" height="18" rx="4" fill="var(--bg-canvas)" stroke="var(--fg-primary)" strokeWidth="1" />
-                      <text x={midX} y={arcY - 6} textAnchor="middle" fill="var(--fg-primary)" fontSize="9.5" fontFamily="monospace">↻ Cycle (Bounded)</text>
+                      <text x={midX} y={arcY - 6} textAnchor="middle" fill="var(--fg-primary)" fontSize="11" fontFamily="monospace">↻ Cycle (Bounded)</text>
                     </g>
                   );
                 }
@@ -308,10 +308,10 @@ export function BidirectionalKflowStudioPanel({
                 return (
                   <g key={`svg-node-${node.id}`} transform={`translate(${node.x}, ${node.y})`}>
                     <rect x="0" y="0" width={NODE_W} height={NODE_H} rx="6" fill={isSelected ? "var(--accent-subtle)" : "var(--bg-chrome)"} stroke={strokeColor} strokeWidth={isSelected ? "2.2" : "1.2"} />
-                    <text x="8" y="16" fill="var(--accent)" fontSize="9.5" fontFamily="monospace" fontWeight="bold">{`W${node.wave} · L${node.line_start}–L${node.line_end}`}</text>
-                    {node.requires_p10 ? <text x={NODE_W - 8} y="16" textAnchor="end" fill="var(--fg-primary)" fontSize="9.5" fontFamily="monospace">⚿ P-10</text> : null}
-                    <text x="8" y="34" fill="var(--fg-primary)" fontSize="10.5" fontFamily="monospace" fontWeight="600">{node.id.slice(0, 18)}</text>
-                    <text x="8" y="50" fill="var(--fg-muted)" fontSize="9.5" fontFamily="sans-serif">{node.agent_id.slice(0, 20)}</text>
+                    <text x="8" y="16" fill="var(--accent)" fontSize="11" fontFamily="monospace" fontWeight="bold">{`W${node.wave} · L${node.line_start}–L${node.line_end}`}</text>
+                    {node.requires_p10 ? <text x={NODE_W - 8} y="16" textAnchor="end" fill="var(--fg-primary)" fontSize="11" fontFamily="monospace">⚿ P-10</text> : null}
+                    <text x="8" y="34" fill="var(--fg-primary)" fontSize="11" fontFamily="monospace" fontWeight="600">{node.id.slice(0, 18)}</text>
+                    <text x="8" y="50" fill="var(--fg-muted)" fontSize="11" fontFamily="sans-serif">{node.agent_id.slice(0, 20)}</text>
                   </g>
                 );
               })}
@@ -329,17 +329,17 @@ export function BidirectionalKflowStudioPanel({
                     className="flex min-w-0 flex-1 flex-col items-start gap-0.5 text-left focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
                   >
                     <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-                      <span className="rounded-xs border border-accent/40 bg-canvas px-1 py-0.2 text-[10px] font-[640] text-accent">{`W${node.wave}`}</span>
+                      <span className="rounded-xs border border-accent/40 bg-canvas px-1 py-0.2 text-[11px] font-[640] text-accent">{`W${node.wave}`}</span>
                       <span className="font-semibold text-fg">{node.id}</span>
-                      <span className="rounded-xs border border-border bg-canvas px-1 py-0.2 text-[10px] text-fg-muted">{`L${node.line_start}–L${node.line_end}`}</span>
+                      <span className="rounded-xs border border-border bg-canvas px-1 py-0.2 text-[11px] text-fg-muted">{`L${node.line_start}–L${node.line_end}`}</span>
                     </div>
                     <span className="w-full truncate text-[11px] text-fg">{node.label}</span>
-                    <span className="font-mono text-[10px] text-fg-muted">{`agent: ${node.agent_id}`}</span>
+                    <span className="font-mono text-[11px] text-fg-muted">{`agent: ${node.agent_id}`}</span>
                   </button>
                   <button
                     type="button" aria-label={`Toggle P-10 lock for ${node.id}`} aria-pressed={node.requires_p10}
                     disabled={!canMutate || syncing} onClick={() => { void handleToggleP10Lock(node.id); }}
-                    className={`shrink-0 rounded-xs border px-2 py-1 font-mono text-[10px] font-semibold transition-colors duration-fast ease-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55 ${node.requires_p10 ? "border-ochre/55 bg-ochre-subtle text-ochre" : "border-border-control bg-canvas text-fg-muted hover:text-fg"}`}
+                    className={`shrink-0 rounded-xs border px-2 py-1 font-mono text-[11px] font-semibold transition-colors duration-fast ease-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-55 ${node.requires_p10 ? "border-ochre/55 bg-ochre-subtle text-ochre" : "border-border-control bg-canvas text-fg-muted hover:text-fg"}`}
                   >
                     {node.requires_p10 ? "⚿ P-10 Locked" : "○ Lock P-10"}
                   </button>
@@ -375,7 +375,7 @@ export function BidirectionalKflowStudioPanel({
               <span className="font-semibold text-accent">
                 {selectedNode ? `Active AST Span: ${selectedNode.id} (L${selectedNode.line_start}–L${selectedNode.line_end})` : "Active AST Span"}
               </span>
-              <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[10px] text-accent">
+              <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent">
                 Zero-Drift Synced
               </span>
             </div>
@@ -388,7 +388,7 @@ export function BidirectionalKflowStudioPanel({
                   : "text-fg-muted";
                 return (
                   <div key={`ast-line-${lineNum}`} data-highlighted={inSpan ? "true" : undefined} className={`flex items-baseline gap-2 px-1.5 ${highlightClasses}`}>
-                    <span className="w-7 shrink-0 select-none text-right text-[10px] opacity-75">{`L${lineNum}`}</span>
+                    <span className="w-7 shrink-0 select-none text-right text-[11px] opacity-75">{`L${lineNum}`}</span>
                     <span className="whitespace-pre-wrap break-all">{lineText || " "}</span>
                   </div>
                 );

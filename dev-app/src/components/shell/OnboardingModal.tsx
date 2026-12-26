@@ -224,7 +224,7 @@ export function OnboardingModal({
                 <Dialog.Description id={descId} className="mt-0.5 text-xs text-fg-muted">
                   {STEP_TITLES[step]!.desc}
                 </Dialog.Description>
-                <div className="mt-0.5 text-[10px] text-fg-dim" data-testid="onboarding-bosun-state">
+                <div className="mt-0.5 text-[11px] text-fg-dim" data-testid="onboarding-bosun-state">
                   Bosun · {COMPANION_LABEL[companionState]}
                 </div>
               </div>

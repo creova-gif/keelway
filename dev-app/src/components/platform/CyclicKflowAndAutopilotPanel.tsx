@@ -112,7 +112,7 @@ function CyclicReflectionColumn({
 
             <ol aria-label="Cyclic reflection iteration trace" className="space-y-1 border-t border-border pt-1.5">
               {activeRun.iteration_trace.map((step, idx) => (
-                <li key={`${step.iteration}-${step.node_id}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-fg">
+                <li key={`${step.iteration}-${step.node_id}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-fg">
                   <span>{`[iter ${step.iteration}] ${step.node_id} (${step.model ?? step.agent_id}) · ${step.shard_count}sh`}</span>
                   <span className="text-fg-muted">{`critic ${step.critic_score.toFixed(2)} · ${step.status}`}</span>
                 </li>
@@ -121,10 +121,10 @@ function CyclicReflectionColumn({
 
             {activeRun.compensation_log.length > 0 ? (
               <div className="space-y-1 border-t border-danger/40 pt-1.5">
-                <div className="text-[10px] font-semibold text-danger">Saga Reverse-Order Compensation Rollback</div>
+                <div className="text-[11px] font-semibold text-danger">Saga Reverse-Order Compensation Rollback</div>
                 <ul aria-label="Saga compensation rollback log" className="space-y-1">
                   {activeRun.compensation_log.map((comp, idx) => (
-                    <li key={`${comp.node_id}-${comp.handler}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-danger/35 bg-danger-subtle px-2 py-1 text-[10px] text-fg">
+                    <li key={`${comp.node_id}-${comp.handler}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-danger/35 bg-danger-subtle px-2 py-1 text-[11px] text-fg">
                       <span className="font-semibold">{`${comp.node_id} -> ${comp.handler}`}</span>
                       <span className="text-danger">{`${comp.reason} · ${comp.status}`}</span>
                     </li>
@@ -186,15 +186,15 @@ function AutopilotPlannerColumn({
         <div className="space-y-2 rounded-xs border border-border bg-canvas p-2.5 font-mono text-[11px]">
           <div className="grid gap-2 sm:grid-cols-3">
             <div>
-              <div className="text-[10px] text-fg-muted">Baseline P95 vs Autopilot P95</div>
+              <div className="text-[11px] text-fg-muted">Baseline P95 vs Autopilot P95</div>
               <div className="font-semibold text-fg">{`$${simulation.baseline_p95_usd.toFixed(3)} -> $${simulation.optimized_p95_usd.toFixed(3)}`}</div>
             </div>
             <div>
-              <div className="text-[10px] text-fg-muted">Savings % &amp; Violations Resolved</div>
+              <div className="text-[11px] text-fg-muted">Savings % &amp; Violations Resolved</div>
               <div className="font-semibold text-accent">{`${simulation.savings_pct.toFixed(1)}% saved · ${simulation.violations_resolved} resolved`}</div>
             </div>
             <div>
-              <div className="text-[10px] text-fg-muted">Expected TTFT</div>
+              <div className="text-[11px] text-fg-muted">Expected TTFT</div>
               <div className="font-semibold text-fg">{`${simulation.baseline_ttft_ms}ms -> ${simulation.optimized_ttft_ms}ms`}</div>
             </div>
           </div>
@@ -206,7 +206,7 @@ function AutopilotPlannerColumn({
                   <span className="font-semibold text-fg">{`${item.node_id}: ${item.original_model} -> ${item.selected_model}`}</span>
                   <SemanticBadge kind={item.rewritten ? "opencore" : "ready"} labelOverride={item.rewritten ? "REWRITTEN" : "RETAINED"} />
                 </div>
-                <div className="mt-0.5 text-[10px] text-fg-muted">{`${item.data_boundary} · $${item.p95_cost_usd.toFixed(2)} egress · ${item.reason}`}</div>
+                <div className="mt-0.5 text-[11px] text-fg-muted">{`${item.data_boundary} · $${item.p95_cost_usd.toFixed(2)} egress · ${item.reason}`}</div>
               </li>
             ))}
           </ul>
@@ -338,7 +338,7 @@ export function CyclicKflowAndAutopilotPanel({
             <h2 className="text-sm font-semibold text-fg">Bounded Cyclic KFlow &amp; Cost/Privacy Autopilot</h2>
             <SemanticBadge kind={badgeSpec.kind} labelOverride={badgeSpec.labelOverride} />
             {!canMutate ? (
-              <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+              <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
                 {`RBAC: ${activeRbacRole} (read-only)`}
               </span>
             ) : null}

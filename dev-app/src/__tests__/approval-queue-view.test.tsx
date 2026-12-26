@@ -110,6 +110,33 @@ describe("ApprovalQueueView — P-10 queue (artboard 25.9, ACCESSIBILITY_V2)", (
     expect(onOpenTask).toHaveBeenCalledWith("task-held");
   });
 
+  it("lists needs_approval agents under 'Held by agent' and deep-links to the agents surface", async () => {
+    const user = userEvent.setup();
+    const onOpenAgent = vi.fn();
+    renderQueue([], {
+      tasks: [],
+      agents: [
+        {
+          id: "devops-sre",
+          name: "devops-sre",
+          roleTitle: "Release, SLO & Rollback Engineer",
+          plainSummary: "Supervises staged rollouts.",
+          stage: "8. Deployment",
+          defaultModel: "keelway-reasoning:14b",
+          tools: ["deploy_preview"],
+          requiresP10: true,
+          promptVersion: "p-14",
+          status: "needs_approval",
+        },
+      ],
+      onOpenAgent,
+    });
+    expect(screen.getByText("Held by agent")).toBeInTheDocument();
+    expect(screen.getByText(/1 held by agent/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /devops-sre/ }));
+    expect(onOpenAgent).toHaveBeenCalledOnce();
+  });
+
   it("shows the honest empty state when nothing is pending", () => {
     renderQueue([], { tasks: [] });
     expect(screen.getByText("No pending approvals")).toBeInTheDocument();

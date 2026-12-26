@@ -136,7 +136,7 @@ export function FilesDiffView({
                       <span className="w-8 shrink-0 select-none text-end tabular-nums text-fg-muted">
                         {line.newLine ?? ""}
                       </span>
-                      <span className="w-16 shrink-0 select-none truncate text-[10px] text-accent">
+                      <span className="w-16 shrink-0 select-none truncate text-[11px] text-accent">
                         {isAdd && typeof hunk.aiRecordSeq === "number"
                           ? `AI #${hunk.aiRecordSeq}`
                           : ""}
@@ -223,7 +223,7 @@ export function FilesDiffView({
                           <span className="w-7 shrink-0 select-none text-end tabular-nums text-fg-muted">
                             {row.after?.newLine ?? ""}
                           </span>
-                          <span className="w-14 shrink-0 select-none truncate text-[10px] text-accent">
+                          <span className="w-14 shrink-0 select-none truncate text-[11px] text-accent">
                             {afterIsAdd && typeof hunk.aiRecordSeq === "number"
                               ? `AI #${hunk.aiRecordSeq}`
                               : ""}
@@ -377,7 +377,7 @@ export function FilesCommitModal({
                     <code dir="ltr" className="unicode-bidi-isolate truncate font-mono text-fg">
                       {file.path}
                     </code>
-                    <span className="rounded-xs border border-border-control/60 bg-surface-elevated px-1.5 py-0 font-mono text-[10px] font-semibold text-fg-muted">
+                    <span className="rounded-xs border border-border-control/60 bg-surface-elevated px-1.5 py-0 font-mono text-[11px] font-semibold text-fg-muted">
                       {file.status}
                     </span>
                   </li>

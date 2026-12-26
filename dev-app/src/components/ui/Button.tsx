@@ -114,7 +114,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(function 
       {!clickOnly && shortcutHint ? (
         <kbd
           aria-hidden="true"
-          className="ms-1 rounded-xs border border-current/25 bg-canvas/20 px-1 py-0.5 font-mono text-[10px] leading-none opacity-85"
+          className="ms-1 rounded-xs border border-current/25 bg-canvas/20 px-1 py-0.5 font-mono text-[11px] leading-none opacity-85"
         >
           {shortcutHint}
         </kbd>

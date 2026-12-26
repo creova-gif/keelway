@@ -189,7 +189,7 @@ function InspectorField({
 }): React.JSX.Element {
   return (
     <div>
-      <dt className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+      <dt className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
         {label}
       </dt>
       <dd className="mt-0.5 text-xs text-fg">{children}</dd>
@@ -392,7 +392,7 @@ function ActivityStrip({
           />
         ))}
       </span>
-      <span className="font-mono text-[10px] text-fg-muted">{legend}</span>
+      <span className="font-mono text-[11px] text-fg-muted">{legend}</span>
     </span>
   );
 }
@@ -1126,7 +1126,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                 </Button>
               ) : null}
               <div className="min-w-0">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
                   {`Session · ${activeModelLabel}`}
                 </p>
                 <div className="flex min-w-0 items-center gap-2">
@@ -1193,11 +1193,11 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                   <code dir="ltr" className="unicode-bidi-isolate font-mono text-[11px] text-fg-muted">
                     {liveRun.taskId}
                   </code>
-                  <span className="rounded-xs border border-border px-1.5 py-0.5 font-mono text-[10px] uppercase text-fg-muted">
+                  <span className="rounded-xs border border-border px-1.5 py-0.5 font-mono text-[11px] uppercase text-fg-muted">
                     {liveRun.state.status}
                   </span>
                   {liveRun.state.live === false ? (
-                    <span className="rounded-xs border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[10px] uppercase text-warning">
+                    <span className="rounded-xs border border-warning/40 bg-warning/10 px-1.5 py-0.5 font-mono text-[11px] uppercase text-warning">
                       persisted
                     </span>
                   ) : null}
@@ -1361,7 +1361,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                     : "border-border bg-surface text-fg"
                 }`}
               >
-                <div className="mb-0.5 font-mono text-[10px] uppercase text-fg-dim">
+                <div className="mb-0.5 font-mono text-[11px] uppercase text-fg-dim">
                   {msg.role === "user" ? "You" : "Agent"}
                 </div>
                 <p className="whitespace-pre-wrap">{msg.content}</p>
@@ -1373,7 +1373,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
           )}
 
           <section aria-label="Session event stream" className="mt-4">
-            <h2 className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+            <h2 className="mb-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
               Stream
             </h2>
             {streamRows.length === 0 ? (

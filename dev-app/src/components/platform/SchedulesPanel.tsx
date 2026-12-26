@@ -144,13 +144,13 @@ export function SchedulesPanel({
               <div className="space-y-0.5 font-mono">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-fg">{sched.flow_id}</span>
-                  <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[10px] text-accent">
+                  <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent">
                     {fmtInterval(sched.interval_seconds)}
                   </span>
                   {sched.enabled ? (
                     <SemanticBadge kind="live" labelOverride="enabled" />
                   ) : (
-                    <span className="rounded-xs border border-border px-1.5 py-0.5 text-[10px] text-fg-dim">disabled</span>
+                    <span className="rounded-xs border border-border px-1.5 py-0.5 text-[11px] text-fg-dim">disabled</span>
                   )}
                 </div>
                 <div className="text-[11px] text-fg-muted">

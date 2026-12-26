@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/Button";
 import { CalloutBanner } from "@/components/ui/CalloutBanner";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import {
-  createGitCommit, fetchCodebaseSymbols, fetchFileContent, fetchFilesTree,
-  fetchGitProposal, fetchStudioDiff, openInExternalEditor, saveFileContent,
+  ApiRequestError, createGitCommit, describeApiFailure, fetchCodebaseSymbols,
+  fetchFileContent, fetchFilesTree, fetchGitProposal, fetchStudioDiff,
+  openInExternalEditor, saveFileContent,
 } from "@/lib/api";
 import type { CodeSymbolItem, FileDiffHunk, GitCommitResult, WorkspaceFileNode } from "@/lib/types";
 
@@ -20,6 +21,15 @@ export type FilesViewMode = "code" | "unified" | "split";
 
 const LARGE_FILE_BYTES = 512 * 1024;
 const MONACO_SELF_LOADER_SRC = "/studio/assets/monaco/vs/loader.js";
+
+/** Plain-language failure for the status line — transport codes stay details. */
+function failureSentence(err: unknown): string {
+  if (err instanceof ApiRequestError) {
+    const f = describeApiFailure(err);
+    return `${f.sentence} · ${err.path}`;
+  }
+  return err instanceof Error ? err.message : "unknown error";
+}
 const MONACO_SELF_CSS_HREF = "/studio/assets/monaco/vs/editor/editor.main.css";
 
 interface AmdRequireFunction {
@@ -186,12 +196,12 @@ export function FilesWorkspace({
       .catch((err) => {
         if (cancelled) return;
         setTreeResolved(true);
-        setStatusMessage(`Failed to load workspace tree: ${err instanceof Error ? err.message : "unknown error"}`);
+        setStatusMessage(`Failed to load workspace tree: ${failureSentence(err)}`);
       });
     fetchDiffFn()
       .then((hunks) => { if (!cancelled) setDiffHunks(hunks); })
       .catch((err) => {
-        if (!cancelled) setStatusMessage(`Failed to load diff: ${err instanceof Error ? err.message : "unknown error"}`);
+        if (!cancelled) setStatusMessage(`Failed to load diff: ${failureSentence(err)}`);
       });
     fetchSymbolsFn()
       .then((items) => {
@@ -200,7 +210,7 @@ export function FilesWorkspace({
         onSymbolsLoadedRef.current?.(items);
       })
       .catch((err) => {
-        if (!cancelled) setStatusMessage(`Failed to load symbols: ${err instanceof Error ? err.message : "unknown error"}`);
+        if (!cancelled) setStatusMessage(`Failed to load symbols: ${failureSentence(err)}`);
       });
     return () => { cancelled = true; };
   }, [fetchDiffFn, fetchSymbolsFn, fetchTreeFn]);
@@ -226,7 +236,7 @@ export function FilesWorkspace({
         }
       })
       .catch((err) => {
-        if (!cancelled) setStatusMessage(`Failed to load ${activePath}: ${err instanceof Error ? err.message : "unknown error"}`);
+        if (!cancelled) setStatusMessage(`Failed to load ${activePath}: ${failureSentence(err)}`);
       });
 
     return () => {
@@ -604,7 +614,7 @@ export function FilesWorkspace({
                   {fileErr ? (
                     <SemanticBadge kind="not-saved" detail={fileErr} bare />
                   ) : isDirty ? (
-                    <span className="rounded-xs border border-border-control/50 bg-surface-elevated px-1 font-mono text-[10px] text-fg-muted">
+                    <span className="rounded-xs border border-border-control/50 bg-surface-elevated px-1 font-mono text-[11px] text-fg-muted">
                       Modified
                     </span>
                   ) : null}
@@ -701,7 +711,7 @@ export function FilesWorkspace({
                 const showAi = ln === 1 && typeof activeAiSeq === "number";
                 return (
                   <div key={ln} className="flex items-center justify-between gap-1">
-                    <span className="truncate text-[10px] text-accent">{showAi ? `AI #${activeAiSeq}` : ""}</span>
+                    <span className="truncate text-[11px] text-accent">{showAi ? `AI #${activeAiSeq}` : ""}</span>
                     <span className={`tabular-nums ${ln === activeLine ? "font-[640] text-fg" : ""}`}>{ln}</span>
                   </div>
                 );

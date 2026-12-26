@@ -650,7 +650,7 @@ export function RecordAuditLedger({
                       <td className="px-3 py-2 whitespace-nowrap">
                         <div className="flex items-baseline gap-1.5">
                           <span className="font-medium text-fg">{entry.actorLabel}</span>
-                          <span className="font-mono text-[10px] text-fg-muted">
+                          <span className="font-mono text-[11px] text-fg-muted">
                             {`· ${entry.actorKind}`}
                           </span>
                         </div>

@@ -109,7 +109,7 @@ export function SettingsBillingPanel({
               <SemanticBadge kind="live" detail={currentMeta.badgeLabel} />
             </div>
             {currentSpec?.streamKind ? (
-              <code dir="ltr" className="unicode-bidi-isolate font-mono text-[10px] text-fg-muted">
+              <code dir="ltr" className="unicode-bidi-isolate font-mono text-[11px] text-fg-muted">
                 {currentSpec.streamKind}
               </code>
             ) : null}
@@ -146,7 +146,7 @@ export function SettingsBillingPanel({
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-fg">{tier.name}</span>
                   {isCurrent ? (
-                    <span className="rounded-xs border border-accent/50 bg-accent-subtle px-1.5 py-0.5 font-mono text-[10px] text-accent">
+                    <span className="rounded-xs border border-accent/50 bg-accent-subtle px-1.5 py-0.5 font-mono text-[11px] text-accent">
                       current
                     </span>
                   ) : null}

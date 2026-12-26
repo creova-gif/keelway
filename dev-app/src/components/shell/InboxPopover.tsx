@@ -83,7 +83,7 @@ export function InboxPopover({
         aria-controls={panelId}
         aria-label={unreadCount > 0 ? `Inbox — ${unreadCount} pending approval${unreadCount === 1 ? "" : "s"}` : "Inbox — nothing pending"}
         onClick={() => setOpen((v) => !v)}
-        className="relative inline-flex items-center gap-1.5 rounded-xs px-1.5 py-0.5 font-mono text-[10px] font-semibold text-fg-muted hover:bg-surface hover:text-fg focus:outline-none focus-visible:underline"
+        className="relative inline-flex items-center gap-1.5 rounded-xs px-1.5 py-0.5 font-mono text-[11px] font-semibold text-fg-muted hover:bg-surface hover:text-fg focus:outline-none focus-visible:underline"
       >
         Inbox
         {unreadCount > 0 ? (
@@ -99,7 +99,7 @@ export function InboxPopover({
         >
           <div className="flex items-baseline justify-between gap-2 border-b border-border px-3 py-2">
             <span className="font-semibold text-fg">Inbox — what needs you</span>
-            <span className="font-mono text-[10px] text-fg-muted">rail button, unread dot only</span>
+            <span className="font-mono text-[11px] text-fg-muted">rail button, unread dot only</span>
           </div>
           {pendingApprovals.length === 0 && runOutcomes.length === 0 && (denials ?? []).length === 0 ? (
             <p className="px-3 py-3 text-fg-muted">
@@ -114,7 +114,7 @@ export function InboxPopover({
                       <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-ochre" />
                       <span className="truncate font-semibold text-fg">{`P-10 · ${task.title}`}</span>
                     </div>
-                    <p className="mt-0.5 truncate font-mono text-[10px] text-fg-muted">
+                    <p className="mt-0.5 truncate font-mono text-[11px] text-fg-muted">
                       {task.branch ? `${task.branch} · ` : ""}human gate — never auto-approved
                     </p>
                   </div>
@@ -125,7 +125,7 @@ export function InboxPopover({
                       onJumpToApprovalHeading?.();
                       setOpen(false);
                     }}
-                    className="shrink-0 rounded-xs border border-ochre/60 px-2 py-0.5 font-mono text-[10px] font-semibold text-ochre hover:bg-ochre-subtle"
+                    className="shrink-0 rounded-xs border border-ochre/60 px-2 py-0.5 font-mono text-[11px] font-semibold text-ochre hover:bg-ochre-subtle"
                   >
                     Review
                   </button>
@@ -143,7 +143,7 @@ export function InboxPopover({
                         {`${task.status === "done" ? "Run finished" : "Run failed"} — ${task.title}`}
                       </span>
                     </div>
-                    <p className="mt-0.5 truncate font-mono text-[10px] text-fg-muted">
+                    <p className="mt-0.5 truncate font-mono text-[11px] text-fg-muted">
                       {task.modelLabel ? `${task.modelLabel} · ` : ""}{task.updatedAt}
                     </p>
                   </div>
@@ -154,7 +154,7 @@ export function InboxPopover({
                         onOpenRecord();
                         setOpen(false);
                       }}
-                      className="shrink-0 rounded-xs px-1.5 py-0.5 font-mono text-[10px] font-semibold text-fg-muted hover:bg-canvas hover:text-fg"
+                      className="shrink-0 rounded-xs px-1.5 py-0.5 font-mono text-[11px] font-semibold text-fg-muted hover:bg-canvas hover:text-fg"
                     >
                       Tape ↗
                     </button>
@@ -165,7 +165,7 @@ export function InboxPopover({
           )}
           {denials && denials.length > 0 ? (
             <div className="border-t border-border">
-              <div className="px-3 pt-2 font-mono text-[10px] uppercase tracking-wide text-fg-muted">
+              <div className="px-3 pt-2 font-mono text-[11px] uppercase tracking-wide text-fg-muted">
                 Security events — from the Record
               </div>
               <ul className="divide-y divide-border">
@@ -176,7 +176,7 @@ export function InboxPopover({
                         <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-danger" />
                         <span className="truncate font-semibold text-fg">{`${entry.action} — ${entry.target}`}</span>
                       </div>
-                      <p className="mt-0.5 truncate font-mono text-[10px] text-fg-muted">
+                      <p className="mt-0.5 truncate font-mono text-[11px] text-fg-muted">
                         {`Record #${entry.seq} · ${entry.actorLabel} · ${entry.timestampEt}`}
                       </p>
                     </div>
@@ -187,7 +187,7 @@ export function InboxPopover({
                           onOpenRecord(entry.seq);
                           setOpen(false);
                         }}
-                        className="shrink-0 rounded-xs px-1.5 py-0.5 font-mono text-[10px] font-semibold text-fg-muted hover:bg-canvas hover:text-fg"
+                        className="shrink-0 rounded-xs px-1.5 py-0.5 font-mono text-[11px] font-semibold text-fg-muted hover:bg-canvas hover:text-fg"
                       >
                         Tape ↗
                       </button>
@@ -197,11 +197,11 @@ export function InboxPopover({
               </ul>
             </div>
           ) : denialsError ? (
-            <p className="border-t border-border px-3 py-2 text-[10px] text-fg-muted">
+            <p className="border-t border-border px-3 py-2 text-[11px] text-fg-muted">
               Security events unavailable — Record endpoint unreachable.
             </p>
           ) : null}
-          <p className="border-t border-border px-3 py-2 text-[10px] text-fg-muted">
+          <p className="border-t border-border px-3 py-2 text-[11px] text-fg-muted">
             P-10 requests (actionable), run outcomes and denied actions (tape links). No marketing pings, ever.
           </p>
         </div>

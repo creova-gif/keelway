@@ -184,7 +184,7 @@ export function SettingsSubNav({
         {SETTINGS_NAV_GROUPS.map((group) => (
           <div key={group.label} role="group" aria-label={group.label} className="pb-2">
             <div
-              className={`px-5 pb-1 pt-3 font-mono text-[10px] uppercase tracking-[0.14em] ${
+              className={`px-5 pb-1 pt-3 font-mono text-[11px] uppercase tracking-[0.14em] ${
                 group.tone === "danger" ? "text-danger" : "text-fg-dim"
               }`}
             >

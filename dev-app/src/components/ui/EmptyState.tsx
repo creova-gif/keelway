@@ -21,7 +21,7 @@ export function EmptyState({ kicker, title, body, action, className, ...rest }: 
       {...rest}
     >
       {kicker ? (
-        <p className="font-mono text-[10px] font-[560] uppercase tracking-[0.14em] text-fg-dim">
+        <p className="font-mono text-[11px] font-[560] uppercase tracking-[0.14em] text-fg-dim">
           {kicker}
         </p>
       ) : null}

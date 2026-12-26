@@ -222,7 +222,7 @@ export function TaskQueueView({
     <div className="flex h-full min-h-0 flex-col" data-task-queue-view="true">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
         <div>
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
             {`Runs · ${tasks.length} ${tasks.length === 1 ? "session" : "sessions"}`}
           </p>
           <h1 className="text-base font-semibold text-fg">Tasks</h1>
@@ -274,7 +274,7 @@ export function TaskQueueView({
           className="w-52 shrink-0 space-y-4 overflow-y-auto border-r border-border px-4 py-4"
         >
           <fieldset>
-            <legend className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+            <legend className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
               Status
             </legend>
             <div className="mt-1.5 space-y-1">
@@ -294,7 +294,7 @@ export function TaskQueueView({
 
           {agentOptions.length > 0 ? (
             <label className="block">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
                 Agent
               </span>
               <select
@@ -312,7 +312,7 @@ export function TaskQueueView({
 
           {priorityOptions.length > 0 ? (
             <label className="block">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
                 Priority
               </span>
               <select
@@ -330,7 +330,7 @@ export function TaskQueueView({
 
           {branchOptions.length > 1 ? (
             <label className="block">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
                 Workspace / branch
               </span>
               <select
@@ -396,7 +396,7 @@ export function TaskQueueView({
               {groups.map((group) => (
                 <li key={group.id} role="presentation">
                   <p
-                    className="px-1 pb-1 pt-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim first:pt-0"
+                    className="px-1 pb-1 pt-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim first:pt-0"
                     aria-hidden="true"
                   >
                     {`${group.label} · ${group.tasks.length}`}
@@ -436,12 +436,12 @@ export function TaskQueueView({
                       </span>
                       <span className="flex shrink-0 items-center gap-2">
                         {task.receiptSealed ? (
-                          <span className="font-mono text-[10px] text-ok" title="Receipt chain sealed">
+                          <span className="font-mono text-[11px] text-ok" title="Receipt chain sealed">
                             chain ✓
                           </span>
                         ) : null}
                         {task.pendingApprovalId ? (
-                          <span className="font-mono text-[10px] text-accent">gate pending</span>
+                          <span className="font-mono text-[11px] text-accent">gate pending</span>
                         ) : null}
                         <SemanticBadge kind={STATUS_BADGE_KIND[task.status]} bare />
                         {task.status === "running" ? (
@@ -460,7 +460,7 @@ export function TaskQueueView({
         </section>
       </div>
 
-      <footer className="border-t border-border px-5 py-2 font-mono text-[10px] text-fg-dim">
+      <footer className="border-t border-border px-5 py-2 font-mono text-[11px] text-fg-dim">
         j/k move · Enter open · ⌘F search · Esc clear
       </footer>
     </div>

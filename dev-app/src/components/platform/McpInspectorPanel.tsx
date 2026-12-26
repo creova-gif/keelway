@@ -145,8 +145,8 @@ export function McpInspectorPanel({
                 <div className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2 font-mono">
                     <span className="font-semibold text-fg">{srv.name}</span>
-                    {srv.id !== srv.name ? <code className="text-[10px] text-fg-muted">{srv.id}</code> : null}
-                    <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[10px] text-accent">
+                    {srv.id !== srv.name ? <code className="text-[11px] text-fg-muted">{srv.id}</code> : null}
+                    <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent">
                       {`${srv.transport} · protocol: ${srv.protocol_version ?? protocolVersion}`}
                     </span>
                   </div>
@@ -229,7 +229,7 @@ export function McpInspectorPanel({
       <div className="space-y-2 border-t border-border pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-semibold text-fg">{`Tool grants (${tools.length})`}</h3>
-          <span className="font-mono text-[10px] text-fg-dim">
+          <span className="font-mono text-[11px] text-fg-dim">
             {canInvokeTools
               ? "invoke gated by RBAC role · mutating calls emit SHA-256 receipts"
               : `invoke disabled for ${activeRbacRole} role`}

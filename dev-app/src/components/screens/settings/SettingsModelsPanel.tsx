@@ -431,14 +431,14 @@ export function SettingsModelsPanel({
                 <button
                   type="button"
                   onClick={() => setCandidateEndpoint("http://127.0.0.1:7420")}
-                  className="rounded-xs border border-border-control bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-fg-muted hover:text-fg"
+                  className="rounded-xs border border-border-control bg-surface-elevated px-1.5 py-0.5 font-mono text-[11px] text-fg-muted hover:text-fg"
                 >
                   Preset: 127.0.0.1:7420
                 </button>
                 <button
                   type="button"
                   onClick={() => setCandidateEndpoint("https://api.external-vendor.example/v1")}
-                  className="rounded-xs border border-border-control bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-fg-muted hover:text-fg"
+                  className="rounded-xs border border-border-control bg-surface-elevated px-1.5 py-0.5 font-mono text-[11px] text-fg-muted hover:text-fg"
                 >
                   Preset: external-vendor cloud
                 </button>

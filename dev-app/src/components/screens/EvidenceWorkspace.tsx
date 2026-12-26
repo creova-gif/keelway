@@ -9,6 +9,8 @@ import { TimelineView, type TimelineEvent } from "@/components/ui/TimelineView";
 import { VerdictBadge } from "@/components/ui/VerdictBadge";
 import {
   ApiRequestError,
+  describeApiFailure,
+  type ApiFailureDescription,
   exportAuditBundle,
   fetchAuditEntries,
   fetchAuditMerkleRoot,
@@ -197,8 +199,13 @@ function isForbidden(err: unknown): boolean {
   return err instanceof ApiRequestError && err.status === 403;
 }
 
-function errorMessage(err: unknown, fallback: string): string {
-  return err instanceof Error ? err.message : fallback;
+function describeFailure(err: unknown, fallback: string): ApiFailureDescription {
+  if (err instanceof ApiRequestError) return describeApiFailure(err);
+  return {
+    sentence: err instanceof Error ? err.message : fallback,
+    retryable: true,
+    detail: "",
+  };
 }
 
 const POLICY_COLUMNS: ReadonlyArray<DataTableColumn<{ field: string; value: string }>> = [
@@ -217,7 +224,7 @@ export function EvidenceWorkspace({
   const [status, setStatus] = useState<EvidenceVerifierStatus | null>(null);
   const [statusUnreachable, setStatusUnreachable] = useState(false);
   const [tapeLoading, setTapeLoading] = useState(true);
-  const [tapeError, setTapeError] = useState<string | null>(null);
+  const [tapeError, setTapeError] = useState<ApiFailureDescription | null>(null);
   const [restricted, setRestricted] = useState<string | null>(null);
   const [recovering, setRecovering] = useState(false);
   const [chainState, setChainState] = useState<ChainVerificationState | null>(null);
@@ -257,7 +264,7 @@ export function EvidenceWorkspace({
       } else if (isForbidden(tapeRes.reason)) {
         setRestricted("view_audit_logs");
       } else {
-        setTapeError(errorMessage(tapeRes.reason, "Audit tape endpoint did not respond."));
+        setTapeError(describeFailure(tapeRes.reason, "Audit tape endpoint did not respond."));
       }
       if (chainRes.status === "fulfilled") {
         setChainState(chainRes.value);
@@ -373,7 +380,7 @@ export function EvidenceWorkspace({
         JSON.stringify(bundle, null, 2),
       );
     } catch (err) {
-      setTapeError(errorMessage(err, "Audit bundle export failed."));
+      setTapeError(describeFailure(err, "Audit bundle export failed."));
     }
   }, [selectedRecord]);
 
@@ -430,7 +437,7 @@ export function EvidenceWorkspace({
     <div className="flex h-full min-h-[480px] w-full flex-col overflow-hidden bg-canvas text-ui text-fg">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-chrome px-4 py-2.5">
         <div className="min-w-0">
-          <h1 className="text-sm font-semibold text-fg">
+          <h1 className="text-base font-semibold text-fg">
             EVIDENCE · {records.length} {records.length === 1 ? "record" : "records"}
           </h1>
           <p className="text-xs text-fg-muted">
@@ -598,10 +605,17 @@ export function EvidenceWorkspace({
           {tapeError ? (
             <div className="p-4">
               <div role="alert" className="flex items-center justify-between gap-3 rounded-sm border border-danger/50 bg-danger-subtle px-3 py-2.5 text-xs text-fg">
-                <span>{tapeError}</span>
-                <Button size="sm" variant="secondary" onClick={() => void load()}>
-                  Retry
-                </Button>
+                <span className="min-w-0 flex-1">
+                  <span className="block">{tapeError.sentence}</span>
+                  {tapeError.detail ? (
+                    <span className="mt-0.5 block font-mono text-[11px] text-fg-dim">{tapeError.detail}</span>
+                  ) : null}
+                </span>
+                {tapeError.retryable ? (
+                  <Button size="sm" variant="secondary" onClick={() => void load()}>
+                    Retry
+                  </Button>
+                ) : null}
               </div>
             </div>
           ) : null}
@@ -664,7 +678,7 @@ export function EvidenceWorkspace({
                       <VerdictBadge verdict="unverified" labelOverride="not checked" bare />
                     )}
                   </div>
-                  <p className="mt-1 font-mono text-[10px] text-fg-dim">
+                  <p className="mt-1 font-mono text-[11px] text-fg-dim">
                     internal chain + merkle — not independently signed
                   </p>
                 </li>
@@ -742,7 +756,7 @@ export function EvidenceWorkspace({
                 Copy entry hash
               </Button>
             ) : null}
-            <p role="status" aria-live="polite" className="min-h-4 font-mono text-[10px] text-ok">
+            <p role="status" aria-live="polite" className="min-h-4 font-mono text-[11px] text-ok">
               {copyNote ?? ""}
             </p>
           </div>
@@ -796,7 +810,7 @@ function LadderRowView({ row }: { row: LadderRow }): React.JSX.Element {
         )}
       </div>
       {row.finding ? (
-        <p className="mt-1 break-all font-mono text-[10px] text-danger">{row.finding}</p>
+        <p className="mt-1 break-all font-mono text-[11px] text-danger">{row.finding}</p>
       ) : null}
     </li>
   );
@@ -805,7 +819,7 @@ function LadderRowView({ row }: { row: LadderRow }): React.JSX.Element {
 function MetaRow({ label, value }: { label: string; value: React.ReactNode }): React.JSX.Element {
   return (
     <div className="flex items-baseline justify-between gap-3 py-0.5">
-      <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-fg-dim">{label}</span>
+      <span className="font-mono text-[11px] uppercase tracking-[0.08em] text-fg-dim">{label}</span>
       <span dir="ltr" className="min-w-0 max-w-[60%] overflow-x-auto whitespace-nowrap text-right font-mono text-[11px] text-fg unicode-bidi-isolate">
         {value}
       </span>

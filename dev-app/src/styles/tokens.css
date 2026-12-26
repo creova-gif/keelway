@@ -749,7 +749,7 @@
 /* --- Bosun terminal (ASCII) variant — semantic classes only, no ANSI escapes --- */
 .bosun-ascii {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0;
   white-space: pre;
   color: var(--fg-dim);

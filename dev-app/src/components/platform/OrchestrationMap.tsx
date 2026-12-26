@@ -293,7 +293,7 @@ export function OrchestrationMap({
             {COLUMN_LABELS.map((label, colIdx) => (
               <div
                 key={label}
-                className="absolute font-mono text-[10px] uppercase tracking-[0.14em] text-fg-dim"
+                className="absolute font-mono text-[11px] uppercase tracking-[0.14em] text-fg-dim"
                 style={{ left: PAD_X + colIdx * (NODE_W + COL_GAP), top: 16, width: NODE_W }}
               >
                 {label}
@@ -329,10 +329,10 @@ export function OrchestrationMap({
                   <Bosun state={state} variant="pip" animated={false} className="h-2 w-2 shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-mono text-[11px] font-semibold text-fg">{agent.name}</span>
-                    <span className="block truncate text-[10px] text-fg-muted">{agent.stage}</span>
+                    <span className="block truncate text-[11px] text-fg-muted">{agent.stage}</span>
                   </span>
                   {agent.requiresP10 ? (
-                    <span className="shrink-0 font-mono text-[9px] uppercase text-ochre">P10</span>
+                    <span className="shrink-0 font-mono text-[11px] uppercase text-ochre">P10</span>
                   ) : null}
                 </button>
               );
@@ -360,7 +360,7 @@ export function OrchestrationMap({
                   {to?.name ?? edge.toAgentId}
                 </button>
                 <span className="text-fg-muted">{edge.action}</span>
-                <span className="ml-auto flex items-center gap-2 font-mono text-[10px] text-fg-dim">
+                <span className="ml-auto flex items-center gap-2 font-mono text-[11px] text-fg-dim">
                   <span>{edge.teamName}</span>
                   <span className="uppercase">{edge.status.replace("_", " ")}</span>
                   {edge.envelopeTools.length > 0 ? <span>{edge.envelopeTools.length} tools</span> : null}

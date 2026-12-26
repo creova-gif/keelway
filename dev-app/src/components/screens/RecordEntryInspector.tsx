@@ -312,7 +312,7 @@ export function RecordEntryInspector({
               <dt className="text-fg-muted">Who</dt>
               <dd className="text-end text-fg">
                 <span>{entry.actorLabel}</span>{" "}
-                <span className="rounded-xs border border-border-control bg-surface-elevated px-1 font-mono text-[10px] text-fg-muted">
+                <span className="rounded-xs border border-border-control bg-surface-elevated px-1 font-mono text-[11px] text-fg-muted">
                   {entry.actorKind}
                 </span>
               </dd>
@@ -336,7 +336,7 @@ export function RecordEntryInspector({
               <dt className="text-fg-muted">Approval</dt>
               <dd className="text-end text-fg">
                 <span className="font-medium">{entry.approvalLabel}</span>
-                <span className="ms-1.5 font-mono text-[10px] text-fg-muted">
+                <span className="ms-1.5 font-mono text-[11px] text-fg-muted">
                   {entry.approvedByHuman ? "· Human P-10" : "· Policy"}
                 </span>
               </dd>

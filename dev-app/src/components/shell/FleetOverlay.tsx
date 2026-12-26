@@ -44,7 +44,7 @@ export function FleetOverlay({
         >
           <div className="flex items-start justify-between gap-3 border-b border-border bg-chrome px-4 py-3">
             <div className="min-w-0">
-              <Dialog.Title className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
+              <Dialog.Title className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
                 Fleet
               </Dialog.Title>
               <Dialog.Description className="mt-0.5 text-xs text-fg-muted">
@@ -61,7 +61,7 @@ export function FleetOverlay({
             </div>
             <Dialog.Close asChild>
               <Button size="sm" variant="ghost" aria-label="Close fleet overlay" className="shrink-0">
-                <span aria-hidden="true" className="font-mono text-[10px]">esc</span>
+                <span aria-hidden="true" className="font-mono text-[11px]">esc</span>
               </Button>
             </Dialog.Close>
           </div>
@@ -93,13 +93,13 @@ export function FleetOverlay({
                       {task.branch ? (
                         <code
                           dir="ltr"
-                          className="unicode-bidi-isolate hidden max-w-40 truncate font-mono text-[10px] text-fg-muted sm:block"
+                          className="unicode-bidi-isolate hidden max-w-40 truncate font-mono text-[11px] text-fg-muted sm:block"
                         >
                           {task.branch}
                         </code>
                       ) : null}
                       {task.stepsTotal ? (
-                        <span className="shrink-0 font-mono text-[10px] tabular-nums text-fg-dim">
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-fg-dim">
                           {`${task.stepsDone ?? 0}/${task.stepsTotal}`}
                         </span>
                       ) : null}
@@ -111,7 +111,7 @@ export function FleetOverlay({
             )}
           </div>
 
-          <div className="shrink-0 border-t border-border px-4 py-2 font-mono text-[10px] text-fg-dim">
+          <div className="shrink-0 border-t border-border px-4 py-2 font-mono text-[11px] text-fg-dim">
             ⌘⇧O toggles · enter opens the session
           </div>
         </Dialog.Content>

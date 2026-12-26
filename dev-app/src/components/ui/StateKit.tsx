@@ -142,7 +142,7 @@ export function SurfaceState({
           <span className="kw-skeleton block h-3.5 w-4/5" />
           <span className="kw-skeleton block h-3.5 w-3/5" />
         </div>
-        <p className="mt-1 font-mono text-[10px] font-[560] uppercase tracking-[0.14em] text-fg-dim">
+        <p className="mt-1 font-mono text-[11px] font-[560] uppercase tracking-[0.14em] text-fg-dim">
           {title}
         </p>
         {body ? <p className="max-w-md text-center text-xs text-fg-muted">{body}</p> : null}
@@ -164,7 +164,7 @@ export function SurfaceState({
         {spec.icon}
       </span>
       {kicker ? (
-        <p className="font-mono text-[10px] font-[560] uppercase tracking-[0.14em] text-fg-dim">
+        <p className="font-mono text-[11px] font-[560] uppercase tracking-[0.14em] text-fg-dim">
           {kicker}
         </p>
       ) : null}

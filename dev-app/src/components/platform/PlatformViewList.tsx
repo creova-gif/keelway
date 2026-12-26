@@ -38,8 +38,9 @@ const VIEW_BY_ID = new Map(PLATFORM_VIEWS.map((v) => [v.id, v]));
 export interface PlatformViewListProps {
   activeView: PlatformViewId;
   onSelectView: (view: PlatformViewId) => void;
-  /** P4 console IA — the composite's owning destination and its selector. */
-  activeDestination: ConsoleDestinationId;
+  /** P4 console IA — the composite's owning destination (null = no truthful
+   *  highlight, e.g. on a frozen surface) and its selector. */
+  activeDestination: ConsoleDestinationId | null;
   onSelectDestination: (destination: ConsoleDestinationId) => void;
 }
 
@@ -59,7 +60,7 @@ export function PlatformViewList({
   if (frozenViewsEnabled()) {
     return (
       <nav aria-label="Unified platform views" className="shrink-0 border-b border-border px-2 py-2">
-        <p className="px-1 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
+        <p className="px-1 pb-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
           Workspace
         </p>
         <ul className="space-y-0.5">
@@ -87,7 +88,7 @@ export function PlatformViewList({
 
   return (
     <nav aria-label="Unified platform views" className="shrink-0 border-b border-border px-2 py-2">
-      <p className="px-1 pb-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
+      <p className="px-1 pb-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
         Destinations
       </p>
       <ul className="space-y-0.5">

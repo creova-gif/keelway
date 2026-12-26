@@ -354,7 +354,7 @@ export function CommandPalette({
                           ) : null}
                         </div>
                         {entry.shortcut ? (
-                          <kbd className="shrink-0 rounded-xs border border-border-control bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">{entry.shortcut}</kbd>
+                          <kbd className="shrink-0 rounded-xs border border-border-control bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">{entry.shortcut}</kbd>
                         ) : null}
                       </div>
                     );
@@ -377,7 +377,7 @@ export function CommandPalette({
 
           <div className="flex items-center justify-between gap-2 border-t border-border bg-chrome px-3 py-2 text-[11px] text-fg-muted">
             <span className="font-medium text-fg-muted">Approvals are never run from here</span>
-            <span className="font-mono text-[10px] text-fg-muted">↑↓ select · ↵ navigate · Esc close</span>
+            <span className="font-mono text-[11px] text-fg-muted">↑↓ select · ↵ navigate · Esc close</span>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

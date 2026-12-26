@@ -54,7 +54,7 @@ export function StepReceiptRow({
           className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 px-2.5 py-1 text-start hover:bg-surface-elevated"
         >
           <div className="flex min-w-0 items-center gap-2">
-            <span aria-hidden="true" className="font-mono text-[10px] text-fg-dim">
+            <span aria-hidden="true" className="font-mono text-[11px] text-fg-dim">
               {expanded ? "▾" : "▸"}
             </span>
             <span className="font-medium text-fg">{item.title}</span>
@@ -165,7 +165,7 @@ function TimelinePlanBlock({
               <li key={step.id} className="flex items-center gap-2">
                 <span
                   aria-hidden="true"
-                  className="w-5 shrink-0 font-mono text-[10px] tabular-nums text-fg-dim"
+                  className="w-5 shrink-0 font-mono text-[11px] tabular-nums text-fg-dim"
                 >
                   {String(idx + 1).padStart(2, "0")}
                 </span>
@@ -254,7 +254,7 @@ function InspectionFold({
         onClick={() => setExpanded((prev) => !prev)}
         className="flex min-h-row w-full items-center gap-2 px-2.5 py-1 text-start hover:bg-surface-elevated"
       >
-        <span aria-hidden="true" className="font-mono text-[10px] text-fg-dim">
+        <span aria-hidden="true" className="font-mono text-[11px] text-fg-dim">
           {expanded ? "▾" : "▸"}
         </span>
         <span className="font-medium text-fg">{`${items.length} inspection steps`}</span>
@@ -311,7 +311,7 @@ export function TaskTimeline({
             <div className="mb-1 flex items-center gap-2">
               <span
                 aria-hidden="true"
-                className="w-10 shrink-0 text-right font-mono text-[10px] tabular-nums text-fg-dim"
+                className="w-10 shrink-0 text-right font-mono text-[11px] tabular-nums text-fg-dim"
               >
                 {time ?? "—"}
               </span>
@@ -334,7 +334,7 @@ export function TaskTimeline({
                       : "border-border bg-surface text-fg"
                   }`}
                 >
-                  <div className="mb-0.5 font-mono text-[10px] uppercase text-fg-dim">
+                  <div className="mb-0.5 font-mono text-[11px] uppercase text-fg-dim">
                     {entry.role === "user" ? "You" : "Agent"}
                   </div>
                   <p className="whitespace-pre-wrap">{entry.content}</p>

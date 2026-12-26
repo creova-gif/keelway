@@ -287,7 +287,7 @@ export function HomeOverviewView({
     <div className="flex h-full min-h-0 flex-col overflow-y-auto" data-home-view="true">
       <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border px-5 py-4">
         <div>
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+          <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
             Overview
           </p>
           <h1 className="text-base font-semibold text-fg">Start work</h1>
@@ -296,7 +296,7 @@ export function HomeOverviewView({
           </p>
         </div>
         <span
-          className={`rounded-xs border px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide ${
+          className={`rounded-xs border px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wide ${
             platformHydration === "live"
               ? "border-status-ok/60 text-status-ok"
               : "border-border-strong text-fg-muted"
@@ -309,7 +309,7 @@ export function HomeOverviewView({
       <section aria-labelledby="home-start-work-heading" className="px-5 pt-4">
         <h2
           id="home-start-work-heading"
-          className="font-mono text-[10px] font-semibold uppercase tracking-wider text-accent"
+          className="font-mono text-[11px] font-semibold uppercase tracking-wider text-accent"
         >
           Start work
         </h2>
@@ -358,7 +358,7 @@ export function HomeOverviewView({
       ) : null}
 
       <section aria-label="Needs attention" className="px-5 pb-2 pt-4">
-        <h2 className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted">
+        <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
           Attention required · {attentionItems.length}
         </h2>
         {attentionItems.length === 0 ? (
@@ -379,7 +379,7 @@ export function HomeOverviewView({
                 }`}
               >
                 <span
-                  className={`shrink-0 rounded-xs border px-1 py-px font-mono text-[9px] uppercase tracking-wide ${ATTENTION_TONE_CLASS[item.tone]}`}
+                  className={`shrink-0 rounded-xs border px-1 py-px font-mono text-[11px] uppercase tracking-wide ${ATTENTION_TONE_CLASS[item.tone]}`}
                 >
                   {ATTENTION_TONE_LABEL[item.tone]}
                 </span>
@@ -405,7 +405,7 @@ export function HomeOverviewView({
       <section aria-labelledby="home-verification-heading" className="px-5 pb-3 pt-4">
         <h2
           id="home-verification-heading"
-          className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-muted"
+          className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-muted"
         >
           Verification health
         </h2>
@@ -416,7 +416,7 @@ export function HomeOverviewView({
               onClick={openEvidence}
               className="flex w-full items-center gap-3 rounded-sm border border-border bg-canvas px-3 py-2 text-left transition-colors duration-fast ease-state hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
             >
-              <span className="w-28 shrink-0 font-mono text-[10px] uppercase tracking-wider text-fg-muted">
+              <span className="w-28 shrink-0 font-mono text-[11px] uppercase tracking-wider text-fg-muted">
                 Audit tape
               </span>
               <VerdictBadge
@@ -436,7 +436,7 @@ export function HomeOverviewView({
               onClick={() => onOpenDestination("evidence")}
               className="flex w-full items-center gap-3 rounded-sm border border-border bg-canvas px-3 py-2 text-left transition-colors duration-fast ease-state hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
             >
-              <span className="w-28 shrink-0 font-mono text-[10px] uppercase tracking-wider text-fg-muted">
+              <span className="w-28 shrink-0 font-mono text-[11px] uppercase tracking-wider text-fg-muted">
                 Evidence verifier
               </span>
               <VerdictBadge
@@ -456,7 +456,7 @@ export function HomeOverviewView({
               onClick={() => onOpenDestination("environment")}
               className="flex w-full items-center gap-3 rounded-sm border border-border bg-canvas px-3 py-2 text-left transition-colors duration-fast ease-state hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
             >
-              <span className="w-28 shrink-0 font-mono text-[10px] uppercase tracking-wider text-fg-muted">
+              <span className="w-28 shrink-0 font-mono text-[11px] uppercase tracking-wider text-fg-muted">
                 Egress
               </span>
               <span className="font-mono text-[11px] text-fg">{egressLabel}</span>
@@ -470,7 +470,7 @@ export function HomeOverviewView({
 
       <dl className="grid grid-cols-2 gap-x-4 border-t border-border px-5 pb-4 pt-3 md:grid-cols-4">
         <div className="border-t border-border-strong pt-2">
-          <dt className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
+          <dt className="font-mono text-[11px] uppercase tracking-wider text-fg-muted">
             Gates awaiting
           </dt>
           <dd className="mt-1">
@@ -485,7 +485,7 @@ export function HomeOverviewView({
           </dd>
         </div>
         <div className="border-t border-border-strong pt-2">
-          <dt className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
+          <dt className="font-mono text-[11px] uppercase tracking-wider text-fg-muted">
             Record ledger
           </dt>
           <dd className="mt-1">
@@ -502,7 +502,7 @@ export function HomeOverviewView({
           </dd>
         </div>
         <div className="border-t border-border-strong pt-2">
-          <dt className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
+          <dt className="font-mono text-[11px] uppercase tracking-wider text-fg-muted">
             Egress posture
           </dt>
           <dd className="mt-1">
@@ -517,7 +517,7 @@ export function HomeOverviewView({
           </dd>
         </div>
         <div className="border-t border-border-strong pt-2">
-          <dt className="font-mono text-[10px] uppercase tracking-wider text-fg-muted">
+          <dt className="font-mono text-[11px] uppercase tracking-wider text-fg-muted">
             Agents registered
           </dt>
           <dd className="mt-1">

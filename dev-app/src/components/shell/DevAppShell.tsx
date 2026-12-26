@@ -13,7 +13,7 @@ import { SemanticBadge, type SemanticBadgeKind } from "@/components/ui/SemanticB
 import { bosunGlyph } from "@/components/screens/BosunAscii";
 import { COMPANION_LABEL, motionClass, type CompanionState } from "@/lib/companion";
 import type { ChainVerificationState, EgressTelemetryState, RailSection, SidebarAgentItem, SidebarTaskItem, TaskStatus } from "@/lib/types";
-import { fetchAgentRuns, fetchRuntimeHealth, fetchVaultStatus, subscribeApiErrors, subscribeDataFallbacks, verifyAuditChain, type AgentRunSummary, type ApiRequestError, type VaultStatusInfo } from "@/lib/api";
+import { describeApiFailure, fetchAgentRuns, fetchRuntimeHealth, fetchVaultStatus, subscribeApiErrors, subscribeDataFallbacks, verifyAuditChain, type AgentRunSummary, type ApiRequestError, type VaultStatusInfo } from "@/lib/api";
 import { hasUnreadNotificationGroup, pushNotification, useNotifications, type NotificationTarget } from "@/lib/notifications";
 import { NotificationCenterDrawer } from "@/components/shell/NotificationCenterDrawer";
 
@@ -154,10 +154,10 @@ function TasksQueueList({
                 <span className="line-clamp-2 text-xs font-medium text-fg">{task.title}</span>
                 <div className="flex w-full flex-wrap items-center justify-between gap-1.5">
                   <SemanticBadge kind={TASK_STATUS_TO_BADGE[task.status]} bare />
-                  <span className="font-mono text-[10px] text-fg-dim">{task.updatedAt}</span>
+                  <span className="font-mono text-[11px] text-fg-dim">{task.updatedAt}</span>
                 </div>
                 {task.branch ? (
-                  <div className="truncate font-mono text-[10px] text-fg-muted">
+                  <div className="truncate font-mono text-[11px] text-fg-muted">
                     <code dir="ltr" className="unicode-bidi-isolate">{task.branch}</code>
                   </div>
                 ) : null}
@@ -196,10 +196,10 @@ function AgentsRailList({ agents, onSelectAgent }: AgentsRailListProps): React.J
         className="flex items-center justify-between gap-2 border-b border-border px-3 py-2 text-start transition-colors duration-fast ease-state hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
       >
         <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-fg-muted">
-          <span aria-hidden="true" className={`font-mono text-[9px] transition-transform ${collapsed ? "" : "rotate-90"}`}>▸</span>
+          <span aria-hidden="true" className={`font-mono text-[11px] transition-transform ${collapsed ? "" : "rotate-90"}`}>▸</span>
           Agents
         </span>
-        <span className="font-mono text-[10px] text-fg-dim">
+        <span className="font-mono text-[11px] text-fg-dim">
           {attentionCount > 0 ? `${attentionCount} need attention · ` : ""}
           {agents.length} registered
         </span>
@@ -217,10 +217,10 @@ function AgentsRailList({ agents, onSelectAgent }: AgentsRailListProps): React.J
               >
                 <span className="flex min-w-0 flex-col">
                   <code className="truncate font-mono text-[11px] font-medium text-fg">{agent.name}</code>
-                  <span className="truncate text-[10px] text-fg-dim">{agent.roleTitle}</span>
+                  <span className="truncate text-[11px] text-fg-dim">{agent.roleTitle}</span>
                 </span>
                 {status ? (
-                  <span className="flex shrink-0 items-center gap-1 font-mono text-[10px] text-fg-muted">
+                  <span className="flex shrink-0 items-center gap-1 font-mono text-[11px] text-fg-muted">
                     <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${status.dot}`} />
                     {status.label}
                   </span>
@@ -436,21 +436,34 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     }
   }, [runtimeHealth]);
 
-  // API errors: each new failure notifies; identical signature within 60s is
-  // deduped so a polling loop can't flood the center.
+  // API errors: identical signature within 60s is deduped, and a systemic
+  // failure (e.g. every endpoint 401ing) produces ONE wake per status — the
+  // unread item stands while affected endpoints accumulate for the next wake.
   const lastNotifiedApiErrorRef = useRef<{ signature: string; at: number } | null>(null);
+  const apiErrorPathsRef = useRef(new Map<string, Set<string>>());
   useEffect(() => {
     if (!lastApiError) return;
     const signature = `${lastApiError.path}:${lastApiError.status}:${lastApiError.kind}`;
+    const groupKey = `api-${lastApiError.status || lastApiError.kind}`;
     const now = Date.now();
     const prev = lastNotifiedApiErrorRef.current;
     if (prev && prev.signature === signature && now - prev.at < 60_000) return;
+    const paths = apiErrorPathsRef.current.get(groupKey) ?? new Set<string>();
+    paths.add(lastApiError.path);
+    apiErrorPathsRef.current.set(groupKey, paths);
+    if (hasUnreadNotificationGroup(groupKey)) return;
     lastNotifiedApiErrorRef.current = { signature, at: now };
+    const { sentence } = describeApiFailure(lastApiError);
+    const count = paths.size;
     pushNotification({
       kind: "error",
-      title: `API request failed — ${lastApiError.path}`,
-      detail: `${lastApiError.kind} error${lastApiError.status ? ` · HTTP ${lastApiError.status}` : ""}`,
+      title: lastApiError.status
+        ? `API requests failing — HTTP ${lastApiError.status}`
+        : `API request failed — ${lastApiError.kind}`,
+      detail: `${sentence} · ${count} endpoint${count === 1 ? "" : "s"} affected · latest ${lastApiError.path}`,
+      group: groupKey,
     });
+    paths.clear();
   }, [lastApiError]);
 
   // Approval queue growth: notify on increases only; the initial mount value
@@ -709,7 +722,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
                     {showBadge ? (
                       <span
                         aria-hidden="true"
-                        className="absolute -end-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-ochre px-1 font-mono text-[10px] font-[640] leading-none text-ochre-ink"
+                        className="absolute -end-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-ochre px-1 font-mono text-[11px] font-[640] leading-none text-ochre-ink"
                       >
                         {effectivePendingCount}
                       </span>
@@ -726,7 +739,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
                 onClick={onOpenCommandPalette}
                 className="flex h-8 w-8 items-center justify-center rounded-sm border border-border-control/60 bg-surface text-fg-muted hover:border-fg-muted hover:text-fg"
               >
-                <span aria-hidden="true" className="font-mono text-[10px]">⌘K</span>
+                <span aria-hidden="true" className="font-mono text-[11px]">⌘K</span>
               </button>
             ) : null}
           </nav>
@@ -890,7 +903,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
               >
                 <span>{item.label}</span>
                 {item.tab === "approvals" && effectivePendingCount > 0 ? (
-                  <span aria-hidden="true" className="rounded-full bg-ochre px-1.5 py-0.5 font-mono text-[10px] font-[640] leading-none text-ochre-ink">
+                  <span aria-hidden="true" className="rounded-full bg-ochre px-1.5 py-0.5 font-mono text-[11px] font-[640] leading-none text-ochre-ink">
                     {effectivePendingCount}
                   </span>
                 ) : null}
@@ -1072,7 +1085,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
             {unreadNotificationCount > 0 ? (
               <span
                 aria-hidden="true"
-                className="rounded-full bg-ochre px-1 py-px font-mono text-[9px] font-[640] leading-none text-ochre-ink"
+                className="rounded-full bg-ochre px-1 py-px font-mono text-[11px] font-[640] leading-none text-ochre-ink"
               >
                 {unreadNotificationCount}
               </span>

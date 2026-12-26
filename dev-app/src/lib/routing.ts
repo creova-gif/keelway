@@ -217,9 +217,10 @@ export function consoleDocumentTitle(route: {
   pane?: string;
   pendingGates?: number;
 }): string {
+  const destination = destinationForRoute(route);
   const base =
     route.view === "home" || route.view === "ide"
-      ? `Keelway — ${DESTINATION_META[destinationForRoute(route)].label}`
+      ? `Keelway — ${DESTINATION_META[destination ?? "overview"].label}`
       : route.view && isPlatformViewId(route.view)
         ? routeDocumentTitle(route.view)
         : `Keelway — ${DESTINATION_META.overview.label}`;

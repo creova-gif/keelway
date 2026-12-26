@@ -113,7 +113,7 @@ function ShadowRouterTabContent(props: ShadowRouterTabProps): React.JSX.Element 
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-          <span className="font-mono text-[10px] text-fg-muted">Workspace + task isolated · Pre-storage DLP scrubbed</span>
+          <span className="font-mono text-[11px] text-fg-muted">Workspace + task isolated · Pre-storage DLP scrubbed</span>
           <Button type="button" size="sm" variant="primary" aria-label="Evaluate shadow prompt" loading={busyAction === "shadow_eval"} disabled={isReadOnlyRole || busyAction !== null} onClick={props.onEvaluateShadow}>
             Evaluate shadow prompt
           </Button>
@@ -131,12 +131,12 @@ function ShadowRouterTabContent(props: ShadowRouterTabProps): React.JSX.Element 
               <span className="font-semibold text-fg" data-testid="shadow-match-type">{`match_type: ${shadowEval.match_type}`}</span>
               <span className="text-accent" data-testid="shadow-cost-saved-usd">{`cost_saved_usd: $${shadowEval.cost_saved_usd.toFixed(4)}`}</span>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <span className="text-fg" data-testid="shadow-parity-score">{`parity_score: ${shadowEval.parity_score.toFixed(2)} · sim: ${shadowEval.similarity_score.toFixed(2)}`}</span>
               <span className="text-fg-muted">{`dlp_redactions: ${shadowEval.dlp_redactions}`}</span>
             </div>
-            <div className="truncate text-[10px] text-fg-muted" data-testid="shadow-scrubbed-prompt">{`prompt: ${shadowEval.scrubbed_prompt}`}</div>
-            <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[10px]">
+            <div className="truncate text-[11px] text-fg-muted" data-testid="shadow-scrubbed-prompt">{`prompt: ${shadowEval.scrubbed_prompt}`}</div>
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[11px]">
               <span className="text-fg-muted">event_sha256:</span>
               <code data-testid="shadow-event-sha256" title={shadowEval.event_sha256} className="max-w-[220px] truncate text-accent">{formatDigestPrefix(shadowEval.event_sha256)}</code>
             </div>
@@ -146,7 +146,7 @@ function ShadowRouterTabContent(props: ShadowRouterTabProps): React.JSX.Element 
             Evaluate a prompt to benchmark Frontier vs OpenCore parity, capture DLP-scrubbed preference pairs, and serve repeat/3-gram near-duplicate prompts at $0.00.
           </div>
         )}
-        <ul aria-label="Captured shadow distillation pairs" className="space-y-1.5 rounded-xs border border-border bg-canvas p-2 font-mono text-[10px]">
+        <ul aria-label="Captured shadow distillation pairs" className="space-y-1.5 rounded-xs border border-border bg-canvas p-2 font-mono text-[11px]">
           {shadowPairs.length > 0 ? shadowPairs.slice(0, 4).map((pair) => (
             <li key={pair.pair_id} className="space-y-0.5 border-b border-border pb-1.5 last:border-b-0 last:pb-0">
               <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -214,14 +214,14 @@ function QloraDistillTabContent(props: QloraDistillTabProps): React.JSX.Element 
               <span className="font-semibold text-fg" data-testid="distill-dataset-id">{compiledDataset.dataset_id}</span>
               <span className="text-accent" data-testid="distill-export-format">{compiledDataset.export_format}</span>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <span className="text-fg" data-testid="distill-record-count">{`records: ${compiledDataset.record_count} · avg_parity: ${compiledDataset.avg_parity_score.toFixed(2)}`}</span>
               <span className="text-fg-muted" data-testid="distill-lora-spec">{`LoRA r=${compiledDataset.lora_rank} / alpha=${compiledDataset.lora_alpha}`}</span>
             </div>
-            <pre aria-label="Compiled QLoRA JSONL preview" className="max-h-28 overflow-auto rounded-xs border border-border bg-code p-2 text-[10px] text-fg">
+            <pre aria-label="Compiled QLoRA JSONL preview" className="max-h-28 overflow-auto rounded-xs border border-border bg-code p-2 text-[11px] text-fg">
               <code>{compiledDataset.jsonl_preview || "// 0 matching shadow pairs"}</code>
             </pre>
-            <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[10px]">
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[11px]">
               <span className="text-fg-muted">dataset_sha256:</span>
               <code data-testid="distill-dataset-sha256" title={compiledDataset.dataset_sha256} className="max-w-[220px] truncate text-accent">{formatDigestPrefix(compiledDataset.dataset_sha256)}</code>
             </div>
@@ -241,7 +241,7 @@ function QloraDistillTabContent(props: QloraDistillTabProps): React.JSX.Element 
               <span className="font-semibold text-accent" data-testid="promo-monthly-savings">{`$${promotionEval.projected_monthly_savings_usd.toFixed(2)} / mo saved`}</span>
             </div>
             <p className="font-sans text-xs text-fg" data-testid="promo-recommendation">{promotionEval.recommendation}</p>
-            <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[10px]">
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[11px]">
               <span className="text-fg-muted">gate_sha256:</span>
               <code data-testid="promo-gate-sha256" title={promotionEval.gate_sha256} className="max-w-[220px] truncate text-accent">{formatDigestPrefix(promotionEval.gate_sha256)}</code>
             </div>
@@ -346,7 +346,7 @@ export function ShadowCacheAndDistillationPanel({
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-semibold text-fg">Semantic Prompt Cache, Shadow Dual-Run &amp; QLoRA Distillation</h2>
             <SemanticBadge kind="opencore" labelOverride="SQLite WAL · 3-Gram Cache + QLoRA" />
-            {isReadOnlyRole ? <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">{`RBAC: ${activeRbacRole} (read-only)`}</span> : null}
+            {isReadOnlyRole ? <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">{`RBAC: ${activeRbacRole} (read-only)`}</span> : null}
           </div>
           <p className="text-xs text-fg-muted">Serve exact &amp; 3-gram semantic prompt cache hits at $0.00, capture DLP-scrubbed Frontier-vs-OpenCore shadow pairs, and compile SFT/DPO QLoRA adapters with Canary Promotion Gates.</p>
         </div>
@@ -356,10 +356,10 @@ export function ShadowCacheAndDistillationPanel({
       {errorAlert ? <div role="alert" className="rounded-xs border border-danger/55 bg-danger-subtle px-3 py-2 font-mono text-xs text-fg"><span className="font-semibold text-danger">{errorAlert}</span></div> : null}
 
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" aria-label="Semantic cache and distillation KPI summary">
-        <div className="rounded-xs border border-border bg-chrome px-3 py-2 font-mono"><div className="text-[10px] text-fg-muted">Cache Hit Rate</div><div className="text-xs font-semibold text-accent" data-testid="kpi-cache-hit-rate">{`${hitRatePct.toFixed(1)}%`}</div></div>
-        <div className="rounded-xs border border-border bg-chrome px-3 py-2 font-mono"><div className="text-[10px] text-fg-muted">Total USD Saved</div><div className="text-xs font-semibold text-accent" data-testid="kpi-total-usd-saved">{`$${(cacheStats?.total_cost_saved_usd ?? 0).toFixed(4)}`}</div></div>
-        <div className="rounded-xs border border-border bg-chrome px-3 py-2 font-mono"><div className="text-[10px] text-fg-muted">Latency Saved</div><div className="text-xs font-semibold text-fg" data-testid="kpi-latency-saved-ms">{`${Math.round(cacheStats?.total_latency_saved_ms ?? 0)} ms`}</div></div>
-        <div className="rounded-xs border border-border bg-chrome px-3 py-2 font-mono"><div className="text-[10px] text-fg-muted">Captured Shadow Pairs</div><div className="text-xs font-semibold text-fg" data-testid="kpi-captured-shadow-pairs">{pairCount}</div></div>
+        <div className="rounded-xs border border-border bg-chrome px-3 py-2 font-mono"><div className="text-[11px] text-fg-muted">Cache Hit Rate</div><div className="text-xs font-semibold text-accent" data-testid="kpi-cache-hit-rate">{`${hitRatePct.toFixed(1)}%`}</div></div>
+        <div className="rounded-xs border border-border bg-chrome px-3 py-2 font-mono"><div className="text-[11px] text-fg-muted">Total USD Saved</div><div className="text-xs font-semibold text-accent" data-testid="kpi-total-usd-saved">{`$${(cacheStats?.total_cost_saved_usd ?? 0).toFixed(4)}`}</div></div>
+        <div className="rounded-xs border border-border bg-chrome px-3 py-2 font-mono"><div className="text-[11px] text-fg-muted">Latency Saved</div><div className="text-xs font-semibold text-fg" data-testid="kpi-latency-saved-ms">{`${Math.round(cacheStats?.total_latency_saved_ms ?? 0)} ms`}</div></div>
+        <div className="rounded-xs border border-border bg-chrome px-3 py-2 font-mono"><div className="text-[11px] text-fg-muted">Captured Shadow Pairs</div><div className="text-xs font-semibold text-fg" data-testid="kpi-captured-shadow-pairs">{pairCount}</div></div>
       </div>
 
       <div role="tablist" aria-label="Shadow cache and QLoRA distillation tabs" className="flex flex-wrap gap-2 border-b border-border pb-2">

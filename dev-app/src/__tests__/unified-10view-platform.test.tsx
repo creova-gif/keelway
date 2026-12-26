@@ -39,7 +39,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     const contextBar = screen.getByRole("region", { name: /Workspace & session/i });
     expect(within(contextBar).getByText("/workspace/keelway")).toBeInTheDocument();
     expect(within(contextBar).getByText("feat/unified-dev-app")).toBeInTheDocument();
-    expect(within(contextBar).getByText(/1 P-10 pending/i)).toBeInTheDocument();
+    expect(within(contextBar).getByText(/2 P-10 pending/i)).toBeInTheDocument();
 
     const composer = screen.getByRole("textbox", { name: /Ask agent|Instruction|Composer/i });
     await user.type(composer, "Preserve this draft across all 12 platform views");

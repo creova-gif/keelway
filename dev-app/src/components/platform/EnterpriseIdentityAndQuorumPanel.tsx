@@ -195,7 +195,7 @@ export function EnterpriseIdentityAndQuorumPanel({
               </select>
             </label>
             <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
-              <span className="font-mono text-[10px] text-fg-muted">
+              <span className="font-mono text-[11px] text-fg-muted">
                 {canManageIdentity
                   ? `SCIM 2.0 directory (${scimUsers.length} Resources)`
                   : `RBAC Lock (${activeRbacRole}): owner or admin required for rbac:manage`}
@@ -214,7 +214,7 @@ export function EnterpriseIdentityAndQuorumPanel({
                 <li key={user.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-1 last:border-b-0 last:pb-0">
                   <span className="max-w-[220px] truncate text-fg" title={user.userName}>{user.userName}</span>
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[10px] text-accent">
+                    <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent">
                       {user.mapped_role}
                     </span>
                     <SemanticBadge
@@ -266,7 +266,7 @@ export function EnterpriseIdentityAndQuorumPanel({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-[10px] text-fg-muted">
+            <span className="font-mono text-[11px] text-fg-muted">
               {canSignQuorum
                 ? `Active signer role: ${activeRbacRole}`
                 : `RBAC Lock (${activeRbacRole}): Only owner or operator can sign P-10 quorum`}
@@ -299,7 +299,7 @@ export function EnterpriseIdentityAndQuorumPanel({
                 activeQuorum.approvers.map((signer) => (
                   <span
                     key={signer}
-                    className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[10px] text-accent"
+                    className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent"
                   >
                     {signer}
                   </span>

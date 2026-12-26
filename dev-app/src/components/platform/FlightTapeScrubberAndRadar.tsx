@@ -183,7 +183,7 @@ export function FlightTapeScrubberAndRadar({
             <h3 className="text-xs font-semibold text-fg">
               Tactile Flame Waterfall &amp; Time-Travel Scrubber
             </h3>
-            <span className="rounded-xs border border-accent/45 bg-accent-subtle px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent">
+            <span className="rounded-xs border border-accent/45 bg-accent-subtle px-1.5 py-0.5 font-mono text-[11px] font-semibold text-accent">
               {`Playhead @ Step #${forkStepIndex}`}
             </span>
           </div>
@@ -230,7 +230,7 @@ export function FlightTapeScrubberAndRadar({
                       {`Span #${step.step_index} · ${step.node_name} (${step.duration_ms}ms)`}
                     </span>
                     <span
-                      className={`rounded-xs border px-1.5 py-0.2 text-[10px] font-semibold ${
+                      className={`rounded-xs border px-1.5 py-0.2 text-[11px] font-semibold ${
                         isCachedUpstream
                           ? "border-accent/45 bg-accent-subtle text-accent"
                           : "border-ochre/50 bg-ochre-subtle text-ochre"
@@ -265,7 +265,7 @@ export function FlightTapeScrubberAndRadar({
               <span className="font-semibold">Original Trunk</span>
               <span className="text-fg-muted">{`$${(activeTape?.total_cost_usd ?? 0).toFixed(4)}`}</span>
             </div>
-            <div className="mt-0.5 truncate text-[10px] text-fg-muted">
+            <div className="mt-0.5 truncate text-[11px] text-fg-muted">
               {`Linear replay across ${steps.length} recorded OTel spans`}
             </div>
           </div>
@@ -275,7 +275,7 @@ export function FlightTapeScrubberAndRadar({
               <span className="font-semibold">{`Forked Branch @ Step #${forkStepIndex}`}</span>
               <span>{`${cachedCount} cached ($0.00) · ${forkedCount} forked`}</span>
             </div>
-            <div className="mt-0.5 truncate text-[10px] text-fg-muted">
+            <div className="mt-0.5 truncate text-[11px] text-fg-muted">
               {`⑂ Diverges at ${forkTargetNode} → ${overrideModel}`}
             </div>
           </div>
@@ -304,7 +304,7 @@ export function FlightTapeScrubberAndRadar({
               </svg>
               <div>
                 <h3 className="text-xs font-semibold text-fg">Live Sandbox Blast-Radius Radar</h3>
-                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+                <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
                   <span className="text-fg-muted">Seatbelt Confinement:</span>
                   <span className={`rounded-xs border px-1.5 py-0.2 font-semibold ${riskStyle ? riskStyle.classes : "border-border text-fg-muted"}`}>
                     {riskStyle ? riskStyle.label : "UNAUDITED"}
@@ -333,18 +333,18 @@ export function FlightTapeScrubberAndRadar({
           <>
           <div className="grid gap-1.5 font-mono text-[11px] sm:grid-cols-2">
             <div className="rounded-xs border border-border bg-canvas p-2">
-              <div className="text-[10px] text-fg-muted">FS Reads &amp; Writes</div>
+              <div className="text-[11px] text-fg-muted">FS Reads &amp; Writes</div>
               <div className="mt-0.5 truncate text-fg">{activeAudit.fs_reads.join(", ")}</div>
-              <div className="truncate text-[10px] text-accent">{`write: ${activeAudit.fs_writes.join(", ")}`}</div>
+              <div className="truncate text-[11px] text-accent">{`write: ${activeAudit.fs_writes.join(", ")}`}</div>
             </div>
 
             <div className="rounded-xs border border-border bg-canvas p-2">
-              <div className="text-[10px] text-fg-muted">Blocked Escape Paths</div>
+              <div className="text-[11px] text-fg-muted">Blocked Escape Paths</div>
               <div className="mt-0.5 flex flex-wrap gap-1">
                 {activeAudit.blocked_paths.map((bp) => (
                   <span
                     key={bp}
-                    className="rounded-xs border border-danger/45 bg-danger-subtle px-1.5 py-0.2 text-[10px] font-semibold text-danger"
+                    className="rounded-xs border border-danger/45 bg-danger-subtle px-1.5 py-0.2 text-[11px] font-semibold text-danger"
                   >
                     {`✕ ${bp}`}
                   </span>
@@ -353,7 +353,7 @@ export function FlightTapeScrubberAndRadar({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-border bg-canvas px-2.5 py-1.5 font-mono text-[10px]">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-border bg-canvas px-2.5 py-1.5 font-mono text-[11px]">
             <span className="font-semibold text-ok">
               {activeAudit.zero_unapproved_egress ? "✓ Zero Unapproved Egress" : "! Egress Review Needed"}
             </span>
@@ -405,7 +405,7 @@ export function FlightTapeScrubberAndRadar({
                   {`cost_delta_usd: ${latestGate.cost_delta_usd >= 0 ? "+" : ""}${latestGate.cost_delta_usd.toFixed(4)}`}
                 </span>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-fg-muted">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-fg-muted">
                 <span>{`${latestGate.gate_run_id} · Schema Valid: ${latestGate.schema_valid_count}/${latestGate.cases_evaluated} · DLP Violations: ${latestGate.dlp_violations}`}</span>
                 <code title={latestGate.gate_sha256} className="max-w-[220px] truncate text-accent">
                   {latestGate.gate_sha256}

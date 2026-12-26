@@ -195,10 +195,10 @@ export function VaultAndWebhooksPanel({
                 <div className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2 font-mono">
                     <span className="font-semibold text-fg">{item.name}</span>
-                    <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 text-[10px] text-accent">{item.maskedPreview}</span>
-                    <span className="text-[10px] text-fg-muted">{`v${item.version} · ${item.cipher}`}</span>
+                    <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 text-[11px] text-accent">{item.maskedPreview}</span>
+                    <span className="text-[11px] text-fg-muted">{`v${item.version} · ${item.cipher}`}</span>
                   </div>
-                  <div className="font-mono text-[10px] text-fg-muted">{`ns:${item.namespace} · ${item.fingerprintSha256}`}</div>
+                  <div className="font-mono text-[11px] text-fg-muted">{`ns:${item.namespace} · ${item.fingerprintSha256}`}</div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Button size="sm" variant="secondary" disabled={!canMutate} aria-label={`Rotate Secret ${item.name}`} onClick={() => handleRotateSecret(item)}>Rotate Secret</Button>
@@ -224,7 +224,7 @@ export function VaultAndWebhooksPanel({
               <input type="text" aria-label="Webhook endpoint URL" value={webhookUrl} onChange={(e) => setWebhookUrl(e.target.value)} placeholder="https://hooks.example.org/keelway/events" disabled={!canMutate} className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2.5 py-1 font-mono text-xs text-fg" />
             </label>
             <fieldset className="rounded-xs border border-border bg-chrome px-2.5 py-2">
-              <legend className="px-1 font-mono text-[10px] text-fg-muted">Subscribed Event Topics</legend>
+              <legend className="px-1 font-mono text-[11px] text-fg-muted">Subscribed Event Topics</legend>
               <div className="flex flex-wrap gap-3 text-xs text-fg">
                 {WEBHOOK_EVENT_TOPICS.map((topic) => (
                   <label key={topic} className="inline-flex items-center gap-1.5 font-mono text-[11px]">
@@ -254,7 +254,7 @@ export function VaultAndWebhooksPanel({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="space-y-0.5">
                       <code dir="ltr" className="unicode-bidi-isolate font-mono text-xs font-semibold text-fg">{wh.url}</code>
-                      <div className="font-mono text-[10px] text-fg-muted">{`Events: ${wh.events.join(", ")}`}</div>
+                      <div className="font-mono text-[11px] text-fg-muted">{`Events: ${wh.events.join(", ")}`}</div>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <Button size="sm" variant="secondary" disabled={!canMutate} aria-label={`Send Signed Test Ping ${wh.url}`} onClick={() => { void handleSendTestPing(wh); }}>Send Signed Test Ping</Button>

@@ -236,11 +236,6 @@ export function App({
   const [composerValue, setComposerValue] = useState("");
   const [politeAnnouncement, setPoliteAnnouncement] = useState("");
 
-  const pendingApprovalCount = useMemo(
-    () => tasks.filter((t) => t.status === "needs_approval").length,
-    [tasks],
-  );
-
   const [reviewOpen, setReviewOpen] = useState(false);
   const [diffHunks, setDiffHunks] = useState<FileDiffHunk[]>(() =>
     isTestEnv ? getFallbackDiffHunks() : [],
@@ -380,6 +375,16 @@ export function App({
     initialView: urlInit.view,
     initialWorkspaceId: urlInit.workspace,
   });
+
+  // Canonical gate count: task gates + agent-level P-10 holds. Every chrome
+  // surface (title, rail chip, Overview stat, queue) derives from this so the
+  // numbers can never disagree.
+  const pendingApprovalCount = useMemo(
+    () =>
+      tasks.filter((t) => t.status === "needs_approval").length +
+      agents.filter((a) => a.status === "needs_approval").length,
+    [tasks, agents],
+  );
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1047,9 +1052,11 @@ export function App({
       proposals={pendingProposals}
       receipts={receiptsByProposalId}
       tasks={tasks}
+      agents={agents}
       onSubmitDecision={handleProposalDecision}
       onCreateScopedRule={handleCreateScopedRule}
       onOpenTask={openTaskDetail}
+      onOpenAgent={() => handleSelectPlatformView("agents")}
       onBackToQueue={() => setTasksPane("queue")}
     />
   );

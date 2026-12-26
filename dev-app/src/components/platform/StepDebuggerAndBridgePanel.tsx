@@ -176,7 +176,7 @@ export function StepDebuggerAndBridgePanel({
             <h2 className="text-sm font-semibold text-fg">Live Step-Through Debugger &amp; VS Code / Cursor Bridge</h2>
             <SemanticBadge kind={badgeSpec.kind} labelOverride={badgeSpec.labelOverride} />
             {!canMutate ? (
-              <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+              <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
                 {`RBAC: ${activeRbacRole} (read-only)`}
               </span>
             ) : null}
@@ -283,7 +283,7 @@ export function StepDebuggerAndBridgePanel({
                 <div className="text-fg-muted">{`Hit Reason: ${session.hit_reason ?? "Execution completed cleanly"}`}</div>
                 <ol aria-label="Debugger call stack" className="space-y-1 border-t border-border pt-1.5">
                   {callStack.map((entry) => (
-                    <li key={`${entry.frame_index}-${entry.depth}-${entry.node_id}`} className="flex items-center justify-between gap-2 text-[10px] text-fg">
+                    <li key={`${entry.frame_index}-${entry.depth}-${entry.node_id}`} className="flex items-center justify-between gap-2 text-[11px] text-fg">
                       <span>{`[depth ${entry.depth}] ${entry.node_id} (${entry.tool_name})`}</span>
                       <span className="text-fg-muted">{entry.agent_id}</span>
                     </li>
@@ -299,7 +299,7 @@ export function StepDebuggerAndBridgePanel({
         <div className="space-y-3 rounded-sm border border-border bg-chrome p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-semibold text-fg">In-Place Variable Mutator (DLP-Guarded)</h3>
-            <span className="rounded-xs border border-border-strong bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-accent">
+            <span className="rounded-xs border border-border-strong bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-accent">
               {`Mutations: ${session?.mutation_count ?? 0}`}
             </span>
           </div>
@@ -348,7 +348,7 @@ export function StepDebuggerAndBridgePanel({
                     <span className="font-semibold text-fg">{lens.symbol}</span>
                     <span className="text-accent">{`${lens.model_checkpoint} · P50 ${lens.p50_latency_ms}ms · $${lens.avg_cost_usd.toFixed(2)}`}</span>
                   </div>
-                  <div className="mt-0.5 truncate text-[10px] text-fg-muted">{lens.provenance_4d}</div>
+                  <div className="mt-0.5 truncate text-[11px] text-fg-muted">{lens.provenance_4d}</div>
                 </li>
               ))}
             </ul>
