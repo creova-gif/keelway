@@ -79,6 +79,16 @@ export const DEFAULT_MODELS_AND_SETTINGS: CommandPaletteSettingItem[] = [
   { id: "settings-appearance", label: "Settings · Appearance, Density & Locale", kind: "settings", detail: "Dark/Light theme, Compact/Comfortable density, RTL locale", settingsSection: "appearance" },
 ];
 
+/** Help is a console facility — survives the frozen-view filter so ⌘K always
+ *  has a help verb, under the freeze and in the legacy 12-view layout. */
+const HELP_CENTER_COMMAND: CommandPaletteActionItem = {
+  id: "open-help-center",
+  label: "Open Help center",
+  category: "workspace",
+  description: "Operator guides, recovery paths & console vocabulary",
+  platformView: "docs",
+};
+
 const FORBIDDEN_APPROVAL_PATTERN = /\b(allow once|allow always|deny|approve proposal)\b/i;
 const TASK_STATUS_PRIORITY: Record<TaskStatus, number> = { needs_approval: 0, running: 1, queued: 2, ready: 3, failed: 4, done: 5 };
 const TASK_BADGE_MAP: Record<TaskStatus, SemanticBadgeKind> = {
@@ -162,6 +172,9 @@ export function CommandPalette({
     const merged = hasViewNav
       ? [...base, ...viewCommands.filter((vc) => !base.some((c) => c.id === vc.id))]
       : base;
+    if (onSelectPlatformView && !merged.some((c) => c.id === HELP_CENTER_COMMAND.id)) {
+      merged.push(HELP_CENTER_COMMAND);
+    }
     return merged.filter((cmd) => !FORBIDDEN_APPROVAL_PATTERN.test(cmd.id) && !FORBIDDEN_APPROVAL_PATTERN.test(cmd.label));
   }, [commands, onSelectDestination, onSelectPlatformView]);
 

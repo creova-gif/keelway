@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as Popover from "@radix-ui/react-popover";
 import * as Tabs from "@radix-ui/react-tabs";
 import {
   formatEgressBytes,
@@ -81,7 +82,7 @@ const DEFAULT_EGRESS: EgressTelemetryState = {
 };
 
 type RuntimeHealthState = "checking" | "ok" | "degraded" | "unreachable";
-type ChainBarState = ChainVerificationState["status"] | "idle";
+type ChainBarState = ChainVerificationState["status"] | "idle" | "unreachable";
 
 const TASK_STATUS_PRIORITY: Record<TaskStatus, number> = {
   needs_approval: 0, running: 1, queued: 2, ready: 3, failed: 4, done: 5,
@@ -93,10 +94,10 @@ const TASK_STATUS_TO_BADGE: Record<TaskStatus, SemanticBadgeKind> = {
 };
 
 const RAIL_ITEMS: Array<{ section: RailSection; label: string; glyph: string }> = [
-  { section: "tasks", label: "Tasks", glyph: "◈" },
+  { section: "tasks", label: "Runs", glyph: "◈" },
   { section: "files", label: "Files", glyph: "▤" },
-  { section: "record", label: "Record", glyph: "⛓" },
-  { section: "settings", label: "Settings", glyph: "⚙" },
+  { section: "record", label: "Evidence", glyph: "⛓" },
+  { section: "settings", label: "Environment", glyph: "⚙" },
 ];
 
 function isTabMap(v: DevAppShellProps["logsDrawerContent"]): v is Partial<Record<LogsDrawerTab, React.ReactNode>> {
@@ -119,10 +120,10 @@ function TasksQueueList({
   return (
     <div className="flex h-full flex-col overflow-hidden">
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
-        <span className="text-xs font-semibold uppercase tracking-wide text-fg-muted">Tasks</span>
+        <span className="text-xs font-semibold uppercase tracking-wide text-fg-muted">Runs</span>
         {onNewTask ? (
           <Button size="sm" variant="secondary" onClick={onNewTask}>
-            New task
+            New run
           </Button>
         ) : null}
       </div>
@@ -130,8 +131,8 @@ function TasksQueueList({
         {tasks.length === 0 ? (
           <EmptyState
             className="px-3 py-8"
-            kicker="Tasks · 0"
-            title="No tasks in this workspace yet."
+            kicker="Runs · 0"
+            title="No runs in this workspace yet."
           />
         ) : (
           tasks.map((task) => {
@@ -170,7 +171,7 @@ function TasksQueueList({
   );
 }
 
-interface AgentsRailListProps {
+export interface AgentsRailListProps {
   agents: SidebarAgentItem[];
   onSelectAgent?: () => void;
 }
@@ -184,34 +185,51 @@ const AGENT_STATUS_DOT: Record<TaskStatus, { label: string; dot: string } | null
   failed: { label: "Failed", dot: "bg-danger" },
 };
 
-function AgentsRailList({ agents, onSelectAgent }: AgentsRailListProps): React.JSX.Element {
+export function AgentsRailList({ agents, onSelectAgent }: AgentsRailListProps): React.JSX.Element {
   const [collapsed, setCollapsed] = useState(true);
+  const listRef = useRef<HTMLDivElement | null>(null);
   const attentionCount = agents.filter((a) => AGENT_STATUS_DOT[a.status] !== null).length;
+  const jumpToAttention = () => {
+    setCollapsed(false);
+    requestAnimationFrame(() => {
+      listRef.current?.querySelector<HTMLElement>("[data-agent-attention]")?.focus();
+    });
+  };
   return (
     <section aria-label="Agents" className="flex max-h-[45%] shrink-0 flex-col border-t border-border">
-      <button
-        type="button"
-        aria-expanded={!collapsed}
-        onClick={() => setCollapsed((v) => !v)}
-        className="flex items-center justify-between gap-2 border-b border-border px-3 py-2 text-start transition-colors duration-fast ease-state hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
-      >
-        <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-fg-muted">
-          <span aria-hidden="true" className={`font-mono text-[11px] transition-transform ${collapsed ? "" : "rotate-90"}`}>▸</span>
-          Agents
-        </span>
-        <span className="font-mono text-[11px] text-fg-dim">
-          {attentionCount > 0 ? `${attentionCount} need attention · ` : ""}
-          {agents.length} registered
-        </span>
-      </button>
+      <div className="flex items-stretch border-b border-border">
+        <button
+          type="button"
+          aria-expanded={!collapsed}
+          onClick={() => setCollapsed((v) => !v)}
+          className="flex flex-1 items-center justify-between gap-2 px-3 py-2 text-start transition-colors duration-fast ease-state hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+        >
+          <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-fg-muted">
+            <span aria-hidden="true" className={`font-mono text-[11px] transition-transform ${collapsed ? "" : "rotate-90"}`}>▸</span>
+            Agents
+          </span>
+          <span className="font-mono text-[11px] text-fg-dim">{agents.length} registered</span>
+        </button>
+        {attentionCount > 0 ? (
+          <button
+            type="button"
+            onClick={jumpToAttention}
+            title="Expand and jump to the first agent needing attention"
+            className="border-s border-border px-3 font-mono text-[11px] text-warning transition-colors duration-fast ease-state hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent"
+          >
+            {attentionCount} need attention
+          </button>
+        ) : null}
+      </div>
       {!collapsed ? (
-        <div className="flex-1 space-y-0.5 overflow-y-auto p-2">
+        <div ref={listRef} className="flex-1 space-y-0.5 overflow-y-auto p-2">
           {agents.map((agent) => {
             const status = AGENT_STATUS_DOT[agent.status];
             return (
               <button
                 key={agent.id}
                 type="button"
+                data-agent-attention={status !== null ? true : undefined}
                 onClick={onSelectAgent}
                 className="flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-start transition-colors duration-fast ease-state hover:bg-surface"
               >
@@ -263,6 +281,15 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
   const isLogsOpen = controlledLogsOpen ?? uncontrolledLogsOpen;
   const currentLogsTab = controlledLogsTab ?? uncontrolledLogsTab;
   const effectiveMobileCompanion = isMobileCompanion ?? isNarrowViewport;
+  // F16/F9: the 768–1099px band cannot hold five docked columns — drawers
+  // become overlays over the canvas, and secondary status-bar fields fold
+  // into one "Status" popover.
+  const [isMidViewport, setIsMidViewport] = useState<boolean>(() =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-width: 1099px)").matches
+      : false,
+  );
+  const overlayPanels = !effectiveMobileCompanion && isMidViewport;
   const [fallbackResponseCount, setFallbackResponseCount] = useState(0);
   const [lastApiError, setLastApiError] = useState<ApiRequestError | null>(null);
   const [runtimeHealth, setRuntimeHealth] = useState<RuntimeHealthState>("checking");
@@ -314,7 +341,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     setChainState("checking");
     verifyAuditChain()
       .then((state) => setChainState(state.status))
-      .catch(() => setChainState("unverified"));
+      .catch(() => setChainState("unreachable"));
   }, []);
 
   useEffect(() => {
@@ -339,6 +366,19 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     mql.addListener?.(onChange);
     return () => mql.removeListener?.(onChange);
   }, [isMobileCompanion]);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mql = window.matchMedia("(max-width: 1099px)");
+    setIsMidViewport(mql.matches);
+    const onChange = (e: MediaQueryListEvent) => setIsMidViewport(e.matches);
+    if (typeof mql.addEventListener === "function") {
+      mql.addEventListener("change", onChange);
+      return () => mql.removeEventListener("change", onChange);
+    }
+    mql.addListener?.(onChange);
+    return () => mql.removeListener?.(onChange);
+  }, []);
 
   const primaryRailRef = useRef<HTMLElement | null>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
@@ -540,7 +580,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
 
   const resolvedSidebarLabel =
     contextSidebarLabel ??
-    (activeSection === "tasks" ? "Tasks" : activeSection === "files" ? "Files" : "Settings");
+    (activeSection === "tasks" ? "Runs" : activeSection === "files" ? "Files" : "Environment");
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -621,6 +661,96 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     onOpenCommandPalette, onOpenFleetOverlay, onSelectSection, reviewDrawerOpen, setLogsOpen,
   ]);
 
+  // Secondary status-bar context — folds into the "Status" popover under
+  // 1100px so the bar never collides with the egress chip.
+  const statusContextItems = (
+    <>
+      {workspaceBranch ? (
+        <span className="truncate font-mono text-fg-muted">
+          <span aria-hidden="true" className="me-1">⎇</span>
+          <code dir="ltr" className="unicode-bidi-isolate">{workspaceBranch}</code>
+        </span>
+      ) : null}
+      {activeModelLabel ? (
+        <span className="truncate font-mono text-fg-muted">
+          {/^(local|cloud)\b/i.test(activeModelLabel)
+            ? ""
+            : egress.mode === "connected_warning" || offlineSetting === false
+              ? "Model · "
+              : "Local · "}
+          <code dir="ltr" className="unicode-bidi-isolate">{activeModelLabel}</code>
+        </span>
+      ) : null}
+      {typeof recordSeqLatest === "number" ? (
+        <button
+          type="button"
+          onClick={() => onOpenRecord?.(recordSeqLatest)}
+          title="Open this record in Evidence"
+          className="rounded-xs px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-fg-dim hover:bg-surface-elevated hover:text-fg"
+        >
+          {`Record #${recordSeqLatest}`}
+        </button>
+      ) : null}
+      <button
+        type="button"
+        onClick={() => {
+          refreshChain();
+          onOpenRecord?.();
+        }}
+        title="Re-verify the SHA-256 receipt chain and open it in Evidence"
+        className={`rounded-xs px-1.5 py-0.5 font-mono text-[11px] hover:bg-surface-elevated ${
+          chainState === "broken"
+            ? "text-danger"
+            : chainState === "verified"
+              ? "text-ok"
+              : chainState === "unreachable"
+                ? "text-warning"
+                : "text-fg-muted"
+        }`}
+      >
+        {`chain ${
+          chainState === "idle" ? "not checked" : chainState
+        }`}
+      </button>
+      {vaultStatus ? (
+        <span
+          className={`flex shrink-0 items-center gap-1.5 font-mono text-[11px] ${
+            vaultStatus.closed ? "text-danger" : "text-fg-muted"
+          }`}
+          title={
+            vaultStatus.closed
+              ? "Vault connection closed — secrets unavailable"
+              : `Secret vault · ${vaultStatus.encryption} · ${vaultStatus.journalMode.toUpperCase()} journal` +
+                (vaultStatus.latestUpdateAt ? ` · last write ${vaultStatus.latestUpdateAt}` : "")
+          }
+        >
+          <span
+            aria-hidden="true"
+            className={`inline-block h-1.5 w-1.5 rounded-full ${vaultStatus.closed ? "bg-danger" : "bg-ok"}`}
+          />
+          {vaultStatus.closed
+            ? "vault sealed"
+            : `vault ${vaultStatus.secretsCount} secret${vaultStatus.secretsCount === 1 ? "" : "s"}`}
+        </span>
+      ) : null}
+      {runningCount > 0 ? (
+        <button
+          type="button"
+          onClick={() => onOpenFleetOverlay?.()}
+          title={`${runningCount} run${runningCount === 1 ? "" : "s"} running — open the fleet overlay (⌘⇧O)`}
+          className="rounded-xs px-1.5 py-0.5 font-mono text-[11px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
+        >
+          {`${runningCount} running`}
+        </button>
+      ) : null}
+      {liveRunCount > 0 ? (
+        <span className="font-mono text-[11px] text-fg-muted" title="Active agent-loop runs">
+          {`${liveRunCount} live`}
+        </span>
+      ) : null}
+    </>
+  );
+
   const renderLogsTabBody = (tab: LogsDrawerTab): React.ReactNode => {
     if (isTabMap(logsDrawerContent) && logsDrawerContent[tab] !== undefined) {
       return logsDrawerContent[tab];
@@ -688,7 +818,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
         {politeAnnouncement}
       </div>
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {!effectiveMobileCompanion ? (
           <nav
             ref={primaryRailRef}
@@ -851,7 +981,9 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
             aria-label={reviewDrawerTitle}
             tabIndex={-1}
             data-programmatic-focus="true"
-            className="flex w-review shrink-0 flex-col overflow-hidden border-s border-border bg-surface"
+            className={`flex w-review shrink-0 flex-col overflow-hidden border-s border-border bg-surface ${
+              overlayPanels ? "absolute inset-y-0 end-0 z-overlay max-w-[85vw] shadow-modal" : ""
+            }`}
           >
             <div className="flex items-center justify-between border-b border-border px-3 py-2">
               <span className="text-xs font-semibold text-fg">{reviewDrawerTitle}</span>
@@ -866,13 +998,15 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
         ) : null}
 
         {!effectiveMobileCompanion && isNotificationsOpen ? (
-          <NotificationCenterDrawer
-            onClose={() => setNotificationsOpen(false)}
-            onOpenTarget={(target) => {
-              setNotificationsOpen(false);
-              onOpenNotificationTarget?.(target);
-            }}
-          />
+          <div className={overlayPanels ? "absolute inset-y-0 end-0 z-overlay flex shadow-modal" : "contents"}>
+            <NotificationCenterDrawer
+              onClose={() => setNotificationsOpen(false)}
+              onOpenTarget={(target) => {
+                setNotificationsOpen(false);
+                onOpenNotificationTarget?.(target);
+              }}
+            />
+          </div>
         ) : null}
       </div>
 
@@ -881,8 +1015,8 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
           {(
             [
               { tab: "approvals", label: "Approvals", section: "tasks" as RailSection },
-              { tab: "tasks", label: "Tasks", section: "tasks" as RailSection },
-              { tab: "record", label: "Record", section: "record" as RailSection },
+              { tab: "tasks", label: "Runs", section: "tasks" as RailSection },
+              { tab: "record", label: "Evidence", section: "record" as RailSection },
               { tab: "status", label: "Status", section: "settings" as RailSection },
             ] as const
           ).map((item) => {
@@ -979,85 +1113,33 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
                     : "runtime ok"}
             </span>
           </span>
-          {workspaceBranch ? (
-            <span className="truncate font-mono text-fg-muted">
-              <span aria-hidden="true" className="me-1">⎇</span>
-              <code dir="ltr" className="unicode-bidi-isolate">{workspaceBranch}</code>
-            </span>
-          ) : null}
-          {activeModelLabel ? (
-            <span className="truncate font-mono text-fg-muted">
-              {/^(local|cloud)\b/i.test(activeModelLabel)
-                ? ""
-                : egress.mode === "connected_warning" || offlineSetting === false
-                  ? "Model · "
-                  : "Local · "}
-              <code dir="ltr" className="unicode-bidi-isolate">{activeModelLabel}</code>
-            </span>
-          ) : null}
-          {typeof recordSeqLatest === "number" ? (
-            <button
-              type="button"
-              onClick={() => onOpenRecord?.(recordSeqLatest)}
-              title="Open this record in Evidence"
-              className="rounded-xs px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-fg-dim hover:bg-surface-elevated hover:text-fg"
-            >
-              {`Record #${recordSeqLatest}`}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => {
-              refreshChain();
-              onOpenRecord?.();
-            }}
-            title="Re-verify the SHA-256 receipt chain and open it in Evidence"
-            className={`rounded-xs px-1.5 py-0.5 font-mono text-[11px] hover:bg-surface-elevated ${
-              chainState === "broken"
-                ? "text-danger"
-                : chainState === "verified"
-                  ? "text-ok"
-                  : "text-fg-muted"
-            }`}
-          >
-            {`chain ${chainState === "idle" ? "unverified" : chainState}`}
-          </button>
-          {vaultStatus ? (
-            <span
-              className={`flex shrink-0 items-center gap-1.5 font-mono text-[11px] ${
-                vaultStatus.closed ? "text-danger" : "text-fg-muted"
-              }`}
-              title={
-                vaultStatus.closed
-                  ? "Vault connection closed — secrets unavailable"
-                  : `Secret vault · ${vaultStatus.encryption} · ${vaultStatus.journalMode.toUpperCase()} journal` +
-                    (vaultStatus.latestUpdateAt ? ` · last write ${vaultStatus.latestUpdateAt}` : "")
-              }
-            >
-              <span
-                aria-hidden="true"
-                className={`inline-block h-1.5 w-1.5 rounded-full ${vaultStatus.closed ? "bg-danger" : "bg-ok"}`}
-              />
-              {vaultStatus.closed
-                ? "vault sealed"
-                : `vault ${vaultStatus.secretsCount} secret${vaultStatus.secretsCount === 1 ? "" : "s"}`}
-            </span>
-          ) : null}
-          {runningCount > 0 ? (
-            <button
-              type="button"
-              onClick={() => onOpenFleetOverlay?.()}
-              title={`${runningCount} session${runningCount === 1 ? "" : "s"} running — open the fleet overlay (⌘⇧O)`}
-              className="rounded-xs px-1.5 py-0.5 font-mono text-[11px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
-            >
-              {`${runningCount} running`}
-            </button>
-          ) : null}
-          {liveRunCount > 0 ? (
-            <span className="font-mono text-[11px] text-fg-muted" title="Active agent-loop runs">
-              {`${liveRunCount} live`}
-            </span>
-          ) : null}
+          {overlayPanels ? (
+            <Popover.Root>
+              <Popover.Trigger asChild>
+                <button
+                  type="button"
+                  aria-label="Workspace status details"
+                  title="Branch, model, record, chain, and vault status"
+                  className="rounded-xs px-1.5 py-0.5 font-mono text-[11px] text-fg-muted hover:bg-surface-elevated hover:text-fg"
+                >
+                  Status
+                </button>
+              </Popover.Trigger>
+              <Popover.Portal>
+                <Popover.Content
+                  side="top"
+                  align="start"
+                  sideOffset={6}
+                  aria-label="Workspace status"
+                  className="z-popover w-72 rounded-md border border-border-strong bg-surface p-3 text-fg shadow-popover"
+                >
+                  <div className="flex flex-col items-start gap-2">{statusContextItems}</div>
+                </Popover.Content>
+              </Popover.Portal>
+            </Popover.Root>
+          ) : (
+            statusContextItems
+          )}
           {statusBarCompanion ? (
             <span
               className="flex items-center gap-1"

@@ -235,17 +235,17 @@ describe("routing — per-agent deep links (?agent=)", () => {
 });
 
 describe("routing — task queue ↔ workspace composer", () => {
-  it('"New task" from the queue reopens the workspace composer in a fresh draft', async () => {
+  it('"New run" from the queue reopens the workspace composer in a fresh draft', async () => {
     setUrl("/app/?view=ide&section=tasks");
     const user = userEvent.setup();
     render(<App />);
 
     await user.click(await screen.findByRole("button", { name: "← Queue" }));
-    await screen.findByRole("listbox", { name: "Tasks" });
+    await screen.findByRole("listbox", { name: "Runs" });
     expect(screen.queryByLabelText(/Ask agent or follow up/i)).not.toBeInTheDocument();
 
     const main = screen.getByRole("main");
-    await user.click(within(main).getByRole("button", { name: "New task" }));
+    await user.click(within(main).getByRole("button", { name: "New run" }));
     await screen.findByLabelText(/Ask agent or follow up/i);
     expect(screen.getByText("New agent run")).toBeInTheDocument();
   });

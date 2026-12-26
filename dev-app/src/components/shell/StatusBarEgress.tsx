@@ -124,7 +124,7 @@ export function StatusBarEgress({
           <span
             role="status"
             aria-live="polite"
-            className="font-mono text-[11px] text-danger"
+            className="max-w-64 truncate font-mono text-[11px] text-danger"
             title={`${apiError.message} — check the local API is running, then retry the action.`}
           >
             {`API error: ${describeApiFailure(apiError).sentence} · ${apiError.path}`}

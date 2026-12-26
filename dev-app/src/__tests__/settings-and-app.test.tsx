@@ -555,7 +555,7 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
 
     // 1. Starts on Tasks with seeded pending P-10 approval & 0 axe violations
     const rail = screen.getByRole("navigation", { name: /Primary navigation/i });
-    expect(within(rail).getByRole("button", { name: /^Tasks$/i })).toHaveAttribute("aria-current", "page");
+    expect(within(rail).getByRole("button", { name: /^Runs$/i })).toHaveAttribute("aria-current", "page");
     expect(await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i })).toBeInTheDocument();
     expect(await runAxe(document.body)).toHaveNoViolations();
 
@@ -580,20 +580,20 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
     await user.type(paletteInput2, ">Verify chain");
     await user.click(await screen.findByRole("option", { name: /Verify chain/i }));
 
-    expect(within(rail).getByRole("button", { name: /^Record$/i })).toHaveAttribute("aria-current", "page");
+    expect(within(rail).getByRole("button", { name: /^Evidence$/i })).toHaveAttribute("aria-current", "page");
     // T3: the Record section mounts the Evidence workspace (bundles + tape).
     expect(await screen.findByRole("heading", { name: /EVIDENCE · \d+ records?/i })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: /Files explorer/i })).toBeNull();
     expect(window.location.search).toContain("token=test-tok");
 
     // 4. Select tape row #1283 -> "Open diff in Review" -> opens Review changes drawer
-    await user.click(await screen.findByRole("button", { name: /#1283 · Edited file/i }));
+    await user.click(await screen.findByRole("option", { name: /#1283 · Edited file/i }));
     await user.click(await screen.findByRole("button", { name: /Open diff in Review/i }));
     const reviewDrawer = await screen.findByRole("complementary", { name: /Review changes/i });
     expect(within(reviewDrawer).getByText("core/main.py")).toBeInTheDocument();
 
     // 5. Switch to Settings -> Governance -> open Mint scoped key modal + run axe in dark, light, and dir="rtl"
-    await user.click(within(rail).getByRole("button", { name: /^Settings$/i }));
+    await user.click(within(rail).getByRole("button", { name: /^Environment$/i }));
     const settingsSidebar = await screen.findByRole("complementary", { name: /Settings navigation/i });
     await user.click(within(settingsSidebar).getByRole("button", { name: /Governance & Keys/i }));
     await user.click(await screen.findByRole("button", { name: /\+ Mint scoped key/i }));
@@ -808,8 +808,8 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
 
       // Switch to Record in Companion nav -> select tape row #1301 -> "Open diff in Review" for core/security/policy.py -> inline Review opens with that path
       const companionNav = screen.getByRole("navigation", { name: /Companion navigation/i });
-      await user.click(within(companionNav).getByRole("button", { name: /^Record$/i }));
-      await user.click(await screen.findByRole("button", { name: /#1301 · file_edit/i }));
+      await user.click(within(companionNav).getByRole("button", { name: /^Evidence$/i }));
+      await user.click(await screen.findByRole("option", { name: /#1301 · file_edit/i }));
       await user.click(await screen.findByRole("button", { name: /Open diff in Review/i }));
 
       const inlineReview = await screen.findByRole("complementary", { name: /Review changes/i });

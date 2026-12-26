@@ -33,7 +33,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
 
     // 1. Boots in IDE (Tasks) with shared project context & pending P-10 approval intact
     const primaryRail = screen.getByRole("navigation", { name: /Primary navigation/i });
-    expect(within(primaryRail).getByRole("button", { name: /^Tasks$/i })).toHaveAttribute("aria-current", "page");
+    expect(within(primaryRail).getByRole("button", { name: /^Runs$/i })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("main", { name: "Agent workspace" })).toBeInTheDocument();
 
     const contextBar = screen.getByRole("region", { name: /Workspace & session/i });

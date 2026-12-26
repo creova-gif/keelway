@@ -147,6 +147,10 @@ export function FilesWorkspace({
   const [dirtyByPath, setDirtyByPath] = useState<Record<string, boolean>>({});
   const [runtimeSaveErrors, setRuntimeSaveErrors] = useState<Record<string, string>>({});
   const [clearedSeedErrors, setClearedSeedErrors] = useState<Record<string, boolean>>({});
+  // F11: a failed fetch must not leave an editable empty buffer that could be
+  // saved over real content — failed paths render a retry/close region instead.
+  const [loadErrors, setLoadErrors] = useState<Record<string, string>>({});
+  const [loadRetryNonce, setLoadRetryNonce] = useState(0);
 
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
@@ -227,6 +231,12 @@ export function FilesWorkspace({
       .then((res) => {
         if (cancelled) return;
         loadedPathsRef.current.add(activePath);
+        setLoadErrors((prev) => {
+          if (!(activePath in prev)) return prev;
+          const next = { ...prev };
+          delete next[activePath];
+          return next;
+        });
         setBuffers((prev) =>
           prev[activePath] !== undefined ? prev : { ...prev, [activePath]: res.content },
         );
@@ -236,13 +246,15 @@ export function FilesWorkspace({
         }
       })
       .catch((err) => {
-        if (!cancelled) setStatusMessage(`Failed to load ${activePath}: ${failureSentence(err)}`);
+        if (cancelled) return;
+        setLoadErrors((prev) => ({ ...prev, [activePath]: failureSentence(err) }));
+        setStatusMessage(`Failed to load ${activePath}: ${failureSentence(err)}`);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [activePath, fetchContentFn, treeResolved]);
+  }, [activePath, fetchContentFn, loadRetryNonce, treeResolved]);
 
   const flatFiles = useMemo(() => flattenFiles(tree), [tree]);
 
@@ -264,6 +276,7 @@ export function FilesWorkspace({
   }, [clearedSeedErrors, flatFiles, initialSaveError, runtimeSaveErrors, saveError, seedErrorPath]);
 
   const activeSaveError = effectiveSaveErrors[activePath];
+  const activeLoadError = loadErrors[activePath];
   const activeContent = buffers[activePath] ?? "";
   const activeLanguage = languages[activePath] ?? "plaintext";
   const isLargeFile = activeContent.length > LARGE_FILE_BYTES;
@@ -292,6 +305,34 @@ export function FilesWorkspace({
     setActivePath(path);
     setActiveLine(line);
     setOpenPaths((prev) => (prev.includes(path) ? prev : [...prev, path]));
+  }, []);
+
+  const closeFileTab = useCallback(
+    (path: string) => {
+      const next = openPaths.filter((p) => p !== path);
+      setOpenPaths(next);
+      if (activePath === path) {
+        setActivePath(next[next.length - 1] ?? "");
+        setActiveLine(1);
+      }
+      setLoadErrors((prev) => {
+        if (!(path in prev)) return prev;
+        const nextErrors = { ...prev };
+        delete nextErrors[path];
+        return nextErrors;
+      });
+    },
+    [activePath, openPaths],
+  );
+
+  const retryFileLoad = useCallback((path: string) => {
+    loadedPathsRef.current.delete(path);
+    setLoadErrors((prev) => {
+      const next = { ...prev };
+      delete next[path];
+      return next;
+    });
+    setLoadRetryNonce((n) => n + 1);
   }, []);
 
   const externalNavKey = navigationTarget
@@ -328,6 +369,7 @@ export function FilesWorkspace({
     async (targetPath: string, overrideSourcePath?: string) => {
       if (savingRef.current) return;
       const sourcePath = overrideSourcePath ?? targetPath;
+      if (loadErrors[sourcePath]) return;
       const contentToWrite = buffers[sourcePath] ?? "";
       savingRef.current = true;
       setSaving(true);
@@ -357,7 +399,7 @@ export function FilesWorkspace({
         setSaving(false);
       }
     },
-    [buffers, saveContentFn],
+    [buffers, loadErrors, saveContentFn],
   );
 
   useEffect(() => {
@@ -647,7 +689,13 @@ export function FilesWorkspace({
               Open in VS Code
             </Button>
 
-            <Button size="sm" variant="primary" onClick={() => setCommitModalOpen(true)}>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={changedCount === 0}
+              title={changedCount === 0 ? "Nothing changed — there is nothing to commit" : undefined}
+              onClick={() => setCommitModalOpen(true)}
+            >
               {`Commit ${changedCount} ${changedCount === 1 ? "file" : "files"}...`}
             </Button>
           </div>
@@ -699,6 +747,26 @@ export function FilesWorkspace({
         {viewMode === "code" && !activePath ? (
           <div className="flex min-h-0 flex-1 items-center justify-center bg-code text-xs text-fg-muted">
             No file open — select a file in the workspace tree.
+          </div>
+        ) : viewMode === "code" && activeLoadError ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center bg-code p-4">
+            <div className="w-full max-w-md">
+              <CalloutBanner
+                variant="chain-broken"
+                title={`Could not load ${basenameOf(activePath)}`}
+                description={`${activeLoadError} — the buffer stays closed rather than editable, so nothing can overwrite the file on disk.`}
+                actions={
+                  <>
+                    <Button size="sm" variant="secondary" onClick={() => retryFileLoad(activePath)}>
+                      Retry load
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => closeFileTab(activePath)}>
+                      Close file
+                    </Button>
+                  </>
+                }
+              />
+            </div>
           </div>
         ) : viewMode === "code" ? (
           <div className="flex min-h-0 flex-1 overflow-hidden bg-code">

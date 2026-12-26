@@ -26,7 +26,7 @@ async function openQueue(user: ReturnType<typeof userEvent.setup>) {
   // The workspace is the default landing; the queue is reached via the
   // workspace header's "← Queue" escape hatch.
   await user.click(await screen.findByRole("button", { name: /← Queue/i }));
-  await screen.findByRole("heading", { name: "Tasks" });
+  await screen.findByRole("heading", { name: "Runs" });
 }
 
 describe("Task queue (Paper 25.2)", () => {
@@ -35,13 +35,13 @@ describe("Task queue (Paper 25.2)", () => {
     render(<App />);
     await openQueue(user);
 
-    expect(screen.getByText(/2 of 2 tasks/)).toBeInTheDocument();
+    expect(screen.getByText(/2 of 2 runs/)).toBeInTheDocument();
     expect(screen.getByRole("option", { name: /Harden loopback CSP/i })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: /Audit SHA-256 Merkle/i })).toBeInTheDocument();
 
     // Unchecking the "needs approval" status box hides the gated row and
     // writes the remaining statuses to task_status= in the URL.
-    const filters = screen.getByRole("complementary", { name: /Task filters/i });
+    const filters = screen.getByRole("complementary", { name: /Run filters/i });
     await user.click(within(filters).getByRole("checkbox", { name: /needs approval/i }));
     expect(screen.queryByRole("option", { name: /Harden loopback CSP/i })).toBeNull();
     expect(screen.getByRole("option", { name: /Audit SHA-256 Merkle/i })).toBeInTheDocument();
@@ -49,8 +49,8 @@ describe("Task queue (Paper 25.2)", () => {
     expect(window.location.search).not.toContain("needs_approval");
 
     // Search narrows further and writes task_q= to the URL.
-    await user.type(screen.getByLabelText(/Search tasks/i), "nomatch");
-    expect(screen.getByText(/No tasks match these filters/i)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Search runs/i), "nomatch");
+    expect(screen.getByText(/No runs match these filters/i)).toBeInTheDocument();
     expect(window.location.search).toContain("task_q=nomatch");
 
     // Clearing filters restores both rows.
@@ -72,7 +72,7 @@ describe("Task queue (Paper 25.2)", () => {
 
     await user.click(back);
     expect(
-      await screen.findByRole("heading", { name: "Tasks" }),
+      await screen.findByRole("heading", { name: "Runs" }),
     ).toBeInTheDocument();
     expect(window.location.search).not.toContain("task=");
   });
@@ -86,6 +86,6 @@ describe("Task queue (Paper 25.2)", () => {
     // Queue pane with both filters pre-applied from the URL.
     expect(screen.getByRole("option", { name: /Audit SHA-256 Merkle/i })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: /Harden loopback CSP/i })).toBeNull();
-    expect(screen.getByLabelText(/Search tasks/i)).toHaveValue("merkle");
+    expect(screen.getByLabelText(/Search runs/i)).toHaveValue("merkle");
   });
 });

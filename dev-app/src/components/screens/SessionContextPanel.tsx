@@ -88,26 +88,24 @@ export function SessionsRail({
 }: SessionsRailProps): React.JSX.Element {
   return (
     <nav
-      aria-label="Sessions"
+      aria-label="Runs"
       className="flex w-56 shrink-0 flex-col overflow-hidden border-e border-border bg-surface max-md:hidden"
     >
       <p className="border-b border-border px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
-        Sessions
+        Runs
       </p>
       <div
         role="listbox"
-        aria-label="Workspace sessions"
+        aria-label="Workspace runs"
         className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1.5"
       >
         {sessions.length === 0 ? (
-          <p className="px-2 py-3 text-[11px] text-fg-dim">
-            <EmptyState
-              className="px-3 py-8"
-              kicker="Sessions · 0"
-              title="No sessions yet"
-              body="A run appears here after the first send."
-            />
-          </p>
+          <EmptyState
+            className="px-3 py-8"
+            kicker="Runs · 0"
+            title="No runs yet"
+            body="A run appears here after the first send."
+          />
         ) : (
           sessions.map((task) => {
             const isActive = task.id === activeTaskId;
@@ -438,7 +436,7 @@ export function SessionContextPanel({
 
   return (
     <aside
-      aria-label="Session context"
+      aria-label="Run context"
       className="flex w-inspector shrink-0 flex-col overflow-hidden border-s border-border bg-surface max-md:hidden"
     >
       <p className="border-b border-border px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
@@ -451,7 +449,7 @@ export function SessionContextPanel({
         className="flex min-h-0 flex-1 flex-col"
       >
         <Tabs.List
-          aria-label="Session context tabs"
+          aria-label="Run context tabs"
           className="flex items-center gap-1 border-b border-border px-2 py-1"
         >
           {SESSION_CONTEXT_TABS.map((t) => (

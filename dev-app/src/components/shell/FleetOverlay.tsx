@@ -39,7 +39,7 @@ export function FleetOverlay({
       <Dialog.Portal>
         <Dialog.Overlay className="kw-fade-in fixed inset-0 z-overlay bg-black/60" />
         <Dialog.Content
-          aria-label="Fleet — all sessions"
+          aria-label="Fleet — all runs"
           className="kw-fade-in fixed left-1/2 top-[12vh] z-modal flex max-h-[76vh] w-[min(44rem,92vw)] -translate-x-1/2 flex-col overflow-hidden rounded-md border border-border-strong bg-surface text-fg shadow-modal"
         >
           <div className="flex items-start justify-between gap-3 border-b border-border bg-chrome px-4 py-3">
@@ -49,7 +49,7 @@ export function FleetOverlay({
               </Dialog.Title>
               <Dialog.Description className="mt-0.5 text-xs text-fg-muted">
                 {rows.length === 0
-                  ? "No sessions."
+                  ? "No runs."
                   : [
                       attentionCount > 0 ? `${attentionCount} need${attentionCount === 1 ? "s" : ""} you` : null,
                       runningCount > 0 ? `${runningCount} running` : null,
@@ -71,7 +71,7 @@ export function FleetOverlay({
               <div className="p-6">
                 <EmptyState
                   kicker="Fleet"
-                  title="No sessions"
+                  title="No runs"
                   body="Runs appear here as soon as the runtime reports them."
                 />
               </div>
@@ -112,7 +112,7 @@ export function FleetOverlay({
           </div>
 
           <div className="shrink-0 border-t border-border px-4 py-2 font-mono text-[11px] text-fg-dim">
-            ⌘⇧O toggles · enter opens the session
+            ⌘⇧O toggles · enter opens the run
           </div>
         </Dialog.Content>
       </Dialog.Portal>

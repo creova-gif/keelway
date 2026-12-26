@@ -223,11 +223,13 @@ export function TaskQueueView({
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
         <div>
           <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
-            {`Runs · ${tasks.length} ${tasks.length === 1 ? "session" : "sessions"}`}
+            Queue
           </p>
-          <h1 className="text-base font-semibold text-fg">Tasks</h1>
+          <h1 className="text-base font-semibold text-fg">Runs</h1>
           <p className="mt-0.5 font-mono text-[11px] text-fg-dim">
-            {visible.length} of {tasks.length} task{tasks.length === 1 ? "" : "s"}
+            {tasks.length > 0
+              ? `${visible.length} of ${tasks.length} run${tasks.length === 1 ? "" : "s"}`
+              : "No runs"}
             {offline ? " · offline — read-only" : ""}
           </p>
         </div>
@@ -253,7 +255,7 @@ export function TaskQueueView({
           </Button>
           {onNewTask ? (
             <Button size="sm" variant="primary" onClick={onNewTask} disabled={offline}>
-              New task
+              New run
             </Button>
           ) : null}
         </div>
@@ -269,8 +271,9 @@ export function TaskQueueView({
       ) : null}
 
       <div className="flex min-h-0 flex-1">
+        {tasks.length > 0 ? (
         <aside
-          aria-label="Task filters"
+          aria-label="Run filters"
           className="w-52 shrink-0 space-y-4 overflow-y-auto border-r border-border px-4 py-4"
         >
           <fieldset>
@@ -346,40 +349,43 @@ export function TaskQueueView({
             </label>
           ) : null}
         </aside>
+        ) : null}
 
-        <section aria-label="Task list" className="flex min-w-0 flex-1 flex-col">
-          <FilterBar className="border-b border-border px-5 py-3">
-            <SearchField
-              label="Search tasks"
-              labelClassName="sr-only"
-              id="task-queue-search"
-              placeholder="Search title, ID, agent, branch…"
-              value={filters.q}
-              onChange={(e) => setFilter({ q: e.target.value })}
-              disabled={offline}
-              className="w-full max-w-sm"
-            />
-            {filterActive ? (
-              <Button size="sm" variant="ghost" onClick={() => onFiltersChange({ status: "", agent: "", priority: "", branch: "", q: "" })}>
-                Clear filters
-              </Button>
-            ) : null}
-          </FilterBar>
+        <section aria-label="Run list" className="flex min-w-0 flex-1 flex-col">
+          {tasks.length > 0 ? (
+            <FilterBar className="border-b border-border px-5 py-3">
+              <SearchField
+                label="Search runs"
+                labelClassName="sr-only"
+                id="task-queue-search"
+                placeholder="Search title, ID, agent, branch…"
+                value={filters.q}
+                onChange={(e) => setFilter({ q: e.target.value })}
+                disabled={offline}
+                className="w-full max-w-sm"
+              />
+              {filterActive ? (
+                <Button size="sm" variant="ghost" onClick={() => onFiltersChange({ status: "", agent: "", priority: "", branch: "", q: "" })}>
+                  Clear filters
+                </Button>
+              ) : null}
+            </FilterBar>
+          ) : null}
 
           {visible.length === 0 ? (
             <EmptyState
               className="flex-1"
               kicker={tasks.length === 0 ? "Queue · 0" : "Filtered · 0"}
-              title={tasks.length === 0 ? "No tasks yet" : "No tasks match these filters"}
+              title={tasks.length === 0 ? "No runs yet" : "No runs match these filters"}
               body={
                 tasks.length === 0
-                  ? "Describe an outcome and the planner will propose steps — or create a task manually."
+                  ? "Describe an outcome and the planner will propose steps — or start a run manually."
                   : "Adjust the status, agent, or search filters to widen the queue."
               }
               action={
                 tasks.length === 0 && onNewTask ? (
                   <Button size="sm" variant="secondary" onClick={onNewTask} disabled={offline}>
-                    Describe a task
+                    Describe a run
                   </Button>
                 ) : undefined
               }
@@ -388,7 +394,7 @@ export function TaskQueueView({
             <ul
               ref={listRef}
               role="listbox"
-              aria-label="Tasks"
+              aria-label="Runs"
               tabIndex={0}
               onKeyDown={handleListKeyDown}
               className="min-h-0 flex-1 overflow-y-auto p-3"

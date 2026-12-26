@@ -1209,7 +1209,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                   ) : null}
                   <SemanticBadge kind="unmeasured" labelOverride="context · unmeasured" bare />
                   {sessionLocked ? (
-                    <SemanticBadge kind="locked" labelOverride="session locked" bare />
+                    <SemanticBadge kind="locked" labelOverride="run locked" bare />
                   ) : null}
                 </div>
                 <div className="flex items-center gap-2">
@@ -1221,8 +1221,8 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                       onClick={handleResumeRun}
                     >
                       {liveRun.state.resumable === false || liveRun.state.ended === true
-                        ? "Session closed"
-                        : "Resume session"}
+                        ? "Run closed"
+                        : "Resume run"}
                     </Button>
                   ) : null}
                   <Button
@@ -1243,7 +1243,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
               <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border/60 pt-2">
                 {liveRun.state.live === false ? (
                   <span className="text-[11px] text-fg-muted">
-                    Persisted session — resume to step or decide pending approvals.
+                    Persisted run — resume to step or decide pending approvals.
                   </span>
                 ) : (
                   <>
@@ -1372,7 +1372,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
           </div>
           )}
 
-          <section aria-label="Session event stream" className="mt-4">
+          <section aria-label="Run event stream" className="mt-4">
             <h2 className="mb-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
               Stream
             </h2>

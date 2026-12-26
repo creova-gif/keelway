@@ -192,10 +192,10 @@ describe("U1 actions grammar — one brass primary per view", () => {
     );
     const brass = container.querySelectorAll("button.bg-accent");
     expect(brass).toHaveLength(1);
-    expect(brass[0]).toHaveTextContent("New task");
+    expect(brass[0]).toHaveTextContent("New run");
   });
 
-  it("empty-state 'Describe a task' is hairline, not a second brass", () => {
+  it("empty-state 'Describe a run' is hairline, not a second brass", () => {
     const { container } = render(
       <TaskQueueView
         tasks={[]}
@@ -205,11 +205,11 @@ describe("U1 actions grammar — one brass primary per view", () => {
         onNewTask={vi.fn()}
       />,
     );
-    const emptyCta = screen.getByRole("button", { name: "Describe a task" });
+    const emptyCta = screen.getByRole("button", { name: "Describe a run" });
     expect(emptyCta.className).not.toContain("bg-accent");
     const brass = container.querySelectorAll("button.bg-accent");
     expect(brass).toHaveLength(1);
-    expect(brass[0]).toHaveTextContent("New task");
+    expect(brass[0]).toHaveTextContent("New run");
   });
 });
 
@@ -422,7 +422,7 @@ describe("U5 shell direction A — ⌘⇧O fleet overlay", () => {
 
   it("empty fleet renders the honest empty state, never fabricated rows", () => {
     render(<FleetOverlay open onOpenChange={vi.fn()} tasks={[]} onSelectTask={vi.fn()} />);
-    expect(screen.getByText("No sessions")).toBeInTheDocument();
+    expect(screen.getByText("No runs")).toBeInTheDocument();
     expect(screen.getAllByRole("button").length).toBeLessThanOrEqual(1);
   });
 
@@ -498,7 +498,7 @@ describe("U6 attention triage — queue groups by attention state", () => {
 
   it("renders attention groups with real counts, needs-you first", () => {
     renderQueue();
-    const listbox = screen.getByRole("listbox", { name: "Tasks" });
+    const listbox = screen.getByRole("listbox", { name: "Runs" });
     const groups = within(listbox).getAllByRole("group");
     expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual([
       "Needs you — 2",
@@ -513,7 +513,7 @@ describe("U6 attention triage — queue groups by attention state", () => {
 
   it("empty groups are never rendered", () => {
     renderQueue([triageTasks[0]!]);
-    const listbox = screen.getByRole("listbox", { name: "Tasks" });
+    const listbox = screen.getByRole("listbox", { name: "Runs" });
     const groups = within(listbox).getAllByRole("group");
     expect(groups).toHaveLength(1);
     expect(groups[0]).toHaveAttribute("aria-label", "Done — 1");
@@ -522,7 +522,7 @@ describe("U6 attention triage — queue groups by attention state", () => {
 
   it("keyboard navigation still indexes options across group boundaries", () => {
     renderQueue();
-    const listbox = screen.getByRole("listbox", { name: "Tasks" });
+    const listbox = screen.getByRole("listbox", { name: "Runs" });
     listbox.focus();
     fireEvent.keyDown(listbox, { key: "ArrowDown" });
     fireEvent.keyDown(listbox, { key: "ArrowDown" });
@@ -703,7 +703,7 @@ describe("U10 — session lock + activity strip", () => {
         onFiltersChange={vi.fn()}
       />,
     );
-    const listbox = screen.getByRole("listbox", { name: "Tasks" });
+    const listbox = screen.getByRole("listbox", { name: "Runs" });
     const running = within(listbox).getByRole("option", { name: /Running task/ });
     expect(within(running).getByText("Locked")).toBeInTheDocument();
     const done = within(listbox).getByRole("option", { name: /Done task/ });

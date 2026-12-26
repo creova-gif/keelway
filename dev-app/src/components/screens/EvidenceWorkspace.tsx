@@ -50,6 +50,8 @@ export interface EvidenceWorkspaceProps {
   verifyRequestNonce?: number;
   /** Tape entries may carry a real `diff_path` — opens it in the Review surface. */
   onOpenDiffInReview?: (diffPath: string, seq: number) => void;
+  /** Recovery link on restricted/error states — routes to the help surface. */
+  onOpenHelp?: () => void;
 }
 
 interface BundleRecord {
@@ -218,6 +220,7 @@ export function EvidenceWorkspace({
   onSelectSeq,
   verifyRequestNonce,
   onOpenDiffInReview,
+  onOpenHelp,
 }: EvidenceWorkspaceProps): React.JSX.Element {
   const [bundles, setBundles] = useState<BundleRecord[]>([]);
   const [tapeEntries, setTapeEntries] = useState<RecordLedgerEntry[]>([]);
@@ -412,6 +415,13 @@ export function EvidenceWorkspace({
           kind="restricted"
           title="Evidence requires elevated audit access"
           body={`Your role lacks the '${restricted}' permission. Ask an admin or owner to grant it, or use an auditor token.`}
+          action={
+            onOpenHelp ? (
+              <Button size="sm" variant="secondary" onClick={onOpenHelp}>
+                Open Help center
+              </Button>
+            ) : undefined
+          }
         />
       </div>
     );
@@ -490,21 +500,17 @@ export function EvidenceWorkspace({
                 kicker="Records · 0"
                 title="No evidence yet"
                 body="Bundles appear after a governed run or import."
-                action={
-                  <Button size="sm" className="mt-1" onClick={() => fileInputRef.current?.click()}>
-                    Import bundle
-                  </Button>
-                }
               />
             ) : (
-              <ul className="space-y-1">
+              <ul className="space-y-1" role="listbox" aria-label="Evidence records">
                 {records.map((record) => {
                   const selected = record.id === selectedId;
                   return (
                     <li key={record.id}>
                       <button
                         type="button"
-                        aria-pressed={selected}
+                        role="option"
+                        aria-selected={selected}
                         onClick={() => handleSelectRecord(record)}
                         className={`w-full rounded-xs border px-2.5 py-2 text-start transition-colors duration-fast ${
                           selected
@@ -633,7 +639,7 @@ export function EvidenceWorkspace({
                 action={
                   !tapeLoading ? (
                     <Button size="sm" onClick={() => fileInputRef.current?.click()}>
-                      Import bundle
+                      Choose a bundle file
                     </Button>
                   ) : undefined
                 }

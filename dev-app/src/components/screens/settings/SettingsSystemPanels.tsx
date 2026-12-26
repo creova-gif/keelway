@@ -447,7 +447,7 @@ export function SettingsAppearancePanel({
                   <span className="text-xs font-semibold text-fg">{card.title}</span>
                   {selected ? <SemanticBadge kind="opencore" labelOverride="Active" /> : null}
                 </div>
-                <div className="w-full space-y-1 rounded-xs border border-border bg-surface p-1.5 font-mono text-[11px]">
+                <div className="w-full space-y-1 font-mono text-[11px]">
                   <div
                     style={{ height: `${card.rowPx}px` }}
                     className="flex items-center justify-between rounded-xs bg-chrome px-2 text-fg"
@@ -494,7 +494,7 @@ export function SettingsAppearancePanel({
             </select>
           </div>
 
-          <div className="flex items-center gap-2.5 self-end rounded-sm border border-border bg-canvas px-3 py-2.5">
+          <div className="flex items-center gap-2.5 self-end py-1">
             <input
               id={reduceMotionId}
               type="checkbox"
