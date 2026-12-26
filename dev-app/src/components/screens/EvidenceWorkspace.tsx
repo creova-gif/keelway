@@ -607,7 +607,7 @@ export function EvidenceWorkspace({
         </aside>
 
         {/* ------------------------------ center ----------------------------- */}
-        <main className="min-w-0 flex-1 overflow-y-auto">
+        <section aria-label="Record detail" className="min-w-0 flex-1 overflow-y-auto">
           {tapeError ? (
             <div className="p-4">
               <div role="alert" className="flex items-center justify-between gap-3 rounded-sm border border-danger/50 bg-danger-subtle px-3 py-2.5 text-xs text-fg">
@@ -630,14 +630,22 @@ export function EvidenceWorkspace({
             <div className="flex h-full items-center justify-center">
               <SurfaceState
                 kind={tapeLoading ? "loading" : "empty"}
-                title={tapeLoading ? "Loading evidence…" : "No evidence yet"}
+                title={
+                  tapeLoading
+                    ? "Loading evidence…"
+                    : records.length === 0
+                      ? "No evidence yet"
+                      : "Select a record"
+                }
                 body={
                   tapeLoading
                     ? "Reading the platform tape and verification surface."
-                    : "Bundles appear after a governed run or import."
+                    : records.length === 0
+                      ? "Bundles appear after a governed run or import."
+                      : `${records.length} ${records.length === 1 ? "record" : "records"} on the ledger — pick one from the list to inspect.`
                 }
                 action={
-                  !tapeLoading ? (
+                  !tapeLoading && records.length === 0 ? (
                     <Button size="sm" onClick={() => fileInputRef.current?.click()}>
                       Choose a bundle file
                     </Button>
@@ -650,7 +658,7 @@ export function EvidenceWorkspace({
           ) : (
             <TapeDetail entry={selectedRecord.entry} integrityLabel={tapeIntegrityLabel} merkle={tapeMerkle} />
           )}
-        </main>
+        </section>
 
         {/* ----------------------------- right rail --------------------------- */}
         <aside aria-label="Verdict ladder" className="flex w-72 shrink-0 flex-col border-s border-border bg-chrome">

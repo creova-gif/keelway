@@ -97,9 +97,8 @@ export function InboxPopover({
           aria-label="Inbox — what needs you"
           className="absolute end-0 top-full z-popover mt-1 w-80 rounded-md border border-border-strong bg-chrome text-xs text-fg shadow-modal"
         >
-          <div className="flex items-baseline justify-between gap-2 border-b border-border px-3 py-2">
+          <div className="border-b border-border px-3 py-2">
             <span className="font-semibold text-fg">Inbox — what needs you</span>
-            <span className="font-mono text-[11px] text-fg-muted">rail button, unread dot only</span>
           </div>
           {pendingApprovals.length === 0 && runOutcomes.length === 0 && (denials ?? []).length === 0 ? (
             <p className="px-3 py-3 text-fg-muted">
@@ -202,7 +201,7 @@ export function InboxPopover({
             </p>
           ) : null}
           <p className="border-t border-border px-3 py-2 text-[11px] text-fg-muted">
-            P-10 requests (actionable), run outcomes and denied actions (tape links). No marketing pings, ever.
+            Gates, run outcomes, and denied actions land here.
           </p>
         </div>
       ) : null}

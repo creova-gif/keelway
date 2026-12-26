@@ -240,7 +240,7 @@ describe("routing — task queue ↔ workspace composer", () => {
     const user = userEvent.setup();
     render(<App />);
 
-    await user.click(await screen.findByRole("button", { name: "← Queue" }));
+    await user.click(await screen.findByRole("button", { name: "← Runs" }));
     await screen.findByRole("listbox", { name: "Runs" });
     expect(screen.queryByLabelText(/Ask agent or follow up/i)).not.toBeInTheDocument();
 

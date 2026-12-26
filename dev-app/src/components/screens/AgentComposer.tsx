@@ -306,16 +306,6 @@ export function AgentComposer({
             }}
             className="rounded-sm border border-border-strong px-2 py-1 font-mono text-[11px] font-semibold text-fg-muted hover:bg-surface-elevated hover:text-fg"
           >
-            + Attach files
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onChange("@");
-              textareaRef?.current?.focus();
-            }}
-            className="rounded-sm border border-border-strong px-2 py-1 font-mono text-[11px] font-semibold text-fg-muted hover:bg-surface-elevated hover:text-fg"
-          >
             @ file / symbol
           </button>
           <button

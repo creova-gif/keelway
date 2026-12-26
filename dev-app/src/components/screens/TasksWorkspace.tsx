@@ -1135,7 +1135,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {onBackToQueue ? (
                 <Button size="sm" variant="ghost" onClick={onBackToQueue}>
-                  ← Queue
+                  ← Runs
                 </Button>
               ) : null}
               <div className="min-w-0">

@@ -52,6 +52,8 @@ export interface TaskQueueViewProps {
   onOpenApprovals?: () => void;
   /** Shell direction A: suggested once >3 sessions run — opens the ⌘⇧O fleet overlay. */
   onOpenFleet?: () => void;
+  /** Companion (touch) surface — keyboard-idiom footer hints don't apply. */
+  isCompanion?: boolean;
 }
 
 const ALL_STATUSES: TaskStatus[] = [
@@ -120,6 +122,7 @@ export function TaskQueueView({
   approvalsCount = 0,
   onOpenApprovals,
   onOpenFleet,
+  isCompanion = false,
 }: TaskQueueViewProps): React.JSX.Element {
   const listRef = useRef<HTMLUListElement | null>(null);
   const [focusedIndex, setFocusedIndex] = useState(-1);
@@ -184,6 +187,18 @@ export function TaskQueueView({
   };
 
   const setFilter = (patch: Partial<TaskQueueFilters>) => onFiltersChange({ ...filters, ...patch });
+
+  const handleViewKeyDown = (event: React.KeyboardEvent) => {
+    // ⌘F / Ctrl+F — intercept the browser find bar and route to queue search.
+    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "f") {
+      event.preventDefault();
+      const searchInput = document.getElementById("task-queue-search");
+      if (searchInput instanceof HTMLInputElement) {
+        searchInput.focus();
+        searchInput.select();
+      }
+    }
+  };
 
   const handleListKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "j" || event.key === "ArrowDown") {
@@ -268,12 +283,9 @@ export function TaskQueueView({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-task-queue-view="true">
+    <div className="flex h-full min-h-0 flex-col" data-task-queue-view="true" onKeyDown={handleViewKeyDown}>
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
         <div>
-          <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
-            Queue
-          </p>
           <h1 className="text-base font-semibold text-fg">Runs</h1>
           <p className="mt-0.5 font-mono text-[11px] text-fg-dim">
             {tasks.length > 0
@@ -563,9 +575,11 @@ export function TaskQueueView({
         </section>
       </div>
 
-      <footer className="border-t border-border px-5 py-2 font-mono text-[11px] text-fg-dim">
-        j/k move · Enter open · x/⇧click select · ⇧A all · ⌘F search · Esc clear
-      </footer>
+      {!isCompanion ? (
+        <footer className="border-t border-border px-5 py-2 font-mono text-[11px] text-fg-dim">
+          j/k move · Enter open · x/⇧click select · ⇧A all · ⌘F search · Esc clear
+        </footer>
+      ) : null}
     </div>
   );
 }

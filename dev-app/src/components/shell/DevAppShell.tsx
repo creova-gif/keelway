@@ -838,7 +838,11 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
                   <button
                     key={item.section}
                     type="button"
-                    aria-label={item.label}
+                    aria-label={
+                      showBadge
+                        ? `${item.label} — ${effectivePendingCount} pending gate${effectivePendingCount === 1 ? "" : "s"}`
+                        : item.label
+                    }
                     aria-current={isActive ? "page" : undefined}
                     title={item.label}
                     onClick={() => onSelectSection(item.section)}
@@ -1031,6 +1035,11 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
                   onSelectSection(item.section);
                   if (item.tab === "approvals") onJumpToApprovalHeading?.();
                 }}
+                aria-label={
+                  item.tab === "approvals" && effectivePendingCount > 0
+                    ? `${item.label} — ${effectivePendingCount} pending gate${effectivePendingCount === 1 ? "" : "s"}`
+                    : item.label
+                }
                 className={`kw-underline flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xs px-2 text-xs ${
                   isCurrent ? "font-semibold text-accent" : "font-medium text-fg-muted hover:bg-surface-elevated hover:text-fg"
                 }`}

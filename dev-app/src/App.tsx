@@ -1052,6 +1052,7 @@ export function App({
         setTasksPane("approvals");
       }}
       onOpenFleet={() => setFleetOverlayOpen(true)}
+      isCompanion={effectiveMobileCompanion}
     />
   );
 

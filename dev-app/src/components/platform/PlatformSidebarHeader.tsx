@@ -281,7 +281,7 @@ export function PlatformSidebarHeader({
           <select
             aria-label="Active RBAC role"
             title="Active RBAC role — gates what this session may mutate"
-            value={pendingRole ?? effectiveRole}
+            value={effectiveRole}
             onChange={(e) => handleRoleOption(e.target.value as RbacRoleId)}
             className="bg-transparent font-semibold text-accent focus:outline-none focus-visible:underline"
           >

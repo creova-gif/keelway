@@ -9,7 +9,7 @@ import { runAxe } from "@/test/setup";
 import "@/styles/tokens.css";
 
 // P4 console freeze: this suite assumes the legacy Tasks landing
-// (workspace first, queue via "← Queue"), so it runs unfrozen.
+// (workspace first, queue via "← Runs"), so it runs unfrozen.
 beforeEach(() => {
   window.localStorage.setItem("kw.frozen_views", "off");
 });
@@ -556,7 +556,7 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
 
     // 1. Starts on Tasks with seeded pending P-10 approval & 0 axe violations
     const rail = screen.getByRole("navigation", { name: /Primary navigation/i });
-    expect(within(rail).getByRole("button", { name: /^Runs$/i })).toHaveAttribute("aria-current", "page");
+    expect(within(rail).getByRole("button", { name: /^Runs/i })).toHaveAttribute("aria-current", "page");
     expect(await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i })).toBeInTheDocument();
     expect(await runAxe(document.body)).toHaveNoViolations();
 

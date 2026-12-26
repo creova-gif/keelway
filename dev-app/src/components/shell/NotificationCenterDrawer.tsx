@@ -256,7 +256,7 @@ export function NotificationCenterDrawer({
                       </span>
                     </span>
                     {item.detail ? (
-                      <span className="mt-0.5 block truncate text-[11px] text-fg-muted">{item.detail}</span>
+                      <span className="mt-0.5 block line-clamp-2 text-[11px] text-fg-muted">{item.detail}</span>
                     ) : null}
                   </span>
                   {!item.read ? (

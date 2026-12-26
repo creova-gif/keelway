@@ -9,7 +9,7 @@ function setUrl(url: string) {
 }
 
 // P4 console freeze: this suite assumes the legacy Tasks landing
-// (workspace first, queue via "← Queue"), so it runs unfrozen.
+// (workspace first, queue via "← Runs"), so it runs unfrozen.
 beforeEach(() => {
   window.localStorage.setItem("kw.frozen_views", "off");
 });
@@ -24,8 +24,8 @@ afterEach(() => {
 
 async function openQueue(user: ReturnType<typeof userEvent.setup>) {
   // The workspace is the default landing; the queue is reached via the
-  // workspace header's "← Queue" escape hatch.
-  await user.click(await screen.findByRole("button", { name: /← Queue/i }));
+  // workspace header's "← Runs" escape hatch.
+  await user.click(await screen.findByRole("button", { name: /← Runs/i }));
   await screen.findByRole("heading", { name: "Runs" });
 }
 
@@ -66,7 +66,7 @@ describe("Task queue (Paper 25.2)", () => {
     await user.click(await screen.findByRole("option", { name: /Audit SHA-256 Merkle/i }));
 
     // Detail pane: workspace header with queue back link.
-    const back = await screen.findByRole("button", { name: /← Queue/i });
+    const back = await screen.findByRole("button", { name: /← Runs/i });
     expect(window.location.search).toContain("task=task-merkle-audit");
     expect(window.location.search).not.toContain("task_status=");
 

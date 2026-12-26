@@ -317,15 +317,15 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
       />,
     );
 
-    // Allow always (scoped) and Cmd+Shift+Y / Cmd+Shift+N hints MUST be completely absent
+    // Allow always (scoped) and Cmd+Shift+Y hint MUST be completely absent;
+    // Cmd+Shift+N stays advertised — deny is fail-safe even on Variant C.
     expect(screen.queryByRole("button", { name: /Allow always/i })).toBeNull();
     expect(screen.queryByText("⌘⇧Y")).toBeNull();
-    expect(screen.queryByText("⌘⇧N")).toBeNull();
+    expect(screen.getByText("⌘⇧N")).toBeInTheDocument();
     expect(screen.getByText(/CRE-231/)).toBeInTheDocument();
 
-    // Keyboard chords Cmd+Shift+Y / Cmd+Shift+N MUST do nothing on Variant C / domain-regulated
+    // Cmd+Shift+Y MUST do nothing on Variant C / domain-regulated
     fireEvent.keyDown(window, { key: "Y", metaKey: true, shiftKey: true });
-    fireEvent.keyDown(window, { key: "N", metaKey: true, shiftKey: true });
     expect(onSubmitDecision).not.toHaveBeenCalled();
 
     // Keyboard activation (detail === 0 while activeElement === allowOnceButton) opens untimed 2-step confirm
@@ -363,6 +363,28 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
       }),
     );
     unmountNet();
+
+    // Cmd+Shift+N denies on a fresh Variant C gate — the fail-safe direction
+    // stays keyboard-reachable where pointer Deny already worked.
+    onSubmitDecision.mockClear();
+    const denyView = render(
+      <P10ApprovalCard
+        proposal={makeProposal({
+          id: "prop-net-deny",
+          kind: "network_deploy",
+          title: "POST bundle to edge.creova.example",
+          destinationHost: "edge.creova.example",
+          payloadBytesEstimate: 1024,
+        })}
+        onSubmitDecision={onSubmitDecision}
+      />,
+    );
+    fireEvent.keyDown(window, { key: "N", metaKey: true, shiftKey: true });
+    expect(onSubmitDecision).toHaveBeenCalledWith(
+      expect.objectContaining({ proposalId: "prop-net-deny", decision: "deny" }),
+    );
+    denyView.unmount();
+    onSubmitDecision.mockClear();
 
     // Verify CRE-42 domain policy on a standard command ALSO strips Allow always & shortcuts
     const cre42View = render(

@@ -28,7 +28,7 @@ export interface P10ApprovalCardActions {
   allowOnce: () => void;
   /** Opens the scoped-rule popover when scoped grants are permitted. */
   openScopedRule: () => void;
-  /** deny; no-op for click-only gates (mirrors the ⌘⇧N guard). */
+  /** deny — fail-safe, so it fires on every gate including click-only. */
   deny: () => void;
 }
 
@@ -453,7 +453,7 @@ export function P10ApprovalCard({
   );
 
   useEffect(() => {
-    if (!enableKeyboardShortcuts || activeReceipt || isClickOnlyGate) return;
+    if (!enableKeyboardShortcuts || activeReceipt) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || document.querySelector('[role="dialog"]')) return;
@@ -464,9 +464,13 @@ export function P10ApprovalCard({
 
       const lower = event.key.toLowerCase();
       if (lower === "y") {
+        // Allow stays pointer-gated on click-only (external-send) gates.
+        if (isClickOnlyGate) return;
         event.preventDefault();
         if (!isPreviewLocked) dispatchDecision("allow_once");
       } else if (lower === "n") {
+        // Deny is fail-safe — it can never leak — so it stays keyboard-
+        // reachable even on click-only gates, mirroring pointer Deny.
         event.preventDefault();
         dispatchDecision("deny");
       }
@@ -492,7 +496,7 @@ export function P10ApprovalCard({
         setScopeOpen(true);
       },
       deny: () => {
-        if (activeReceipt || isClickOnlyGate || submitting) return;
+        if (activeReceipt || submitting) return;
         dispatchDecision("deny");
       },
     };
@@ -800,8 +804,7 @@ export function P10ApprovalCard({
         <Button
           size="md"
           variant="danger-ghost"
-          clickOnly={isClickOnlyGate}
-          shortcutHint={showShortcuts ? "⌘⇧N" : undefined}
+          shortcutHint={enableKeyboardShortcuts ? "⌘⇧N" : undefined}
           onClick={(e) => {
             if (guardTrusted(e)) dispatchDecision("deny");
           }}

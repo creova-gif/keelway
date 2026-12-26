@@ -168,7 +168,7 @@ describe("Task surfaces accessibility (axe-core WCAG)", () => {
 
   it("TasksWorkspace: queue escape hatch renders and passes axe", async () => {
     const { container } = render(<WorkspaceHarness />);
-    expect(screen.getByRole("button", { name: /Queue/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /← Runs/i })).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
 });

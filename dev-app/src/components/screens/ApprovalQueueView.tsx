@@ -30,9 +30,12 @@ import {
    P-10 is per-decision by design.
 
    Keyboard map (footer hints mirror these bindings):
-     j/k or ↑/↓  move selection      Enter/v  focus the decision card
+     j/k or ↑/↓  move operand        Enter/v  focus the decision card
      a           allow once          s         open scoped-rule grant
      d           deny                Esc       clear selection
+   The focused row IS the operand — a/s/d can never decide a gate other
+   than the one under the cursor. When a decision removes the operand,
+   the same index lands on the next pending gate (decide-and-advance).
    a/s/d delegate to P10ApprovalCardActions, which re-checks every guard —
    they cannot bypass preview locks, click-only gates, or receipts.
    ========================================================================== */
@@ -111,7 +114,6 @@ export function ApprovalQueueView({
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const cardActionsRef = useRef<P10ApprovalCardActions | null>(null);
   const [focusedIndex, setFocusedIndex] = useState(-1);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -131,11 +133,12 @@ export function ApprovalQueueView({
       );
   }, [proposals]);
 
-  // Fall back to the first pending proposal when the selection was decided away.
-  const selectedProposal = useMemo(
-    () => ordered.find((p) => p.id === selectedId) ?? ordered[0] ?? null,
-    [ordered, selectedId],
-  );
+  // Focus is the operand — one row state drives the list, the detail card,
+  // and every decision key. With no focus the operand falls back to the
+  // first pending gate; when the operand is decided away its index slides
+  // onto the next pending gate, so a/s/d advance through the queue.
+  const operandIndex = Math.min(Math.max(focusedIndex, 0), ordered.length - 1);
+  const selectedProposal = ordered[operandIndex] ?? null;
 
   const taskById = useMemo(() => {
     const map = new Map<string, SidebarTaskItem>();
@@ -172,7 +175,6 @@ export function ApprovalQueueView({
       setFocusedIndex((i) => Math.max(i - 1, 0));
     } else if ((event.key === "Enter" || event.key === "v") && focusedIndex >= 0 && ordered[focusedIndex]) {
       event.preventDefault();
-      setSelectedId(ordered[focusedIndex]!.id);
       headingRef.current?.focus();
     } else if ((event.key === "a" || event.key === "s" || event.key === "d") && selectedProposal && !offline) {
       if (!isTrustedUserEvent(event)) return;
@@ -187,6 +189,10 @@ export function ApprovalQueueView({
       listRef.current?.blur();
     }
   };
+
+  React.useEffect(() => {
+    if (focusedIndex >= ordered.length) setFocusedIndex(ordered.length - 1);
+  }, [focusedIndex, ordered.length]);
 
   React.useEffect(() => {
     if (focusedIndex >= 0) {
@@ -215,7 +221,7 @@ export function ApprovalQueueView({
           </p>
         </div>
         <Button size="sm" variant="ghost" onClick={onBackToQueue}>
-          ← Tasks
+          ← Runs
         </Button>
       </header>
 
@@ -264,7 +270,6 @@ export function ApprovalQueueView({
                         aria-selected={isSelected}
                         data-focused={isFocused || undefined}
                         onClick={() => {
-                          setSelectedId(proposal.id);
                           setFocusedIndex(index);
                         }}
                         onFocus={() => setFocusedIndex(index)}

@@ -203,7 +203,7 @@ describe("ApprovalQueueView — P-10 queue (artboard 25.9, ACCESSIBILITY_V2)", (
       ]);
       expect(screen.getByText("waiting <1m")).toBeInTheDocument();
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-      await user.click(screen.getByRole("button", { name: "← Tasks" }));
+      await user.click(screen.getByRole("button", { name: "← Runs" }));
       expect(onBackToQueue).toHaveBeenCalled();
     } finally {
       vi.useRealTimers();

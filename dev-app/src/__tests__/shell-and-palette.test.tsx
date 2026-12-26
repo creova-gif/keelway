@@ -61,7 +61,7 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
     const primaryNav = screen.getByRole("navigation", { name: /Primary/i });
     expect(primaryNav).toHaveClass("w-rail");
 
-    const tasksRailBtn = within(primaryNav).getByRole("button", { name: "Runs" });
+    const tasksRailBtn = within(primaryNav).getByRole("button", { name: /^Runs/i });
     const filesRailBtn = within(primaryNav).getByRole("button", { name: "Files" });
     const recordRailBtn = within(primaryNav).getByRole("button", { name: "Evidence" });
     const settingsRailBtn = within(primaryNav).getByRole("button", { name: "Environment" });
@@ -688,7 +688,7 @@ describe("InboxPopover — what needs you (Paper 19.3)", () => {
     const p10Rows = within(dialog).getAllByText(/^P-10 · /);
     expect(p10Rows).toHaveLength(2);
     expect(within(dialog).getByText(/Run finished — Refactor loopback token middleware/i)).toBeInTheDocument();
-    expect(within(dialog).getByText(/No marketing pings, ever/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Gates, run outcomes, and denied actions land here/i)).toBeInTheDocument();
 
     await user.click(within(dialog).getAllByRole("button", { name: "Review" })[0]);
     expect(onSelectTask).toHaveBeenCalledWith("task-approval-1");
