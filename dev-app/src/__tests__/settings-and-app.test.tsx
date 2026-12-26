@@ -40,7 +40,8 @@ describe("Screen 08 — SettingsPermissionsPanel (Permissions & Agent Manifests)
 
     // Immutable invariants card
     expect(screen.getByText("Network and deploy")).toBeInTheDocument();
-    expect(screen.getByText(/Domain-regulated actions CRE-231 \/ CRE-42/i)).toBeInTheDocument();
+    expect(screen.getByText("Domain-regulated actions")).toBeInTheDocument();
+    expect(screen.getByText(/Policy refs CRE-231 · CRE-42/)).toBeInTheDocument();
     expect(screen.getAllByText("Always ask").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Only a person, at this keyboard")).toBeInTheDocument();
     expect(screen.getByText(/Agents and CLI scripts cannot approve P-10 gates/i)).toBeInTheDocument();
@@ -192,9 +193,9 @@ describe("Screen 09 — SettingsModelsPanel (Models & 4D Hybrid Routing)", () =>
     await user.click(await screen.findByRole("button", { name: /Re-confirm all/i }));
     expect(screen.queryByText(/Allow always rules are paused/i)).toBeNull();
 
-    // Navigate to Models & 4D Routing
+    // Navigate to Models & Routing
     const nav = screen.getByRole("navigation", { name: /Settings sections/i });
-    await user.click(within(nav).getByRole("button", { name: /Models & 4D Routing/i }));
+    await user.click(within(nav).getByRole("button", { name: /Models & Routing/i }));
 
     expect(
       await screen.findByText("Changing the active model pauses standing Allow always rules until re-confirmed."),
@@ -748,7 +749,7 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
     expect(await screen.findByText("2 Allow always rules are paused until you re-confirm them.")).toBeInTheDocument();
 
     const settingsSidebar = screen.getByRole("complementary", { name: /Settings navigation/i });
-    await user.click(within(settingsSidebar).getByRole("button", { name: /Models & 4D Routing/i }));
+    await user.click(within(settingsSidebar).getByRole("button", { name: /Models & Routing/i }));
     const weightsTable = await screen.findByRole("table", { name: /OpenCore local weights/i });
     const reasonerRow = within(weightsTable).getByText("keelway-reasoning:14b").closest("tr");
     expect(reasonerRow).not.toBeNull();

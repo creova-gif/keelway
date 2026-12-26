@@ -23,6 +23,7 @@ import {
 import { StepReceiptRow, TaskTimeline } from "@/components/screens/TaskTimeline";
 import { Button } from "@/components/ui/Button";
 import { CalloutBanner } from "@/components/ui/CalloutBanner";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { CodeBlock } from "@/components/ui/CodeBlock";
 import { Drawer } from "@/components/ui/Drawer";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
@@ -1060,6 +1061,18 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     };
   }, [liveReceipts, receipts, decidedReceipts, effectiveProposals]);
 
+  // A session with zero recorded content gets ONE composed statement —
+  // not a blank conversation beside four scattered "No X yet" lines.
+  // Log-only streams are runtime noise, not session content; the Logs
+  // drawer keeps them.
+  const sessionIsEmpty =
+    !liveRun &&
+    messages.length === 0 &&
+    liveReceipts.length === 0 &&
+    effectiveProposals.length === 0 &&
+    livePlanSteps.length === 0 &&
+    streamRows.every((row) => row.tag === "log");
+
   const renderProposalCard = useCallback(
     (proposal: P10ApprovalProposal) => {
       const effectiveReceipt =
@@ -1298,6 +1311,19 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
             </div>
           ) : null}
 
+          {sessionIsEmpty ? (
+            <EmptyState
+              className="my-8"
+              kicker="Empty run"
+              title="Nothing in this run yet"
+              body={
+                isCompanion
+                  ? "This session has no recorded events — the plan, activity, and receipts appear here as the agent works."
+                  : "Describe an outcome below — the plan, activity stream, and receipts appear here as the agent works."
+              }
+            />
+          ) : (
+            <>
           {!liveRun && livePlanSteps.length > 0 ? (
             <div className="mb-3 rounded-sm border border-border-strong bg-surface">
               <button
@@ -1386,6 +1412,8 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
               />
             )}
           </section>
+            </>
+          )}
 
           {isCompanion ? (
             <p className="border-t border-border px-2 py-2 text-[11px] text-fg-dim">

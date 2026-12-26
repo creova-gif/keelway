@@ -434,6 +434,16 @@ export function SessionContextPanel({
     return [...byPath.values()];
   }, [hunks]);
 
+  // When nothing at all is recorded, one composed statement replaces three
+  // disconnected per-tab zero-lines. Per-tab empties stay once any source
+  // has data — then each tab's emptiness is itself information. Log-only
+  // tapes (runtime noise, not agent work) still count as empty — the Logs
+  // drawer keeps those lines.
+  const contextEmpty =
+    fileRows.length === 0 &&
+    planSteps.length === 0 &&
+    activity.every((row) => row.tag === "log");
+
   return (
     <aside
       aria-label="Run context"
@@ -443,6 +453,14 @@ export function SessionContextPanel({
         Session context
       </p>
 
+      {contextEmpty ? (
+        <EmptyState
+          className="m-3"
+          kicker="Session context"
+          title="No run context yet"
+          body="Changed files, the event tape, and the plan appear here as the agent works."
+        />
+      ) : (
       <Tabs.Root
         value={tab}
         onValueChange={(v) => setTab(v as SessionContextTab)}
@@ -519,6 +537,7 @@ export function SessionContextPanel({
           )}
         </Tabs.Content>
       </Tabs.Root>
+      )}
 
       {lastReceipt ? (
         <div className="border-t border-border p-3" data-testid="session-last-receipt">

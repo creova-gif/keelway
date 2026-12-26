@@ -202,18 +202,18 @@ describe("SESSION CONTEXT panel (Paper 12.13)", () => {
     expect(within(rail).queryByRole("option", { selected: true })).toBeNull();
 
     const panel = screen.getByRole("complementary", { name: "Run context" });
-    expect(within(panel).getByText(/No files changed yet/)).toBeInTheDocument();
+    expect(within(panel).getByText(/No run context yet/)).toBeInTheDocument();
     expect(screen.queryByTestId("session-last-receipt")).toBeNull();
   });
 
-  it("draft Activity and Plan tabs show honest empty lines", async () => {
+  it("partially-empty draft keeps per-tab honest empty lines", async () => {
     const user = userEvent.setup();
     render(
       <TasksWorkspace
         taskId=""
         taskTitle="New agent run"
         sessions={[]}
-        diffHunks={[]}
+        diffHunks={HUNKS}
         stepReceipts={[]}
         planSteps={[]}
         defaultLogsOpen={false}
@@ -293,11 +293,11 @@ describe("Workspace chrome (Paper 12.13)", () => {
     const empty = render(
       <TasksWorkspace taskId="task-x" diffHunks={[]} stepReceipts={[]} planSteps={[]} />,
     );
-    const emptyStream = within(empty.container).getByRole("region", {
-      name: "Run event stream",
-    });
-    // Test-env log seed still counts as a real row — the honest line is the
-    // "log" tag, never a fabricated session event.
-    expect(within(emptyStream).queryAllByText(/receipt|p10\.held/)).toHaveLength(0);
+    // A content-free session composes into one statement — log-only runtime
+    // noise never fabricates session events, and the stream section folds.
+    expect(within(empty.container).getByText("Nothing in this run yet")).toBeInTheDocument();
+    expect(
+      within(empty.container).queryByRole("region", { name: "Run event stream" }),
+    ).toBeNull();
   });
 });

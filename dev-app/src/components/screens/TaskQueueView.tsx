@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar, SearchField } from "@/components/ui/FilterBar";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
+import { pushToast } from "@/lib/toasts";
 import type { SidebarTaskItem, TaskStatus } from "@/lib/types";
 
 /* ==========================================================================
@@ -122,6 +123,8 @@ export function TaskQueueView({
 }: TaskQueueViewProps): React.JSX.Element {
   const listRef = useRef<HTMLUListElement | null>(null);
   const [focusedIndex, setFocusedIndex] = useState(-1);
+  // Bulk triage: ids the operator checked for batched attention actions.
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
 
   const activeStatuses = useMemo(
     () => new Set(filters.status.split(",").filter((s): s is TaskStatus => (ALL_STATUSES as string[]).includes(s))),
@@ -192,10 +195,31 @@ export function TaskQueueView({
     } else if (event.key === "Enter" && focusedIndex >= 0 && visible[focusedIndex]) {
       event.preventDefault();
       onSelectTask(visible[focusedIndex]!.id);
+    } else if ((event.key === "x" || event.key === "X") && focusedIndex >= 0 && visible[focusedIndex] && !offline) {
+      event.preventDefault();
+      toggleSelected(visible[focusedIndex]!.id);
+    } else if (event.key === "A" && event.shiftKey && !offline) {
+      // ⇧A — select every visible row; pressed again it clears the selection.
+      event.preventDefault();
+      setSelectedIds((prev) =>
+        prev.size === visible.length && visible.every((t) => prev.has(t.id))
+          ? new Set()
+          : new Set(visible.map((t) => t.id)),
+      );
     } else if (event.key === "Escape") {
       setFocusedIndex(-1);
+      setSelectedIds(new Set());
       listRef.current?.blur();
     }
+  };
+
+  const toggleSelected = (taskId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(taskId)) next.delete(taskId);
+      else next.add(taskId);
+      return next;
+    });
   };
 
   React.useEffect(() => {
@@ -217,6 +241,31 @@ export function TaskQueueView({
       })).filter((g) => g.tasks.length > 0),
     [visible],
   );
+
+  // Selected rows that still exist in the live task list — stale ids drop out
+  // automatically so the bulk bar only ever counts real runs.
+  const selectedTasks = useMemo(
+    () => tasks.filter((t) => selectedIds.has(t.id)),
+    [tasks, selectedIds],
+  );
+  const selectedGated = useMemo(
+    () => selectedTasks.filter((t) => t.pendingApprovalId).length,
+    [selectedTasks],
+  );
+
+  const copySelectedIds = () => {
+    const ids = selectedTasks.map((t) => t.id);
+    if (ids.length === 0) return;
+    const joined = ids.join("\n");
+    if (navigator.clipboard) {
+      void navigator.clipboard.writeText(joined).then(
+        () => pushToast("ok", `${ids.length} run ID${ids.length === 1 ? "" : "s"} copied`),
+        () => pushToast("info", `${ids.length} run IDs`, ids.join(", ")),
+      );
+    } else {
+      pushToast("info", `${ids.length} run IDs`, ids.join(", "));
+    }
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-task-queue-view="true">
@@ -395,6 +444,7 @@ export function TaskQueueView({
               ref={listRef}
               role="listbox"
               aria-label="Runs"
+              aria-multiselectable="true"
               tabIndex={0}
               onKeyDown={handleListKeyDown}
               className="min-h-0 flex-1 overflow-y-auto p-3"
@@ -412,17 +462,22 @@ export function TaskQueueView({
                       const index = visible.indexOf(task);
                       const isAttention = task.status === "needs_approval" || task.status === "failed";
                       const isFocused = index === focusedIndex;
+                      const isSelected = selectedIds.has(task.id);
                       return (
-                        <li key={task.id} role="presentation">
+                        <li key={task.id} role="presentation" className="group mb-1.5">
                           <button
                       type="button"
                       role="option"
-                      aria-selected={task.id === activeTaskId}
+                      aria-selected={isSelected}
+                      aria-current={task.id === activeTaskId ? "page" : undefined}
                       data-focused={isFocused || undefined}
-                      onClick={() => onSelectTask(task.id)}
+                      onClick={(e) => {
+                        if (e.shiftKey || e.metaKey) toggleSelected(task.id);
+                        else onSelectTask(task.id);
+                      }}
                       onFocus={() => setFocusedIndex(index)}
                       disabled={offline}
-                      className={`mb-1.5 flex w-full items-center gap-3 rounded-sm border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                      className={`flex w-full items-center gap-3 rounded-sm border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                         isAttention
                           ? "border-l-2 border-l-accent border-border bg-surface"
                           : "border-border bg-canvas hover:bg-surface"
@@ -430,6 +485,19 @@ export function TaskQueueView({
                         task.id === activeTaskId ? "border-accent/50" : ""
                       } disabled:cursor-not-allowed disabled:opacity-60`}
                     >
+                      {/* Triage-selection marker — decorative; the state lives on aria-selected. */}
+                      <span
+                        aria-hidden="true"
+                        className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-xs border transition-opacity ${
+                          isSelected
+                            ? "border-accent bg-accent text-accent-ink opacity-100"
+                            : selectedIds.size > 0
+                              ? "border-fg-dim opacity-100"
+                              : "border-fg-dim opacity-0 group-hover:opacity-100"
+                        }`}
+                      >
+                        {isSelected ? "✓" : ""}
+                      </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-xs font-medium text-fg">{task.title}</span>
                         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-fg-dim">
@@ -463,11 +531,40 @@ export function TaskQueueView({
               ))}
             </ul>
           )}
+
+          {selectedTasks.length > 0 ? (
+            <div
+              role="toolbar"
+              aria-label="Selected runs actions"
+              className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-5 py-2"
+            >
+              <p className="font-mono text-[11px] text-fg-muted">
+                {`${selectedTasks.length} selected${selectedGated > 0 ? ` · ${selectedGated} gated` : ""}`}
+              </p>
+              <div className="flex items-center gap-2">
+                {selectedGated > 0 && onOpenApprovals ? (
+                  <Button size="sm" variant="secondary" onClick={onOpenApprovals}>
+                    {`Review ${selectedGated} gate${selectedGated === 1 ? "" : "s"}`}
+                  </Button>
+                ) : null}
+                <Button size="sm" variant="ghost" onClick={copySelectedIds}>
+                  {`Copy ID${selectedTasks.length === 1 ? "" : "s"}`}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setSelectedIds(new Set())}
+                >
+                  Clear
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </section>
       </div>
 
       <footer className="border-t border-border px-5 py-2 font-mono text-[11px] text-fg-dim">
-        j/k move · Enter open · ⌘F search · Esc clear
+        j/k move · Enter open · x/⇧click select · ⇧A all · ⌘F search · Esc clear
       </footer>
     </div>
   );

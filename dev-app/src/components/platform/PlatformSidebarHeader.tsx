@@ -39,6 +39,16 @@ export interface PlatformSidebarHeaderProps {
   egress?: EgressTelemetryState;
 }
 
+/** Privilege order — switching up the ladder expands what this session may
+ *  mutate, so elevation asks for a confirm step; downgrade applies at once. */
+const RBAC_PRIVILEGE_RANK: Record<RbacRoleId, number> = {
+  viewer: 0,
+  operator: 1,
+  builder: 2,
+  admin: 3,
+  owner: 4,
+};
+
 const EGRESS_POSTURE_CHIP: Record<string, { label: string; classes: string }> = {
   air_gapped_verified: { label: "Restricted", classes: "border-accent/40 bg-accent-subtle text-accent" },
   measured_offline: { label: "Local verification", classes: "border-ok/40 bg-ok-subtle text-ok" },
@@ -55,12 +65,18 @@ export function PlatformSidebarHeader({
   const [localWorkspaces, setLocalWorkspaces] = useState<WorkspaceDirectoryItem[]>(workspaces ?? DEFAULT_WORKSPACES);
   const [localWsId, setLocalWsId] = useState<string>(activeWorkspaceId ?? "default");
   const [localRole, setLocalRole] = useState<RbacRoleId>(activeRbacRole ?? "owner");
+  const [pendingRole, setPendingRole] = useState<RbacRoleId | null>(null);
   const [creatingWs, setCreatingWs] = useState(false);
   const [newWsName, setNewWsName] = useState("");
 
   useEffect(() => { if (workspaces?.length) setLocalWorkspaces(workspaces); }, [workspaces]);
   useEffect(() => { if (activeWorkspaceId) setLocalWsId(activeWorkspaceId); }, [activeWorkspaceId]);
-  useEffect(() => { if (activeRbacRole) setLocalRole(activeRbacRole); }, [activeRbacRole]);
+  useEffect(() => {
+    if (activeRbacRole) {
+      setLocalRole(activeRbacRole);
+      setPendingRole(null);
+    }
+  }, [activeRbacRole]);
 
   useEffect(() => {
     if (workspaces?.length) return;
@@ -89,7 +105,21 @@ export function PlatformSidebarHeader({
 
   const handleSelectRole = (role: RbacRoleId) => {
     setLocalRole(role);
+    setPendingRole(null);
     onChangeRbacRole?.(role);
+  };
+
+  const handleRoleOption = (role: RbacRoleId) => {
+    if (role === effectiveRole) {
+      setPendingRole(null);
+      return;
+    }
+    if (RBAC_PRIVILEGE_RANK[role] > RBAC_PRIVILEGE_RANK[effectiveRole]) {
+      // Elevation widens mutation rights — hold for confirmation.
+      setPendingRole(role);
+      return;
+    }
+    handleSelectRole(role);
   };
 
   const handleCreateWorkspaceSubmit = (e: React.FormEvent) => {
@@ -251,8 +281,8 @@ export function PlatformSidebarHeader({
           <select
             aria-label="Active RBAC role"
             title="Active RBAC role — gates what this session may mutate"
-            value={effectiveRole}
-            onChange={(e) => handleSelectRole(e.target.value as RbacRoleId)}
+            value={pendingRole ?? effectiveRole}
+            onChange={(e) => handleRoleOption(e.target.value as RbacRoleId)}
             className="bg-transparent font-semibold text-accent focus:outline-none focus-visible:underline"
           >
             <option value="owner">owner</option>
@@ -262,6 +292,32 @@ export function PlatformSidebarHeader({
             <option value="viewer">viewer</option>
           </select>
         </div>
+        {pendingRole ? (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-2 rounded-xs border border-warning/40 bg-warning/10 px-1.5 py-1 text-warning"
+          >
+            <span className="min-w-0 truncate">
+              {`Role → ${pendingRole} · widens mutation rights`}
+            </span>
+            <span className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => handleSelectRole(pendingRole)}
+                className="font-semibold underline underline-offset-2 hover:text-fg focus-visible:outline-1 focus-visible:outline-accent"
+              >
+                Apply
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingRole(null)}
+                className="hover:text-fg focus-visible:outline-1 focus-visible:outline-accent"
+              >
+                Cancel
+              </button>
+            </span>
+          </div>
+        ) : null}
       </div>
 
       {inboxTasks || showNoCodeCta ? (

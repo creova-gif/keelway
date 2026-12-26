@@ -134,3 +134,55 @@ describe("TaskQueueView — Level-1 queue (NO_CODE_TASKS_V2 §2)", () => {
     expect(onSelectTask).toHaveBeenCalledWith("t-2");
   });
 });
+
+describe("TaskQueueView — bulk triage", () => {
+  it("checkboxes select rows and the bulk bar routes gated runs to approvals", async () => {
+    const user = userEvent.setup();
+    const onOpenApprovals = vi.fn();
+    renderQueue(
+      [
+        makeTask({ id: "t-gate", title: "Held run", status: "needs_approval", pendingApprovalId: "p10-1" }),
+        makeTask({ id: "t-run", title: "Live run", status: "running" }),
+        makeTask({ id: "t-done", title: "Old run", status: "done" }),
+      ],
+      { onOpenApprovals },
+    );
+
+    await user.keyboard("{Shift>}");
+    await user.click(screen.getByRole("option", { name: /Held run/ }));
+    await user.click(screen.getByRole("option", { name: /Live run/ }));
+    await user.keyboard("{/Shift}");
+
+    const bar = screen.getByRole("toolbar", { name: "Selected runs actions" });
+    expect(bar).toHaveTextContent("2 selected · 1 gated");
+
+    await user.click(within(bar).getByRole("button", { name: "Review 1 gate" }));
+    expect(onOpenApprovals).toHaveBeenCalledTimes(1);
+
+    await user.click(within(bar).getByRole("button", { name: "Clear" }));
+    expect(screen.queryByRole("toolbar", { name: "Selected runs actions" })).toBeNull();
+  });
+
+  it("x toggles the focused row and Shift+A selects every visible run", () => {
+    renderQueue([
+      makeTask({ id: "t-1", title: "First" }),
+      makeTask({ id: "t-2", title: "Second" }),
+    ]);
+    const list = screen.getByRole("listbox", { name: "Runs" });
+
+    fireEvent.keyDown(list, { key: "j" });
+    fireEvent.keyDown(list, { key: "x" });
+    expect(
+      screen.getByRole("toolbar", { name: "Selected runs actions" }),
+    ).toHaveTextContent("1 selected");
+
+    fireEvent.keyDown(list, { key: "A", shiftKey: true });
+    expect(
+      screen.getByRole("toolbar", { name: "Selected runs actions" }),
+    ).toHaveTextContent("2 selected");
+
+    // Escape clears the selection before it clears focus.
+    fireEvent.keyDown(list, { key: "Escape" });
+    expect(screen.queryByRole("toolbar", { name: "Selected runs actions" })).toBeNull();
+  });
+});

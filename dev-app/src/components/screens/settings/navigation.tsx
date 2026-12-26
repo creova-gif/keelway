@@ -12,7 +12,7 @@ export const SETTINGS_SUB_SECTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { id: "permissions", label: "Permissions & Manifests" },
-  { id: "models", label: "Models & 4D Routing" },
+  { id: "models", label: "Models & Routing" },
   { id: "agents", label: "Agents & Squads" },
   { id: "governance", label: "Governance & Keys" },
   { id: "network", label: "Network & Egress" },
@@ -61,7 +61,7 @@ export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
     tone: "default",
     items: [
       { id: "permissions", label: "Permissions & Manifests" },
-      { id: "models", label: "Models & 4D Routing" },
+      { id: "models", label: "Models & Routing" },
       { id: "agents", label: "Agents & Squads" },
     ],
   },

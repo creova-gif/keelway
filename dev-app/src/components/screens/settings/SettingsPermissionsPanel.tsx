@@ -786,11 +786,10 @@ export function SettingsPermissionsPanel({
           </li>
           <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
             <div>
-              <div className="font-semibold text-fg">
-                Domain-regulated actions CRE-231 / CRE-42
-              </div>
+              <div className="font-semibold text-fg">Domain-regulated actions</div>
               <div className="text-fg-muted">
-                Healthcare, financial ledger, and tenant boundary mutations never accept standing Allow always rules.
+                Healthcare, financial ledger, and tenant boundary mutations never accept standing Allow always rules.{" "}
+                <span className="font-mono text-fg-dim">Policy refs CRE-231 · CRE-42</span>
               </div>
             </div>
             <SemanticBadge kind="locked" labelOverride="Always ask" bare />
