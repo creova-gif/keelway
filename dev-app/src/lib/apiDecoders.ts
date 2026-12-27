@@ -586,7 +586,10 @@ export function decodeOpenCoreWeights(raw: unknown): OpenCoreWeightItem[] | null
         runtimeAlias: w.runtime_alias === true || w.runtimeAlias === true,
       };
     })
-    .filter((item): item is OpenCoreWeightItem => item !== null);
+    .filter((item): item is OpenCoreWeightItem => item !== null)
+    // A weight manifest can list the same model id twice (alias + canonical
+    // entry) — first occurrence wins so counts and selects stay honest.
+    .filter((item, i, arr) => arr.findIndex((x) => x.id === item.id) === i);
 }
 
 export function decodeRoutingExplanation(

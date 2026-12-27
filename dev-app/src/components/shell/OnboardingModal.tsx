@@ -235,6 +235,7 @@ export function OnboardingModal({
 
   const goBack = () => setStep((s) => (Math.max(1, s - 1) as 1 | 2 | 3 | 4));
   const goNext = () => setStep((s) => (Math.min(4, s + 1) as 1 | 2 | 3 | 4));
+  const selectedWeight = weights?.find((w) => w.id === defaultModel);
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -274,14 +275,22 @@ export function OnboardingModal({
                   <div className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
                     Model
                   </div>
-                  <SemanticBadge kind={weights !== null && weights.length > 0 ? "opencore" : "unmeasured"} />
+                  <SemanticBadge
+                    kind={
+                      weights !== null && weights.length > 0
+                        ? weights.every((w) => w.simulated)
+                          ? "simulated"
+                          : "opencore"
+                        : "unmeasured"
+                    }
+                  />
                 </div>
                 <div className="mt-1 text-sm font-semibold text-fg">
                   {weights === null ? (
                     "Detecting local weights…"
                   ) : weights.length > 0 ? (
                     <>
-                      Local ·{" "}
+                      {weights.every((w) => w.simulated) ? "Simulated · " : "Local · "}
                       <code dir="ltr" className="unicode-bidi-isolate font-mono">
                         {weights[0].name} v{weights[0].version}
                       </code>
@@ -294,7 +303,9 @@ export function OnboardingModal({
                   {weights === null
                     ? "Querying OpenCore on this machine"
                     : weights.length > 0
-                      ? `Runs on this machine via OpenCore · ${weights.length} weight${weights.length === 1 ? "" : "s"}`
+                      ? weights.every((w) => w.simulated)
+                        ? "Simulated weight list — the runtime did not report real weights"
+                        : `Runs on this machine via OpenCore · ${weights.length} weight${weights.length === 1 ? "" : "s"}`
                       : "Pull a weight or add a provider under Environment"}
                 </p>
               </div>
@@ -418,16 +429,31 @@ export function OnboardingModal({
                 >
                   {weights && weights.length > 0 ? (
                     <>
-                      <optgroup label="OpenCore weights on this machine">
-                        {weights.map((w) => (
-                          <option key={w.id} value={w.id}>
-                            {w.name} v{w.version}
-                          </option>
-                        ))}
-                      </optgroup>
-                      <optgroup label="Simulated">
-                        <option value="keelway-nano:1.5b">keelway-nano:1.5b (Simulated)</option>
-                      </optgroup>
+                      {weights.some((w) => !w.simulated) ? (
+                        <optgroup label="OpenCore weights on this machine">
+                          {weights
+                            .filter((w) => !w.simulated)
+                            .map((w) => (
+                              <option key={w.id} value={w.id}>
+                                {w.name} v{w.version}
+                              </option>
+                            ))}
+                        </optgroup>
+                      ) : null}
+                      {weights.some((w) => w.simulated) || !weights.some((w) => w.id === "keelway-nano:1.5b") ? (
+                        <optgroup label="Simulated">
+                          {weights
+                            .filter((w) => w.simulated)
+                            .map((w) => (
+                              <option key={w.id} value={w.id}>
+                                {w.name} v{w.version} (Simulated)
+                              </option>
+                            ))}
+                          {!weights.some((w) => w.id === "keelway-nano:1.5b") ? (
+                            <option value="keelway-nano:1.5b">keelway-nano:1.5b (Simulated)</option>
+                          ) : null}
+                        </optgroup>
+                      ) : null}
                     </>
                   ) : (
                     <>
@@ -438,10 +464,14 @@ export function OnboardingModal({
                   )}
                 </select>
               </label>
-              {defaultModel === "keelway-nano:1.5b" ? (
+              {selectedWeight ? (
+                selectedWeight.simulated ? (
+                  <SemanticBadge kind="simulated" labelOverride="Simulated weights" />
+                ) : (
+                  <SemanticBadge kind="opencore" labelOverride="OpenCore weight" />
+                )
+              ) : defaultModel === "keelway-nano:1.5b" ? (
                 <SemanticBadge kind="simulated" labelOverride="Simulated weights" />
-              ) : weights?.some((w) => w.id === defaultModel) ? (
-                <SemanticBadge kind="opencore" labelOverride="OpenCore weight" />
               ) : (
                 <SemanticBadge kind="live" labelOverride="Local runtime alias" />
               )}
