@@ -20,7 +20,7 @@ export function EmptyState({ kicker, title, body, action, className, ...rest }: 
   return (
     <div
       role={live ? "status" : undefined}
-      className={["flex flex-col items-center justify-center gap-2 py-12 text-center", className]
+      className={["flex flex-col items-center justify-center gap-2 px-4 py-12 text-center", className]
         .filter(Boolean)
         .join(" ")}
       {...rest}

@@ -32,19 +32,19 @@ export interface OnboardingModalProps {
 const STEP_TITLES: Record<number, { title: string; desc: string }> = {
   1: {
     title: "Welcome to Keelway — Verify Runtime",
-    desc: "Step 1 of 4 · Review sovereign defaults and verify the runtime — every check lands on the Evidence tape.",
+    desc: "Review sovereign defaults and verify the runtime — every check lands on the Evidence tape.",
   },
   2: {
     title: "Model Provider & Routing",
-    desc: "Step 2 of 4 · Choose the default model and how requests route — adjustable later under Environment.",
+    desc: "Choose the default model and how requests route — adjustable later under Environment.",
   },
   3: {
     title: "Bind a Workspace",
-    desc: "Step 3 of 4 · Point Keelway at the directory the agent may inspect and modify — every action is recorded.",
+    desc: "Point Keelway at the directory the agent may inspect and modify — every action is recorded.",
   },
   4: {
     title: "First Task",
-    desc: "Step 4 of 4 · Optionally seed the first task objective — it lands in Runs, gated until a person approves.",
+    desc: "Optionally seed the first task objective — it lands in Runs, gated until a person approves.",
   },
 };
 
@@ -211,7 +211,7 @@ export function OnboardingModal({
         <Dialog.Overlay className="fixed inset-0 z-overlay bg-black/65" />
         <Dialog.Content
           aria-describedby={descId}
-          className="fixed start-1/2 top-[10%] z-modal flex w-full max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-md border border-border-strong bg-surface text-fg shadow-modal rtl:translate-x-1/2"
+          className="fixed start-1/2 top-[10%] z-modal flex w-full max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-md border border-border-strong bg-chrome text-fg shadow-modal rtl:translate-x-1/2"
         >
           {/* Modal Header */}
           <div className="flex items-center justify-between gap-3 border-b border-border bg-chrome px-5 py-3.5">
