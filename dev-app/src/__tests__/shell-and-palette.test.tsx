@@ -668,7 +668,7 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
 });
 
 describe("InboxPopover — what needs you (Paper 19.3)", () => {
-  it("lists needs_approval P-10 rows and run outcomes from real task state, Review jumps to gate, Tape opens Record", async () => {
+  it("lists needs_approval P-10 rows and run outcomes from real task state, Review jumps to gate, tape link opens latest Record", async () => {
     const user = userEvent.setup();
     const onSelectTask = vi.fn();
     const onJump = vi.fn();
@@ -698,7 +698,7 @@ describe("InboxPopover — what needs you (Paper 19.3)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: /Inbox — 2 pending approvals/i }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Tape ↗" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Latest tape →" }));
     expect(onOpenRecord).toHaveBeenCalledTimes(1);
   });
 

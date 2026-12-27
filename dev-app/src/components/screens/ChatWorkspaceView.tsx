@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import type { SidebarTaskItem, TaskStatus } from "@/lib/types";
 
 export interface ChatWorkspaceViewProps {
@@ -32,6 +32,8 @@ export function ChatWorkspaceView({
   onSelectTask,
   children,
 }: ChatWorkspaceViewProps): React.JSX.Element {
+  const [activeIndex, setActiveIndex] = useState(0);
+  const safeActiveIndex = tasks.length > 0 ? Math.min(activeIndex, tasks.length - 1) : 0;
   return (
     <div className="flex h-full min-h-0 overflow-hidden" data-chat-view="true">
       <nav
@@ -41,22 +43,43 @@ export function ChatWorkspaceView({
         <p className="border-b border-border px-3 py-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
           Sessions
         </p>
-        <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1.5" role="listbox" aria-label="Agent sessions">
-          {tasks.map((task) => {
+        <div
+          className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1.5"
+          role="listbox"
+          aria-label="Agent sessions"
+          aria-activedescendant={tasks.length > 0 ? `chat-session-${tasks[safeActiveIndex]!.id}` : undefined}
+          tabIndex={0}
+          onKeyDown={(event) => {
+            if (tasks.length === 0) return;
+            const delta = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+            if (delta !== 0) {
+              event.preventDefault();
+              setActiveIndex((prev) => (prev + delta + tasks.length) % tasks.length);
+            } else if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              const task = tasks[safeActiveIndex];
+              if (task) onSelectTask(task.id);
+            }
+          }}
+        >
+          {tasks.map((task, taskIndex) => {
             const isActive = task.id === activeTaskId;
+            const isFocused = taskIndex === safeActiveIndex;
             return (
               <button
                 key={task.id}
                 type="button"
                 role="option"
+                id={`chat-session-${task.id}`}
                 aria-selected={isActive}
                 title={task.title}
+                tabIndex={-1}
                 onClick={() => onSelectTask(task.id)}
                 className={`flex w-full flex-col gap-1 rounded-xs border-s-2 px-2 py-1.5 text-start transition-colors duration-fast ease-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${
                   isActive
                     ? "border-s-accent bg-surface text-fg"
                     : "border-s-transparent text-fg-muted hover:bg-surface hover:text-fg"
-                }`}
+                } ${isFocused ? "ring-1 ring-accent" : ""}`}
               >
                 <span className="w-full truncate text-xs font-medium">{task.title}</span>
                 <span className="flex items-center justify-between gap-2">

@@ -59,7 +59,7 @@ export interface ApprovalQueueViewProps {
   /** Deep-link into the Level-2 workspace for gates that have no proposal object. */
   onOpenTask: (taskId: string) => void;
   /** Open the agents surface — where an agent-level P-10 hold is decided. */
-  onOpenAgent?: () => void;
+  onOpenAgent?: (agentId: string) => void;
   onBackToQueue: () => void;
 }
 
@@ -174,6 +174,19 @@ export function ApprovalQueueView({
   const pendingCount = proposals.length;
 
   const handleListKeyDown = (event: React.KeyboardEvent) => {
+    // The queue triage keys work from anywhere in the view — including while
+    // focus sits inside the gate card — except inside text inputs, where
+    // j/k/a/s/d are literal characters.
+    const target = event.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
     if (event.key === "j" || event.key === "ArrowDown") {
       event.preventDefault();
       setEscCleared(false);
@@ -200,7 +213,9 @@ export function ApprovalQueueView({
     } else if (event.key === "Escape") {
       setFocusedIndex(-1);
       setEscCleared(true);
-      listRef.current?.blur();
+      // Disarm and land back on the list — pressing Esc inside the card
+      // must not strand focus there with the queue keys dead.
+      listRef.current?.focus();
     }
   };
 
@@ -220,7 +235,11 @@ export function ApprovalQueueView({
     ordered.length === 0 && heldTasks.length === 0 && heldAgents.length === 0;
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-approval-queue-view="true">
+    <div
+      className="flex h-full min-h-0 flex-col"
+      data-approval-queue-view="true"
+      onKeyDown={handleListKeyDown}
+    >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
         <div>
           <h1 className="text-base font-semibold text-fg">Approvals</h1>
@@ -267,7 +286,6 @@ export function ApprovalQueueView({
                 role="listbox"
                 aria-label="Pending approval gates"
                 tabIndex={0}
-                onKeyDown={handleListKeyDown}
                 className="min-h-0 flex-1 overflow-y-auto p-3"
               >
                 {ordered.map((proposal, index) => {
@@ -378,7 +396,7 @@ export function ApprovalQueueView({
                     <li key={agent.id}>
                       <button
                         type="button"
-                        onClick={onOpenAgent}
+                        onClick={() => onOpenAgent?.(agent.id)}
                         disabled={offline || !onOpenAgent}
                         className="mb-1.5 flex w-full items-center gap-3 rounded-sm border border-border bg-canvas px-3 py-2.5 text-left transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
                       >

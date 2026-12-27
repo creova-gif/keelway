@@ -7,7 +7,7 @@ import { COMPANION_LABEL, type CompanionState } from "@/lib/companion";
 import { fetchOpenCoreWeights, fetchSystemDoctor, openWorkspace } from "@/lib/api";
 import type { DoctorCheckItem, OpenCoreWeightItem } from "@/lib/types";
 
-export type OnboardingRoutingPolicy = "local_first" | "local_only" | "cloud_only";
+export type OnboardingRoutingPolicy = "local_first" | "local_only";
 
 export interface OnboardingCompletionPayload {
   workspacePath: string;
@@ -15,6 +15,7 @@ export interface OnboardingCompletionPayload {
   doctorChecks: DoctorCheckItem[];
   routingPolicy: OnboardingRoutingPolicy;
   defaultModel: string;
+  defaultModelLabel: string;
   firstTask?: string;
 }
 
@@ -184,12 +185,14 @@ export function OnboardingModal({
   };
 
   const handleComplete = () => {
+    const chosenWeight = weights?.find((w) => w.id === defaultModel);
     onComplete({
       workspacePath: workspacePath.trim() || defaultWorkspacePath,
       branch: openedWorkspaceInfo?.branch,
       doctorChecks,
       routingPolicy,
       defaultModel,
+      defaultModelLabel: chosenWeight ? `${chosenWeight.name} v${chosenWeight.version}` : defaultModel,
       firstTask: firstTask.trim() || undefined,
     });
     onOpenChange?.(false);
@@ -422,7 +425,6 @@ export function OnboardingModal({
                   [
                     ["local_first", "Local first", "Prefer local models; cloud may be used as fallback."],
                     ["local_only", "Local only", "Air-gapped — no cloud egress, ever."],
-                    ["cloud_only", "Cloud only", "Route everything to configured cloud providers."],
                   ] as const
                 ).map(([value, label, hint]) => (
                   <label

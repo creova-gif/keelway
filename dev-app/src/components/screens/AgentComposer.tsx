@@ -32,6 +32,7 @@ export interface AgentComposerProps {
   onChange: (value: string) => void;
   onSubmitPrompt: () => void;
   runtimeReachable: boolean;
+  busy?: boolean;
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
   slashSkills?: SlashSkillOption[];
   activeModelLabel?: string;
@@ -46,6 +47,7 @@ export function AgentComposer({
   onChange,
   onSubmitPrompt,
   runtimeReachable,
+  busy = false,
   textareaRef,
   slashSkills = DEFAULT_SLASH_SKILLS,
   activeModelLabel,
@@ -210,7 +212,11 @@ export function AgentComposer({
     const end = el.selectionEnd ?? start;
     const next = value.slice(0, start) + trigger + value.slice(end);
     onChange(next);
+    const focusedAtCall = document.activeElement;
     requestAnimationFrame(() => {
+      // Focus may have moved on purpose before this frame ran (another
+      // surface mounted, a different field was clicked) — never steal it back.
+      if (document.activeElement !== focusedAtCall) return;
       el.focus();
       el.setSelectionRange(start + trigger.length, start + trigger.length);
     });
@@ -229,7 +235,11 @@ export function AgentComposer({
     // Close the menu on this completed value — the DOM caret still sits inside
     // the old token until the rAF below runs, which would re-match the trigger.
     setDismissedForValue(next);
+    const focusedAtCall = document.activeElement;
     requestAnimationFrame(() => {
+      // Focus may have moved on purpose before this frame ran (another
+      // surface mounted, a different field was clicked) — never steal it back.
+      if (document.activeElement !== focusedAtCall) return;
       el?.focus();
       const pos = start + completion.length + 1;
       el?.setSelectionRange(pos, pos);
@@ -245,7 +255,7 @@ export function AgentComposer({
     spliceToken(`@${item.path}`);
   };
 
-  const isSendSoftDisabled = !runtimeReachable || value.trim().length === 0;
+  const isSendSoftDisabled = !runtimeReachable || busy || value.trim().length === 0;
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key === "Enter") {
@@ -482,9 +492,11 @@ export function AgentComposer({
             title={
               !runtimeReachable
                 ? "Runtime unreachable — nothing will be sent"
-                : value.trim().length === 0
-                  ? "Type a message to send"
-                  : undefined
+                : busy
+                  ? "Run in progress — wait for it to settle"
+                  : value.trim().length === 0
+                    ? "Type a message to send"
+                    : undefined
             }
             onClick={onSubmitPrompt}
           >

@@ -155,13 +155,14 @@ export function InboxPopover({
                   {onOpenRecord ? (
                     <button
                       type="button"
+                      title="Open the latest tape record in Evidence"
                       onClick={() => {
                         onOpenRecord();
                         setOpen(false);
                       }}
                       className="shrink-0 rounded-xs px-1.5 py-0.5 font-mono text-[11px] font-semibold text-fg-muted hover:bg-canvas hover:text-fg"
                     >
-                      Tape ↗
+                      Latest tape →
                     </button>
                   ) : null}
                 </li>

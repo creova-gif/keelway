@@ -101,13 +101,13 @@ describe("TaskQueueView — Level-1 queue (NO_CODE_TASKS_V2 §2)", () => {
     expect(within(filters).getByText("Priority")).toBeInTheDocument();
   });
 
-  it("offline renders read-only: banner shown, rows and actions disabled", () => {
+  it("offline renders read-only: banner shown, reads stay live, mutations gated", () => {
     renderQueue([makeTask({ id: "t-1", title: "Blocked task" })], { offline: true, onNewTask: vi.fn() });
     expect(screen.getByText(/offline — read-only/i)).toBeInTheDocument();
     expect(screen.getByText("Local runtime unreachable")).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: /Blocked task/ })).toBeDisabled();
+    expect(screen.getByRole("option", { name: /Blocked task/ })).not.toBeDisabled();
     expect(screen.getByRole("button", { name: "New run" })).toBeDisabled();
-    expect(screen.getByLabelText("Search runs")).toBeDisabled();
+    expect(screen.getByLabelText("Search runs")).not.toBeDisabled();
   });
 
   it("clicking a row opens the task; empty queue shows the first-use state", async () => {

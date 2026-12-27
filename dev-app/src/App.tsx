@@ -660,6 +660,7 @@ export function App({
   const handleSelectSettingsSubSection = useCallback(
     (nextSub: SettingsSubSection) => {
       setPlatformView("ide");
+      setActiveSection("settings");
       setSettingsSubSection(nextSub);
     },
     [setPlatformView],
@@ -756,9 +757,17 @@ export function App({
 
   const handleJumpToApprovalHeading = useCallback(() => {
     const pendingTask = tasks.find((t) => t.status === "needs_approval");
-    openTaskDetail(pendingTask?.id);
+    if (pendingTask) {
+      openTaskDetail(pendingTask.id);
+    } else {
+      // All gates are held by agents — land on the approvals queue
+      // itself rather than a stale or empty task detail.
+      setTaskDetailOpen(false);
+      setTasksPane("approvals");
+      handleSelectSection("tasks");
+    }
     setTimeout(() => approvalHeadingRef.current?.focus(), 0);
-  }, [openTaskDetail, tasks]);
+  }, [openTaskDetail, tasks, handleSelectSection]);
 
   const handleSelectActiveModel = useCallback(
     (nextModelId: string, nextModelLabel: string) => {
@@ -949,7 +958,10 @@ export function App({
     // F6: the queue view already renders the full run listbox in the canvas —
     // the sidebar keeps only the agents rail there instead of a duplicate list.
     if (activeSection === "tasks" && !taskDetailOpen && tasksPane === "queue") {
-      return <AgentsRailList agents={agents} onSelectAgent={() => handleSelectPlatformView("agents")} />;
+      return <AgentsRailList agents={agents} onSelectAgent={(agentId) => {
+        setActiveAgentProfileId(agentId);
+        handleSelectPlatformView("agents");
+      }} />;
     }
     if (activeSection === "files") {
       const effectiveProps: FilesExplorerSidebarProps = filesSidebarProps ?? {
@@ -1050,7 +1062,7 @@ export function App({
       onNewTask={handleNewTask}
       filters={taskQueueFilters}
       onFiltersChange={setTaskQueueFilters}
-      approvalsCount={pendingProposals.length}
+      approvalsCount={pendingApprovalCount}
       onOpenApprovals={() => {
         setTaskDetailOpen(false);
         setTasksPane("approvals");
@@ -1070,7 +1082,10 @@ export function App({
       onSubmitDecision={handleProposalDecision}
       onCreateScopedRule={handleCreateScopedRule}
       onOpenTask={openTaskDetail}
-      onOpenAgent={() => handleSelectPlatformView("agents")}
+      onOpenAgent={(agentId) => {
+        setActiveAgentProfileId(agentId);
+        handleSelectPlatformView("agents");
+      }}
       onBackToQueue={() => setTasksPane("queue")}
       offline={runtimeOffline}
       isCompanion={effectiveMobileCompanion}
@@ -1107,7 +1122,10 @@ export function App({
           />
         }
         agents={agents}
-        onSelectAgent={() => handleSelectPlatformView("agents")}
+        onSelectAgent={(agentId) => {
+          setActiveAgentProfileId(agentId);
+          handleSelectPlatformView("agents");
+        }}
         sidebarHeader={
           <PlatformSidebarHeader
             activeView={platformView}
@@ -1416,16 +1434,17 @@ export function App({
           setOnboardingOpen(next);
         }}
         defaultWorkspacePath={workspacePath}
-        onComplete={({ workspacePath: chosenPath, branch, firstTask }) => {
+        onComplete={({ workspacePath: chosenPath, branch, firstTask, routingPolicy, defaultModel, defaultModelLabel }) => {
           markOnboarded();
           setWorkspacePath(chosenPath);
           if (branch) setWorkspaceBranch(branch);
+          // Honor the step-2 choices — a routing pick that does nothing
+          // would be a dishonest safety affordance.
+          handleSelectActiveModel(defaultModel, defaultModelLabel);
+          if (routingPolicy === "local_only") void handleToggleAirGap(true);
           if (firstTask) {
             setComposerValue(firstTask);
-            setTaskDetailOpen(false);
-            setTasksPane("queue");
-            handleSelectSection("tasks");
-            setTimeout(() => composerTextareaRef.current?.focus(), 60);
+            handleNewTask();
           }
         }}
         onOpenSettingsLater={() => {

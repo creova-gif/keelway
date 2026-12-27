@@ -234,6 +234,7 @@ export function EvidenceWorkspace({
   const [tapeMerkle, setTapeMerkle] = useState<AuditMerkleRoot | null>(null);
   const [principal, setPrincipal] = useState<WhoamiPrincipal | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [recordActiveIndex, setRecordActiveIndex] = useState(0);
   const [inspectOpen, setInspectOpen] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
@@ -504,21 +505,46 @@ export function EvidenceWorkspace({
                 body="Bundles appear after a governed run or import."
               />
             ) : (
-              <ul className="space-y-1" role="listbox" aria-label="Evidence records">
-                {records.map((record) => {
+              <ul
+                className="space-y-1"
+                role="listbox"
+                aria-label="Evidence records"
+                aria-activedescendant={
+                  records.length > 0
+                    ? `evidence-record-${records[Math.min(recordActiveIndex, records.length - 1)]!.id}`
+                    : undefined
+                }
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (records.length === 0) return;
+                  const delta = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+                  if (delta !== 0) {
+                    event.preventDefault();
+                    setRecordActiveIndex((prev) => (prev + delta + records.length) % records.length);
+                  } else if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    const record = records[Math.min(recordActiveIndex, records.length - 1)];
+                    if (record) handleSelectRecord(record);
+                  }
+                }}
+              >
+                {records.map((record, recordIndex) => {
                   const selected = record.id === selectedId;
+                  const isActive = recordIndex === Math.min(recordActiveIndex, records.length - 1);
                   return (
                     <li key={record.id}>
                       <button
                         type="button"
                         role="option"
+                        id={`evidence-record-${record.id}`}
                         aria-selected={selected}
+                        tabIndex={-1}
                         onClick={() => handleSelectRecord(record)}
                         className={`w-full rounded-xs border px-2.5 py-2 text-start transition-colors duration-fast ${
                           selected
                             ? "border-accent/50 bg-accent-subtle"
                             : "border-transparent hover:bg-surface-elevated"
-                        } ${statusUnreachable ? "opacity-70" : ""}`}
+                        } ${isActive ? "ring-1 ring-accent" : ""} ${statusUnreachable ? "opacity-70" : ""}`}
                       >
                         {record.kind === "bundle" ? (
                           <div className="min-w-0">
@@ -593,7 +619,7 @@ export function EvidenceWorkspace({
             />
             <Button
               size="sm"
-              variant="primary"
+              variant="secondary"
               className="w-full"
               loading={importing}
               onClick={() => fileInputRef.current?.click()}
@@ -721,7 +747,7 @@ export function EvidenceWorkspace({
             {canExport ? (
               <Button
                 size="sm"
-                variant="secondary"
+                variant="primary"
                 className="w-full"
                 disabled={!selectedRecord}
                 onClick={() => void handleExport()}

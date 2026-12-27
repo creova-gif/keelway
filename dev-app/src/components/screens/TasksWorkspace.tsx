@@ -1425,6 +1425,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
               onChange={updateComposerValue}
               onSubmitPrompt={() => void submitComposerPrompt()}
               runtimeReachable={runtimeReachable}
+              busy={liveRunBusy}
               textareaRef={activeComposerRef}
               activeModelLabel={activeModelLabel}
               onSelectActiveModel={onSelectActiveModel}

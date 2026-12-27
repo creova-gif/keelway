@@ -31,7 +31,7 @@ export interface DevAppShellProps {
   onSelectTask?: (taskId: string) => void;
   onNewTask?: () => void;
   agents?: SidebarAgentItem[];
-  onSelectAgent?: () => void;
+  onSelectAgent?: (agentId: string) => void;
   pendingApprovalCount?: number;
   onJumpToApprovalHeading?: () => void;
   /** Opens the ⌘⇧O fleet overlay — Direction-B session table as overlay mode. */
@@ -175,7 +175,7 @@ function TasksQueueList({
 
 export interface AgentsRailListProps {
   agents: SidebarAgentItem[];
-  onSelectAgent?: () => void;
+  onSelectAgent?: (agentId: string) => void;
 }
 
 const AGENT_STATUS_DOT: Record<TaskStatus, { label: string; dot: string } | null> = {
@@ -232,7 +232,7 @@ export function AgentsRailList({ agents, onSelectAgent }: AgentsRailListProps): 
                 key={agent.id}
                 type="button"
                 data-agent-attention={status !== null ? true : undefined}
-                onClick={onSelectAgent}
+                onClick={() => onSelectAgent?.(agent.id)}
                 className="flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-start transition-colors duration-fast ease-state hover:bg-surface"
               >
                 <span className="flex min-w-0 flex-col">
@@ -390,6 +390,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
   const mainRef = useRef<HTMLElement | null>(null);
   const reviewRef = useRef<HTMLElement | null>(null);
   const logsRef = useRef<HTMLElement | null>(null);
+  const notificationsRef = useRef<HTMLElement | null>(null);
   const statusBarRef = useRef<HTMLElement | null>(null);
 
   const sortedTasks = useMemo(
@@ -606,6 +607,9 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
           ...(isLogsOpen && logsRef.current
             ? [{ target: logsRef.current, contains: (el: Element | null) => Boolean(el && logsRef.current?.contains(el)) }]
             : []),
+          ...(isNotificationsOpen && notificationsRef.current
+            ? [{ target: notificationsRef.current, contains: (el: Element | null) => Boolean(el && notificationsRef.current?.contains(el)) }]
+            : []),
           { target: statusBarRef.current, contains: (el: Element | null) => Boolean(el && statusBarRef.current?.contains(el)) },
         ].filter((s) => s.target !== null);
         if (slots.length === 0) return;
@@ -662,7 +666,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
-    effectivePendingCount, isDesktopApp, isLogsOpen, onJumpToApprovalHeading,
+    effectivePendingCount, isDesktopApp, isLogsOpen, isNotificationsOpen, onJumpToApprovalHeading,
     onOpenCommandPalette, onOpenFleetOverlay, onSelectSection, reviewDrawerOpen, setLogsOpen,
   ]);
 
@@ -1007,7 +1011,13 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
         ) : null}
 
         {!effectiveMobileCompanion && isNotificationsOpen ? (
-          <div className={overlayPanels ? "absolute inset-y-0 end-0 z-overlay flex shadow-modal" : "contents"}>
+          <aside
+            ref={notificationsRef}
+            aria-label="Notifications"
+            tabIndex={-1}
+            data-programmatic-focus="true"
+            className={overlayPanels ? "absolute inset-y-0 end-0 z-overlay flex shadow-modal focus:outline-none" : "contents"}
+          >
             <NotificationCenterDrawer
               onClose={() => setNotificationsOpen(false)}
               onOpenTarget={(target) => {
@@ -1015,7 +1025,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
                 onOpenNotificationTarget?.(target);
               }}
             />
-          </div>
+          </aside>
         ) : null}
       </div>
 
