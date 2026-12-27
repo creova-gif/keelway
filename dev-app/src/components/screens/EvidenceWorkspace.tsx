@@ -310,6 +310,13 @@ export function EvidenceWorkspace({
     if (selectedSeq != null) setSelectedId(`tape-${selectedSeq}`);
   }, [selectedSeq]);
 
+  // Keep the roving index on the selected row — a click or deep link must
+  // move aria-activedescendant too, or Enter selects a different record.
+  useEffect(() => {
+    const idx = records.findIndex((r) => r.id === selectedId);
+    if (idx >= 0) setRecordActiveIndex(idx);
+  }, [records, selectedId]);
+
   const selectedRecord = useMemo(
     () => records.find((r) => r.id === selectedId) ?? null,
     [records, selectedId],
@@ -539,7 +546,10 @@ export function EvidenceWorkspace({
                         id={`evidence-record-${record.id}`}
                         aria-selected={selected}
                         tabIndex={-1}
-                        onClick={() => handleSelectRecord(record)}
+                        onClick={() => {
+                          setRecordActiveIndex(recordIndex);
+                          handleSelectRecord(record);
+                        }}
                         className={`w-full rounded-xs border px-2.5 py-2 text-start transition-colors duration-fast ${
                           selected
                             ? "border-accent/50 bg-accent-subtle"

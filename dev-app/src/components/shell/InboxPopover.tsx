@@ -27,6 +27,8 @@ export function InboxPopover({
 }: InboxPopoverProps): React.JSX.Element {
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
   const [denials, setDenials] = useState<RecordLedgerEntry[] | null>(null);
   const [denialsError, setDenialsError] = useState(false);
@@ -63,13 +65,22 @@ export function InboxPopover({
 
   useEffect(() => {
     if (!open) return;
+    const closeWithFocusReturn = () => {
+      // Restore focus to the trigger only when it sat inside the panel —
+      // closes that navigate elsewhere keep their destination focus.
+      const active = document.activeElement;
+      setOpen(false);
+      if (active instanceof Node && panelRef.current?.contains(active)) {
+        triggerRef.current?.focus();
+      }
+    };
     const onPointerDown = (event: MouseEvent) => {
       if (rootRef.current && event.target instanceof Node && !rootRef.current.contains(event.target)) {
-        setOpen(false);
+        closeWithFocusReturn();
       }
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") closeWithFocusReturn();
     };
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -83,6 +94,7 @@ export function InboxPopover({
     <div ref={rootRef} className="relative">
       <button
         type="button"
+        ref={triggerRef}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={panelId}
@@ -97,6 +109,7 @@ export function InboxPopover({
       </button>
       {open ? (
         <div
+          ref={panelRef}
           id={panelId}
           role="dialog"
           aria-modal="false"
@@ -142,7 +155,7 @@ export function InboxPopover({
                     <div className="flex items-center gap-1.5">
                       <span
                         aria-hidden="true"
-                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${task.status === "done" ? "bg-success" : "bg-danger"}`}
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${task.status === "done" ? "bg-ok" : "bg-danger"}`}
                       />
                       <span className="truncate font-semibold text-fg">
                         {`${task.status === "done" ? "Run finished" : "Run failed"} — ${task.title}`}

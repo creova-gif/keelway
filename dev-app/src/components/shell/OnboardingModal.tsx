@@ -157,6 +157,14 @@ export function OnboardingModal({
     };
   }, [fetchWeightsFn, open, weights]);
 
+  // When the runtime reports real weights, the default must be one of them —
+  // an id the system doesn't have would be a dishonest "applied" choice.
+  useEffect(() => {
+    if (weights && weights.length > 0 && !weights.some((w) => w.id === defaultModel)) {
+      setDefaultModel(weights[0].id);
+    }
+  }, [weights, defaultModel]);
+
   const handleOpenWorkspace = async () => {
     const trimmed = workspacePath.trim();
     if (!trimmed) {
@@ -408,13 +416,32 @@ export function OnboardingModal({
                   onChange={(e) => setDefaultModel(e.target.value)}
                   className="min-h-ctrl-md rounded-sm border border-border-control bg-canvas px-2.5 py-1.5 font-mono text-xs text-fg"
                 >
-                  <option value="keelway-core:7b">keelway-core:7b (Local alias)</option>
-                  <option value="keelway-reasoning:14b">keelway-reasoning:14b (Local alias)</option>
-                  <option value="keelway-nano:1.5b">keelway-nano:1.5b (Simulated)</option>
+                  {weights && weights.length > 0 ? (
+                    <>
+                      <optgroup label="OpenCore weights on this machine">
+                        {weights.map((w) => (
+                          <option key={w.id} value={w.id}>
+                            {w.name} v{w.version}
+                          </option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Simulated">
+                        <option value="keelway-nano:1.5b">keelway-nano:1.5b (Simulated)</option>
+                      </optgroup>
+                    </>
+                  ) : (
+                    <>
+                      <option value="keelway-core:7b">keelway-core:7b (Local alias)</option>
+                      <option value="keelway-reasoning:14b">keelway-reasoning:14b (Local alias)</option>
+                      <option value="keelway-nano:1.5b">keelway-nano:1.5b (Simulated)</option>
+                    </>
+                  )}
                 </select>
               </label>
               {defaultModel === "keelway-nano:1.5b" ? (
                 <SemanticBadge kind="simulated" labelOverride="Simulated weights" />
+              ) : weights?.some((w) => w.id === defaultModel) ? (
+                <SemanticBadge kind="opencore" labelOverride="OpenCore weight" />
               ) : (
                 <SemanticBadge kind="live" labelOverride="Local runtime alias" />
               )}

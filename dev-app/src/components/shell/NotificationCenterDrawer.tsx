@@ -108,13 +108,11 @@ export function NotificationCenterDrawer({
     closeRef.current?.focus();
   }, []);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const onDrawerKeyDown = (event: React.KeyboardEvent) => {
+    // Esc is scoped to the drawer — a window-global listener would steal the
+    // keypress from the composer or other surfaces while this panel sits open.
+    if (event.key === "Escape") onClose();
+  };
 
   const osDisabled = osApi === "unsupported" || osApi === "denied";
   const osLabel = osApi === "unsupported" ? "OS —" : osApi === "denied" ? "OS blocked" : osOn ? "OS on" : "OS off";
@@ -155,6 +153,7 @@ export function NotificationCenterDrawer({
       role="dialog"
       aria-modal="false"
       aria-label="Notification center"
+      onKeyDown={onDrawerKeyDown}
       className="flex w-[22rem] max-w-full shrink-0 flex-col overflow-hidden border-s border-border bg-surface"
     >
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">

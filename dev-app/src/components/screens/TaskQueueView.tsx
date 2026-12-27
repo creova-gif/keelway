@@ -194,17 +194,30 @@ export function TaskQueueView({
 
   const setFilter = (patch: Partial<TaskQueueFilters>) => onFiltersChange({ ...filters, ...patch });
 
-  const handleViewKeyDown = (event: React.KeyboardEvent) => {
-    // ⌘F / Ctrl+F — intercept the browser find bar and route to queue search.
-    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "f") {
+  React.useEffect(() => {
+    // ⌘F / Ctrl+F — the footer advertises this globally, so it must work
+    // wherever focus sits while the queue view is mounted. Skipped while a
+    // modal dialog owns the interaction (palette, onboarding, gates).
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
+      if (event.key.toLowerCase() !== "f") return;
+      const active = document.activeElement;
+      if (
+        active instanceof Element &&
+        active.closest('[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]')
+      ) {
+        return;
+      }
       event.preventDefault();
       const searchInput = document.getElementById("task-queue-search");
       if (searchInput instanceof HTMLInputElement) {
         searchInput.focus();
         searchInput.select();
       }
-    }
-  };
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const handleListKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "j" || event.key === "ArrowDown") {
@@ -289,7 +302,7 @@ export function TaskQueueView({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-task-queue-view="true" onKeyDown={handleViewKeyDown}>
+    <div className="flex h-full min-h-0 flex-col" data-task-queue-view="true">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
         <div>
           <h1 className="text-base font-semibold text-fg">Runs</h1>
@@ -459,7 +472,6 @@ export function TaskQueueView({
               ref={listRef}
               role="listbox"
               aria-label="Runs"
-              aria-multiselectable="true"
               tabIndex={0}
               onKeyDown={handleListKeyDown}
               className="min-h-0 flex-1 overflow-y-auto p-3"
@@ -483,7 +495,8 @@ export function TaskQueueView({
                           <button
                       type="button"
                       role="option"
-                      aria-selected={isSelected}
+                      aria-selected={task.id === activeTaskId}
+                      aria-checked={isSelected}
                       aria-current={task.id === activeTaskId ? "page" : undefined}
                       data-focused={isFocused || undefined}
                       tabIndex={-1}
@@ -500,7 +513,7 @@ export function TaskQueueView({
                         task.id === activeTaskId ? "border-accent/50" : ""
                       } disabled:cursor-not-allowed disabled:opacity-60`}
                     >
-                      {/* Triage-selection marker — decorative; the state lives on aria-selected. */}
+                      {/* Triage-selection marker — decorative; the state lives on aria-checked. */}
                       <span
                         aria-hidden="true"
                         className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-xs border transition-opacity ${

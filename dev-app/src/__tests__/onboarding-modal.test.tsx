@@ -129,8 +129,9 @@ describe("OnboardingModal — 4-step first-launch flow (25.4)", () => {
 
     // Step 2 — provider & routing
     await user.click(within(dialog).getByRole("button", { name: "Continue to provider" }));
+    // The select carries the runtime's real weights — the fixture's coder-7b.
     expect(within(dialog).getByLabelText("Onboarding default model")).toHaveValue(
-      "keelway-reasoning:14b",
+      "coder-7b",
     );
     await user.click(within(dialog).getByRole("radio", { name: /Local only/ }));
     await user.click(within(dialog).getByRole("button", { name: "Continue to workspace" }));
@@ -164,7 +165,7 @@ describe("OnboardingModal — 4-step first-launch flow (25.4)", () => {
         workspacePath: "/Users/dev/keelway-repo",
         branch: "feat/custom-branch",
         routingPolicy: "local_only",
-        defaultModel: "keelway-reasoning:14b",
+        defaultModel: "coder-7b",
         firstTask: "Audit the migration runner",
       }),
     );

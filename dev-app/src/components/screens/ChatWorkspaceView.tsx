@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import type { SidebarTaskItem, TaskStatus } from "@/lib/types";
 
 export interface ChatWorkspaceViewProps {
@@ -34,6 +34,13 @@ export function ChatWorkspaceView({
 }: ChatWorkspaceViewProps): React.JSX.Element {
   const [activeIndex, setActiveIndex] = useState(0);
   const safeActiveIndex = tasks.length > 0 ? Math.min(activeIndex, tasks.length - 1) : 0;
+
+  // Keep the roving index on the selected session — a click must move
+  // aria-activedescendant too, or Enter re-opens a different session.
+  useEffect(() => {
+    const idx = tasks.findIndex((t) => t.id === activeTaskId);
+    if (idx >= 0) setActiveIndex(idx);
+  }, [tasks, activeTaskId]);
   return (
     <div className="flex h-full min-h-0 overflow-hidden" data-chat-view="true">
       <nav
@@ -51,7 +58,12 @@ export function ChatWorkspaceView({
           tabIndex={0}
           onKeyDown={(event) => {
             if (tasks.length === 0) return;
-            const delta = event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+            const delta =
+              event.key === "ArrowDown" || event.key === "j"
+                ? 1
+                : event.key === "ArrowUp" || event.key === "k"
+                  ? -1
+                  : 0;
             if (delta !== 0) {
               event.preventDefault();
               setActiveIndex((prev) => (prev + delta + tasks.length) % tasks.length);
@@ -74,7 +86,10 @@ export function ChatWorkspaceView({
                 aria-selected={isActive}
                 title={task.title}
                 tabIndex={-1}
-                onClick={() => onSelectTask(task.id)}
+                onClick={() => {
+                  setActiveIndex(taskIndex);
+                  onSelectTask(task.id);
+                }}
                 className={`flex w-full flex-col gap-1 rounded-xs border-s-2 px-2 py-1.5 text-start transition-colors duration-fast ease-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${
                   isActive
                     ? "border-s-accent bg-surface text-fg"

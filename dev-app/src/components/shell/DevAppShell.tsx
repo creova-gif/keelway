@@ -152,7 +152,7 @@ function TasksQueueList({
                     : isSelected
                       ? "border-accent/45 bg-surface-elevated"
                       : "border-transparent hover:border-border-strong hover:bg-surface"
-                }`}
+                } ${isSelected && isPending ? "ring-1 ring-accent" : ""}`}
               >
                 <span className="line-clamp-2 text-xs font-medium text-fg">{task.title}</span>
                 <div className="flex w-full flex-wrap items-center justify-between gap-1.5">
@@ -391,6 +391,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
   const reviewRef = useRef<HTMLElement | null>(null);
   const logsRef = useRef<HTMLElement | null>(null);
   const notificationsRef = useRef<HTMLElement | null>(null);
+  const alertsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const statusBarRef = useRef<HTMLElement | null>(null);
 
   const sortedTasks = useMemo(
@@ -444,6 +445,16 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
     },
     [controlledNotificationsOpen, onToggleNotifications],
   );
+
+  const closeNotifications = useCallback(() => {
+    // Return focus to the Alerts trigger when it sat inside the drawer —
+    // navigation closes (onOpenTarget) keep their destination focus.
+    const active = document.activeElement;
+    setNotificationsOpen(false);
+    if (active instanceof Node && notificationsRef.current?.contains(active)) {
+      alertsTriggerRef.current?.focus();
+    }
+  }, [setNotificationsOpen]);
 
   const unreadNotificationCount = useMemo(
     () => notifications.reduce((count, n) => (n.read ? count : count + 1), 0),
@@ -690,7 +701,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
           <code dir="ltr" className="unicode-bidi-isolate">{activeModelLabel}</code>
         </span>
       ) : null}
-      {typeof recordSeqLatest === "number" ? (
+      {typeof recordSeqLatest === "number" && recordSeqLatest > 0 ? (
         <button
           type="button"
           onClick={() => onOpenRecord?.(recordSeqLatest)}
@@ -1019,7 +1030,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
             className={overlayPanels ? "absolute inset-y-0 end-0 z-overlay flex shadow-modal focus:outline-none" : "contents"}
           >
             <NotificationCenterDrawer
-              onClose={() => setNotificationsOpen(false)}
+              onClose={closeNotifications}
               onOpenTarget={(target) => {
                 setNotificationsOpen(false);
                 onOpenNotificationTarget?.(target);
@@ -1180,6 +1191,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
           ) : null}
           <button
             type="button"
+            ref={alertsTriggerRef}
             aria-expanded={isNotificationsOpen}
             aria-controls="keelway-notification-center"
             onClick={() => setNotificationsOpen(!isNotificationsOpen)}
