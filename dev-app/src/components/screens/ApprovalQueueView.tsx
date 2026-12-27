@@ -436,7 +436,11 @@ export function ApprovalQueueView({
                 <EmptyState
                   kicker="Gate detail"
                   title="Select a gate"
-                  body="Choose a pending approval on the left to review the exact action, preview, and model binding before deciding."
+                  body={
+                    ordered.length > 0
+                      ? "Choose a pending approval on the left to review the exact action, preview, and model binding before deciding."
+                      : "These gates are decided where they run — use open → on the left to jump into the owning workspace or agent."
+                  }
                 />
               </div>
             ) : null}
@@ -448,7 +452,7 @@ export function ApprovalQueueView({
         {isCompanion ? null : (
           <>
             <span>j/k move</span>
-            <span>Enter review</span>
+            <span>Enter/v review</span>
             <span>a allow once</span>
             <span>s scoped grant</span>
             <span>d deny</span>

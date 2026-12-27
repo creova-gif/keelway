@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { OnboardingModal } from "@/components/shell/OnboardingModal";
-import type { DoctorCheckItem } from "@/lib/types";
+import type { DoctorCheckItem, OpenCoreWeightItem } from "@/lib/types";
 import { runAxe } from "@/test/setup";
 import "@/styles/tokens.css";
 
@@ -51,6 +51,24 @@ describe("OnboardingModal — 4-step first-launch flow (25.4)", () => {
       remediation: undefined,
     }));
 
+    const fixtureWeights: OpenCoreWeightItem[] = [
+      {
+        id: "coder-7b",
+        name: "coder-7b",
+        version: "2.5.1",
+        quantization: "Q4_K_M",
+        sizeGb: 4.2,
+        vramGb: 5.1,
+        status: "cached",
+        sha256: "abc123",
+        license: "apache-2.0",
+        localLoopback: true,
+      },
+    ];
+    const fetchWeightsSpy = vi
+      .fn<() => Promise<OpenCoreWeightItem[]>>()
+      .mockResolvedValue(fixtureWeights);
+
     const fetchDoctorSpy = vi
       .fn<() => Promise<DoctorCheckItem[]>>()
       .mockResolvedValueOnce(initialChecks)
@@ -63,13 +81,15 @@ describe("OnboardingModal — 4-step first-launch flow (25.4)", () => {
         defaultWorkspacePath="/Users/dev/keelway"
         openWorkspaceFn={openWorkspaceSpy}
         fetchDoctorFn={fetchDoctorSpy}
+        fetchWeightsFn={fetchWeightsSpy}
       />,
     );
 
     const dialog = screen.getByRole("dialog");
 
     // Step 1 — runtime verify: sovereign default cards + auto-run doctor
-    expect(within(dialog).getByText(/Local ·/i)).toBeInTheDocument();
+    // Model card resolves from the real weights fetch (findBy → resolved state)
+    expect(await within(dialog).findByText(/Local ·/i)).toBeInTheDocument();
     expect(within(dialog).getByText("coder-7b v2.5.1")).toBeInTheDocument();
     expect(within(dialog).getByText(/Runs on this machine via OpenCore/i)).toBeInTheDocument();
 

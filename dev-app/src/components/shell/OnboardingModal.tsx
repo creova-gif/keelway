@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/Button";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import { Bosun } from "@/components/screens/Bosun";
 import { COMPANION_LABEL, type CompanionState } from "@/lib/companion";
-import { fetchSystemDoctor, openWorkspace } from "@/lib/api";
-import type { DoctorCheckItem } from "@/lib/types";
+import { fetchOpenCoreWeights, fetchSystemDoctor, openWorkspace } from "@/lib/api";
+import type { DoctorCheckItem, OpenCoreWeightItem } from "@/lib/types";
 
 export type OnboardingRoutingPolicy = "local_first" | "local_only" | "cloud_only";
 
@@ -27,6 +27,7 @@ export interface OnboardingModalProps {
   defaultWorkspacePath?: string;
   openWorkspaceFn?: typeof openWorkspace;
   fetchDoctorFn?: typeof fetchSystemDoctor;
+  fetchWeightsFn?: typeof fetchOpenCoreWeights;
 }
 
 const STEP_TITLES: Record<number, { title: string; desc: string }> = {
@@ -57,6 +58,7 @@ export function OnboardingModal({
   defaultWorkspacePath = "",
   openWorkspaceFn = openWorkspace,
   fetchDoctorFn = fetchSystemDoctor,
+  fetchWeightsFn = fetchOpenCoreWeights,
 }: OnboardingModalProps): React.JSX.Element {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(initialStep);
   const [workspacePath, setWorkspacePath] = useState(defaultWorkspacePath);
@@ -73,6 +75,7 @@ export function OnboardingModal({
   const [routingPolicy, setRoutingPolicy] = useState<OnboardingRoutingPolicy>("local_first");
   const [defaultModel, setDefaultModel] = useState("keelway-reasoning:14b");
   const [firstTask, setFirstTask] = useState("");
+  const [weights, setWeights] = useState<OpenCoreWeightItem[] | null>(null);
 
   const hasAutoLoadedDoctorRef = useRef(false);
   const wasOpenRef = useRef(open);
@@ -135,6 +138,23 @@ export function OnboardingModal({
       cancelled = true;
     };
   }, [fetchDoctorFn, open, step]);
+
+  useEffect(() => {
+    if (!open || weights !== null) {
+      return;
+    }
+    let cancelled = false;
+    fetchWeightsFn()
+      .then((w) => {
+        if (!cancelled) setWeights(w);
+      })
+      .catch(() => {
+        if (!cancelled) setWeights([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchWeightsFn, open, weights]);
 
   const handleOpenWorkspace = async () => {
     const trimmed = workspacePath.trim();
@@ -243,16 +263,28 @@ export function OnboardingModal({
                   <div className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
                     Model
                   </div>
-                  <SemanticBadge kind="opencore" />
+                  <SemanticBadge kind={weights !== null && weights.length > 0 ? "opencore" : "unmeasured"} />
                 </div>
                 <div className="mt-1 text-sm font-semibold text-fg">
-                  Local ·{" "}
-                  <code dir="ltr" className="unicode-bidi-isolate font-mono">
-                    coder-7b v2.5.1
-                  </code>
+                  {weights === null ? (
+                    "Detecting local weights…"
+                  ) : weights.length > 0 ? (
+                    <>
+                      Local ·{" "}
+                      <code dir="ltr" className="unicode-bidi-isolate font-mono">
+                        {weights[0].name} v{weights[0].version}
+                      </code>
+                    </>
+                  ) : (
+                    "No local weights detected yet"
+                  )}
                 </div>
                 <p className="mt-1 text-xs text-fg-muted">
-                  Runs on this machine via OpenCore
+                  {weights === null
+                    ? "Querying OpenCore on this machine"
+                    : weights.length > 0
+                      ? `Runs on this machine via OpenCore · ${weights.length} weight${weights.length === 1 ? "" : "s"}`
+                      : "Pull a weight or add a provider under Environment"}
                 </p>
               </div>
 
@@ -508,7 +540,7 @@ export function OnboardingModal({
                 <li className="p-2.5">model: {defaultModel}</li>
                 <li className="p-2.5">routing: {routingPolicy}</li>
                 <li className="p-2.5">
-                  workspace: {openedWorkspaceInfo?.path ?? (workspacePath.trim() || "—")}
+                  workspace: {openedWorkspaceInfo?.path ?? (workspacePath.trim() ? `${workspacePath.trim()} (unverified)` : "—")}
                 </li>
                 <li className="p-2.5">
                   doctor: {doctorChecks.length} checks ·{" "}

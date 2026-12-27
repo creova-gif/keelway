@@ -175,6 +175,12 @@ export function TaskQueueView({
       );
   }, [tasks, activeStatuses, filters.agent, filters.priority, filters.branch, filters.q]);
 
+  const visibleIndex = useMemo(() => {
+    const map = new Map<string, number>();
+    visible.forEach((t, i) => map.set(t.id, i));
+    return map;
+  }, [visible]);
+
   const toggleStatus = (status: TaskStatus) => {
     // Empty selection means "all" — seed from the full set so unchecking one
     // box subtracts rather than collapsing the filter to just that status.
@@ -246,7 +252,7 @@ export function TaskQueueView({
   }, [focusedIndex]);
 
   const filterActive =
-    filters.status.length > 0 || filters.agent.length > 0 || filters.priority.length > 0 || filters.q.trim().length > 0;
+    filters.status.length > 0 || filters.agent.length > 0 || filters.priority.length > 0 || filters.branch.length > 0 || filters.q.trim().length > 0;
 
   const groups = useMemo(
     () =>
@@ -307,7 +313,7 @@ export function TaskQueueView({
             </Button>
           ) : null}
           {onOpenApprovals ? (
-            <Button size="sm" variant="secondary" onClick={onOpenApprovals} disabled={offline}>
+            <Button size="sm" variant="secondary" onClick={onOpenApprovals}>
               Approvals{approvalsCount > 0 ? ` (${approvalsCount})` : ""}
             </Button>
           ) : null}
@@ -469,7 +475,7 @@ export function TaskQueueView({
                   </p>
                   <ul role="group" aria-label={`${group.label} — ${group.tasks.length}`}>
                     {group.tasks.map((task) => {
-                      const index = visible.indexOf(task);
+                      const index = visibleIndex.get(task.id) ?? -1;
                       const isAttention = task.status === "needs_approval" || task.status === "failed";
                       const isFocused = index === focusedIndex;
                       const isSelected = selectedIds.has(task.id);

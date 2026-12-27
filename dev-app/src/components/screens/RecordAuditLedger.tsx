@@ -497,8 +497,8 @@ export function RecordAuditLedger({
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-chrome px-4 py-2.5">
           <div className="min-w-0">
             <div className="flex items-center gap-3">
-              <h1 className="text-sm font-semibold text-fg">Record</h1>
-              <div role="group" aria-label="Record view" className="flex rounded-xs border border-border">
+              <h1 className="text-sm font-semibold text-fg">Evidence</h1>
+              <div role="group" aria-label="Evidence view" className="flex rounded-xs border border-border">
                 {(["ledger", "traces"] as const).map((view) => (
                   <button
                     key={view}
@@ -521,7 +521,7 @@ export function RecordAuditLedger({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <Button size="sm" variant="primary" loading={isVerifying} onClick={() => void handleVerifyChain()}>
+            <Button size="sm" variant="secondary" loading={isVerifying} onClick={() => void handleVerifyChain()}>
               Verify chain
             </Button>
             <Button size="sm" variant="secondary" loading={isExporting} onClick={() => void handleExportBundle()}>
