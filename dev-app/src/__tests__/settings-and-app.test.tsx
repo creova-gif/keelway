@@ -839,7 +839,7 @@ describe("Plan & Billing panel (Paper 18.2)", () => {
     for (const name of ["Free / Community", "Keelway Pro", "Bring Your Own Model (BYOM)", "Keelway Enterprise"]) {
       expect(screen.getAllByText(name).length).toBeGreaterThan(0);
     }
-    expect(screen.getByText("current")).toBeInTheDocument();
+    expect(screen.getByText("selected")).toBeInTheDocument();
     const currentCards = document.querySelectorAll("[aria-current='true']");
     expect(currentCards.length).toBe(1);
     expect(currentCards[0].textContent).toContain("Keelway Pro");

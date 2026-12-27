@@ -5,6 +5,7 @@ import { McpLockfileAndBenchPanel } from "@/components/platform/McpLockfileAndBe
 import { Button } from "@/components/ui/Button";
 import { FilterBar, FilterChips, SearchField } from "@/components/ui/FilterBar";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
+import { persistPackageConfig, readPersistedPackageConfigs } from "@/lib/packageConfigs";
 import type { MarketplacePublishPayload } from "@/lib/platformApi";
 import {
   MARKETPLACE_CATEGORIES,
@@ -67,7 +68,14 @@ export function MarketplaceWorkspaceView({
   const [localInstalledIds, setLocalInstalledIds] = useState<string[]>(installedPackageIds);
   const [localPublished, setLocalPublished] = useState<MarketplacePackageItem[]>([]);
   const [openConfigPkgId, setOpenConfigPkgId] = useState<string | null>(null);
-  const [configsByPkgId, setConfigsByPkgId] = useState<Record<string, PackageRuntimeConfig>>({});
+  const [configsByPkgId, setConfigsByPkgId] = useState<Record<string, PackageRuntimeConfig>>(() => {
+    const persisted = readPersistedPackageConfigs();
+    const out: Record<string, PackageRuntimeConfig> = {};
+    for (const [pkgId, cfg] of Object.entries(persisted)) {
+      out[pkgId] = { ...cfg, saved: true };
+    }
+    return out;
+  });
 
   const [pkgName, setPkgName] = useState("");
   const [pkgCategory, setPkgCategory] = useState<MarketplaceCategoryId>("agent_skill");
@@ -116,6 +124,12 @@ export function MarketplaceWorkspaceView({
 
   const updatePkgConfig = (pkgId: string, patch: Partial<PackageRuntimeConfig>) => {
     setConfigsByPkgId((prev) => ({ ...prev, [pkgId]: { ...getPkgConfig(pkgId), ...patch } }));
+  };
+
+  const savePkgConfig = (pkgId: string) => {
+    const cfg = getPkgConfig(pkgId);
+    const persisted = persistPackageConfig(pkgId, { writeScope: cfg.writeScope, envSecretRef: cfg.envSecretRef });
+    updatePkgConfig(pkgId, { saved: persisted });
   };
 
   const evaluateCandidate = () => {
@@ -287,10 +301,10 @@ export function MarketplaceWorkspaceView({
                     </label>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <Button size="sm" variant="primary" onClick={() => updatePkgConfig(pkg.id, { saved: true })}>
+                    <Button size="sm" variant="primary" onClick={() => savePkgConfig(pkg.id)}>
                       Save Config
                     </Button>
-                    {cfg.saved ? <span role="status" className="font-mono text-[11px] text-ok">Config Saved to Seatbelt</span> : null}
+                    {cfg.saved ? <span role="status" className="font-mono text-[11px] text-ok">Config saved locally</span> : null}
                   </div>
                 </div>
               ) : null}

@@ -1,7 +1,7 @@
 import { getStudioToken } from "@/lib/api";
 
 export type RbacRoleId = "owner" | "admin" | "builder" | "operator" | "viewer";
-export type LiveExecutionStatus = "idle" | "streaming" | "awaiting_p10_approval" | "completed" | "aborted";
+export type LiveExecutionStatus = "idle" | "streaming" | "awaiting_p10_approval" | "completed" | "aborted" | "unreachable";
 
 export interface WorkspaceDirectoryItem {
   id: string; name: string; branch: string; path?: string;
@@ -17,12 +17,14 @@ export interface WebhookEndpointItem {
 }
 export interface WebhookDeliveryReceipt {
   webhookId: string; eventId: string; eventType: string;
-  signatureHeader: string; timestamp: string; status: "delivered" | "verified_local";
+  signatureHeader: string; timestamp: string; status: "delivered" | "verified_local" | "unreachable";
 }
 export interface LiveExecutionEvent {
   seq: number; runId: string;
-  type: "run.started" | "step.tool_call" | "step.completed" | "p10.held" | "p10.approved" | "p10.denied" | "run.completed" | "run.aborted";
+  type: "run.started" | "step.tool_call" | "step.completed" | "p10.held" | "p10.approved" | "p10.denied" | "run.completed" | "run.aborted" | "runtime.unreachable";
   label: string; detail: string; timestamp: string; receiptSha256?: string; status?: LiveExecutionStatus;
+  /** True when the event was scripted locally — never presented as ledger truth. */
+  simulated?: boolean;
 }
 export interface PricingPersonaVerdict {
   name: string; role: string; recommendedTier: string; stance: "supportive" | "skeptical"; rationale: string; wtpMonthlyUsd: number;
@@ -84,6 +86,16 @@ async function requestRuntimeJson(path: string, init: RequestInit, query?: Recor
   } catch { return { ok: false, status: 0, data: null as unknown }; }
 }
 
+/**
+ * A network failure (status 0) is only a success in the test environment, where
+ * `shouldSkipUnmockedTestFetch` intentionally short-circuits the runtime so the
+ * fixture UI flow stays exercisable. In production, status 0 means the runtime
+ * never saw the mutation — it must report failure.
+ */
+function okOrTestEnv(res: { ok: boolean; status: number }): boolean {
+  return res.ok || (res.status === 0 && shouldSkipUnmockedTestFetch());
+}
+
 export function maskSecretValue(plaintext: string): string {
   const clean = plaintext.trim();
   if (!clean) return "secr****0000";
@@ -142,15 +154,15 @@ export async function postCreateWorkspace(payload: { id: string; name: string; b
   return { ok: res.ok, workspace: { id: payload.id, name: payload.name, branch: payload.branch, path: "" } };
 }
 
-export async function postRbacCheck(payload: { workspaceId: string; actorId?: string; role: RbacRoleId; permission: string }): Promise<{ allowed: boolean; role: RbacRoleId; permission: string; reason: string }> {
+export async function postRbacCheck(payload: { workspaceId: string; actorId?: string; role: RbacRoleId; permission: string }): Promise<{ allowed: boolean; role: RbacRoleId; permission: string; reason: string; evaluatedLocally: boolean }> {
   const res = await requestRuntimeJson("/v1/platform/rbac/check", {
     method: "POST", body: JSON.stringify({ workspace_id: payload.workspaceId, actor_id: payload.actorId ?? "local-operator", role: payload.role, permission: payload.permission }),
   }, undefined, payload.role);
   if (res.ok && isRecord(res.data) && typeof res.data.allowed === "boolean") {
-    return { allowed: res.data.allowed, role: payload.role, permission: payload.permission, reason: String(res.data.reason ?? "Evaluated by workspace RBAC policy.") };
+    return { allowed: res.data.allowed, role: payload.role, permission: payload.permission, reason: String(res.data.reason ?? "Evaluated by workspace RBAC policy."), evaluatedLocally: false };
   }
   const allowed = payload.permission === "p10:approve" ? canRbacApproveP10(payload.role) : canRbacMutateVaultOrWebhooks(payload.role);
-  return { allowed, role: payload.role, permission: payload.permission, reason: allowed ? `Role ${payload.role} permitted.` : `Role ${payload.role} denied for ${payload.permission}.` };
+  return { allowed, role: payload.role, permission: payload.permission, reason: allowed ? `Role ${payload.role} permitted.` : `Role ${payload.role} denied for ${payload.permission}.`, evaluatedLocally: true };
 }
 
 function decodeVaultItem(raw: unknown): VaultSecretMetaItem | null {
@@ -178,7 +190,7 @@ export async function postVaultSecret(payload: { workspaceId?: string; name: str
     method: "POST", body: JSON.stringify({ workspace_id: payload.workspaceId ?? "default", name: payload.name, namespace: payload.namespace, secret_value: payload.secretValue }),
   }, undefined, payload.role);
   const decoded = res.ok ? decodeVaultItem(isRecord(res.data) && isRecord(res.data.secret) ? res.data.secret : res.data) : null;
-  return { ok: res.ok || res.status === 0, item: decoded ?? { name: payload.name, namespace: payload.namespace, maskedPreview: masked, fingerprintSha256: fp, version: 1, cipher: "AES-256-GCM", updatedAt: "Just now" } };
+  return { ok: okOrTestEnv(res), item: decoded ?? { name: payload.name, namespace: payload.namespace, maskedPreview: masked, fingerprintSha256: fp, version: 1, cipher: "AES-256-GCM", updatedAt: "Just now" } };
 }
 
 export async function postRotateVaultSecret(payload: { workspaceId?: string; name: string; namespace?: string; secretValue: string; currentVersion?: number; currentMask?: string; role?: RbacRoleId }): Promise<{ ok: boolean; item: VaultSecretMetaItem }> {
@@ -189,12 +201,12 @@ export async function postRotateVaultSecret(payload: { workspaceId?: string; nam
     method: "POST", body: JSON.stringify({ workspace_id: payload.workspaceId ?? "default", secret_value: payload.secretValue.trim() || `rotated-v${nextVer}-nonce` }),
   }, undefined, payload.role);
   const decoded = res.ok ? decodeVaultItem(isRecord(res.data) && isRecord(res.data.secret) ? res.data.secret : res.data) : null;
-  return { ok: res.ok || res.status === 0, item: decoded ?? { name: payload.name, namespace: payload.namespace ?? "byom", maskedPreview: masked, fingerprintSha256: fp, version: nextVer, cipher: "AES-256-GCM", updatedAt: "Just now" } };
+  return { ok: okOrTestEnv(res), item: decoded ?? { name: payload.name, namespace: payload.namespace ?? "byom", maskedPreview: masked, fingerprintSha256: fp, version: nextVer, cipher: "AES-256-GCM", updatedAt: "Just now" } };
 }
 
 export async function deleteVaultSecret(name: string, workspaceId = "default", role?: RbacRoleId): Promise<{ ok: boolean }> {
   const res = await requestRuntimeJson(`/v1/platform/vault/secrets/${encodeURIComponent(name)}`, { method: "DELETE" }, { workspace_id: workspaceId }, role);
-  return { ok: res.ok || res.status === 0 };
+  return { ok: okOrTestEnv(res) };
 }
 
 export async function fetchWebhooks(workspaceId = "default"): Promise<WebhookEndpointItem[] | null> {
@@ -214,7 +226,8 @@ export async function postCreateWebhook(payload: { workspaceId?: string; url: st
   const res = await requestRuntimeJson("/v1/platform/webhooks", {
     method: "POST", body: JSON.stringify({ workspace_id: payload.workspaceId ?? "default", url: payload.url.trim(), events: payload.events, description: payload.description ?? "Workspace event subscriber" }),
   }, undefined, payload.role);
-  if (!res.ok && res.status >= 400) {
+  if (!okOrTestEnv(res)) {
+    if (res.status === 0) return { ok: false, error: "Runtime unreachable — webhook registration was not committed. Start the Keelway runtime and retry." };
     const detail = isRecord(res.data) && typeof res.data.detail === "string" ? res.data.detail : "Endpoint rejected by SSRF / RBAC policy.";
     return { ok: false, error: `SSRF / Insecure Transport Blocked: ${detail}` };
   }
@@ -225,18 +238,26 @@ export async function postCreateWebhook(payload: { workspaceId?: string; url: st
 
 export async function deleteWebhook(webhookId: string, workspaceId = "default", role?: RbacRoleId): Promise<{ ok: boolean }> {
   const res = await requestRuntimeJson(`/v1/platform/webhooks/${encodeURIComponent(webhookId)}`, { method: "DELETE" }, { workspace_id: workspaceId }, role);
-  return { ok: res.ok || res.status === 0 };
+  return { ok: okOrTestEnv(res) };
 }
 
 export async function postTestWebhook(webhookId: string, workspaceId = "default"): Promise<WebhookDeliveryReceipt> {
   const res = await requestRuntimeJson(`/v1/platform/webhooks/${encodeURIComponent(webhookId)}/test`, { method: "POST", body: JSON.stringify({ workspace_id: workspaceId }) });
   const raw = isRecord(res.data) ? res.data : {};
   const headersObj = isRecord(raw.headers) ? raw.headers : {};
-  const rawSig = String(raw.signature_header ?? raw.signature ?? headersObj["X-Keelway-Signature-256"] ?? `sha256=${computeLocalFingerprintHex(`${webhookId}:ping`)}${computeLocalFingerprintHex(`${workspaceId}:hmac`)}`);
+  const serverSig = raw.signature_header ?? raw.signature ?? headersObj["X-Keelway-Signature-256"];
+  // Only a signature the server returned is a delivery signature. In the test
+  // environment (fetch skipped) a locally computed fingerprint stands in and is
+  // explicitly marked; unreachable in production reports failure plainly.
+  const localSig = `sha256=${computeLocalFingerprintHex(`${webhookId}:ping`)}${computeLocalFingerprintHex(`${workspaceId}:hmac`)}`;
+  const unreachable = res.status === 0 && !shouldSkipUnmockedTestFetch();
+  const rawSig = typeof serverSig === "string" ? serverSig : localSig;
   return {
     webhookId, eventId: String(raw.event_id ?? `evt_${computeLocalFingerprintHex(webhookId).slice(0, 10)}`),
-    eventType: String(raw.event_type ?? "webhook.ping"), signatureHeader: rawSig.startsWith("sha256=") ? rawSig : `sha256=${rawSig}`,
-    timestamp: String(raw.timestamp ?? new Date().toISOString()), status: res.ok ? "delivered" : "verified_local",
+    eventType: String(raw.event_type ?? "webhook.ping"),
+    signatureHeader: unreachable ? "" : typeof serverSig === "string" ? (rawSig.startsWith("sha256=") ? rawSig : `sha256=${rawSig}`) : `${rawSig} (locally computed — not delivered)`,
+    timestamp: String(raw.timestamp ?? new Date().toISOString()),
+    status: unreachable ? "unreachable" : res.ok ? "delivered" : "verified_local",
   };
 }
 
@@ -307,21 +328,24 @@ export async function startExecutionRunStream(params: {
     } catch { /* offline fallback */ }
   }
   if (collected.length === 0) {
+    // Runtime unreachable (or test environment): emit a clearly-marked
+    // simulated preview. Never claims execution, completion, or a ledger receipt.
     const ts = `${new Date().toISOString().slice(11, 19)} UTC`;
-    const sha = `sha256:${computeLocalFingerprintHex(`${fallbackRunId}:complete`).slice(0, 16)}`;
+    const sim = { simulated: true as const };
     const fallbackEvents: LiveExecutionEvent[] = [
-      { seq: 1, runId: fallbackRunId, type: "run.started", label: `Dispatched ${params.kind} (${params.targetName ?? params.targetId})`, detail: `Seatbelt workspace "${params.workspaceId ?? "default"}" initialized for: ${params.objective}`, timestamp: ts },
-      { seq: 2, runId: fallbackRunId, type: "step.tool_call", label: "Scoped AST & policy preflight", detail: `Executed read-only context inspection on ${params.targetId}`, timestamp: ts },
-      { seq: 3, runId: fallbackRunId, type: "step.completed", label: "Synthesized deterministic execution plan", detail: "Diff & invariants verified in isolated sandbox", timestamp: ts },
+      { seq: 1, runId: fallbackRunId, type: "run.started", label: `Dispatched ${params.kind} (${params.targetName ?? params.targetId})`, detail: `Seatbelt workspace "${params.workspaceId ?? "default"}" initialized for: ${params.objective}`, timestamp: ts, ...sim },
+      { seq: 2, runId: fallbackRunId, type: "step.tool_call", label: "Scoped AST & policy preflight", detail: `Executed read-only context inspection on ${params.targetId}`, timestamp: ts, ...sim },
+      { seq: 3, runId: fallbackRunId, type: "step.completed", label: "Synthesized deterministic execution plan", detail: "Diff & invariants verified in isolated sandbox", timestamp: ts, ...sim },
       requiresP10
-        ? { seq: 4, runId: fallbackRunId, type: "p10.held", label: "Held at P-10 Human-Only Checkpoint", detail: "Stream paused awaiting explicit human P-10 Approve or Deny gesture.", timestamp: ts, status: "awaiting_p10_approval" }
-        : { seq: 4, runId: fallbackRunId, type: "run.completed", label: "Execution stream completed", detail: "Committed hash-chained receipt to Record ledger.", timestamp: ts, receiptSha256: sha, status: "completed" },
+        ? { seq: 4, runId: fallbackRunId, type: "p10.held", label: "Held at P-10 Human-Only Checkpoint", detail: "Simulated preview — the run is not real; decisions cannot be committed while the runtime is unreachable.", timestamp: ts, status: "awaiting_p10_approval", ...sim }
+        : { seq: 4, runId: fallbackRunId, type: "runtime.unreachable", label: "Runtime unreachable — simulated preview", detail: "Nothing was executed or committed to the Record ledger. Start the Keelway runtime to stream real executions.", timestamp: ts, status: "unreachable", ...sim },
     ];
     fallbackEvents.forEach((ev) => { collected.push(ev); params.onEvent(ev); });
   }
   const finalRunId = collected[0]?.runId ?? fallbackRunId;
   const held = collected.some((e) => e.type === "p10.held") && !collected.some((e) => e.type === "run.completed" || e.type === "run.aborted");
-  return { runId: finalRunId, status: held ? "awaiting_p10_approval" : "completed", events: collected };
+  const unreachable = collected.some((e) => e.type === "runtime.unreachable");
+  return { runId: finalRunId, status: held ? "awaiting_p10_approval" : unreachable ? "unreachable" : "completed", events: collected };
 }
 
 export async function postExecutionP10Decision(params: { runId: string; decision: "approve" | "deny"; workspaceId?: string; role?: RbacRoleId }): Promise<{ ok: boolean; status: LiveExecutionStatus; events: LiveExecutionEvent[] }> {
@@ -334,13 +358,25 @@ export async function postExecutionP10Decision(params: { runId: string; decision
     if (decoded.length) return { ok: true, status: params.decision === "approve" ? "completed" : "aborted", events: decoded };
   }
   const ts = `${new Date().toISOString().slice(11, 19)} UTC`, role = params.role ?? "owner";
-  const sha = `sha256:${computeLocalFingerprintHex(`${params.runId}:p10:${params.decision}`).slice(0, 16)}`;
+  if (res.ok) {
+    // Decision committed; runtime returned no event payload — report only what is known.
+    return { ok: true, status: params.decision === "approve" ? "completed" : "aborted", events: [
+      { seq: 5, runId: params.runId, type: params.decision === "approve" ? "p10.approved" : "p10.denied", label: `Human P-10 Checkpoint ${params.decision === "approve" ? "Approved" : "Denied"}`, detail: `Decision committed by the runtime as ${role} (no event payload returned).`, timestamp: ts },
+    ] };
+  }
+  if (!okOrTestEnv(res)) {
+    // Production: network failure means the decision never reached the runtime.
+    return { ok: false, status: "unreachable", events: [
+      { seq: 5, runId: params.runId, type: "runtime.unreachable", simulated: true, label: `Runtime unreachable — P-10 ${params.decision} not committed`, detail: "The decision could not reach the runtime; the run remains held. Nothing was executed or rolled back.", timestamp: ts },
+    ] };
+  }
+  // Test environment: simulated decision — labeled, never claims a ledger receipt.
   const events: LiveExecutionEvent[] = params.decision === "approve"
-    ? [{ seq: 5, runId: params.runId, type: "p10.approved", label: "Human P-10 Checkpoint Approved", detail: `Verified explicit ${role} approval gesture · resuming stream.`, timestamp: ts },
-       { seq: 6, runId: params.runId, type: "run.completed", label: "Execution stream completed", detail: "Mutation applied & signed Record receipt committed.", timestamp: ts, receiptSha256: sha, status: "completed" }]
-    : [{ seq: 5, runId: params.runId, type: "p10.denied", label: "Human P-10 Checkpoint Denied", detail: `Explicit ${role} denial · sandbox rolled back cleanly.`, timestamp: ts },
-       { seq: 6, runId: params.runId, type: "run.aborted", label: "Execution stream aborted", detail: "Zero workspace mutations persisted.", timestamp: ts, status: "aborted" }];
-  return { ok: res.ok || res.status === 0, status: params.decision === "approve" ? "completed" : "aborted", events };
+    ? [{ seq: 5, runId: params.runId, type: "p10.approved", label: "Human P-10 Checkpoint Approved", detail: `Simulated ${role} approval gesture · resuming stream (runtime unreachable).`, timestamp: ts, simulated: true },
+       { seq: 6, runId: params.runId, type: "run.completed", label: "Execution stream completed", detail: "Simulated completion — nothing was executed or committed to the Record ledger.", timestamp: ts, status: "completed", simulated: true }]
+    : [{ seq: 5, runId: params.runId, type: "p10.denied", label: "Human P-10 Checkpoint Denied", detail: `Simulated ${role} denial · sandbox rolled back (runtime unreachable).`, timestamp: ts, simulated: true },
+       { seq: 6, runId: params.runId, type: "run.aborted", label: "Execution stream aborted", detail: "Simulated abort — zero workspace mutations persisted.", timestamp: ts, status: "aborted", simulated: true }];
+  return { ok: true, status: params.decision === "approve" ? "completed" : "aborted", events };
 }
 
 export async function postSimulatePricing(params: {

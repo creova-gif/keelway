@@ -215,6 +215,9 @@ export function App({
     return isTestEnv ? INITIAL_TASKS[0]!.id : "";
   });
   const [receiptsByProposalId, setReceiptsByProposalId] = useState<Record<string, P10ApprovalReceipt>>({});
+  // Boot-time task deep links can't be judged against the seed list in prod —
+  // the authoritative list arrives via listAgentRuns. Defer the verdict.
+  const pendingTaskIdRef = useRef<string | null>(null);
   // Level-1 task queue (NO_CODE_TASKS_V2 §2): the Tasks rail section contains
   // a queue surface and the Level-2 workspace. Unfrozen, the workspace stays
   // the default landing (legacy IA + deep-link contract); under the P4
@@ -314,6 +317,14 @@ export function App({
               ? prev
               : (mapped[0]?.id ?? prev),
         );
+        const pendingTaskId = pendingTaskIdRef.current;
+        if (pendingTaskId) {
+          pendingTaskIdRef.current = null;
+          if (!mapped.some((t) => t.id === pendingTaskId)) {
+            recordDiagnostic("route-failure", "routing", "unknown task id — opened default task");
+            setPoliteAnnouncement("Unknown task in the URL — opened the default task.");
+          }
+        }
       });
     };
     hydrateRuns();
@@ -440,46 +451,56 @@ export function App({
   }, []);
 
   const urlSyncMountedRef = useRef(false);
+  const urlNavSigRef = useRef("");
   useEffect(() => {
     if (typeof window === "undefined" || !window.history?.replaceState) return;
     try {
       const url = new URL(window.location.href);
+      const taskParam =
+        activeTaskId === NEW_RUN_DRAFT_ID
+          ? undefined
+          : platformView === "chat"
+            ? activeTaskId
+            : platformView === "ide" && (activeSection !== "tasks" || taskDetailOpen)
+              ? activeTaskId
+              : undefined;
+      const paneParam =
+        platformView === "ide" && activeSection === "tasks" && !taskDetailOpen && tasksPane === "approvals"
+          ? "approvals"
+          : undefined;
+      const agentParam =
+        platformView === "agents" && agents.some((a) => a.id === activeAgentProfileId)
+          ? (activeAgentProfileId ?? undefined)
+          : undefined;
+      const workspaceParam = activeWorkspaceId !== "default" ? activeWorkspaceId : undefined;
       applyRouteToUrl(url, {
         view: platformView,
         section: activeSection,
         settings: settingsSubSection,
-        task:
-          activeTaskId === NEW_RUN_DRAFT_ID
-            ? undefined
-            : platformView === "chat"
-              ? activeTaskId
-              : platformView === "ide" && (activeSection !== "tasks" || taskDetailOpen)
-                ? activeTaskId
-                : undefined,
+        task: taskParam,
         taskStatus: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.status || undefined : undefined,
         taskAgent: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.agent || undefined : undefined,
         taskPriority: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.priority || undefined : undefined,
         taskBranch: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.branch || undefined : undefined,
         taskQ: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.q || undefined : undefined,
-        pane:
-          platformView === "ide" && activeSection === "tasks" && !taskDetailOpen && tasksPane === "approvals"
-            ? "approvals"
-            : undefined,
+        pane: paneParam,
         seq: typeof recordSelectedSeq === "number" ? recordSelectedSeq : undefined,
-        agent:
-          platformView === "agents" && agents.some((a) => a.id === activeAgentProfileId)
-            ? (activeAgentProfileId ?? undefined)
-            : undefined,
-        workspace: activeWorkspaceId !== "default" ? activeWorkspaceId : undefined,
+        agent: agentParam,
+        workspace: workspaceParam,
       });
       const next = `${url.pathname}${url.search}${url.hash}`;
       const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       if (next === current) return;
-      if (!urlSyncMountedRef.current) {
-        urlSyncMountedRef.current = true;
-        window.history.replaceState(window.history.state, "", next);
-      } else {
+      // Structural navigation pushes a history entry; transient filter/search
+      // params replace in place so typing doesn't bury the Back button.
+      const navSig = [platformView, activeSection, settingsSubSection ?? "", taskParam ?? "", paneParam ?? "", String(recordSelectedSeq ?? ""), agentParam ?? "", workspaceParam ?? ""].join("|");
+      const shouldPush = urlSyncMountedRef.current && urlNavSigRef.current !== navSig;
+      urlSyncMountedRef.current = true;
+      urlNavSigRef.current = navSig;
+      if (shouldPush) {
         window.history.pushState(window.history.state, "", next);
+      } else {
+        window.history.replaceState(window.history.state, "", next);
       }
     } catch {
       /* constrained env — URL sync is best-effort */
@@ -508,8 +529,13 @@ export function App({
       recordDiagnostic("route-failure", "routing", "invalid seq param — ignored");
       setPoliteAnnouncement("Invalid record sequence in the URL — ignored.");
     } else if (urlInit.task && !INITIAL_TASKS.some((t) => t.id === urlInit.task)) {
-      recordDiagnostic("route-failure", "routing", "unknown task id — opened default task");
-      setPoliteAnnouncement("Unknown task in the URL — opened the default task.");
+      if (isTestEnv) {
+        recordDiagnostic("route-failure", "routing", "unknown task id — opened default task");
+        setPoliteAnnouncement("Unknown task in the URL — opened the default task.");
+      } else {
+        // Seed list is not authoritative in prod — wait for the runs fetch.
+        pendingTaskIdRef.current = urlInit.task;
+      }
     }
     if (urlInit.agent && !isKnownAgentId(urlInit.agent)) {
       recordDiagnostic("route-failure", "routing", "unknown agent id — opened agent registry");
@@ -1018,6 +1044,23 @@ export function App({
   });
   const mainAriaLabel = resolveMainAriaLabel(platformView, activeSection, routePane);
 
+  // The companion's current tab reflects where the user actually is — not
+  // the last tab tapped — so aria-current stays truthful after in-content
+  // navigation (e.g. an open → jump into a gate or the record ledger).
+  const activeGateTaskSelected = taskDetailOpen && tasks.some(
+    (t) => t.id === activeTaskId && t.status === "needs_approval",
+  );
+  const derivedCompanionTab: CompanionTab | null =
+    activeSection === "record"
+      ? "record"
+      : activeSection === "settings"
+        ? "status"
+        : activeSection === "tasks"
+          ? tasksPane === "approvals" || activeGateTaskSelected
+            ? "approvals"
+            : "tasks"
+          : null;
+
   const tasksWorkspaceEl = (
     <TasksWorkspace
       taskId={activeTask?.id ?? ""}
@@ -1230,8 +1273,11 @@ export function App({
         politeAnnouncement={politeAnnouncement}
         isDesktopApp={isDesktopApp}
         isMobileCompanion={effectiveMobileCompanion}
-        activeCompanionTab={companionTab}
-        onSelectCompanionTab={setCompanionTab}
+        activeCompanionTab={derivedCompanionTab}
+        onSelectCompanionTab={(tab) => {
+          setCompanionTab(tab);
+          if (tab === "status") setSettingsSubSection("health");
+        }}
       >
         <ViewErrorBoundary
           boundaryName={`${platformView} view`}

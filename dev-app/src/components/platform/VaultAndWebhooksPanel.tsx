@@ -33,7 +33,7 @@ export function VaultAndWebhooksPanel({
   const [secretName, setSecretName] = useState("");
   const [secretNamespace, setSecretNamespace] = useState("byom");
   const secretInputRef = useRef<HTMLInputElement | null>(null);
-  const [vaultFeedback, setVaultFeedback] = useState<string | null>(null);
+  const [vaultFeedback, setVaultFeedback] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
 
   const [webhooks, setWebhooks] = useState<WebhookEndpointItem[]>(SEED_WEBHOOKS);
   const [webhookUrl, setWebhookUrl] = useState("");
@@ -78,9 +78,14 @@ export function VaultAndWebhooksPanel({
     };
     setSecrets((prev) => [optimistic, ...prev.filter((s) => s.name !== cleanName)]);
     setSecretName("");
-    setVaultFeedback(`Stored ${cleanName} (${maskedPreview}) in AES-256-GCM SQLite WAL vault.`);
     void postVaultSecret({ workspaceId, name: cleanName, namespace: secretNamespace, secretValue: rawSecret, role: activeRbacRole }).then((res) => {
-      if (res.ok) setSecrets((prev) => prev.map((s) => (s.name === cleanName ? res.item : s)));
+      if (res.ok) {
+        setSecrets((prev) => prev.map((s) => (s.name === cleanName ? res.item : s)));
+        setVaultFeedback({ tone: "ok", text: `Stored ${cleanName} (${maskedPreview}) in AES-256-GCM SQLite WAL vault.` });
+      } else {
+        setSecrets((prev) => prev.filter((s) => s.name !== cleanName));
+        setVaultFeedback({ tone: "error", text: `Runtime unreachable — ${cleanName} was NOT stored in the vault.` });
+      }
     });
   };
 
@@ -92,20 +97,31 @@ export function VaultAndWebhooksPanel({
     const nextMask = typedReplacement ? maskSecretValue(typedReplacement) : target.maskedPreview;
     const nextFp = `sha256:${computeLocalFingerprintHex(`${target.name}:v${nextVersion}:${nextMask}`)}`;
     setSecrets((prev) => prev.map((s) => s.name === target.name ? { ...s, version: nextVersion, maskedPreview: nextMask, fingerprintSha256: nextFp, updatedAt: "Rotated just now" } : s));
-    setVaultFeedback(`Rotated ${target.name} to v${nextVersion}.`);
     void postRotateVaultSecret({
       workspaceId, name: target.name, namespace: target.namespace, secretValue: typedReplacement,
       currentVersion: target.version, currentMask: target.maskedPreview, role: activeRbacRole,
     }).then((res) => {
-      if (res.ok) setSecrets((prev) => prev.map((s) => (s.name === target.name ? res.item : s)));
+      if (res.ok) {
+        setSecrets((prev) => prev.map((s) => (s.name === target.name ? res.item : s)));
+        setVaultFeedback({ tone: "ok", text: `Rotated ${target.name} to v${nextVersion}.` });
+      } else {
+        setSecrets((prev) => prev.map((s) => (s.name === target.name ? target : s)));
+        setVaultFeedback({ tone: "error", text: `Runtime unreachable — ${target.name} was NOT rotated; still v${target.version}.` });
+      }
     });
   };
 
-  const handleRevokeSecret = (name: string) => {
+  const handleRevokeSecret = (target: VaultSecretMetaItem) => {
     if (!canMutate) return;
-    setSecrets((prev) => prev.filter((s) => s.name !== name));
-    setVaultFeedback(`Revoked secret ${name} from workspace ${workspaceId}.`);
-    void deleteVaultSecret(name, workspaceId, activeRbacRole);
+    setSecrets((prev) => prev.filter((s) => s.name !== target.name));
+    void deleteVaultSecret(target.name, workspaceId, activeRbacRole).then((res) => {
+      if (res.ok) {
+        setVaultFeedback({ tone: "ok", text: `Revoked secret ${target.name} from workspace ${workspaceId}.` });
+      } else {
+        setSecrets((prev) => (prev.some((s) => s.name === target.name) ? prev : [...prev, target]));
+        setVaultFeedback({ tone: "error", text: `Runtime unreachable — ${target.name} was NOT revoked; it remains in the vault.` });
+      }
+    });
   };
 
   const handleToggleEventTopic = (topic: string) => {
@@ -140,7 +156,12 @@ export function VaultAndWebhooksPanel({
   const handleRemoveWebhook = (wh: WebhookEndpointItem) => {
     if (!canMutate) return;
     setWebhooks((prev) => prev.filter((w) => w.id !== wh.id));
-    void deleteWebhook(wh.id, workspaceId, activeRbacRole);
+    void deleteWebhook(wh.id, workspaceId, activeRbacRole).then((res) => {
+      if (!res.ok) {
+        setWebhooks((prev) => (prev.some((w) => w.id === wh.id) ? prev : [...prev, wh]));
+        setWebhookAlert(`Runtime unreachable — webhook "${wh.url}" was NOT removed.`);
+      }
+    });
   };
 
   return (
@@ -186,7 +207,7 @@ export function VaultAndWebhooksPanel({
           </form>
 
           {vaultFeedback ? (
-            <div role="status" className="rounded-xs border border-ok/40 bg-ok-subtle px-2.5 py-1.5 font-mono text-[11px] text-fg">{vaultFeedback}</div>
+            <div role={vaultFeedback.tone === "error" ? "alert" : "status"} className={`rounded-xs border px-2.5 py-1.5 font-mono text-[11px] ${vaultFeedback.tone === "error" ? "border-danger/50 bg-danger-subtle text-danger" : "border-ok/40 bg-ok-subtle text-fg"}`}>{vaultFeedback.text}</div>
           ) : null}
 
           <ul className="space-y-2 text-xs">
@@ -198,11 +219,11 @@ export function VaultAndWebhooksPanel({
                     <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 text-[11px] text-accent">{item.maskedPreview}</span>
                     <span className="text-[11px] text-fg-muted">{`v${item.version} · ${item.cipher}`}</span>
                   </div>
-                  <div className="font-mono text-[11px] text-fg-muted">{`ns:${item.namespace} · ${item.fingerprintSha256}`}</div>
+                  <div className="font-mono text-[11px] text-fg-muted">{`ns:${item.namespace} · ${item.fingerprintSha256} · ${item.updatedAt}`}</div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Button size="sm" variant="secondary" disabled={!canMutate} aria-label={`Rotate Secret ${item.name}`} onClick={() => handleRotateSecret(item)}>Rotate Secret</Button>
-                  <Button size="sm" variant="danger-ghost" disabled={!canMutate} aria-label={`Revoke Secret ${item.name}`} onClick={() => handleRevokeSecret(item.name)}>Revoke Secret</Button>
+                  <Button size="sm" variant="danger-ghost" disabled={!canMutate} aria-label={`Revoke Secret ${item.name}`} onClick={() => handleRevokeSecret(item)}>Revoke Secret</Button>
                 </div>
               </li>
             ))}
@@ -254,7 +275,7 @@ export function VaultAndWebhooksPanel({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="space-y-0.5">
                       <code dir="ltr" className="unicode-bidi-isolate font-mono text-xs font-semibold text-fg">{wh.url}</code>
-                      <div className="font-mono text-[11px] text-fg-muted">{`Events: ${wh.events.join(", ")}`}</div>
+                      <div className="font-mono text-[11px] text-fg-muted">{`Events: ${wh.events.join(", ")} · ${wh.createdAt}`}</div>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <Button size="sm" variant="secondary" disabled={!canMutate} aria-label={`Send Signed Test Ping ${wh.url}`} onClick={() => { void handleSendTestPing(wh); }}>Send Signed Test Ping</Button>
@@ -262,9 +283,15 @@ export function VaultAndWebhooksPanel({
                     </div>
                   </div>
                   {receipt ? (
-                    <div role="status" className="rounded-xs border border-ok/40 bg-ok-subtle px-2.5 py-1 font-mono text-[11px] text-fg">
-                      {`X-Keelway-Signature-256: ${receipt.signatureHeader} · event:${receipt.eventId}`}
-                    </div>
+                    receipt.status === "unreachable" ? (
+                      <div role="alert" className="rounded-xs border border-danger/50 bg-danger-subtle px-2.5 py-1 font-mono text-[11px] text-danger">
+                        {"Runtime unreachable — test ping was NOT sent; no signature was delivered."}
+                      </div>
+                    ) : (
+                      <div role="status" className={`rounded-xs border px-2.5 py-1 font-mono text-[11px] ${receipt.status === "delivered" ? "border-ok/40 bg-ok-subtle text-fg" : "border-warning/45 bg-warning-subtle text-fg"}`}>
+                        {`X-Keelway-Signature-256: ${receipt.signatureHeader} · event:${receipt.eventId}${receipt.status === "verified_local" ? " · verified locally only — not delivered to endpoint" : ""}`}
+                      </div>
+                    )
                   ) : null}
                 </li>
               );

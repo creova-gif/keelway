@@ -438,7 +438,7 @@ export function OperationsWorkspaceView({
           <h1 className="text-base font-semibold text-fg">Operations · Deployments, Cost Governance &amp; SLOs</h1>
           <p className="text-xs text-fg-muted">Monitor managed deployments, P-10 human-confirmed rollbacks, OpenCore $0.00 local inference vs BYOM spend, and TTFT latency SLOs.</p>
         </div>
-        <span className="font-mono text-[11px] text-fg-muted">{`Active Tier · ${tier.badgeLabel}`}</span>
+        <span className="font-mono text-[11px] text-fg-muted">{`Quota ceiling · ${tier.badgeLabel} · local selection`}</span>
       </div>
 
       <CalloutBanner variant="spend-warn" title="BYOM Credential & Consumer-Subscription Compliance" description={BYOM_CONSUMER_COMPLIANCE_CALLOUT} safeStateNote="Keelway charges $0.00 token markup on authorized BYOM API keys and local OpenCore weights." />

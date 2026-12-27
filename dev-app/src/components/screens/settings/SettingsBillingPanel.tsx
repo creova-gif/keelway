@@ -82,7 +82,7 @@ export function SettingsBillingPanel({
     <div className="space-y-5 text-ui text-fg">
       <SettingsPanelHeader
         title="Plan & Billing"
-        status={`${currentMeta.badgeLabel} · active`}
+        status={`${currentMeta.badgeLabel} · locally selected ceiling`}
         purpose={
           <>
             Tiers map to governance ceilings, not marketing claims. Usage is measured from the
@@ -97,16 +97,16 @@ export function SettingsBillingPanel({
         </p>
       ) : null}
 
-      <section aria-label="Current plan" className="space-y-2">
+      <section aria-label="Selected plan ceiling" className="space-y-2">
         <div className="flex items-baseline justify-between">
-          <h3 className="text-[15px] font-medium text-fg">Current plan</h3>
+          <h3 className="text-[15px] font-medium text-fg">Selected plan ceiling</h3>
           <span className="font-mono text-[11px] text-fg-muted">{currentMeta.priceLabel}</span>
         </div>
         <div className="rounded-sm border border-border-strong bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="text-sm font-semibold text-fg">{currentMeta.title}</span>
-              <SemanticBadge kind="live" detail={currentMeta.badgeLabel} />
+              <SemanticBadge kind="estimated" detail={currentMeta.badgeLabel} />
             </div>
             {currentSpec?.streamKind ? (
               <code dir="ltr" className="unicode-bidi-isolate font-mono text-[11px] text-fg-muted">
@@ -147,7 +147,7 @@ export function SettingsBillingPanel({
                   <span className="text-xs font-semibold text-fg">{tier.name}</span>
                   {isCurrent ? (
                     <span className="rounded-xs border border-accent/50 bg-accent-subtle px-1.5 py-0.5 font-mono text-[11px] text-accent">
-                      current
+                      selected
                     </span>
                   ) : null}
                 </div>

@@ -112,7 +112,7 @@ describe("Phase 5 — Live SSE Execution, Encrypted Secret Vault, Multi-Workspac
     const approveBtn = within(execConsole).getByRole("button", { name: /Approve P-10 & Resume Stream/i });
     expect(approveBtn).toBeEnabled();
     await user.click(approveBtn);
-    expect(await within(execConsole).findByText(/\[run\.completed · sha256:/i)).toBeInTheDocument();
+    expect(await within(execConsole).findByText(/\[run\.completed · simulated\]/i)).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
 
     // 2. Automation View -> Stream Live DAG -> Deny & Abort Run

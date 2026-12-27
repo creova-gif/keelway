@@ -255,9 +255,9 @@ export function PlatformSidebarHeader({
                 </div>
               </div>
               <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2.5">
-                <span className="font-mono text-[11px] uppercase tracking-wide text-fg-muted">Tier</span>
+                <span className="font-mono text-[11px] uppercase tracking-wide text-fg-muted">Quota ceiling</span>
                 <span className="inline-flex items-center gap-1.5">
-                  <select aria-label="Subscription tier" value={subscriptionTier} onChange={(e) => onChangeSubscriptionTier(e.target.value as SubscriptionTierId)} className="bg-transparent font-mono text-[11px] font-semibold text-accent focus:outline-none focus-visible:underline">
+                  <select aria-label="Quota ceiling (local selection)" title="Locally selected quota ceiling — applies to local quota display only" value={subscriptionTier} onChange={(e) => onChangeSubscriptionTier(e.target.value as SubscriptionTierId)} className="bg-transparent font-mono text-[11px] font-semibold text-accent focus:outline-none focus-visible:underline">
                     <option value="community">Community</option>
                     <option value="pro">Pro</option>
                     <option value="byom">BYOM · 0% Markup</option>

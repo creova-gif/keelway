@@ -772,6 +772,7 @@ const SHORTCUT_ROWS: ReadonlyArray<{ keys: string; scope: string; behavior: stri
   { keys: "⌘⇧Y / ⌘⇧N", scope: "Local P-10 Variants A/B", behavior: "Allow once / Deny local edit or command (disabled on Variant C network gates)" },
   { keys: "Alt+A", scope: "Non-input shell", behavior: "Toggle Tier-3 Air-Gap socket lock (ignored while typing in inputs)" },
   { keys: "⌘⇧R", scope: "Desktop shell only", behavior: "Open Record SHA-256 ledger (yielded to browser reload in web tabs)" },
+  { keys: "⌘⇧O / Ctrl+Shift+O", scope: "Global shell", behavior: "Open the Fleet overlay (agents and workspaces map)" },
 ];
 
 export function SettingsKeyboardPanel(): React.JSX.Element {

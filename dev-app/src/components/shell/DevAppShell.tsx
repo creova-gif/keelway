@@ -69,7 +69,7 @@ export interface DevAppShellProps {
   politeAnnouncement?: string;
   isDesktopApp?: boolean;
   isMobileCompanion?: boolean;
-  activeCompanionTab?: CompanionTab;
+  activeCompanionTab?: CompanionTab | null;
   onSelectCompanionTab?: (tab: CompanionTab) => void;
   /** Reports the runtime health probe result so parent views can gate mutating chrome (offline read-only honesty). */
   onRuntimeHealthChange?: (health: RuntimeHealthState) => void;
@@ -597,7 +597,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
 
   const resolvedSidebarLabel =
     contextSidebarLabel ??
-    (activeSection === "tasks" ? "Runs" : activeSection === "files" ? "Files" : "Environment");
+    (activeSection === "tasks" ? "Runs" : activeSection === "files" ? "Files" : activeSection === "record" ? "Evidence" : "Environment");
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -933,7 +933,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {!effectiveMobileCompanion && workspaceHeader ? workspaceHeader : null}
-          {!effectiveMobileCompanion && (runtimeHealth === "unreachable" || runtimeHealth === "degraded") ? (
+          {(runtimeHealth === "unreachable" || runtimeHealth === "degraded") ? (
             <div
               role={runtimeHealth === "unreachable" ? "alert" : "status"}
               data-testid="runtime-degraded-banner"
@@ -1021,13 +1021,20 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
           </aside>
         ) : null}
 
-        {!effectiveMobileCompanion && isNotificationsOpen ? (
+        {isNotificationsOpen ? (
           <aside
             ref={notificationsRef}
-            aria-label="Notifications"
+            aria-label="Notification center"
             tabIndex={-1}
             data-programmatic-focus="true"
-            className={overlayPanels ? "absolute inset-y-0 end-0 z-overlay flex shadow-modal focus:outline-none" : "contents"}
+            className={
+              effectiveMobileCompanion
+                ? "absolute inset-0 z-overlay flex justify-end bg-black/60 shadow-modal focus:outline-none"
+                : overlayPanels
+                  ? "absolute inset-y-0 end-0 z-overlay flex shadow-modal focus:outline-none"
+                  : "contents"
+            }
+            onClick={effectiveMobileCompanion ? (e) => { if (e.target === e.currentTarget) closeNotifications(); } : undefined}
           >
             <NotificationCenterDrawer
               onClose={closeNotifications}
@@ -1041,7 +1048,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
       </div>
 
       {effectiveMobileCompanion ? (
-        <nav aria-label="Companion navigation" className="grid grid-cols-4 gap-1 border-t border-border bg-chrome px-2 py-1">
+        <nav aria-label="Companion navigation" className="grid grid-cols-5 gap-1 border-t border-border bg-chrome px-2 py-1">
           {(
             [
               { tab: "approvals", label: "Approvals", section: "tasks" as RailSection },
@@ -1079,6 +1086,28 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
               </button>
             );
           })}
+          <button
+            type="button"
+            ref={alertsTriggerRef}
+            aria-expanded={isNotificationsOpen}
+            aria-controls="keelway-notification-center"
+            aria-label={
+              unreadNotificationCount > 0
+                ? `Alerts — ${unreadNotificationCount} unread`
+                : "Alerts"
+            }
+            onClick={() => setNotificationsOpen(!isNotificationsOpen)}
+            className={`kw-underline flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xs px-2 text-xs font-medium ${
+              isNotificationsOpen ? "text-accent" : "text-fg-muted hover:bg-surface-elevated hover:text-fg"
+            }`}
+          >
+            <span>Alerts</span>
+            {unreadNotificationCount > 0 ? (
+              <span aria-hidden="true" className="rounded-full bg-ochre px-1.5 py-0.5 font-mono text-[11px] font-[640] leading-none text-ochre-ink">
+                {unreadNotificationCount}
+              </span>
+            ) : null}
+          </button>
         </nav>
       ) : null}
 

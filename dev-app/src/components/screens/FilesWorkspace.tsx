@@ -220,15 +220,18 @@ export function FilesWorkspace({
   }, [fetchDiffFn, fetchSymbolsFn, fetchTreeFn]);
 
   const loadedPathsRef = useRef<Set<string>>(new Set());
+  const pendingLoadsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!activePath || !treeResolved || loadedPathsRef.current.has(activePath)) {
       return;
     }
     let cancelled = false;
+    pendingLoadsRef.current.add(activePath);
 
     fetchContentFn(activePath)
       .then((res) => {
+        pendingLoadsRef.current.delete(activePath);
         if (cancelled) return;
         loadedPathsRef.current.add(activePath);
         setLoadErrors((prev) => {
@@ -246,6 +249,7 @@ export function FilesWorkspace({
         }
       })
       .catch((err) => {
+        pendingLoadsRef.current.delete(activePath);
         if (cancelled) return;
         setLoadErrors((prev) => ({ ...prev, [activePath]: failureSentence(err) }));
         setStatusMessage(`Failed to load ${activePath}: ${failureSentence(err)}`);
@@ -370,6 +374,10 @@ export function FilesWorkspace({
       if (savingRef.current) return;
       const sourcePath = overrideSourcePath ?? targetPath;
       if (loadErrors[sourcePath]) return;
+      if (pendingLoadsRef.current.has(sourcePath)) {
+        setStatusMessage(`Still loading ${sourcePath} — wait for the content to arrive before saving.`);
+        return;
+      }
       const contentToWrite = buffers[sourcePath] ?? "";
       savingRef.current = true;
       setSaving(true);
@@ -482,18 +490,25 @@ export function FilesWorkspace({
     if (!monaco?.editor) return;
 
     try {
-      monaco.editor.defineTheme("keelway-dark", {
-        base: "vs-dark",
-        inherit: true,
-        rules: [],
-        colors: { "editor.background": "#09090b" },
-      });
-      monaco.editor.defineTheme("keelway-light", {
-        base: "vs",
-        inherit: true,
-        rules: [],
-        colors: { "editor.background": "#f8fafc" },
-      });
+      // Resolve --bg-code live so the editor floor tracks the design token
+      // (and its theme variants) instead of drifting on hardcoded hexes.
+      const codeBg = () =>
+        getComputedStyle(document.documentElement).getPropertyValue("--bg-code").trim() || "#000000";
+      const defineKeelwayThemes = () => {
+        monaco.editor.defineTheme("keelway-dark", {
+          base: "vs-dark",
+          inherit: true,
+          rules: [],
+          colors: { "editor.background": codeBg() },
+        });
+        monaco.editor.defineTheme("keelway-light", {
+          base: "vs",
+          inherit: true,
+          rules: [],
+          colors: { "editor.background": codeBg() },
+        });
+      };
+      defineKeelwayThemes();
       const currentTheme =
         document.documentElement.getAttribute("data-theme") === "light" ? "keelway-light" : "keelway-dark";
 
@@ -513,6 +528,7 @@ export function FilesWorkspace({
         setCursorPos({ line: e.position.lineNumber, column: e.position.column });
       });
       const themeObserver = new MutationObserver(() => {
+        defineKeelwayThemes();
         monaco.editor.setTheme(
           document.documentElement.getAttribute("data-theme") === "light" ? "keelway-light" : "keelway-dark",
         );
@@ -684,7 +700,11 @@ export function FilesWorkspace({
               size="sm"
               variant="secondary"
               disabled={!activePath}
-              onClick={() => void openInEditorFn(activePath, activeLine).then((res) => setStatusMessage(`Opened ${res.target} in ${res.editor}`))}
+              onClick={() =>
+                void openInEditorFn(activePath, activeLine)
+                  .then((res) => setStatusMessage(res.ok ? `Opened ${res.target} in ${res.editor}` : `External editor ${res.editor} did not confirm the open request.`))
+                  .catch((err) => setStatusMessage(`Could not open in external editor: ${failureSentence(err)}`))
+              }
             >
               Open in VS Code
             </Button>

@@ -262,9 +262,10 @@ describe("FilesWorkspace (Screen 05)", () => {
     );
     (window as unknown as Record<string, unknown>).require = amdRequire;
     try {
+      document.documentElement.style.setProperty("--bg-code", "#123456");
       const mounted = render(<FilesWorkspace initialActiveLine={5} fetchTreeFn={async () => SAMPLE_TREE} fetchContentFn={async (path) => ({ path, language: "python", content: "app = FastAPI()\n" })} />);
-      await waitFor(() => expect(defineThemeSpy).toHaveBeenCalledWith("keelway-dark", expect.objectContaining({ colors: { "editor.background": "#09090b" } })));
-      expect(defineThemeSpy).toHaveBeenCalledWith("keelway-light", expect.objectContaining({ colors: { "editor.background": "#f8fafc" } }));
+      await waitFor(() => expect(defineThemeSpy).toHaveBeenCalledWith("keelway-dark", expect.objectContaining({ colors: { "editor.background": "#123456" } })));
+      expect(defineThemeSpy).toHaveBeenCalledWith("keelway-light", expect.objectContaining({ colors: { "editor.background": "#123456" } }));
       expect(requireConfigSpy).toHaveBeenCalledWith({ paths: { vs: "/studio/assets/monaco/vs" } });
       expect(document.head.querySelector('link[href="/studio/assets/monaco/vs/editor/editor.main.css"]')).not.toBeNull();
       await waitFor(() => expect(currentVal).toBe("app = FastAPI()\n"));
@@ -281,6 +282,7 @@ describe("FilesWorkspace (Screen 05)", () => {
       expect(disposeSpy).toHaveBeenCalledTimes(1);
     } finally {
       document.head.querySelectorAll("[data-keelway-monaco-css], [data-keelway-monaco]").forEach((el) => el.remove());
+      document.documentElement.style.removeProperty("--bg-code");
       delete (window as unknown as Record<string, unknown>).monaco;
       delete (window as unknown as Record<string, unknown>).require;
     }
