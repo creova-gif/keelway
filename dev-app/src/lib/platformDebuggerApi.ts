@@ -19,13 +19,13 @@ export interface DebuggerSession {
   session_id: string; workspace_id: string; workflow_id: string; status: DebuggerSessionStatus;
   current_step_index: number; total_steps: number; step_depth: number; hit_reason: string | null;
   active_frame: DebuggerStepFrame; call_stack: DebuggerCallStackEntry[];
-  variables: Record<string, unknown>; mutation_count: number; frame_sha256: string; steps: DebuggerStepFrame[];
+  variables: Record<string, unknown>; mutation_count: number; frame_sha256: string; steps: DebuggerStepFrame[]; simulated?: boolean;
 }
 export interface DebuggerCodeLensItem {
   symbol: string; file_path: string; line: number; model_checkpoint: string;
   p50_latency_ms: number; avg_cost_usd: number; provenance_4d: string; cursor_attach_uri: string; vscode_attach_uri: string;
 }
-export interface DebuggerCodeLensResponse { workspace_id: string; lenses: DebuggerCodeLensItem[]; cursor_attach_uri: string; vscode_attach_uri: string; }
+export interface DebuggerCodeLensResponse { workspace_id: string; lenses: DebuggerCodeLensItem[]; cursor_attach_uri: string; vscode_attach_uri: string; simulated?: boolean; }
 export interface SetDebuggerBreakpointRequest { workspace_id?: string; condition_type: DebuggerConditionType; threshold?: number; line_pattern?: string; label?: string; enabled?: boolean; }
 export interface StartDebuggerSessionRequest { workspace_id?: string; workflow_id?: string; initial_variables?: Record<string, unknown>; }
 export interface StepDebuggerSessionRequest { workspace_id?: string; action: DebuggerStepAction; state_patch?: Record<string, unknown>; }
@@ -39,7 +39,8 @@ const INITIAL_FETCH_FN = typeof globalThis.fetch === "function" ? globalThis.fet
 const DLP_STATE_PATCH_RE = /sk-[A-Za-z0-9_-]{12,}|AKIA[0-9A-Z]{12,}|ghp_[A-Za-z0-9]{16,}|BEGIN [A-Z ]*PRIVATE KEY/;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 export const canRbacMutateDebugger = (role: WorkspaceRbacRole): boolean => role !== "viewer";
-const computeFrameSha256 = (seed: string): string => [1, 2, 3, 4].map((i) => computeLocalFingerprintHex(`dbg:${i}:${seed}`)).join("");
+// Locally computed digests are FNV-1a fingerprints, never SHA-256 — label them fnv1a:.
+const computeFrameSha256 = (seed: string): string => `fnv1a:${computeLocalFingerprintHex(seed)}`;
 const skipTestFetch = (): boolean => import.meta.env.MODE === "test" && (typeof globalThis.fetch !== "function" || (!("mock" in (globalThis.fetch as unknown as Record<string, unknown>)) && globalThis.fetch === INITIAL_FETCH_FN));
 
 async function apiRequest(path: string, init: RequestInit, query?: Record<string, string | undefined>, role?: WorkspaceRbacRole): Promise<{ ok: boolean; status: number; data: unknown }> {
@@ -179,6 +180,7 @@ export async function setDebuggerBreakpoint(req: SetDebuggerBreakpointRequest, r
   const res = await apiRequest("/v1/platform/debugger/breakpoints", { method: "POST", body: JSON.stringify({ ...req, workspace_id: ws, threshold, label }) }, undefined, role);
   const raw = isRecord(res.data) && isRecord(res.data.breakpoint) ? res.data.breakpoint : isRecord(res.data) ? res.data : null;
   if (res.ok && raw && typeof raw.breakpoint_id === "string") return { ...raw, threshold: typeof raw.threshold === "number" ? raw.threshold : threshold } as DebuggerBreakpoint;
+  if (!skipTestFetch()) throw new PlatformDebuggerHttpError(503, "Debugger runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   fallbackSeq += 1;
   const bp: DebuggerBreakpoint = { breakpoint_id: `bp-${computeLocalFingerprintHex(`${ws}:${req.condition_type}:${fallbackSeq}`).slice(0, 8)}`, workspace_id: ws, condition_type: req.condition_type, threshold, line_pattern: req.line_pattern, label, enabled: req.enabled ?? true, created_at: new Date().toISOString() };
@@ -189,12 +191,15 @@ export async function setDebuggerBreakpoint(req: SetDebuggerBreakpointRequest, r
 export async function listDebuggerBreakpoints(workspaceId = "default", role: WorkspaceRbacRole = "owner"): Promise<DebuggerBreakpoint[]> {
   const res = await apiRequest("/v1/platform/debugger/breakpoints", { method: "GET" }, { workspace_id: workspaceId }, role);
   const list = Array.isArray(res.data) ? res.data : isRecord(res.data) && Array.isArray(res.data.breakpoints) ? res.data.breakpoints : null;
-  return res.ok && list ? (list as DebuggerBreakpoint[]) : [...getOrSeedBreakpoints(workspaceId)];
+  if (res.ok && list) return list as DebuggerBreakpoint[];
+  if (!skipTestFetch()) throw new PlatformDebuggerHttpError(503, "Debugger runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
+  return [...getOrSeedBreakpoints(workspaceId)];
 }
 
 export async function deleteDebuggerBreakpoint(breakpointId: string, workspaceId = "default", role: WorkspaceRbacRole = "owner"): Promise<{ deleted: boolean; breakpoint_id: string }> {
   const res = await apiRequest(`/v1/platform/debugger/breakpoints/${encodeURIComponent(breakpointId)}`, { method: "DELETE" }, { workspace_id: workspaceId }, role);
   if (res.ok && isRecord(res.data) && typeof res.data.deleted === "boolean") return { deleted: res.data.deleted, breakpoint_id: breakpointId };
+  if (!skipTestFetch()) throw new PlatformDebuggerHttpError(503, "Debugger runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   breakpointsByWs.set(workspaceId, getOrSeedBreakpoints(workspaceId).filter((b) => b.breakpoint_id !== breakpointId));
   return { deleted: true, breakpoint_id: breakpointId };
@@ -206,6 +211,7 @@ export async function startDebuggerSession(req: StartDebuggerSessionRequest = {}
   const res = await apiRequest("/v1/platform/debugger/sessions", { method: "POST", body: JSON.stringify({ workspace_id: ws, workflow_id: wf, initial_state: req.initial_variables, initial_variables: req.initial_variables }) }, undefined, role);
   const raw = isRecord(res.data) && isRecord(res.data.session) ? res.data.session : isRecord(res.data) ? res.data : null;
   if (res.ok && raw && typeof raw.session_id === "string") return normalizeDebuggerSession(raw, ws);
+  if (!skipTestFetch()) throw new PlatformDebuggerHttpError(503, "Debugger runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   fallbackSeq += 1;
   const steps = DEFAULT_STEPS.map((s) => ({ ...s }));
@@ -216,7 +222,7 @@ export async function startDebuggerSession(req: StartDebuggerSessionRequest = {}
   const status: DebuggerSessionStatus = hitReason ? "PAUSED" : "COMPLETED";
   const vars: Record<string, unknown> = { route_mode: "hybrid_4d", claim_amount_usd: 1420, ...(req.initial_variables ?? {}) };
   const sid = `dbg-${computeLocalFingerprintHex(`${ws}:${wf}:${fallbackSeq}`).slice(0, 10)}`;
-  const session: DebuggerSession = { session_id: sid, workspace_id: ws, workflow_id: wf, status, current_step_index: pausedIdx, total_steps: steps.length, step_depth: 0, hit_reason: hitReason, active_frame: steps[pausedIdx]!, call_stack: buildCallStack(steps, pausedIdx, 0), variables: vars, mutation_count: 0, frame_sha256: computeFrameSha256(`${sid}:${pausedIdx}:0:0:${JSON.stringify(vars)}`), steps };
+  const session: DebuggerSession = { session_id: sid, workspace_id: ws, workflow_id: wf, status, current_step_index: pausedIdx, total_steps: steps.length, step_depth: 0, hit_reason: hitReason, active_frame: steps[pausedIdx]!, call_stack: buildCallStack(steps, pausedIdx, 0), variables: vars, mutation_count: 0, frame_sha256: computeFrameSha256(`${sid}:${pausedIdx}:0:0:${JSON.stringify(vars)}`), steps, simulated: true };
   sessionsByWs.set(ws, [session, ...(sessionsByWs.get(ws) ?? [])]);
   return session;
 }
@@ -224,7 +230,9 @@ export async function startDebuggerSession(req: StartDebuggerSessionRequest = {}
 export async function listDebuggerSessions(workspaceId = "default", role: WorkspaceRbacRole = "owner"): Promise<DebuggerSession[]> {
   const res = await apiRequest("/v1/platform/debugger/sessions", { method: "GET" }, { workspace_id: workspaceId }, role);
   const list = Array.isArray(res.data) ? res.data : isRecord(res.data) && Array.isArray(res.data.sessions) ? res.data.sessions : null;
-  return res.ok && list ? list.filter(isRecord).map((s) => normalizeDebuggerSession(s, workspaceId)) : [...(sessionsByWs.get(workspaceId) ?? [])];
+  if (res.ok && list) return list.filter(isRecord).map((s) => normalizeDebuggerSession(s, workspaceId));
+  if (!skipTestFetch()) throw new PlatformDebuggerHttpError(503, "Debugger runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
+  return [...(sessionsByWs.get(workspaceId) ?? [])];
 }
 
 export async function stepDebuggerSession(sessionId: string, req: StepDebuggerSessionRequest, role: WorkspaceRbacRole = "owner"): Promise<DebuggerSession> {
@@ -232,6 +240,7 @@ export async function stepDebuggerSession(sessionId: string, req: StepDebuggerSe
   const res = await apiRequest(`/v1/platform/debugger/sessions/${encodeURIComponent(sessionId)}/step`, { method: "POST", body: JSON.stringify({ ...req, workspace_id: ws }) }, undefined, role);
   const raw = isRecord(res.data) && isRecord(res.data.session) ? res.data.session : isRecord(res.data) ? res.data : null;
   if (res.ok && raw && typeof raw.session_id === "string") return normalizeDebuggerSession(raw, ws);
+  if (!skipTestFetch()) throw new PlatformDebuggerHttpError(503, "Debugger runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   if (req.state_patch && DLP_STATE_PATCH_RE.test(JSON.stringify(req.state_patch))) throw new PlatformDebuggerHttpError(422, "DLP Policy Violation: Secret token detected in state_patch; mutation blocked before SQLite persistence.");
   const list = sessionsByWs.get(ws) ?? [];
@@ -254,10 +263,12 @@ export async function stepDebuggerSession(sessionId: string, req: StepDebuggerSe
 export async function getDebuggerCodeLens(workspaceId = "default", role: WorkspaceRbacRole = "owner"): Promise<DebuggerCodeLensResponse> {
   const res = await apiRequest("/v1/platform/debugger/codelens", { method: "GET" }, { workspace_id: workspaceId }, role);
   if (res.ok && isRecord(res.data) && Array.isArray(res.data.lenses)) return normalizeCodeLensResponse(res.data, workspaceId);
+  if (!skipTestFetch()) throw new PlatformDebuggerHttpError(503, "Debugger runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const cursorUri = `cursor://keelway.vscode-keelway/attach?workspace=${encodeURIComponent(workspaceId)}&port=7420`;
   const vscodeUri = `vscode://keelway.vscode-keelway/attach?workspace=${encodeURIComponent(workspaceId)}&port=7420`;
   return {
     workspace_id: workspaceId, cursor_attach_uri: cursorUri, vscode_attach_uri: vscodeUri,
+    simulated: true,
     lenses: [
       { symbol: "triage_claim", file_path: "core/claims/workflow.py", line: 18, model_checkpoint: "keelway-core:7b", p50_latency_ms: 142, avg_cost_usd: 0.04, provenance_4d: "4D[code:L18 · weight:q4_k_m · wal:seq#101 · policy:local_only]", cursor_attach_uri: `${cursorUri}&symbol=triage_claim`, vscode_attach_uri: `${vscodeUri}&symbol=triage_claim` },
       { symbol: "verify_ledger", file_path: "core/billing/ledger.py", line: 42, model_checkpoint: "keelway-reasoning:14b", p50_latency_ms: 318, avg_cost_usd: 0.31, provenance_4d: "4D[code:L42 · weight:fp16 · wal:seq#102 · policy:seatbelt_shell]", cursor_attach_uri: `${cursorUri}&symbol=verify_ledger`, vscode_attach_uri: `${vscodeUri}&symbol=verify_ledger` },

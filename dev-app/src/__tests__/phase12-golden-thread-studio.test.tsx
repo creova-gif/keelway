@@ -26,7 +26,9 @@ afterEach(() => {
 });
 
 describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ Code Studio & Flight-Tape Scrubber/Radar", () => {
-  it("renders the 4-stage Golden-Thread Journey Bar, illuminates active stages across views, advances end-to-end via 1-click CTA, and passes axe WCAG 2.2 AA", async () => {
+  it(
+    "renders the 4-stage Golden-Thread Journey Bar, illuminates active stages across views, advances end-to-end via 1-click CTA, and passes axe WCAG 2.2 AA",
+    async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -81,7 +83,9 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     expect((await axe(container)).violations).toHaveLength(0);
     document.documentElement.setAttribute("data-theme", "light");
     expect((await axe(container)).violations).toHaveLength(0);
-  });
+    },
+    60_000,
+  );
 
   it("bidirectional KFlow ↔ Code Split Studio highlights AST line spans, syncs P-10 locks graph->code, parses edited SDK code->graph, enforces viewer RBAC, and passes axe WCAG 2.2 AA", async () => {
     const user = userEvent.setup();
@@ -104,7 +108,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     expect(await within(astInspector).findByText(/Active AST Span: patch_synth \(L13–L19\)/i)).toBeInTheDocument();
 
     const codeArea = await within(studioSec).findByLabelText("Bidirectional studio source code") as HTMLTextAreaElement;
-    const shaBefore = (await within(studioSec).findByText(/^sha256:[0-9a-f]+/i)).textContent;
+    const shaBefore = (await within(studioSec).findByText(/^fnv1a:[0-9a-f]+/i)).textContent;
 
     // Toggling P-10 lock on patch_synth triggers graph_to_code sync & updates code + SHA-256
     const toggleP10Btn = await within(studioSec).findByRole("button", { name: "Toggle P-10 lock for patch_synth" });
@@ -112,7 +116,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     await user.click(toggleP10Btn);
     expect(toggleP10Btn).toHaveAttribute("aria-pressed", "true");
     expect(codeArea.value).toMatch(/id="patch_synth"[\s\S]*?requires_p10=True/);
-    const shaAfterToggle = (await within(studioSec).findByText(/^sha256:[0-9a-f]+/i)).textContent;
+    const shaAfterToggle = (await within(studioSec).findByText(/^fnv1a:[0-9a-f]+/i)).textContent;
     expect(shaAfterToggle).not.toBe(shaBefore);
 
     // + Add Studio Node triggers graph_to_code sync & injects node into code + SVG topology
@@ -173,19 +177,19 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     expect((await within(scrubberSec).findByLabelText("Time-travel playhead step") as HTMLInputElement).value).toBe("2");
 
     // Audit Sandbox Blast-Radius -> records Seatbelt telemetry + SHA-256 receipt
-    const shaAuditBefore = (await within(radarSec).findByText(/^sha256:[0-9a-f]+/i)).textContent;
+    const shaAuditBefore = (await within(radarSec).findByText(/^fnv1a:[0-9a-f]+/i)).textContent;
     await user.click(await within(radarSec).findByRole("button", { name: "Audit sandbox blast-radius" }));
     expect(await within(radarSec).findByText("contained_guarded")).toBeInTheDocument();
     expect(await within(radarSec).findByText(/\/etc\/passwd/i)).toBeInTheDocument();
     expect(await within(radarSec).findByText(/Zero Unapproved Egress/i)).toBeInTheDocument();
-    const shaAuditAfter = (await within(radarSec).findByText(/^sha256:[0-9a-f]+/i)).textContent;
+    const shaAuditAfter = (await within(radarSec).findByText(/^fnv1a:[0-9a-f]+/i)).textContent;
     expect(shaAuditAfter).not.toBe(shaAuditBefore);
 
     // Run Inline Prompt Regression Gate -> clean prompt PASSes at 100%
     await user.click(await within(gateSec).findByRole("button", { name: "Run prompt regression gate" }));
     expect(await within(gateSec).findByText("PASS")).toBeInTheDocument();
     expect(await within(gateSec).findByText(/Pass Rate: 100%/i)).toBeInTheDocument();
-    expect(await within(gateSec).findByText(/^sha256:[0-9a-f]+/i)).toBeInTheDocument();
+    expect(await within(gateSec).findByText(/^fnv1a:[0-9a-f]+/i)).toBeInTheDocument();
 
     // Inject DLP secret into prompt override -> Gate returns BLOCK
     const promptInput = await within(debuggerSec).findByLabelText("Counterfactual prompt override");

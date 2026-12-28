@@ -16,12 +16,12 @@ export interface ShadowEvaluationRecord {
   evaluation_id: string; pair_id: string | null; cache_entry_id: string; workspace_id: string; task_tag: string;
   verdict: ShadowVerdict; match_type: ShadowMatchType; similarity_score: number; parity_score: number;
   frontier_model: string; local_model: string; scrubbed_prompt: string; cached_response: string;
-  cost_saved_usd: number; latency_saved_ms: number; dlp_redactions: number; event_sha256: string; created_at: string;
+  cost_saved_usd: number; latency_saved_ms: number; dlp_redactions: number; event_sha256: string; created_at: string; simulated?: boolean;
 }
 export interface ShadowDistillPairRecord {
   pair_id: string; workspace_id: string; task_tag: string; scrubbed_prompt: string;
   scrubbed_frontier_response: string; scrubbed_local_response: string; frontier_model: string; local_model: string;
-  parity_score: number; frontier_cost_usd: number; dlp_redactions: number; pair_sha256: string; created_at: string;
+  parity_score: number; frontier_cost_usd: number; dlp_redactions: number; pair_sha256: string; created_at: string; simulated?: boolean;
 }
 export interface ShadowPairListResponse { workspace_id: string; count: number; pairs: ShadowDistillPairRecord[]; }
 export interface SemanticCacheStatsResponse {
@@ -34,7 +34,7 @@ export interface CompileDistillationDatasetRequest {
 export interface DistillationDatasetRecord {
   dataset_id: string; workspace_id: string; task_tag: string; export_format: ExportFormat; target_base_model: string;
   record_count: number; avg_parity_score: number; lora_rank: number; lora_alpha: number; dlp_redactions: number;
-  jsonl_preview: string; dataset_sha256: string; created_at: string;
+  jsonl_preview: string; dataset_sha256: string; created_at: string; simulated?: boolean;
 }
 export interface DistillationDatasetListResponse { workspace_id: string; count: number; datasets: DistillationDatasetRecord[]; }
 export interface EvaluateDistillationPromotionRequest {
@@ -44,7 +44,7 @@ export interface EvaluateDistillationPromotionRequest {
 export interface DistillationPromotionEvaluation {
   evaluation_id: string; workspace_id: string; task_tag: string; target_local_model: string; verdict: PromotionVerdict;
   pair_count: number; min_pairs: number; avg_parity_score: number; min_avg_parity: number; avg_frontier_cost_usd: number;
-  monthly_request_volume: number; projected_monthly_savings_usd: number; recommendation: string; gate_sha256: string; evaluated_at: string;
+  monthly_request_volume: number; projected_monthly_savings_usd: number; recommendation: string; gate_sha256: string; evaluated_at: string; simulated?: boolean;
 }
 
 export class PlatformDistillHttpError extends Error {
@@ -70,7 +70,8 @@ const INITIAL_FETCH_FN = typeof globalThis.fetch === "function" ? globalThis.fet
 const DEFAULT_CODE_SAMPLE = "def retry_with_backoff(max_attempts: int = 3, base_delay: float = 0.25) -> float: return min(4.0, base_delay * (2 ** max_attempts))";
 const DLP_PATTERNS = [/Bearer\s+[^\s)",']+/gi, /sk-[A-Za-z0-9_-]{6,}/g, /AKIA[0-9A-Z]{8,}/g, /ghp_[A-Za-z0-9]{8,}/g, /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/gi];
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const shaDigest = (seed: string): string => [1, 2, 3, 4].map((i) => computeLocalFingerprintHex(`dst:${i}:${seed}`)).join("");
+// Locally computed digests are FNV-1a fingerprints, never SHA-256 — label them fnv1a:.
+const shaDigest = (seed: string): string => `fnv1a:${computeLocalFingerprintHex(seed)}`;
 const skipTestFetch = (): boolean =>
   import.meta.env.MODE === "test" &&
   (typeof globalThis.fetch !== "function" || (!("mock" in (globalThis.fetch as unknown as Record<string, unknown>)) && globalThis.fetch === INITIAL_FETCH_FN));
@@ -146,6 +147,7 @@ export async function evaluateShadowPrompt(req: EvaluateShadowPromptRequest = {}
   const body = { workspace_id: ws, task_tag: taskTag, prompt, frontier_model: frontierModel, local_model: localModel, frontier_response: frontierResp, local_response: localResp, frontier_cost_usd: frontierCost, frontier_latency_ms: frontierLat, local_latency_ms: localLat, similarity_threshold: threshold, bypass_cache: bypass };
   const res = await apiRequest("/v1/platform/distill/shadow/evaluate", { method: "POST", body: JSON.stringify(body) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && typeof res.data.evaluation_id === "string") return res.data as unknown as ShadowEvaluationRecord;
+  if (!skipTestFetch()) throw new PlatformDistillHttpError(503, "Distillation runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const sp = scrubDlpText(prompt); const sf = scrubDlpText(frontierResp); const sl = scrubDlpText(localResp);
   const redactions = sp.redactions + sf.redactions + sl.redactions;
@@ -168,22 +170,23 @@ export async function evaluateShadowPrompt(req: EvaluateShadowPromptRequest = {}
     counter.hits += 1; counter.costSaved = Number((counter.costSaved + frontierCost).toFixed(6)); counter.latencySaved += latencySaved;
     statsByWs.set(ws, counter);
     const matchType: ShadowMatchType = best.exact ? "exact_sha256" : "semantic_shingle";
-    return { evaluation_id: evalId, pair_id: null, cache_entry_id: best.entry.cache_entry_id, workspace_id: ws, task_tag: taskTag, verdict: "CACHE_HIT", match_type: matchType, similarity_score: best.sim, parity_score: best.entry.parity_score, frontier_model: frontierModel, local_model: localModel, scrubbed_prompt: sp.scrubbed, cached_response: best.entry.cached_response, cost_saved_usd: frontierCost, latency_saved_ms: latencySaved, dlp_redactions: redactions, event_sha256: shaDigest(`${evalId}:CACHE_HIT:${matchType}:${best.entry.cache_entry_id}`), created_at: now };
+    return { evaluation_id: evalId, pair_id: null, cache_entry_id: best.entry.cache_entry_id, workspace_id: ws, task_tag: taskTag, verdict: "CACHE_HIT", match_type: matchType, similarity_score: best.sim, parity_score: best.entry.parity_score, frontier_model: frontierModel, local_model: localModel, scrubbed_prompt: sp.scrubbed, cached_response: best.entry.cached_response, cost_saved_usd: frontierCost, latency_saved_ms: latencySaved, dlp_redactions: redactions, event_sha256: shaDigest(`${evalId}:CACHE_HIT:${matchType}:${best.entry.cache_entry_id}`), created_at: now, simulated: true };
   }
   const parity = shingleSimilarity(sf.scrubbed, sl.scrubbed);
   const verdict: ShadowVerdict = parity >= 0.85 ? "LOCAL_PARITY_READY" : "SHADOW_CAPTURED";
   const pairId = `pair-${computeLocalFingerprintHex(`${ws}:pair:${localSeq}`).slice(0, 12)}`;
   const cacheId = `scache-${computeLocalFingerprintHex(`${ws}:cache:${localSeq}`).slice(0, 12)}`;
-  const pair: ShadowDistillPairRecord = { pair_id: pairId, workspace_id: ws, task_tag: taskTag, scrubbed_prompt: sp.scrubbed, scrubbed_frontier_response: sf.scrubbed, scrubbed_local_response: sl.scrubbed, frontier_model: frontierModel, local_model: localModel, parity_score: parity, frontier_cost_usd: frontierCost, dlp_redactions: redactions, pair_sha256: shaDigest(`${pairId}:${sp.scrubbed}:${parity}`), created_at: now };
+  const pair: ShadowDistillPairRecord = { pair_id: pairId, workspace_id: ws, task_tag: taskTag, scrubbed_prompt: sp.scrubbed, scrubbed_frontier_response: sf.scrubbed, scrubbed_local_response: sl.scrubbed, frontier_model: frontierModel, local_model: localModel, parity_score: parity, frontier_cost_usd: frontierCost, dlp_redactions: redactions, pair_sha256: shaDigest(`${pairId}:${sp.scrubbed}:${parity}`), created_at: now, simulated: true };
   pairsByWs.set(ws, [pair, ...(pairsByWs.get(ws) ?? [])]);
   cacheByWs.set(ws, [{ cache_entry_id: cacheId, task_tag: taskTag, scrubbed_prompt: sp.scrubbed, cached_response: sf.scrubbed, frontier_model: frontierModel, local_model: localModel, parity_score: parity, dlp_redactions: redactions }, ...entries]);
   statsByWs.set(ws, counter);
-  return { evaluation_id: evalId, pair_id: pairId, cache_entry_id: cacheId, workspace_id: ws, task_tag: taskTag, verdict, match_type: "cache_miss", similarity_score: 0, parity_score: parity, frontier_model: frontierModel, local_model: localModel, scrubbed_prompt: sp.scrubbed, cached_response: sf.scrubbed, cost_saved_usd: 0, latency_saved_ms: 0, dlp_redactions: redactions, event_sha256: shaDigest(`${evalId}:${verdict}:${pairId}`), created_at: now };
+  return { evaluation_id: evalId, pair_id: pairId, cache_entry_id: cacheId, workspace_id: ws, task_tag: taskTag, verdict, match_type: "cache_miss", similarity_score: 0, parity_score: parity, frontier_model: frontierModel, local_model: localModel, scrubbed_prompt: sp.scrubbed, cached_response: sf.scrubbed, cost_saved_usd: 0, latency_saved_ms: 0, dlp_redactions: redactions, event_sha256: shaDigest(`${evalId}:${verdict}:${pairId}`), created_at: now, simulated: true };
 }
 
 export async function fetchShadowPairs(workspaceId = "default", taskTag = "", limit = 25, role: DistillRbacRole = "owner", actor?: string): Promise<ShadowPairListResponse> {
   const res = await apiRequest("/v1/platform/distill/shadow/pairs", { method: "GET" }, { workspace_id: workspaceId, task_tag: taskTag, limit: String(limit) }, role, actor);
   if (res.ok && isRecord(res.data) && Array.isArray(res.data.pairs)) return res.data as unknown as ShadowPairListResponse;
+  if (!skipTestFetch()) throw new PlatformDistillHttpError(503, "Distillation runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const filtered = (pairsByWs.get(workspaceId) ?? []).filter((p) => !taskTag || p.task_tag === taskTag).slice(0, limit);
   return { workspace_id: workspaceId, count: filtered.length, pairs: filtered };
 }
@@ -191,6 +194,7 @@ export async function fetchShadowPairs(workspaceId = "default", taskTag = "", li
 export async function fetchSemanticCacheStats(workspaceId = "default", role: DistillRbacRole = "owner", actor?: string): Promise<SemanticCacheStatsResponse> {
   const res = await apiRequest("/v1/platform/distill/cache/stats", { method: "GET" }, { workspace_id: workspaceId }, role, actor);
   if (res.ok && isRecord(res.data) && typeof res.data.entry_count === "number") return res.data as unknown as SemanticCacheStatsResponse;
+  if (!skipTestFetch()) throw new PlatformDistillHttpError(503, "Distillation runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const entries = cacheByWs.get(workspaceId) ?? [];
   const c = statsByWs.get(workspaceId) ?? { hits: 0, lookups: 0, costSaved: 0, latencySaved: 0, dlpRedactions: 0 };
   return { workspace_id: workspaceId, entry_count: entries.length, total_hits: c.hits, total_lookups: c.lookups, hit_rate: c.lookups > 0 ? Number((c.hits / c.lookups).toFixed(4)) : 0, total_cost_saved_usd: Number(c.costSaved.toFixed(4)), total_latency_saved_ms: c.latencySaved, total_dlp_redactions: c.dlpRedactions };
@@ -209,6 +213,7 @@ export async function compileDistillationDataset(req: CompileDistillationDataset
   const baseModel = req.target_base_model ?? "keelway-core:7b"; const minParity = req.min_parity_score ?? 0;
   const res = await apiRequest("/v1/platform/distill/datasets/compile", { method: "POST", body: JSON.stringify({ workspace_id: ws, task_tag: taskTag, export_format: fmt, target_base_model: baseModel, min_parity_score: minParity }) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && typeof res.data.dataset_id === "string") return res.data as unknown as DistillationDatasetRecord;
+  if (!skipTestFetch()) throw new PlatformDistillHttpError(503, "Distillation runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const matching = (pairsByWs.get(ws) ?? []).filter((p) => (!taskTag || p.task_tag === taskTag) && p.parity_score >= minParity);
   const rawPreview = matching.slice(0, 5).map((p) => renderDatasetLine(fmt, p)).join("\n");
@@ -216,7 +221,7 @@ export async function compileDistillationDataset(req: CompileDistillationDataset
   const avgParity = matching.length > 0 ? Number((matching.reduce((s, p) => s + p.parity_score, 0) / matching.length).toFixed(4)) : 0;
   const totalDlp = matching.reduce((s, p) => s + p.dlp_redactions, 0) + scrubbedPreview.redactions;
   localSeq += 1; const dsId = `qlora-${computeLocalFingerprintHex(`${ws}:${fmt}:${localSeq}`).slice(0, 12)}`;
-  const rec: DistillationDatasetRecord = { dataset_id: dsId, workspace_id: ws, task_tag: taskTag, export_format: fmt, target_base_model: baseModel, record_count: matching.length, avg_parity_score: avgParity, lora_rank: 16, lora_alpha: 32, dlp_redactions: totalDlp, jsonl_preview: scrubbedPreview.scrubbed, dataset_sha256: shaDigest(`${dsId}:${fmt}:${matching.length}:${scrubbedPreview.scrubbed}`), created_at: new Date().toISOString() };
+  const rec: DistillationDatasetRecord = { dataset_id: dsId, workspace_id: ws, task_tag: taskTag, export_format: fmt, target_base_model: baseModel, record_count: matching.length, avg_parity_score: avgParity, lora_rank: 16, lora_alpha: 32, dlp_redactions: totalDlp, jsonl_preview: scrubbedPreview.scrubbed, dataset_sha256: shaDigest(`${dsId}:${fmt}:${matching.length}:${scrubbedPreview.scrubbed}`), created_at: new Date().toISOString(), simulated: true };
   datasetsByWs.set(ws, [rec, ...(datasetsByWs.get(ws) ?? [])]);
   return rec;
 }
@@ -224,6 +229,7 @@ export async function compileDistillationDataset(req: CompileDistillationDataset
 export async function fetchDistillationDatasets(workspaceId = "default", limit = 25, role: DistillRbacRole = "owner", actor?: string): Promise<DistillationDatasetListResponse> {
   const res = await apiRequest("/v1/platform/distill/datasets", { method: "GET" }, { workspace_id: workspaceId, limit: String(limit) }, role, actor);
   if (res.ok && isRecord(res.data) && Array.isArray(res.data.datasets)) return res.data as unknown as DistillationDatasetListResponse;
+  if (!skipTestFetch()) throw new PlatformDistillHttpError(503, "Distillation runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const sliced = (datasetsByWs.get(workspaceId) ?? []).slice(0, limit);
   return { workspace_id: workspaceId, count: sliced.length, datasets: sliced };
 }
@@ -233,6 +239,7 @@ export async function evaluateDistillationPromotion(req: EvaluateDistillationPro
   const minPairs = req.min_pairs ?? 3; const minAvgParity = req.min_avg_parity ?? 0.85; const monthlyVol = req.monthly_request_volume ?? 50000;
   const res = await apiRequest("/v1/platform/distill/promotion/evaluate", { method: "POST", body: JSON.stringify({ workspace_id: ws, task_tag: taskTag, target_local_model: targetModel, min_pairs: minPairs, min_avg_parity: minAvgParity, monthly_request_volume: monthlyVol }) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && typeof res.data.evaluation_id === "string") return res.data as unknown as DistillationPromotionEvaluation;
+  if (!skipTestFetch()) throw new PlatformDistillHttpError(503, "Distillation runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const matching = (pairsByWs.get(ws) ?? []).filter((p) => !taskTag || p.task_tag === taskTag);
   const pairCount = matching.length;
@@ -242,5 +249,5 @@ export async function evaluateDistillationPromotion(req: EvaluateDistillationPro
   const savings = verdict === "PROMOTE_TO_OPENCORE" ? Number((avgFrontierCost * monthlyVol).toFixed(2)) : 0;
   const recommendation = verdict === "PROMOTE_TO_OPENCORE" ? `Promote task '${taskTag}' to local OpenCore (${targetModel}) at $0.00/token.` : verdict === "NEEDS_MORE_PAIRS" ? `Capture at least ${minPairs} shadow pairs (currently ${pairCount}) before canary promotion.` : `Average parity ${avgParity.toFixed(2)} is below ${minAvgParity.toFixed(2)}; compile additional QLoRA preference pairs.`;
   localSeq += 1; const evalId = `promo-${computeLocalFingerprintHex(`${ws}:${taskTag}:${localSeq}`).slice(0, 12)}`;
-  return { evaluation_id: evalId, workspace_id: ws, task_tag: taskTag, target_local_model: targetModel, verdict, pair_count: pairCount, min_pairs: minPairs, avg_parity_score: avgParity, min_avg_parity: minAvgParity, avg_frontier_cost_usd: avgFrontierCost, monthly_request_volume: monthlyVol, projected_monthly_savings_usd: savings, recommendation, gate_sha256: shaDigest(`${evalId}:${verdict}:${pairCount}:${avgParity}`), evaluated_at: new Date().toISOString() };
+  return { evaluation_id: evalId, workspace_id: ws, task_tag: taskTag, target_local_model: targetModel, verdict, pair_count: pairCount, min_pairs: minPairs, avg_parity_score: avgParity, min_avg_parity: minAvgParity, avg_frontier_cost_usd: avgFrontierCost, monthly_request_volume: monthlyVol, projected_monthly_savings_usd: savings, recommendation, gate_sha256: shaDigest(`${evalId}:${verdict}:${pairCount}:${avgParity}`), evaluated_at: new Date().toISOString(), simulated: true };
 }

@@ -96,3 +96,15 @@ T4 — Runs and execution inspection (founder order: T4 Runs, T5 Overview, T6 Ap
 - `npx tsc --noEmit` → clean; `npx vite build` → clean (dist `index-BOnfdLWL.js`)
 - phase8-kflow-crdt-sbom 3/3; phase5-runtime-vault-rbac 2/2; unified-10view 10/10; phase11+phase15+marketplace-account 16/16; files-record-settings+settings-and-app 30/30; shell-and-palette+notifications-center 36/36
 - Test updates: phase8 RBAC elevation now clicks Apply confirm (matches real elevation gate); `fnv1a:` digest pins for local CRDT snapshots
+
+## R13 (feat/p4-ux-grammar, draft PR #470)
+
+- 17 findings, systemic root cause: `status === 0` fetch fallthroughs ran local-fabrication paths in production. All platform*Api modules now gate local sims behind the test-env detector (`shouldSkipUnmockedTestFetch`/per-module equivalents) and throw 503 otherwise; locally computed digests relabeled `fnv1a:` (never `sha256:`); fallback records carry `simulated: true`; `INITIAL_*` fixture arrays carry `seeded: true` + badges.
+- F1 blast-audit: decoder drops fabricated zero-egress/seatbelt/sha256 claims; panel renders "Egress policy unreported"/"unmeasured". F2 quorum: nullable initiator/reason/receipt; local approve mints `fnv1a:` + `simulated`. F7 observability: nullable counters + `source: "live"|"local_fallback"` + simulated badge. F8 decoder defaults removed (issue status/priority, publisher_tier, MCP tools_count/status, schedules enabled three-state, kbrain approved/verified/air_gap require `=== true`). F9 golden eval: unreachable eval no longer fabricates 16/16 passing + evidence. F11 economics `asNum` → nullable "unmeasured". F12-17: enrichedIssues invented provenance prose removed; MCP delete real `ok` + list rollback; OASIS "validated" → simulation-honest copy; builtin MCP status honest.
+- Follow-up sweep: platformDevxApi decodeStep fabricated telemetry (200/80/0.002/95) → nullable `input_tokens`/`output_tokens`/`cost_usd`/`duration_ms`, honest aggregates (`total_tokens`/`total_cost_usd`/`cost_delta_usd` null-aware), SIEM export gated + `fnv1a:` batch digest + `simulated` flag.
+
+## Verification (R13)
+
+- `npx tsc --noEmit` → clean; `npx vite build` → clean
+- phase9/10/11/12 green; phase16 4/4; marketplace-account+tokens-and-badges+schedules-panel 30/30; unified-10view green; full suite 62 files / 501 tests green (serial)
+- Test updates: `fnv1a:` digest pins (local digests honest label); phase9/10 RBAC elevations click Apply confirm (existing elevation gate); phase12 journey test 60s budget; unified-10view mock models /v1/platform/supply-chain/* GETs (strict contract: mocked fetch requires modeled endpoints)

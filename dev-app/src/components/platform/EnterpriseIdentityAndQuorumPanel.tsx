@@ -312,9 +312,9 @@ export function EnterpriseIdentityAndQuorumPanel({
                 <span className="text-fg-muted">Quorum Receipt:</span>
                 <code
                   className="max-w-[240px] truncate font-mono text-xs text-accent"
-                  title={activeQuorum.quorum_receipt_sha256}
+                  title={activeQuorum.quorum_receipt_sha256 ?? "quorum receipt unreported"}
                 >
-                  {activeQuorum.quorum_receipt_sha256}
+                  {activeQuorum.quorum_receipt_sha256 ?? "receipt unreported"}
                 </code>
               </div>
             ) : null}

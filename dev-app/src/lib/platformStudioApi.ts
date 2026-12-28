@@ -41,9 +41,9 @@ export interface RecordBlastRadiusRequest {
 export interface BlastRadiusAuditRecord {
   audit_id: string; workspace_id: string; trace_id: string; workflow_id: string;
   fs_reads: string[]; fs_writes: string[]; blocked_paths: string[];
-  egress_attempts: number; blocked_egress_hosts: string[]; p10_gates_triggered: number;
-  seatbelted: boolean; zero_unapproved_egress: boolean; syscalls_audited: number;
-  risk_tier: BlastRadiusRiskTier; audit_sha256: string; recorded_at: string;
+  egress_attempts: number | null; blocked_egress_hosts: string[]; p10_gates_triggered: number | null;
+  seatbelted: boolean | null; zero_unapproved_egress: boolean | null; syscalls_audited: number | null;
+  risk_tier: BlastRadiusRiskTier; audit_sha256: string | null; simulated?: boolean; recorded_at: string;
 }
 
 export interface BlastRadiusAuditListResponse {
@@ -92,8 +92,9 @@ const DLP_PATTERNS: ReadonlyArray<RegExp> = [
 
 export const canRbacMutateStudio = (role: WorkspaceRbacRole): boolean => role !== "viewer";
 
+// Locally computed digests are FNV-1a fingerprints, never SHA-256 — label them fnv1a:.
 function computeStudioDigest64(seed: string): string {
-  return toSha([1, 2, 3, 4].map((i) => computeLocalFingerprintHex(`studio:${i}:${seed}`)).join(""));
+  return `fnv1a:${computeLocalFingerprintHex(seed)}`;
 }
 
 function shouldSkipUnmockedTestFetch(): boolean {
@@ -339,7 +340,7 @@ function decodeStudioSyncResponse(
     nodes, edges, cycle_back_edges: cycleBackEdges,
     p10_locked_nodes: Array.isArray(d.p10_locked_nodes) ? d.p10_locked_nodes.map(String) : nodes.filter((n) => n.requires_p10).map((n) => n.id),
     source_code: sourceCode, persisted: Boolean(d.persisted ?? false),
-    sync_sha256: toSha(String(d.sync_sha256 ?? computeStudioDigest64(`${ws}:${wf}:${sourceCode}`))),
+    sync_sha256: typeof d.sync_sha256 === "string" && d.sync_sha256.length > 0 ? toSha(d.sync_sha256) : computeStudioDigest64(`${ws}:${wf}:${sourceCode}`),
   };
 }
 
@@ -421,7 +422,7 @@ function buildLocalBlastAudit(ws: string, req: RecordBlastRadiusRequest, seq: nu
     fs_reads: fsReads, fs_writes: fsWrites, blocked_paths: blockedPaths,
     egress_attempts: egressAttempts, blocked_egress_hosts: blockedHosts, p10_gates_triggered: p10Gates,
     seatbelted, zero_unapproved_egress: zeroUnapproved, syscalls_audited: req.syscalls_audited ?? 148 + seq * 6,
-    risk_tier: riskTier, audit_sha256: computeStudioDigest64(`${ws}:${auditId}:${traceId}:${blockedPaths.join(",")}`),
+    risk_tier: riskTier, audit_sha256: computeStudioDigest64(`${ws}:${auditId}:${traceId}:${blockedPaths.join(",")}`), simulated: true,
     recorded_at: new Date().toISOString(),
   };
 }
@@ -440,13 +441,14 @@ function decodeBlastAudit(d: Record<string, unknown>, ws: string): BlastRadiusAu
     audit_id: auditId, workspace_id: String(d.workspace_id ?? ws), trace_id: traceId, workflow_id: String(d.workflow_id ?? "WF-01"),
     fs_reads: Array.isArray(d.fs_reads) ? d.fs_reads.map(String) : ["core/billing/ledger.py"],
     fs_writes: Array.isArray(d.fs_writes) ? d.fs_writes.map(String) : [".keelway/wal/flight_tape.sqlite"],
-    blocked_paths: Array.isArray(d.blocked_paths) ? d.blocked_paths.map(String) : ["/etc/passwd"],
-    egress_attempts: typeof d.egress_attempts === "number" ? d.egress_attempts : 0,
+    blocked_paths: Array.isArray(d.blocked_paths) ? d.blocked_paths.map(String) : [],
+    egress_attempts: typeof d.egress_attempts === "number" ? d.egress_attempts : null,
     blocked_egress_hosts: Array.isArray(d.blocked_egress_hosts) ? d.blocked_egress_hosts.map(String) : [],
-    p10_gates_triggered: typeof d.p10_gates_triggered === "number" ? d.p10_gates_triggered : 1,
-    seatbelted: Boolean(d.seatbelted ?? true), zero_unapproved_egress: Boolean(d.zero_unapproved_egress ?? true),
-    syscalls_audited: typeof d.syscalls_audited === "number" ? d.syscalls_audited : 148,
-    risk_tier: riskTier, audit_sha256: toSha(String(d.audit_sha256 ?? computeStudioDigest64(`${ws}:${auditId}`))),
+    p10_gates_triggered: typeof d.p10_gates_triggered === "number" ? d.p10_gates_triggered : null,
+    seatbelted: typeof d.seatbelted === "boolean" ? d.seatbelted : null,
+    zero_unapproved_egress: typeof d.zero_unapproved_egress === "boolean" ? d.zero_unapproved_egress : null,
+    syscalls_audited: typeof d.syscalls_audited === "number" ? d.syscalls_audited : null,
+    risk_tier: riskTier, audit_sha256: typeof d.audit_sha256 === "string" && d.audit_sha256.length > 0 ? toSha(d.audit_sha256) : null,
     recorded_at: String(d.recorded_at ?? new Date().toISOString()),
   };
 }
@@ -466,12 +468,13 @@ export async function recordBlastRadius(
   const body = {
     workspace_id: ws, trace_id: payload.trace_id, workflow_id: payload.workflow_id,
     fs_reads: payload.fs_reads, fs_writes: payload.fs_writes, blocked_paths: payload.blocked_paths,
-    egress_attempts: payload.egress_attempts ?? 0, blocked_egress_hosts: payload.blocked_egress_hosts,
-    p10_gates_triggered: payload.p10_gates_triggered ?? 1, seatbelted: payload.seatbelted ?? true,
+    egress_attempts: payload.egress_attempts, blocked_egress_hosts: payload.blocked_egress_hosts,
+    p10_gates_triggered: payload.p10_gates_triggered, seatbelted: payload.seatbelted, syscalls_audited: payload.syscalls_audited,
   };
   const res = await requestStudioEndpoint("/v1/platform/studio/blast-radius/record", { method: "POST", body: JSON.stringify(body) }, undefined, role);
   const raw = isRecord(res.data) && isRecord(res.data.audit) ? res.data.audit : isRecord(res.data) ? res.data : null;
   if (res.ok && raw && typeof raw.audit_id === "string") return decodeBlastAudit(raw, ws);
+  if (!shouldSkipUnmockedTestFetch()) throw new PlatformStudioHttpError(503, "Studio runtime unreachable — blast-radius audit was not recorded. Start the Keelway runtime and retry.");
   if (!canRbacMutateStudio(role)) throw new PlatformStudioHttpError(403, `RBAC Denied (${role}): Viewer role cannot record sandbox blast-radius audits.`);
   localStudioSeq += 1;
   const created = buildLocalBlastAudit(ws, payload, localStudioSeq);

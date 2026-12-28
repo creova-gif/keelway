@@ -147,7 +147,9 @@ export function SchedulesPanel({
                   <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent">
                     {fmtInterval(sched.interval_seconds)}
                   </span>
-                  {sched.enabled ? (
+                  {sched.enabled == null ? (
+                    <span className="rounded-xs border border-border px-1.5 py-0.5 text-[11px] text-fg-dim">status unreported</span>
+                  ) : sched.enabled ? (
                     <SemanticBadge kind="live" labelOverride="enabled" />
                   ) : (
                     <span className="rounded-xs border border-border px-1.5 py-0.5 text-[11px] text-fg-dim">disabled</span>

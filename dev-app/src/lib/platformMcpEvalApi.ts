@@ -7,24 +7,33 @@ export type GoldenEvalCaseCategory = Exclude<GoldenEvalCategory, "all">;
 
 export interface McpServerItem {
   id: string; workspace_id: string; name: string; transport: McpTransport; endpoint: string;
-  tools_count: number; status: string; builtin: boolean; protocol_version?: string; created_at: string;
+  tools_count: number | null; status: string; builtin: boolean; protocol_version?: string; created_at: string;
 }
 export interface McpToolItem {
   name: string; server_id: string; description: string; mutating: boolean; parameters_schema: Record<string, unknown>;
 }
 export interface McpToolCallResult {
   ok: boolean; tool_name: string; protocol_version: string; redacted: boolean;
-  duration_ms: number; result: Record<string, unknown>; receipt_sha256: string; error?: string;
+  duration_ms: number; result: Record<string, unknown>; receipt_sha256: string; simulated?: boolean; error?: string;
 }
 export interface GoldenEvalCaseItem {
-  id: string; category: GoldenEvalCaseCategory; title: string; passed: boolean; duration_ms: number; evidence: string;
+  id: string; category: GoldenEvalCaseCategory; title: string; passed: boolean; duration_ms: number | null; evidence: string;
 }
-export interface GoldenEvalCategoryScore { total: number; passed: number; pass_rate: number; }
+export interface GoldenEvalCategoryScore { total: number; passed: number; pass_rate: number | null; }
 export interface GoldenEvalRunResult {
   eval_run_id: string; workspace_id: string; category: GoldenEvalCategory;
-  total_cases: number; passed_cases: number; failed_cases: number; pass_rate: number; duration_ms: number;
+  total_cases: number; passed_cases: number; failed_cases: number; pass_rate: number; duration_ms: number | null;
   categories: Record<GoldenEvalCaseCategory, GoldenEvalCategoryScore>;
-  cases: GoldenEvalCaseItem[]; receipt_sha256: string; created_at: string;
+  cases: GoldenEvalCaseItem[]; receipt_sha256: string; simulated?: boolean; created_at: string | null;
+}
+
+export class PlatformMcpEvalHttpError extends Error {
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+    this.name = "PlatformMcpEvalHttpError";
+  }
 }
 
 export const MCP_PROTOCOL_VERSION = "2025-06-18";
@@ -45,7 +54,7 @@ export const BUILTIN_MCP_TOOLS: McpToolItem[] = [
 
 export const getSeedMcpServers = (workspaceId = "default"): McpServerItem[] => [{
   id: "keelway-core-mcp", workspace_id: workspaceId, name: "keelway-core-mcp", transport: "stdio",
-  endpoint: "builtin://workspace", tools_count: 5, status: "active", builtin: true,
+  endpoint: "builtin://workspace", tools_count: 5, status: "builtin", builtin: true,
   protocol_version: MCP_PROTOCOL_VERSION, created_at: "Built-in · Sovereign Runtime",
 }];
 
@@ -73,6 +82,7 @@ const PRIVATE_IPV4_RE = /^(?:0\.0\.0\.0|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172
 const STDIO_UNSAFE_RE = /[;&|`$><\n\r\\]|\$\(|\b(?:rm\s+-rf|curl\s+|wget\s+|nc\s+|bash\s+-c|sh\s+-c|eval\s+)\b/i;
 const SECRET_RE = /\b(?:sk-[a-zA-Z0-9_-]{8,}|AKIA[0-9A-Z]{8,}|ghp_[a-zA-Z0-9]{8,}|kw_(?:live|test)_[A-Za-z0-9_]{12,})\b/g;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const toShaStr = (raw: string): string => (raw.startsWith("sha256:") || raw.startsWith("fnv1a:") ? raw : `sha256:${raw}`);
 
 function shouldSkipUnmockedTestFetch(): boolean {
   if (import.meta.env.MODE !== "test") return false;
@@ -121,9 +131,9 @@ export async function fetchMcpServers(workspaceId = "default", role?: RbacRoleId
   return list.filter(isRecord).map((s, i): McpServerItem => ({
     id: String(s.id ?? `mcp-${i + 1}`), workspace_id: String(s.workspace_id ?? workspaceId),
     name: String(s.name ?? s.id ?? `mcp-${i + 1}`), transport: s.transport === "sse" ? "sse" : "stdio",
-    endpoint: String(s.endpoint ?? ""), tools_count: typeof s.tools_count === "number" ? s.tools_count : 5,
-    status: String(s.status ?? "active"), builtin: Boolean(s.builtin),
-    protocol_version: String(s.protocol_version ?? MCP_PROTOCOL_VERSION), created_at: String(s.created_at ?? "Active"),
+    endpoint: String(s.endpoint ?? ""), tools_count: typeof s.tools_count === "number" ? s.tools_count : null,
+    status: String(s.status ?? "unreported"), builtin: Boolean(s.builtin),
+    protocol_version: String(s.protocol_version ?? MCP_PROTOCOL_VERSION), created_at: String(s.created_at ?? "unreported"),
   }));
 }
 
@@ -146,14 +156,15 @@ export async function postRegisterMcpServer(payload: {
   const raw = isRecord(res.data) && isRecord(res.data.server) ? res.data.server : isRecord(res.data) ? res.data : {};
   return { ok: true, server: {
     id: typeof raw.id === "string" ? raw.id : id, workspace_id: ws, name: typeof raw.name === "string" ? raw.name : cleanName,
-    transport: payload.transport, endpoint: payload.endpoint.trim(), tools_count: typeof raw.tools_count === "number" ? raw.tools_count : 2,
-    status: String(raw.status ?? "registered"), builtin: false, protocol_version: MCP_PROTOCOL_VERSION, created_at: String(raw.created_at ?? "Just now"),
+    transport: payload.transport, endpoint: payload.endpoint.trim(), tools_count: typeof raw.tools_count === "number" ? raw.tools_count : null,
+    status: String(raw.status ?? "registered"), builtin: false, protocol_version: MCP_PROTOCOL_VERSION, created_at: String(raw.created_at ?? "unreported"),
   } };
 }
 
 export async function deleteMcpServer(id: string, workspaceId = "default", role?: RbacRoleId): Promise<{ ok: boolean }> {
   const res = await requestMcpEvalJson(`/v1/platform/mcp/servers/${encodeURIComponent(id)}`, { method: "DELETE" }, { workspace_id: workspaceId }, role);
-  return { ok: res.ok || res.status === 0 };
+  // status 0 = unreachable: only simulated success inside the unmocked test boundary; real failure otherwise.
+  return { ok: res.ok || (res.status === 0 && shouldSkipUnmockedTestFetch()) };
 }
 
 export async function fetchMcpTools(workspaceId = "default", role?: RbacRoleId): Promise<{ protocolVersion: string; tools: McpToolItem[] } | null> {
@@ -184,6 +195,9 @@ export async function postCallMcpTool(payload: {
       receipt_sha256: rawSha.startsWith("sha256:") ? rawSha : `sha256:${rawSha}`,
     };
   }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformMcpEvalHttpError(503, "MCP runtime unreachable — tool call was not executed. Start the Keelway runtime and retry.");
+  }
   const serializedArgs = JSON.stringify(payload.arguments);
   const hasSecret = SECRET_RE.test(serializedArgs) || payload.toolName === "vault.list_metadata";
   const cleanSubpath = String(payload.arguments.subpath ?? "core").replace(SECRET_RE, "[REDACTED]");
@@ -195,8 +209,8 @@ export async function postCallMcpTool(payload: {
     "governance.check_airgap": { workspace_id: ws, seatbelt_isolated: true, p10_gate: "enforced" },
     "vault.list_metadata": { workspace_id: ws, cipher: "AES-256-GCM", secrets: [{ name: "OPENAI_BYOM_KEY", masked_preview: "sk-p****9921" }] },
   };
-  const sha = `sha256:${computeLocalFingerprintHex(`mcp:${ws}:${payload.toolName}:${serializedArgs}`)}`;
-  return { ok: true, tool_name: payload.toolName, protocol_version: MCP_PROTOCOL_VERSION, redacted: hasSecret, duration_ms: 4, result: fallbackOutputs[payload.toolName] ?? { tool: payload.toolName, status: "verified_local" }, receipt_sha256: sha };
+  const sha = `fnv1a:${computeLocalFingerprintHex(`mcp:${ws}:${payload.toolName}:${serializedArgs}`)}`;
+  return { ok: true, tool_name: payload.toolName, protocol_version: MCP_PROTOCOL_VERSION, redacted: hasSecret, duration_ms: 4, result: fallbackOutputs[payload.toolName] ?? { tool: payload.toolName, status: "simulated_local" }, receipt_sha256: sha, simulated: true };
 }
 
 function decodeGoldenEvalResult(raw: Record<string, unknown>, ws: string, fallbackCat: GoldenEvalCategory): GoldenEvalRunResult {
@@ -204,8 +218,8 @@ function decodeGoldenEvalResult(raw: Record<string, unknown>, ws: string, fallba
   const cases: GoldenEvalCaseItem[] = rawCases.length > 0 ? rawCases.map((c, idx) => ({
     id: String(c.id ?? `PROBE-${idx + 1}`),
     category: (["workspace_ast", "governance_p10", "security_redteam", "routing_pricing"].includes(String(c.category)) ? c.category : "security_redteam") as GoldenEvalCaseCategory,
-    title: String(c.title ?? c.name ?? `Probe ${idx + 1}`), passed: c.passed !== false,
-    duration_ms: typeof c.duration_ms === "number" ? c.duration_ms : 2, evidence: String(c.evidence ?? c.detail ?? "Verified invariant."),
+    title: String(c.title ?? c.name ?? `Probe ${idx + 1}`), passed: c.passed === true,
+    duration_ms: typeof c.duration_ms === "number" ? c.duration_ms : null, evidence: String(c.evidence ?? c.detail ?? "evidence unreported"),
   })) : (fallbackCat === "all" ? FALLBACK_GOLDEN_PROBES : FALLBACK_GOLDEN_PROBES.filter((p) => p.category === fallbackCat));
   const total = typeof raw.total_cases === "number" ? raw.total_cases : cases.length;
   const passed = typeof raw.passed_cases === "number" ? raw.passed_cases : cases.filter((c) => c.passed).length;
@@ -215,25 +229,30 @@ function decodeGoldenEvalResult(raw: Record<string, unknown>, ws: string, fallba
   const categories = {} as Record<GoldenEvalCaseCategory, GoldenEvalCategoryScore>;
   for (const meta of GOLDEN_EVAL_CATEGORY_META) {
     const rc = rawCats[meta.id];
-    const matching = (cases.some((c) => c.category === meta.id) ? cases : FALLBACK_GOLDEN_PROBES).filter((c) => c.category === meta.id);
+    const matching = cases.filter((c) => c.category === meta.id);
     const cTotal = isRecord(rc) && typeof rc.total === "number" ? rc.total : matching.length;
     const cPassed = isRecord(rc) && typeof rc.passed === "number" ? rc.passed : matching.filter((c) => c.passed).length;
-    categories[meta.id] = { total: cTotal, passed: cPassed, pass_rate: cTotal > 0 ? Math.round((cPassed / cTotal) * 100) : 100 };
+    categories[meta.id] = { total: cTotal, passed: cPassed, pass_rate: cTotal > 0 ? Math.round((cPassed / cTotal) * 100) : null };
   }
-  const rawSha = typeof raw.receipt_sha256 === "string" ? raw.receipt_sha256 : computeLocalFingerprintHex(`golden:${ws}:${fallbackCat}:${total}:${passed}`);
+  const localSha = computeLocalFingerprintHex(`golden:${ws}:${fallbackCat}:${total}:${passed}`);
   return {
-    eval_run_id: String(raw.eval_run_id ?? `eval_${computeLocalFingerprintHex(`${ws}:${fallbackCat}`).slice(0, 10)}`),
+    eval_run_id: typeof raw.eval_run_id === "string" && raw.eval_run_id.length > 0 ? raw.eval_run_id : `eval_local_${computeLocalFingerprintHex(`${ws}:${fallbackCat}`).slice(0, 10)}`,
     workspace_id: String(raw.workspace_id ?? ws), category: (raw.category as GoldenEvalCategory) ?? fallbackCat,
     total_cases: total, passed_cases: passed, failed_cases: typeof raw.failed_cases === "number" ? raw.failed_cases : total - passed,
-    pass_rate: passRate, duration_ms: typeof raw.duration_ms === "number" ? raw.duration_ms : cases.reduce((s, c) => s + c.duration_ms, 0),
-    categories, cases, receipt_sha256: rawSha.startsWith("sha256:") ? rawSha : `sha256:${rawSha}`,
-    created_at: String(raw.created_at ?? new Date().toISOString()),
+    pass_rate: passRate,
+    duration_ms: typeof raw.duration_ms === "number" ? raw.duration_ms : cases.every((c) => typeof c.duration_ms === "number") ? cases.reduce((s, c) => s + (c.duration_ms ?? 0), 0) : null,
+    categories, cases, receipt_sha256: typeof raw.receipt_sha256 === "string" && raw.receipt_sha256.length > 0 ? toShaStr(raw.receipt_sha256) : `fnv1a:${localSha}`,
+    simulated: rawCases.length === 0,
+    created_at: typeof raw.created_at === "string" ? raw.created_at : null,
   };
 }
 
 export async function postRunGoldenEval(payload: { workspaceId?: string; category?: GoldenEvalCategory; role?: RbacRoleId }): Promise<GoldenEvalRunResult> {
   const ws = payload.workspaceId ?? "default", cat = payload.category ?? "all";
   const res = await requestMcpEvalJson("/v1/platform/evals/golden", { method: "POST", body: JSON.stringify({ workspace_id: ws, category: cat }) }, undefined, payload.role);
+  if (!res.ok && !shouldSkipUnmockedTestFetch()) {
+    throw new PlatformMcpEvalHttpError(503, "Eval runtime unreachable — golden eval was not executed. Start the Keelway runtime and retry.");
+  }
   return decodeGoldenEvalResult(res.ok && isRecord(res.data) ? res.data : {}, ws, cat);
 }
 

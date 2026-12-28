@@ -79,10 +79,15 @@ export function McpInspectorPanel({
     setEndpoint("");
   };
 
-  const handleRemoveServer = (srv: McpServerItem) => {
+  const handleRemoveServer = async (srv: McpServerItem) => {
     if (!canManageServers || srv.builtin) return;
     setServers((prev) => prev.filter((s) => s.id !== srv.id));
-    void deleteMcpServer(srv.id, workspaceId, activeRbacRole);
+    setMcpAlert(null);
+    const res = await deleteMcpServer(srv.id, workspaceId, activeRbacRole);
+    if (!res.ok) {
+      setServers((prev) => (prev.some((s) => s.id === srv.id) ? prev : [...prev, srv]));
+      setMcpAlert(`MCP runtime unreachable — server "${srv.name ?? srv.id}" was not deleted.`);
+    }
   };
 
   const handleInvokeTool = async () => {
@@ -151,11 +156,11 @@ export function McpInspectorPanel({
                     </span>
                   </div>
                   <div className="font-mono text-[11px] text-fg-muted">
-                    {`${srv.endpoint} · ${srv.tools_count} tools · ${srv.builtin ? "Built-in" : srv.status}`}
+                    {`${srv.endpoint} · ${srv.tools_count ?? "unreported"} tools · ${srv.builtin ? "Built-in" : srv.status}`}
                   </div>
                 </div>
                 {!srv.builtin ? (
-                  <Button size="sm" variant="ghost" disabled={!canManageServers} aria-label={`Remove MCP server ${srv.name}`} onClick={() => handleRemoveServer(srv)}>
+                  <Button size="sm" variant="ghost" disabled={!canManageServers} aria-label={`Remove MCP server ${srv.name}`} onClick={() => { void handleRemoveServer(srv); }}>
                     Remove
                   </Button>
                 ) : (

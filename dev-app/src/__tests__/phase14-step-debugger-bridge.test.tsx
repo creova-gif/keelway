@@ -54,7 +54,7 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
     expect(within(stackList).getByText("finops-auditor")).toBeInTheDocument();
 
     const shaEl = within(panel).getByTestId("debugger-frame-sha256");
-    expect(shaEl.textContent).toMatch(/^[0-9a-f]{64}$/);
+    expect(shaEl.textContent).toMatch(/^fnv1a:[0-9a-f]+$/);
 
     // Removing the added breakpoint removes its pill cleanly
     await user.click(
@@ -74,7 +74,7 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
     await user.click(within(panel).getByRole("button", { name: "Start Debug Session" }));
     expect(await within(panel).findByText("PAUSED")).toBeInTheDocument();
     const initialSha = within(panel).getByTestId("debugger-frame-sha256").textContent;
-    expect(initialSha).toMatch(/^[0-9a-f]{64}$/);
+    expect(initialSha).toMatch(/^fnv1a:[0-9a-f]+$/);
 
     // Step Into (F11) -> depth increases to 1
     await user.click(within(panel).getByRole("button", { name: "Step Into (F11)" }));
@@ -98,7 +98,7 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
     expect(await within(panel).findByText("Mutations: 1")).toBeInTheDocument();
     expect(within(panel).getByText(/"override_route": "keelway-core:7b"/)).toBeInTheDocument();
     const shaAfterPatch = within(panel).getByTestId("debugger-frame-sha256").textContent;
-    expect(shaAfterPatch).toMatch(/^[0-9a-f]{64}$/);
+    expect(shaAfterPatch).toMatch(/^fnv1a:[0-9a-f]+$/);
     expect(shaAfterPatch).not.toBe(shaAfterStepInto);
 
     // Step Over (F10) -> advances to Step 3/3 (approve_payout) at Depth 0

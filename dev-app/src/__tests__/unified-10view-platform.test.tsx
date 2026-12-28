@@ -383,6 +383,24 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
           { status: 201, headers: { "Content-Type": "application/json" } },
         );
       }
+      if (pathname === "/v1/platform/supply-chain/lock/snapshots" && method === "GET") {
+        return new Response(JSON.stringify({ workspace_id: "default", count: 0, lockfiles: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (pathname === "/v1/platform/supply-chain/lock/verifications" && method === "GET") {
+        return new Response(JSON.stringify({ workspace_id: "default", count: 0, verifications: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (pathname === "/v1/platform/supply-chain/bench/runs" && method === "GET") {
+        return new Response(JSON.stringify({ workspace_id: "default", count: 0, runs: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
       return new Response(JSON.stringify({ ok: true }), {
         status: 200,
         headers: { "Content-Type": "application/json" },

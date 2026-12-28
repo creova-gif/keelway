@@ -158,7 +158,12 @@ export function SiemAndObservabilityPanel({
         <div className="space-y-3 rounded-sm border border-border bg-chrome p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-xs font-semibold text-fg">Live Prometheus &amp; OpenTelemetry OTLP Metrics</h3>
+              <h3 className="text-xs font-semibold text-fg">
+                Prometheus &amp; OpenTelemetry OTLP Metrics
+                {telemetry?.source === "local_fallback" ? (
+                  <span className="ml-1.5 rounded-xs bg-ochre/15 px-1 py-0.5 text-[10px] font-medium text-ochre">simulated</span>
+                ) : null}
+              </h3>
               <p className="font-mono text-[11px] text-fg-muted">/v1/platform/observability/metrics</p>
             </div>
             <Button size="sm" variant="secondary" loading={telemetryBusy} onClick={() => { void handleRefreshTelemetry(); }}>
@@ -171,7 +176,7 @@ export function SiemAndObservabilityPanel({
               <div key={metricKey} className="rounded-xs border border-border bg-canvas px-2.5 py-1.5 font-mono">
                 <div className="truncate text-[11px] text-fg-muted" title={metricKey}>{metricKey}</div>
                 <div className="mt-0.5 text-xs font-semibold text-accent">
-                  {telemetry ? telemetry.counters[metricKey] : 0}
+                  {telemetry?.counters[metricKey] ?? "unmeasured"}
                 </div>
               </div>
             ))}

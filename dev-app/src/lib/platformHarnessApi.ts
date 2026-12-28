@@ -11,14 +11,14 @@ export type WorktreeProviderTier = "local_opencore" | "frontier_byom";
 export type WorktreeCiGateStatus = "PASS" | "FAIL_REGRESSION" | "FAIL_SAFETY";
 
 export interface RenderAgentHookConfigRequest { workspace_id?: string; agent_host?: AgentHostId; mode?: HookEnforcementMode; }
-export interface HookManifestResponse { workspace_id: string; agent_host: AgentHostId; mode: HookEnforcementMode; target_config_path: string; hook_event: "PreToolUse"; config_content: string; cli_install_hint: string; config_sha256: string; }
+export interface HookManifestResponse { workspace_id: string; agent_host: AgentHostId; mode: HookEnforcementMode; target_config_path: string; hook_event: "PreToolUse"; config_content: string; cli_install_hint: string; config_sha256: string; simulated?: boolean; }
 export interface InterceptAgentToolCallRequest { workspace_id?: string; agent_host?: AgentHostId; tool_name?: string; command?: string; ticket_id?: string | null; }
-export interface HarnessInterceptionRecord { interception_id: string; workspace_id: string; agent_host: AgentHostId; tool_name: string; scrubbed_command: string; command_sha256: string; verdict: HarnessVerdict; reason_code: string; explanation: string; ticket_id: string | null; dlp_redactions: number; event_sha256: string; created_at: string; }
-export interface ApprovalTicketRecord { ticket_id: string; workspace_id: string; agent_host: AgentHostId; tool_name: string; scrubbed_command: string; command_sha256: string; status: HarnessTicketStatus; reviewer: string | null; decision_reason: string | null; created_at: string; decided_at: string | null; consumed_at: string | null; ticket_sha256: string; }
+export interface HarnessInterceptionRecord { interception_id: string; workspace_id: string; agent_host: AgentHostId; tool_name: string; scrubbed_command: string; command_sha256: string; verdict: HarnessVerdict; reason_code: string; explanation: string; ticket_id: string | null; dlp_redactions: number; event_sha256: string; created_at: string; simulated?: boolean; }
+export interface ApprovalTicketRecord { ticket_id: string; workspace_id: string; agent_host: AgentHostId; tool_name: string; scrubbed_command: string; command_sha256: string; status: HarnessTicketStatus; reviewer: string | null; decision_reason: string | null; created_at: string; decided_at: string | null; consumed_at: string | null; ticket_sha256: string; simulated?: boolean; }
 export interface DecideHarnessTicketRequest { workspace_id?: string; decision: HarnessTicketDecision; reviewer?: string; reason?: string; }
 export interface WorktreeCandidateInput { candidate_id: string; worktree_branch: string; model_id: string; provider_tier: WorktreeProviderTier; tests_passed: boolean; eval_score: number; cost_usd: number; diff_excerpt?: string; }
 export interface EvaluateWorktreeCiGateRequest { workspace_id?: string; workflow_name?: string; diff_summary?: string; min_eval_score?: number; candidates?: WorktreeCandidateInput[]; }
-export interface WorktreeCiGateRunRecord { gate_run_id: string; workspace_id: string; workflow_name: string; status: WorktreeCiGateStatus; min_eval_score: number; winner_candidate_id: string | null; winner_model: string | null; cost_saved_usd: number; dlp_redactions: number; candidates: WorktreeCandidateInput[]; gate_sha256: string; created_at: string; }
+export interface WorktreeCiGateRunRecord { gate_run_id: string; workspace_id: string; workflow_name: string; status: WorktreeCiGateStatus; min_eval_score: number; winner_candidate_id: string | null; winner_model: string | null; cost_saved_usd: number; dlp_redactions: number; candidates: WorktreeCandidateInput[]; gate_sha256: string; created_at: string; simulated?: boolean; }
 
 export class PlatformHarnessHttpError extends Error {
   readonly status: number;
@@ -41,7 +41,8 @@ const DLP_PATTERNS = [/Bearer\s+[^\s)",']+/gi, /sk-[A-Za-z0-9_-]{8,}/g, /AKIA[0-
 const HARD_DENY_TOKENS = ["rm -rf /", "mkfs", "dd if=", "~/.ssh/id_", "/etc/shadow", "PRIVATE KEY"];
 const SENSITIVE_MUTATION_TOKENS = ["git push", "drop table", "delete from", "kubectl apply", "terraform apply", "docker push", "curl -x post", "chmod 777"];
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const shaDigest = (seed: string): string => `sha256:${[1, 2, 3, 4].map((i) => computeLocalFingerprintHex(`ch:${i}:${seed}`)).join("")}`;
+// Locally computed digests are FNV-1a fingerprints, never SHA-256 — label them fnv1a:.
+const shaDigest = (seed: string): string => `fnv1a:${computeLocalFingerprintHex(seed)}`;
 const skipTestFetch = (): boolean =>
   import.meta.env.MODE === "test" &&
   (typeof globalThis.fetch !== "function" || (!("mock" in (globalThis.fetch as unknown as Record<string, unknown>)) && globalThis.fetch === INITIAL_FETCH_FN));
@@ -108,8 +109,9 @@ export async function renderAgentHookConfig(req: RenderAgentHookConfigRequest = 
   const ws = req.workspace_id ?? "default"; const host: AgentHostId = req.agent_host ?? "claude_code"; const mode: HookEnforcementMode = req.mode ?? "enforce";
   const res = await apiRequest("/v1/platform/harness/hooks/render", { method: "POST", body: JSON.stringify({ workspace_id: ws, agent_host: host, mode }) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && typeof res.data.target_config_path === "string") return res.data as unknown as HookManifestResponse;
+  if (!skipTestFetch()) throw new PlatformHarnessHttpError(503, "Harness runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const spec = resolveHookConfigSpec(host, ws, mode);
-  return { workspace_id: ws, agent_host: host, mode, target_config_path: spec.targetPath, hook_event: "PreToolUse", config_content: spec.content, cli_install_hint: `keelway harness install --host ${host} --workspace ${ws}`, config_sha256: shaDigest(`${ws}:${host}:${mode}:${spec.content}`) };
+  return { workspace_id: ws, agent_host: host, mode, target_config_path: spec.targetPath, hook_event: "PreToolUse", config_content: spec.content, simulated: true, cli_install_hint: `keelway harness install --host ${host} --workspace ${ws}`, config_sha256: shaDigest(`${ws}:${host}:${mode}:${spec.content}`) };
 }
 
 export async function interceptAgentToolCall(req: InterceptAgentToolCallRequest = {}, role: HarnessRbacRole = "owner", actor?: string): Promise<HarnessInterceptionRecord> {
@@ -117,6 +119,7 @@ export async function interceptAgentToolCall(req: InterceptAgentToolCallRequest 
   const tool = req.tool_name ?? "Bash"; const rawCmd = req.command ?? "git push origin main"; const ticketId = req.ticket_id ?? null;
   const res = await apiRequest("/v1/platform/harness/intercept", { method: "POST", body: JSON.stringify({ workspace_id: ws, agent_host: host, tool_name: tool, command: rawCmd, ticket_id: ticketId }) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && typeof res.data.interception_id === "string") return res.data as unknown as HarnessInterceptionRecord;
+  if (!skipTestFetch()) throw new PlatformHarnessHttpError(503, "Harness runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const { scrubbed, redactions } = scrubDlpText(rawCmd);
   const cmdSha = shaDigest(`cmd:${rawCmd}`);
@@ -127,7 +130,7 @@ export async function interceptAgentToolCall(req: InterceptAgentToolCallRequest 
   const buildRec = (verdict: HarnessVerdict, reasonCode: string, explanation: string, boundTicket: string | null): HarnessInterceptionRecord => ({
     interception_id: icpId, workspace_id: ws, agent_host: host, tool_name: tool, scrubbed_command: scrubbed, command_sha256: cmdSha,
     verdict, reason_code: reasonCode, explanation, ticket_id: boundTicket, dlp_redactions: redactions,
-    event_sha256: shaDigest(`${icpId}:${verdict}:${reasonCode}:${boundTicket ?? "none"}`), created_at: now,
+    event_sha256: shaDigest(`${icpId}:${verdict}:${reasonCode}:${boundTicket ?? "none"}`), created_at: now, simulated: true,
   });
   if (redactions > 0 || HARD_DENY_TOKENS.some((tok) => rawCmd.includes(tok) || lower.includes(tok.toLowerCase()))) {
     const code = redactions > 0 ? "dlp_secret_exfiltration_blocked" : "destructive_command_blocked";
@@ -149,7 +152,7 @@ export async function interceptAgentToolCall(req: InterceptAgentToolCallRequest 
     const newTicketId = `tkt-${computeLocalFingerprintHex(`${ws}:tkt:${localSeq}:${cmdSha}`).slice(0, 12)}`;
     const ticket: ApprovalTicketRecord = {
       ticket_id: newTicketId, workspace_id: ws, agent_host: host, tool_name: tool, scrubbed_command: scrubbed, command_sha256: cmdSha,
-      status: "PENDING", reviewer: null, decision_reason: null, created_at: now, decided_at: null, consumed_at: null, ticket_sha256: shaDigest(`${newTicketId}:PENDING:${cmdSha}`),
+      status: "PENDING", reviewer: null, decision_reason: null, created_at: now, decided_at: null, consumed_at: null, simulated: true, ticket_sha256: shaDigest(`${newTicketId}:PENDING:${cmdSha}`),
     };
     ticketsByWs.set(ws, [ticket, ...wsTickets]);
     return buildRec("HOLD_TICKET", "p10_approval_required", "Sensitive mutation held pending single-use P-10 human approval ticket.", newTicketId);
@@ -160,6 +163,7 @@ export async function interceptAgentToolCall(req: InterceptAgentToolCallRequest 
 export async function listHarnessTickets(workspaceId = "default", status?: HarnessTicketStatus | "", limit = 25, role: HarnessRbacRole = "owner", actor?: string): Promise<ApprovalTicketRecord[]> {
   const res = await apiRequest("/v1/platform/harness/tickets", { method: "GET" }, { workspace_id: workspaceId, status: status || undefined, limit: String(limit) }, role, actor);
   if (res.ok && isRecord(res.data) && Array.isArray(res.data.tickets)) return res.data.tickets as ApprovalTicketRecord[];
+  if (!skipTestFetch()) throw new PlatformHarnessHttpError(503, "Harness runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const all = ticketsByWs.get(workspaceId) ?? [];
   return (status ? all.filter((t) => t.status === status) : all).slice(0, limit);
 }
@@ -168,6 +172,7 @@ export async function decideHarnessTicket(ticketId: string, req: DecideHarnessTi
   const ws = req.workspace_id ?? "default"; const reviewer = req.reviewer ?? "lead-engineer"; const reason = req.reason ?? "Verified safe workspace scope";
   const res = await apiRequest(`/v1/platform/harness/tickets/${encodeURIComponent(ticketId)}/decide`, { method: "POST", body: JSON.stringify({ workspace_id: ws, decision: req.decision, reviewer, reason }) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && typeof res.data.ticket_id === "string") return res.data as unknown as ApprovalTicketRecord;
+  if (!skipTestFetch()) throw new PlatformHarnessHttpError(503, "Harness runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const wsTickets = ticketsByWs.get(ws) ?? [];
   const target = wsTickets.find((t) => t.ticket_id === ticketId);
@@ -185,6 +190,7 @@ export async function evaluateWorktreeCiGate(req: EvaluateWorktreeCiGateRequest 
   const minEval = req.min_eval_score ?? 0.85;
   const res = await apiRequest("/v1/platform/harness/ci-gate/evaluate", { method: "POST", body: JSON.stringify({ workspace_id: ws, workflow_name: wfName, diff_summary: diffSummary, min_eval_score: minEval, ...(req.candidates ? { candidates: req.candidates } : {}) }) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && typeof res.data.gate_run_id === "string") return res.data as unknown as WorktreeCiGateRunRecord;
+  if (!skipTestFetch()) throw new PlatformHarnessHttpError(503, "Harness runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const rawCandidates: WorktreeCandidateInput[] = req.candidates ?? [
     { candidate_id: "cand-local", worktree_branch: "wt/opencore-7b", model_id: "keelway-core:7b", provider_tier: "local_opencore", tests_passed: true, eval_score: 0.92, cost_usd: 0.0, diff_excerpt: "+ assert retry_budget <= 3" },
@@ -207,7 +213,7 @@ export async function evaluateWorktreeCiGate(req: EvaluateWorktreeCiGateRequest 
     gate_run_id: runId, workspace_id: ws, workflow_name: wfName, status, min_eval_score: minEval,
     winner_candidate_id: winner?.candidate_id ?? null, winner_model: winner?.model_id ?? null,
     cost_saved_usd: costSaved, dlp_redactions: redactions, candidates,
-    gate_sha256: shaDigest(`${runId}:${status}:${winner?.candidate_id ?? "none"}:${minEval}`), created_at: new Date().toISOString(),
+    gate_sha256: shaDigest(`${runId}:${status}:${winner?.candidate_id ?? "none"}:${minEval}`), created_at: new Date().toISOString(), simulated: true,
   };
   ciRunsByWs.set(ws, [rec, ...(ciRunsByWs.get(ws) ?? [])]);
   return rec;

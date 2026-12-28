@@ -528,6 +528,7 @@ export function OperationsWorkspaceView({
                   <div className="flex items-center gap-2">
                     <h3 className="text-xs font-semibold text-fg">{dep.environment}</h3>
                     <code className="font-mono text-xs text-accent">{dep.version}</code>
+                    {dep.seeded ? <SemanticBadge kind="seeded" /> : null}
                     <span className={`inline-flex items-center gap-1.5 text-[11px] ${dep.status === "rolled_back" ? "text-warning" : dep.status === "staging_ready" ? "text-ok" : "text-fg-muted"}`}>
                       <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${dep.status === "rolled_back" ? "bg-warning" : dep.status === "staging_ready" ? "bg-ok" : "bg-fg-muted"}`} />
                       {dep.status === "rolled_back" ? "Rolled back with P-10 receipt" : dep.status === "staging_ready" ? "Staging Verified" : "Healthy"}

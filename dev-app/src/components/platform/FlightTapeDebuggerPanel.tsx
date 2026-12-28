@@ -165,7 +165,7 @@ export function FlightTapeDebuggerPanel({
               <span>Active Flight-Tape</span>
               <select aria-label="Active flight-tape trace" value={activeTape?.trace_id ?? ""} onChange={(e) => setSelectedTraceId(e.target.value)} className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2 py-1 font-mono text-xs text-fg">
                 {tapes.map((t) => (
-                  <option key={t.trace_id} value={t.trace_id}>{`${t.trace_id} · ${t.title} ($${t.total_cost_usd.toFixed(4)})`}</option>
+                  <option key={t.trace_id} value={t.trace_id}>{`${t.trace_id} · ${t.title} (${t.total_cost_usd != null ? `$${t.total_cost_usd.toFixed(4)}` : "cost unmeasured"})`}</option>
                 ))}
               </select>
             </label>
@@ -196,7 +196,7 @@ export function FlightTapeDebuggerPanel({
         <div role="status" className="space-y-1.5 rounded-sm border border-ok/40 bg-ok-subtle px-3 py-2 font-mono text-xs text-fg">
           {replayReceipt ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>{`Counterfactual Fork Ready: ${forkBadgeId} · cached_steps_reused: ${replayReceipt.cached_steps_reused} · cost_delta_usd: ${replayReceipt.cost_delta_usd >= 0 ? "+" : ""}${replayReceipt.cost_delta_usd.toFixed(4)}`}</span>
+              <span>{`Counterfactual Fork Ready: ${forkBadgeId} · cached_steps_reused: ${replayReceipt.cached_steps_reused} · cost_delta_usd: ${replayReceipt.cost_delta_usd != null ? `${replayReceipt.cost_delta_usd >= 0 ? "+" : ""}${replayReceipt.cost_delta_usd.toFixed(4)}` : "unmeasured"}`}</span>
               <code className="max-w-[240px] truncate text-[11px] text-accent">{replayReceipt.tape_sha256}</code>
             </div>
           ) : null}
@@ -234,13 +234,13 @@ export function FlightTapeDebuggerPanel({
                     <span className="text-[11px] text-accent">{`${st.span_kind} · ${st.model_id}`}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-                    {st.cached_reuse ? <SemanticBadge kind="passed" labelOverride="Cached Upstream · $0" /> : <span className="text-fg-muted">{`$${st.cost_usd.toFixed(4)}`}</span>}
+                    {st.cached_reuse ? <SemanticBadge kind="passed" labelOverride="Cached Upstream · $0" /> : <span className="text-fg-muted">{st.cost_usd != null ? `$${st.cost_usd.toFixed(4)}` : "cost unmeasured"}</span>}
                     {st.dlp_redacted ? <SemanticBadge kind="reconfirm" labelOverride="DLP Scrubbed" /> : null}
                   </div>
                 </div>
                 <p className="truncate font-mono text-[11px] text-fg-muted">{st.prompt}</p>
                 <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-fg-muted">
-                  <span>{`${st.duration_ms}ms · ${st.input_tokens + st.output_tokens} tok`}</span>
+                  <span>{st.duration_ms != null ? `${st.duration_ms}ms` : "duration unmeasured"}{st.input_tokens != null || st.output_tokens != null ? ` · ${(st.input_tokens ?? 0) + (st.output_tokens ?? 0)} tok` : " · tokens unmeasured"}</span>
                   <code title={st.step_sha256} className="max-w-[240px] truncate text-accent">{st.step_sha256}</code>
                 </div>
               </li>

@@ -137,9 +137,9 @@ export function KHubAirgapMirrorPanel({
         >
           <span>
             <strong className="text-ok">
-              {`${verification.mirror_format} · ${verification.verified ? "Verified" : "Failed"}`}
+              {`${verification.mirror_format} · ${verification.verified ? "Verified" : "Failed"}${verification.simulated ? " · simulated" : ""}`}
             </strong>
-            {` · skills_verified: ${verification.skills_verified} · air_gap_compliant`}
+            {` · skills_verified: ${verification.skills_verified} · air_gap_compliant: ${verification.air_gap_compliant ? "yes" : "unverified"}`}
           </span>
           <code
             className="max-w-[240px] truncate font-mono text-xs text-accent"

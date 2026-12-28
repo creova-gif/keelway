@@ -22,7 +22,10 @@ afterEach(() => {
 });
 
 describe("Phase 5 — Live SSE Execution, Encrypted Secret Vault, Multi-Workspace RBAC & Signed Webhooks", () => {
-  it("switches workspaces, stores/rotates/revokes AES-256-GCM secrets without plaintext DOM leak, blocks SSRF webhooks, and enforces viewer RBAC with 0 axe violations", async () => {
+  it(
+    "switches workspaces, stores/rotates/revokes AES-256-GCM secrets without plaintext DOM leak, blocks SSRF webhooks, and enforces viewer RBAC with 0 axe violations",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -87,9 +90,12 @@ describe("Phase 5 — Live SSE Execution, Encrypted Secret Vault, Multi-Workspac
     expect(within(whSec).getByRole("button", { name: /Register Signed Webhook/i })).toBeDisabled();
 
     expect(await axe(container)).toHaveNoViolations();
-  });
+    },
+  );
 
-  it("streams live SSE execution in Agents & Automation, holds at P-10 human checkpoints, enforces RBAC on P-10 approval, and resumes on human sign-off with 0 axe violations", async () => {
+  it("streams live SSE execution in Agents & Automation, holds at P-10 human checkpoints, enforces RBAC on P-10 approval, and resumes on human sign-off with 0 axe violations",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });

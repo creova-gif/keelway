@@ -71,7 +71,7 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
 
     expect(await within(factsList).findByText("arch.storage_engine")).toBeInTheDocument();
     expect(await within(factsList).findByText(/score:\s*[0-9]+\.[0-9]{2}/i)).toBeInTheDocument();
-    const shaEl = await within(factsList).findByText(/^sha256:[0-9a-f]+/i);
+    const shaEl = await within(factsList).findByText(/^fnv1a:[0-9a-f]+/i);
     expect(shaEl).toHaveClass("max-w-[220px]", "truncate");
 
     // 3. DLP secret scanner blocks sk- / ghp_ credentials with role="alert"
@@ -104,12 +104,14 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
     ).toBeDisabled();
 
     await user.selectOptions(rbacSelect, "builder");
+    await user.click(await screen.findByRole("button", { name: /^Apply$/i }));
     expect(await within(kbrainSection).findByRole("button", { name: /Record Memory Fact/i })).toBeEnabled();
     expect(
       await within(kbrainSection).findByRole("button", { name: /Resolve Conflict \(P-10 Approve\)/i }),
     ).toBeDisabled();
 
     await user.selectOptions(rbacSelect, "admin");
+    await user.click(await screen.findByRole("button", { name: /^Apply$/i }));
     expect(await within(kbrainSection).findByRole("button", { name: /Record Memory Fact/i })).toBeEnabled();
     expect(
       await within(kbrainSection).findByRole("button", { name: /Resolve Conflict \(P-10 Approve\)/i }),
@@ -147,7 +149,7 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
     expect(await within(khubSection).findByText("kstack.investigate")).toBeInTheDocument();
     expect(await within(khubSection).findByText("kstack.security")).toBeInTheDocument();
 
-    const catalogDigestEl = (await within(khubSection).findAllByText(/^sha256:[0-9a-f]+/i))[0]!;
+    const catalogDigestEl = (await within(khubSection).findAllByText(/^fnv1a:[0-9a-f]+/i))[0]!;
     expect(catalogDigestEl).toHaveClass("max-w-[240px]", "truncate");
 
     const verifyBtn = await within(khubSection).findByRole("button", {

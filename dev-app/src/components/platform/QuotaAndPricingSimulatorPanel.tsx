@@ -99,7 +99,7 @@ export function QuotaAndPricingSimulatorPanel({
             Calibrated Tier Quotas &amp; MiroFish 5-Persona Pricing Simulator
           </h2>
           <p className="text-xs text-fg-muted">
-            Zero-markup BYOM ($15/mo) and Full-Stack Pro ($29/mo) unit economics validated via OASIS 5-persona buyer simulation.
+            Zero-markup BYOM ($15/mo) and Full-Stack Pro ($29/mo) unit economics estimated via OASIS 5-persona buyer simulation — simulated personas, not measured sales.
           </p>
         </div>
         <SemanticBadge kind="simulated" labelOverride="MiroFish OASIS · 5 Personas" />

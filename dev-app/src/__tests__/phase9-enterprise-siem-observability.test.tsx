@@ -79,10 +79,12 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     expect(within(entSection).getByRole("button", { name: /Sign P-10 Quorum Approval/i })).toBeDisabled();
 
     await user.selectOptions(rbacSelect, "builder");
+    await user.click(await screen.findByRole("button", { name: /^Apply$/i }));
     expect(within(entSection).getByRole("button", { name: /Provision SCIM 2\.0 User/i })).toBeDisabled();
     expect(within(entSection).getByRole("button", { name: /Sign P-10 Quorum Approval/i })).toBeDisabled();
 
     await user.selectOptions(rbacSelect, "admin");
+    await user.click(await screen.findByRole("button", { name: /^Apply$/i }));
     expect(within(entSection).getByRole("button", { name: /Provision SCIM 2\.0 User/i })).toBeEnabled();
     expect(within(entSection).getByRole("button", { name: /Sign P-10 Quorum Approval/i })).toBeDisabled();
 
@@ -98,7 +100,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
 
     expect((await within(entSection).findAllByText("2 / 2 · quorum_approved")).length).toBeGreaterThan(0);
     expect(within(entSection).getByText("bob@keelway.local")).toBeInTheDocument();
-    expect(within(entSection).getByText(/^sha256:[0-9a-f]+/i)).toBeInTheDocument();
+    expect(within(entSection).getByText(/^fnv1a:[0-9a-f]+/i)).toBeInTheDocument();
 
     const axeResults = await axe(container);
     expect(axeResults.violations).toHaveLength(0);
@@ -125,7 +127,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     expect(await within(siemObsSection).findByText(/OCSF · 3 events/i)).toBeInTheDocument();
     const ocsfPreview = within(siemObsSection).getByRole("region", { name: /Exported SIEM audit records preview/i });
     expect(ocsfPreview).toHaveTextContent(/"class_uid":6003/);
-    const ocsfSha = within(siemObsSection).getByText(/^sha256:[0-9a-f]+/i).textContent;
+    const ocsfSha = within(siemObsSection).getByText(/^fnv1a:[0-9a-f]+/i).textContent;
 
     // Export ArcSight CEF
     await user.selectOptions(formatSelect, "cef");
@@ -134,7 +136,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     expect(within(siemObsSection).getByRole("region", { name: /Exported SIEM audit records preview/i })).toHaveTextContent(
       /CEF:0\|Keelway\|SovereignCore\|1\.1/,
     );
-    const cefSha = within(siemObsSection).getByText(/^sha256:[0-9a-f]+/i).textContent;
+    const cefSha = within(siemObsSection).getByText(/^fnv1a:[0-9a-f]+/i).textContent;
     expect(cefSha).not.toBe(ocsfSha);
 
     // Refresh Telemetry Snapshot

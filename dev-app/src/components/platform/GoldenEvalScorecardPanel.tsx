@@ -136,14 +136,14 @@ export function GoldenEvalScorecardPanel({
         <div className="space-y-3">
           <div className="grid gap-2.5 sm:grid-cols-3">
             <div className="rounded-sm border border-ok/40 bg-ok-subtle px-3 py-2">
-              <div className="font-mono text-[11px] uppercase text-fg-muted">Pass Rate</div>
+              <div className="font-mono text-[11px] uppercase text-fg-muted">Pass Rate{evalRun.simulated ? " · simulated" : ""}</div>
               <div className="font-mono text-sm font-semibold text-ok">
                 {`${evalRun.pass_rate}% (${evalRun.passed_cases}/${evalRun.total_cases})`}
               </div>
             </div>
             <div className="rounded-sm border border-border bg-chrome px-3 py-2">
               <div className="font-mono text-[11px] uppercase text-fg-muted">Duration</div>
-              <div className="font-mono text-sm font-semibold text-fg">{`${evalRun.duration_ms}ms`}</div>
+              <div className="font-mono text-sm font-semibold text-fg">{evalRun.duration_ms != null ? `${evalRun.duration_ms}ms` : "unmeasured"}</div>
             </div>
             <div className="rounded-sm border border-border bg-chrome px-3 py-2">
               <div className="font-mono text-[11px] uppercase text-fg-muted">SHA-256 Receipt</div>
@@ -155,7 +155,7 @@ export function GoldenEvalScorecardPanel({
 
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {GOLDEN_EVAL_CATEGORY_META.map((cat) => {
-              const stat = evalRun.categories[cat.id] ?? { total: 4, passed: 4, pass_rate: 100 };
+              const stat = evalRun.categories[cat.id] ?? { total: 0, passed: 0, pass_rate: null };
               return (
                 <div
                   key={cat.id}
@@ -166,8 +166,8 @@ export function GoldenEvalScorecardPanel({
                     <code className="font-mono text-[11px] text-fg-muted">{cat.id}</code>
                   </div>
                   <SemanticBadge
-                    kind={stat.passed === stat.total ? "passed" : "failed"}
-                    labelOverride={`${stat.passed}/${stat.total} (${stat.pass_rate}%)`}
+                    kind={stat.total === 0 ? "unmeasured" : stat.passed === stat.total ? "passed" : "failed"}
+                    labelOverride={stat.total === 0 ? "unmeasured" : `${stat.passed}/${stat.total} (${stat.pass_rate}%)`}
                   />
                 </div>
               );

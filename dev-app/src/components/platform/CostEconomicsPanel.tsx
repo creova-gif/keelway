@@ -15,8 +15,8 @@ export interface CostEconomicsPanelProps {
   fetchLedgerFn?: typeof fetchModelLedger;
 }
 
-const usd = (n: number) => `$${n.toFixed(n < 0.01 && n !== 0 ? 4 : 2)}`;
-const tokens = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}k` : String(n));
+const usd = (n: number | null) => (n == null ? "unmeasured" : `$${n.toFixed(n < 0.01 && n !== 0 ? 4 : 2)}`);
+const tokens = (n: number | null) => (n == null ? "—" : n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1_000 ? `${(n / 1_000).toFixed(1)}k` : String(n));
 
 function BucketTable({ title, rows }: { title: string; rows: { key: string; bucket: EconomicsByBucket }[] }) {
   if (rows.length === 0) return null;
@@ -39,7 +39,7 @@ function BucketTable({ title, rows }: { title: string; rows: { key: string; buck
             {rows.map(({ key, bucket }) => (
               <tr key={key} className="border-b border-border/60 last:border-b-0">
                 <td className="px-3 py-1.5 text-fg">{key}</td>
-                <td className="px-3 py-1.5 text-right text-fg-muted">{bucket.inferences}</td>
+                <td className="px-3 py-1.5 text-right text-fg-muted">{bucket.inferences ?? "—"}</td>
                 <td className="px-3 py-1.5 text-right text-fg-muted">{tokens(bucket.total_tokens)}</td>
                 <td className="px-3 py-1.5 text-right text-fg-muted">{usd(bucket.cost_usd)}</td>
                 <td className="px-3 py-1.5 text-right text-ok">{usd(bucket.savings_usd)}</td>
@@ -80,10 +80,10 @@ export function CostEconomicsPanel({
   }, [activeRbacRole]);
 
   const providerRows = report
-    ? Object.entries(report.by_provider).map(([key, bucket]) => ({ key, bucket })).sort((a, b) => b.bucket.inferences - a.bucket.inferences)
+    ? Object.entries(report.by_provider).map(([key, bucket]) => ({ key, bucket })).sort((a, b) => (b.bucket.inferences ?? -1) - (a.bucket.inferences ?? -1))
     : [];
   const modelRows = report
-    ? Object.entries(report.by_model).map(([key, bucket]) => ({ key, bucket })).sort((a, b) => b.bucket.inferences - a.bucket.inferences).slice(0, 12)
+    ? Object.entries(report.by_model).map(([key, bucket]) => ({ key, bucket })).sort((a, b) => (b.bucket.inferences ?? -1) - (a.bucket.inferences ?? -1)).slice(0, 12)
     : [];
 
   return (
@@ -117,18 +117,18 @@ export function CostEconomicsPanel({
             <article className="space-y-1 rounded-sm border border-border bg-chrome p-3">
               <h3 className="font-mono text-[11px] uppercase tracking-wide text-fg-muted">Billed cloud spend</h3>
               <div className="font-mono text-lg font-semibold text-fg">{usd(report.billed_cloud_expenditure_usd)}</div>
-              <div className="font-mono text-[11px] text-fg-dim">{report.cloud_inferences} cloud inferences</div>
+              <div className="font-mono text-[11px] text-fg-dim">{report.cloud_inferences ?? "—"} cloud inferences</div>
             </article>
             <article className="space-y-1 rounded-sm border border-border bg-chrome p-3">
               <h3 className="font-mono text-[11px] uppercase tracking-wide text-fg-muted">Net benefit / ROI</h3>
-              <div className={`font-mono text-lg font-semibold ${report.net_economic_benefit_usd >= 0 ? "text-ok" : "text-danger"}`}>
-                {usd(report.net_economic_benefit_usd)} · {report.sovereign_roi_percent.toFixed(0)}%
+              <div className={`font-mono text-lg font-semibold ${(report.net_economic_benefit_usd ?? 0) >= 0 ? "text-ok" : "text-danger"}`}>
+                {usd(report.net_economic_benefit_usd)} · {report.sovereign_roi_percent != null ? `${report.sovereign_roi_percent.toFixed(0)}%` : "—"}
               </div>
-              <div className="font-mono text-[11px] text-fg-dim">SEI {report.sovereign_efficiency_index.toFixed(0)}/100</div>
+              <div className="font-mono text-[11px] text-fg-dim">SEI {report.sovereign_efficiency_index != null ? `${report.sovereign_efficiency_index.toFixed(0)}/100` : "unmeasured"}</div>
             </article>
             <article className="space-y-1 rounded-sm border border-border bg-chrome p-3">
               <h3 className="font-mono text-[11px] uppercase tracking-wide text-fg-muted">Local ratio / projection</h3>
-              <div className="font-mono text-lg font-semibold text-fg">{(report.local_inference_ratio * 100).toFixed(0)}%</div>
+              <div className="font-mono text-lg font-semibold text-fg">{report.local_inference_ratio != null ? `${(report.local_inference_ratio * 100).toFixed(0)}%` : "unmeasured"}</div>
               <div className="font-mono text-[11px] text-fg-dim">
                 {`~${usd(report.projections.projected_monthly_savings_usd)}/mo · ${usd(report.projections.projected_annual_savings_usd)}/yr`}
               </div>

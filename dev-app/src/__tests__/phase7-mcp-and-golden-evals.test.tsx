@@ -77,7 +77,7 @@ describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () 
 
     const execResult = await within(mcpSection).findByRole("region", { name: /MCP tool execution result/i });
     expect(within(execResult).getByText(/workspace\.list_files/i)).toBeInTheDocument();
-    expect(within(execResult).getByText(/sha256:/i)).toBeInTheDocument();
+    expect(within(execResult).getByText(/fnv1a:/i)).toBeInTheDocument();
     expect(within(execResult).getByText(/core\/main\.py/i)).toBeInTheDocument();
 
     // 5. Verify RBAC lock: builder lacks webhooks:manage (Register disabled), viewer locks both Register & Invoke
@@ -114,7 +114,7 @@ describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () 
     // KPI strip: Pass Rate 100% (16/16), Duration, SHA-256 Receipt
     expect(await within(evalSection).findByText(/100% \(16\/16\)/i)).toBeInTheDocument();
     expect(within(evalSection).getByText(/ms$/i)).toBeInTheDocument();
-    expect(within(evalSection).getByText(/^sha256:/i)).toBeInTheDocument();
+    expect(within(evalSection).getByText(/^fnv1a:/i)).toBeInTheDocument();
 
     // All 4 category scores present
     for (const catId of ["workspace_ast", "governance_p10", "security_redteam", "routing_pricing"]) {

@@ -53,7 +53,7 @@ describe("Phase 11C — Flight-Tape Time-Travel Debugger, OTel GenAI Wedge & Lan
     expect(await within(stepList).findByText("synthesis_critic")).toBeInTheDocument();
     expect(await within(stepList).findByText(/\[REDACTED_SECRET\]/i)).toBeInTheDocument();
 
-    const shaDigests = await within(debuggerSec).findAllByText(/^sha256:[0-9a-f]+/i);
+    const shaDigests = await within(debuggerSec).findAllByText(/^fnv1a:[0-9a-f]+/i);
     expect(shaDigests[0]).toHaveClass("max-w-[240px]", "truncate");
 
     await user.click(await within(debuggerSec).findByRole("button", { name: /^Replay Counterfactual Fork$/i }));
@@ -108,7 +108,7 @@ describe("Phase 11C — Flight-Tape Time-Travel Debugger, OTel GenAI Wedge & Lan
     expect(await within(warningsList).findByText(/LLMChain/i)).toBeInTheDocument();
 
     expect(await within(migratorSec).findByText(/KFlowBlueprint/i)).toBeInTheDocument();
-    const shaEl = await within(migratorSec).findByText(/^sha256:[0-9a-f]+/i);
+    const shaEl = await within(migratorSec).findByText(/^fnv1a:[0-9a-f]+/i);
     expect(shaEl).toHaveClass("max-w-[240px]", "truncate");
 
     await user.selectOptions(await screen.findByLabelText(/Active RBAC role/i), "viewer");

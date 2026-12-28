@@ -107,9 +107,9 @@ function decodeServerPackage(raw: unknown): MarketplacePackageItem | null {
   if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.name !== "string") return null;
   const rawKind = String(raw.category ?? raw.kind ?? "") as MarketplaceCategoryId;
   const category: MarketplaceCategoryId = VALID_CATEGORIES.has(rawKind) ? rawKind : "uncategorized";
-  const tierRaw = String(raw.publisherTier ?? raw.publisher_tier ?? "verified_third_party");
+  const tierRaw = String(raw.publisherTier ?? raw.publisher_tier ?? "");
   const publisherTier: MarketplacePackageItem["publisherTier"] =
-    tierRaw === "first_party" || tierRaw === "enterprise_partner" ? tierRaw : "verified_third_party";
+    tierRaw === "first_party" || tierRaw === "enterprise_partner" || tierRaw === "verified_third_party" ? tierRaw : undefined;
   const priceUsd = typeof raw.price_usd === "number" ? raw.price_usd : null;
   const priceLabel = typeof raw.priceLabel === "string"
     ? raw.priceLabel
@@ -134,10 +134,10 @@ function decodeServerPackage(raw: unknown): MarketplacePackageItem | null {
 
 function decodeServerIssue(raw: unknown): PmIssueItem | null {
   if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.title !== "string") return null;
-  const st = String(raw.status ?? "todo");
-  const status: PmIssueStatus = st === "backlog" || st === "in_progress" || st === "in_review" || st === "done" ? st : "todo";
-  const pr = String(raw.priority ?? "medium");
-  const priority: PmIssuePriority = pr === "urgent" || pr === "high" || pr === "low" ? pr : "medium";
+  const st = String(raw.status ?? "");
+  const status: PmIssueStatus | undefined = st === "backlog" || st === "in_progress" || st === "in_review" || st === "done" || st === "todo" ? st : undefined;
+  const pr = String(raw.priority ?? "");
+  const priority: PmIssuePriority | undefined = pr === "urgent" || pr === "high" || pr === "low" || pr === "medium" ? pr : undefined;
   return {
     id: raw.id, title: raw.title, status, priority,
     description: typeof raw.description === "string" ? raw.description : undefined,

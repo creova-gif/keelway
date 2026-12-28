@@ -30,6 +30,7 @@ export interface KbrainMemoryFact {
   hybrid_score: number;
   conflict_with_ids: string[];
   approved_by: string | null;
+  simulated?: boolean;
   updated_at: string;
 }
 
@@ -71,7 +72,8 @@ export interface KhubMirrorVerificationResult {
   roundtrip_digests_matched: boolean;
   mirror_digest_sha256: string;
   verified_skill_ids: string[];
-  verified_at: string;
+  verified_at: string | null;
+  simulated?: boolean;
 }
 
 export class PlatformKbrainHttpError extends Error {
@@ -118,12 +120,13 @@ export function detectKbrainDlpViolation(text: string): string | null {
   return null;
 }
 
+// Locally computed digests are FNV-1a fingerprints, never SHA-256 — label them fnv1a:.
 function computeDigest64(seed: string): string {
   const p1 = computeLocalFingerprintHex(`kbrain:1:${seed}`);
   const p2 = computeLocalFingerprintHex(`kbrain:2:${seed}`);
   const p3 = computeLocalFingerprintHex(`kbrain:3:${seed}`);
   const p4 = computeLocalFingerprintHex(`kbrain:4:${seed}`);
-  return toSha(`${p1}${p2}${p3}${p4}`);
+  return `fnv1a:${p1}${p2}${p3}${p4}`;
 }
 
 function shouldSkipUnmockedTestFetch(): boolean {
@@ -207,7 +210,7 @@ function normalizeScope(val: unknown, fallback: KbrainMemoryScope = "project"): 
   return val === "local_session" || val === "project" || val === "team" || val === "org" ? val : fallback;
 }
 
-function normalizeStatus(val: unknown, fallback: KbrainFactStatus = "approved"): KbrainFactStatus {
+function normalizeStatus(val: unknown, fallback: KbrainFactStatus = "proposed"): KbrainFactStatus {
   if (val === "superseded") return "corrected";
   if (val === "rejected") return "withdrawn";
   return val === "proposed" || val === "approved" || val === "conflict" || val === "corrected" || val === "withdrawn"
@@ -244,14 +247,15 @@ function getOrSeedWorkspaceFacts(ws: string): KbrainMemoryFact[] {
     key: spec.key,
     scope: spec.scope,
     statement: spec.statement,
-    status: "approved",
+    status: "proposed",
     revision: 1,
     provenance_uri: "studio://seed/governance",
     provenance_reason: "Canonical sovereign baseline",
     fact_sha256: computeDigest64(`${ws}:${spec.scope}:${spec.key}:${spec.statement}:1`),
     hybrid_score: 1,
     conflict_with_ids: [],
-    approved_by: "owner@keelway.local",
+    approved_by: null,
+    simulated: true,
     updated_at: "2026-11-15T00:00:00Z",
   }));
   localFactsByWs.set(ws, seeded);
@@ -272,7 +276,7 @@ function decodeFact(raw: Record<string, unknown>, ws: string, defaultScore = 1):
         ? [raw.conflict_with_fact_id]
         : [];
   const rawScore = typeof raw.hybrid_score === "number" ? raw.hybrid_score : typeof raw.score === "number" ? raw.score : defaultScore;
-  const status = normalizeStatus(raw.status, raw.conflict_detected === true ? "conflict" : "approved");
+  const status = normalizeStatus(raw.status, raw.conflict_detected === true ? "conflict" : "proposed");
   const resolvedApprover = typeof raw.approved_by === "string" ? raw.approved_by : typeof raw.resolved_by === "string" ? raw.resolved_by : null;
   return {
     id,
@@ -284,7 +288,9 @@ function decodeFact(raw: Record<string, unknown>, ws: string, defaultScore = 1):
     revision,
     provenance_uri: String(raw.provenance_uri ?? "studio://docs/kbrain"),
     provenance_reason: String(raw.provenance_reason ?? "Operator memory assertion"),
-    fact_sha256: toSha(String(raw.fact_sha256 ?? raw.sha256 ?? computeDigest64(`${ws}:${scope}:${key}:${statement}:${revision}`))),
+    fact_sha256: typeof (raw.fact_sha256 ?? raw.sha256) === "string" && (raw.fact_sha256 ?? raw.sha256) !== ""
+      ? toSha(String(raw.fact_sha256 ?? raw.sha256))
+      : computeDigest64(`${ws}:${scope}:${key}:${statement}:${revision}`),
     hybrid_score: Number(rawScore.toFixed(4)),
     conflict_with_ids: rawConflicts.map((c) => String(c)).filter(Boolean),
     approved_by: resolvedApprover,
@@ -456,7 +462,8 @@ export async function recordKbrainFact(
     fact_sha256: computeDigest64(`${ws}:${scope}:${cleanKey}:${cleanStatement}:${localFactCounter}`),
     hybrid_score: 1,
     conflict_with_ids: conflicting.map((c) => c.id),
-    approved_by: conflicting.length > 0 ? null : `${role}@keelway.local`,
+    approved_by: conflicting.length > 0 || payload.auto_approve === false ? null : `${role}@keelway.local`,
+    simulated: true,
     updated_at: new Date().toISOString(),
   };
   localFactsByWs.set(ws, [created, ...list]);
@@ -636,11 +643,13 @@ export async function fetchKhubSkills(
       return {
         skill_id: skillId,
         name: String(item.name ?? item.title ?? skillId),
-        version: String(item.version ?? "1.0.0"),
-        source_type: String(item.source_type ?? item.source ?? "kstack_builtin"),
-        description: String(item.description ?? "Verified air-gapped KStack skill bundle."),
-        bundle_digest_sha256: toSha(String(item.bundle_digest_sha256 ?? item.digest_sha256 ?? item.sha256 ?? computeDigest64(skillId))),
-        air_gap_ready: item.air_gap_ready !== false && item.air_gap_compliant !== false,
+        version: String(item.version ?? "unreported"),
+        source_type: String(item.source_type ?? item.source ?? "unreported"),
+        description: String(item.description ?? ""),
+        bundle_digest_sha256: typeof (item.bundle_digest_sha256 ?? item.digest_sha256 ?? item.sha256) === "string" && (item.bundle_digest_sha256 ?? item.digest_sha256 ?? item.sha256) !== ""
+          ? toSha(String(item.bundle_digest_sha256 ?? item.digest_sha256 ?? item.sha256))
+          : computeDigest64(skillId),
+        air_gap_ready: item.air_gap_ready === true || item.air_gap_compliant === true,
       };
     });
     const builtinCount =
@@ -649,13 +658,13 @@ export async function fetchKhubSkills(
         : skills.filter((s) => s.source_type.includes("builtin") || s.air_gap_ready).length;
     return {
       workspace_id: String(d.workspace_id ?? workspaceId),
-      source: String(d.source ?? d.registry_source ?? "kstack_builtin"),
-      air_gap_compliant: d.air_gap_compliant !== false,
+      source: String(d.source ?? d.registry_source ?? "unreported"),
+      air_gap_compliant: d.air_gap_compliant === true,
       total_skills: typeof d.total_skills === "number" ? d.total_skills : skills.length,
       builtin_verified_count: builtinCount,
-      catalog_digest_sha256: toSha(
-        String(d.catalog_digest_sha256 ?? d.digest_sha256 ?? computeDigest64(`catalog:${workspaceId}:${skills.length}`)),
-      ),
+      catalog_digest_sha256: typeof (d.catalog_digest_sha256 ?? d.digest_sha256) === "string" && (d.catalog_digest_sha256 ?? d.digest_sha256) !== ""
+        ? toSha(String(d.catalog_digest_sha256 ?? d.digest_sha256))
+        : computeDigest64(`catalog:${workspaceId}:${skills.length}`),
       skills,
     };
   }
@@ -689,15 +698,15 @@ export async function verifyKhubMirror(
     return {
       workspace_id: String(d.workspace_id ?? workspaceId),
       mirror_format: String(d.mirror_format ?? d.bundle_format ?? "khub-airgap-mirror-v1"),
-      verified: d.verified !== false,
-      air_gap_compliant: d.air_gap_compliant !== false,
+      verified: d.verified === true,
+      air_gap_compliant: d.air_gap_compliant === true,
       skills_verified: count,
-      roundtrip_digests_matched: d.roundtrip_digests_matched !== false,
-      mirror_digest_sha256: toSha(
-        String(d.mirror_digest_sha256 ?? d.catalog_digest_sha256 ?? computeDigest64(`mirror:${workspaceId}:${count}`)),
-      ),
+      roundtrip_digests_matched: d.roundtrip_digests_matched === true,
+      mirror_digest_sha256: typeof (d.mirror_digest_sha256 ?? d.catalog_digest_sha256) === "string" && (d.mirror_digest_sha256 ?? d.catalog_digest_sha256) !== ""
+        ? toSha(String(d.mirror_digest_sha256 ?? d.catalog_digest_sha256))
+        : computeDigest64(`mirror:${workspaceId}:${count}`),
       verified_skill_ids: verifiedIds,
-      verified_at: String(d.verified_at ?? new Date().toISOString()),
+      verified_at: typeof d.verified_at === "string" ? d.verified_at : null,
     };
   }
 
@@ -706,6 +715,9 @@ export async function verifyKhubMirror(
       403,
       `RBAC Denied (${role}): Viewer role cannot execute KHub air-gapped mirror verification.`,
     );
+  }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformKbrainHttpError(503, "KHub runtime unreachable — mirror verification was not executed. Start the Keelway runtime and retry.");
   }
   const catalog = buildLocalKhubCatalog(workspaceId);
   const selected =
@@ -725,5 +737,6 @@ export async function verifyKhubMirror(
     ),
     verified_skill_ids: effective.map((s) => s.skill_id),
     verified_at: new Date().toISOString(),
+    simulated: true,
   };
 }

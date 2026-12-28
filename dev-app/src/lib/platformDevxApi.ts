@@ -20,14 +20,14 @@ export interface IngestOtelTraceRequest {
 
 export interface FlightTapeStep {
   step_index: number; span_id: string; node_name: string; span_kind: string; model_id: string;
-  prompt: string; output: string; input_tokens: number; output_tokens: number;
-  cost_usd: number; duration_ms: number; cached_reuse: boolean; dlp_redacted: boolean; step_sha256: string;
+  prompt: string; output: string; input_tokens: number | null; output_tokens: number | null;
+  cost_usd: number | null; duration_ms: number | null; cached_reuse: boolean; dlp_redacted: boolean; step_sha256: string;
 }
 
 export interface FlightTapeRecord {
   trace_id: string; workspace_id: string; parent_trace_id: string | null; title: string;
-  service_name: string; status: string; step_count: number; total_tokens: number;
-  total_cost_usd: number; cached_steps_reused: number; cost_delta_usd: number;
+  service_name: string; status: string; step_count: number; total_tokens: number | null;
+  total_cost_usd: number | null; cached_steps_reused: number; cost_delta_usd: number | null;
   dlp_redactions: number; tape_sha256: string; created_at: string; steps: FlightTapeStep[];
 }
 
@@ -42,13 +42,13 @@ export interface ReplayFlightTapeRequest {
 export interface ReplayFlightTapeResponse {
   workspace_id: string; fork_trace_id: string; parent_trace_id: string; from_step_index: number;
   override_model: string; override_prompt: string; cached_steps_reused: number;
-  original_cost_usd: number; fork_cost_usd: number; cost_delta_usd: number;
+  original_cost_usd: number | null; fork_cost_usd: number | null; cost_delta_usd: number | null;
   tape_sha256: string; tape: FlightTapeRecord;
 }
 
 export interface EvalDatasetCaseRecord {
   case_id: string; workspace_id: string; trace_id: string; title: string; step_count: number;
-  expected_nodes: string[]; baseline_cost_usd: number; case_sha256: string; created_at: string;
+  expected_nodes: string[]; baseline_cost_usd: number | null; case_sha256: string; created_at: string;
 }
 
 export interface EvalDatasetListResponse {
@@ -110,9 +110,9 @@ const DLP_SCRUB_PATTERNS: ReadonlyArray<RegExp> = [
 export const canRbacReadDevxTraces = (_role: WorkspaceRbacRole): boolean => true;
 export const canRbacMutateDevx = (role: WorkspaceRbacRole): boolean => role !== "viewer";
 
+// Locally computed digests are FNV-1a fingerprints, never SHA-256 — label them fnv1a:.
 function computeDigest64(seed: string): string {
-  const parts = [1, 2, 3, 4].map((i) => computeLocalFingerprintHex(`devx:${i}:${seed}`)).join("");
-  return toSha(parts);
+  return `fnv1a:${computeLocalFingerprintHex(seed)}`;
 }
 
 function scrubDlpSecrets(raw: string): { text: string; count: number } {
@@ -252,8 +252,8 @@ function buildTapeFromSpans(
       step_sha256: computeDigest64(`${traceId}:${stepIndex}:${nodeName}:${modelId}:${pScrub.text}`),
     };
   });
-  const totalCost = Number(steps.reduce((acc, s) => acc + s.cost_usd, 0).toFixed(6));
-  const totalTokens = steps.reduce((acc, s) => acc + s.input_tokens + s.output_tokens, 0);
+  const totalCost = Number(steps.reduce((acc, s) => acc + (s.cost_usd ?? 0), 0).toFixed(6));
+  const totalTokens = steps.reduce((acc, s) => acc + (s.input_tokens ?? 0) + (s.output_tokens ?? 0), 0);
   const tape: FlightTapeRecord = {
     trace_id: traceId, workspace_id: ws, parent_trace_id: parentTraceId, title, service_name: serviceName,
     status: "recorded", step_count: steps.length, total_tokens: totalTokens, total_cost_usd: totalCost,
@@ -284,13 +284,13 @@ function decodeStep(raw: Record<string, unknown>, traceId: string, idx: number):
     span_kind: String(raw.span_kind ?? raw.kind ?? "llm"), model_id: modelId,
     prompt: String(raw.prompt ?? raw.input_text ?? raw.input ?? ""),
     output: String(raw.output ?? raw.output_text ?? raw.completion ?? ""),
-    input_tokens: typeof raw.input_tokens === "number" ? raw.input_tokens : 200,
-    output_tokens: typeof raw.output_tokens === "number" ? raw.output_tokens : 80,
-    cost_usd: Number((typeof raw.cost_usd === "number" ? raw.cost_usd : cachedReuse ? 0 : 0.002).toFixed(6)),
-    duration_ms: typeof raw.duration_ms === "number" ? raw.duration_ms : 95,
+    input_tokens: typeof raw.input_tokens === "number" ? raw.input_tokens : null,
+    output_tokens: typeof raw.output_tokens === "number" ? raw.output_tokens : null,
+    cost_usd: typeof raw.cost_usd === "number" ? Number(raw.cost_usd.toFixed(6)) : cachedReuse ? 0 : null,
+    duration_ms: typeof raw.duration_ms === "number" ? raw.duration_ms : null,
     cached_reuse: cachedReuse,
     dlp_redacted: Boolean(raw.dlp_redacted ?? String(raw.prompt ?? raw.prompt_text ?? "").includes("[REDACTED_SECRET]")),
-    step_sha256: toSha(String(raw.step_sha256 ?? raw.sha256 ?? computeDigest64(`${traceId}:${stepIndex}:${nodeName}`))),
+    step_sha256: typeof raw.step_sha256 === "string" || typeof raw.sha256 === "string" ? toSha(String(raw.step_sha256 ?? raw.sha256)) : computeDigest64(`${traceId}:${stepIndex}:${nodeName}`),
   };
 }
 
@@ -301,7 +301,14 @@ function decodeTape(raw: Record<string, unknown>, ws: string): FlightTapeRecord 
   if (steps.length > 0) cachedStepsByTraceId.set(traceId, steps);
   const totalCost = typeof raw.total_cost_usd === "number"
     ? Number(raw.total_cost_usd.toFixed(6))
-    : Number(steps.reduce((acc, s) => acc + s.cost_usd, 0).toFixed(6));
+    : steps.some((s) => s.cost_usd != null)
+      ? Number(steps.reduce((acc, s) => acc + (s.cost_usd ?? 0), 0).toFixed(6))
+      : null;
+  const totalTokens = typeof raw.total_tokens === "number"
+    ? raw.total_tokens
+    : steps.some((s) => s.input_tokens != null || s.output_tokens != null)
+      ? steps.reduce((acc, s) => acc + (s.input_tokens ?? 0) + (s.output_tokens ?? 0), 0)
+      : null;
   return {
     trace_id: traceId, workspace_id: String(raw.workspace_id ?? ws),
     parent_trace_id: typeof raw.parent_trace_id === "string" && raw.parent_trace_id ? raw.parent_trace_id : null,
@@ -309,12 +316,12 @@ function decodeTape(raw: Record<string, unknown>, ws: string): FlightTapeRecord 
     service_name: String(raw.service_name ?? raw.source_framework ?? "keelway-agent-swarm"),
     status: String(raw.status ?? "recorded"),
     step_count: typeof raw.step_count === "number" ? raw.step_count : typeof raw.total_steps === "number" ? raw.total_steps : steps.length,
-    total_tokens: typeof raw.total_tokens === "number" ? raw.total_tokens : steps.reduce((acc, s) => acc + s.input_tokens + s.output_tokens, 0),
+    total_tokens: totalTokens,
     total_cost_usd: totalCost,
     cached_steps_reused: typeof raw.cached_steps_reused === "number" ? raw.cached_steps_reused : 0,
-    cost_delta_usd: typeof raw.cost_delta_usd === "number" ? Number(raw.cost_delta_usd.toFixed(6)) : 0,
+    cost_delta_usd: typeof raw.cost_delta_usd === "number" ? Number(raw.cost_delta_usd.toFixed(6)) : null,
     dlp_redactions: typeof raw.dlp_redactions === "number" ? raw.dlp_redactions : typeof raw.redacted_secrets_count === "number" ? raw.redacted_secrets_count : steps.filter((s) => s.dlp_redacted).length,
-    tape_sha256: toSha(String(raw.tape_sha256 ?? raw.trace_sha256 ?? raw.sha256 ?? computeDigest64(`${ws}:${traceId}`))),
+    tape_sha256: typeof raw.tape_sha256 === "string" || typeof raw.trace_sha256 === "string" || typeof raw.sha256 === "string" ? toSha(String(raw.tape_sha256 ?? raw.trace_sha256 ?? raw.sha256)) : computeDigest64(`${ws}:${traceId}`),
     created_at: String(raw.created_at ?? new Date().toISOString()),
     steps,
   };
@@ -400,7 +407,11 @@ export async function replayFlightTape(
     cachedStepsByTraceId.set(decodedTape.trace_id, ensuredSteps);
     const cachedReused = typeof rawEnv.cached_steps_reused === "number" ? rawEnv.cached_steps_reused : decodedTape.cached_steps_reused;
     const costDelta = typeof rawEnv.cost_delta_usd === "number" ? Number(rawEnv.cost_delta_usd.toFixed(6)) : decodedTape.cost_delta_usd;
-    const origCost = typeof rawEnv.original_cost_usd === "number" ? Number(rawEnv.original_cost_usd.toFixed(6)) : Number((decodedTape.total_cost_usd - costDelta).toFixed(6));
+    const origCost = typeof rawEnv.original_cost_usd === "number"
+      ? Number(rawEnv.original_cost_usd.toFixed(6))
+      : decodedTape.total_cost_usd != null && costDelta != null
+        ? Number((decodedTape.total_cost_usd - costDelta).toFixed(6))
+        : null;
     return {
       workspace_id: workspaceId, fork_trace_id: decodedTape.trace_id, parent_trace_id: decodedTape.parent_trace_id ?? traceId,
       from_step_index: fromStep, override_model: overrideModel, override_prompt: overridePrompt,
@@ -422,13 +433,13 @@ export async function replayFlightTape(
     const nextPrompt = idx === fromStep && overridePrompt ? scrubDlpSecrets(overridePrompt).text : st.prompt;
     return {
       ...st, model_id: overrideModel, prompt: nextPrompt, output: `[Counterfactual ${overrideModel}] ${st.output}`,
-      cost_usd: isZeroCost ? 0 : Number((st.cost_usd * 0.45).toFixed(6)), cached_reuse: false,
+      cost_usd: isZeroCost ? 0 : st.cost_usd != null ? Number((st.cost_usd * 0.45).toFixed(6)) : null, cached_reuse: false,
       step_sha256: computeDigest64(`${forkId}:${st.step_index}:${overrideModel}:${nextPrompt}`),
     };
   });
   const cachedReused = forkedSteps.filter((s) => s.cached_reuse).length;
-  const forkCost = Number(forkedSteps.reduce((acc, s) => acc + s.cost_usd, 0).toFixed(6));
-  const costDelta = Number((forkCost - parent.total_cost_usd).toFixed(6));
+  const forkCost = Number(forkedSteps.reduce((acc, s) => acc + (s.cost_usd ?? 0), 0).toFixed(6));
+  const costDelta = parent.total_cost_usd != null ? Number((forkCost - parent.total_cost_usd).toFixed(6)) : null;
   const forkTape: FlightTapeRecord = {
     ...parent, trace_id: forkId, parent_trace_id: parent.trace_id,
     title: `${parent.title} (Fork @ step ${fromStep} -> ${overrideModel})`,
@@ -454,8 +465,8 @@ function decodeEvalCase(raw: Record<string, unknown>, ws: string): EvalDatasetCa
     title: String(raw.title ?? raw.name ?? `Golden Eval · ${traceId}`),
     step_count: typeof raw.step_count === "number" ? raw.step_count : 3,
     expected_nodes: Array.isArray(raw.expected_nodes) ? raw.expected_nodes.map(String) : ["triage_router", "mcp_billing_lookup", "synthesis_critic"],
-    baseline_cost_usd: typeof raw.baseline_cost_usd === "number" ? Number(raw.baseline_cost_usd.toFixed(6)) : 0,
-    case_sha256: toSha(String(raw.case_sha256 ?? raw.dataset_sha256 ?? raw.sha256 ?? computeDigest64(`${ws}:${caseId}`))),
+    baseline_cost_usd: typeof raw.baseline_cost_usd === "number" ? Number(raw.baseline_cost_usd.toFixed(6)) : null,
+    case_sha256: typeof raw.case_sha256 === "string" || typeof raw.dataset_sha256 === "string" || typeof raw.sha256 === "string" ? toSha(String(raw.case_sha256 ?? raw.dataset_sha256 ?? raw.sha256)) : computeDigest64(`${ws}:${caseId}`),
     created_at: String(raw.created_at ?? new Date().toISOString()),
   };
 }
@@ -616,7 +627,7 @@ export async function migrateLanggraphSource(
       nodes, edges, p10_gates_injected: p10Gates, cycles_detected: cyclesDetected, bounded_loop_policies: policies,
       legacy_warnings: Array.isArray(d.legacy_warnings) ? d.legacy_warnings.map(String) : [],
       kflow_sdk_code: String(d.kflow_sdk_code ?? d.generated_sdk_code ?? d.generated_code ?? d.sdk_code ?? d.kflow_code ?? ""),
-      migration_sha256: toSha(String(d.migration_sha256 ?? d.blueprint_sha256 ?? d.sha256 ?? computeDigest64(`${workspaceId}:${workflowName}`))),
+      migration_sha256: typeof d.migration_sha256 === "string" || typeof d.blueprint_sha256 === "string" || typeof d.sha256 === "string" ? toSha(String(d.migration_sha256 ?? d.blueprint_sha256 ?? d.sha256)) : computeDigest64(`${workspaceId}:${workflowName}`),
     };
   }
   if (!canRbacMutateDevx(role)) {

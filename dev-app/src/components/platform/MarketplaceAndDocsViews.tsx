@@ -272,6 +272,7 @@ export function MarketplaceWorkspaceView({
                 </div>
                 <p className="text-xs text-fg-muted">{pkg.summary}</p>
                 <div className="flex flex-wrap items-center gap-1.5 pt-1 font-mono text-[11px]">
+                  {pkg.seeded ? <SemanticBadge kind="seeded" /> : null}
                   {pkg.securityVerified ? (
                     <span className="rounded-xs border border-ok/40 bg-ok-subtle px-1.5 py-0.5 text-ok">
                       {pkg.manifestSha256.startsWith("sha256:")

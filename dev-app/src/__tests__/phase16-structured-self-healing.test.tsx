@@ -47,7 +47,7 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
     expect(within(blockList).getByText("text")).toBeInTheDocument();
     expect(within(blockList).getByText(/\[REDACTED_SECRET\]/)).toBeInTheDocument();
     expect(within(blockList).queryByText(/sk-live-/)).not.toBeInTheDocument();
-    expect(within(panel).getByTestId("healing-envelope-sha256").textContent).toMatch(/^[0-9a-f]{64}$/);
+    expect(within(panel).getByTestId("healing-envelope-sha256").textContent).toMatch(/^fnv1a:[0-9a-f]+$/);
 
     // Verify anthropic, openai, and gemini wire formats normalize cleanly
     for (const fmt of ["anthropic", "openai", "gemini"] as const) {
@@ -65,7 +65,7 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
     const preview = within(panel).getByLabelText("Validated JSON contract preview");
     expect(preview).toHaveTextContent('"confidence": 0.94');
     expect(preview).toHaveTextContent('"retry_budget": 2');
-    expect(within(panel).getByTestId("structured-run-sha256").textContent).toMatch(/^[0-9a-f]{64}$/);
+    expect(within(panel).getByTestId("structured-run-sha256").textContent).toMatch(/^fnv1a:[0-9a-f]+$/);
 
     // Toggle Strict Schema Mode (No Repair) -> SCHEMA_REJECTED
     await user.click(within(panel).getByLabelText("Strict Schema Mode (No Repair)"));
@@ -93,7 +93,7 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
     const diffPre = within(panel).getByLabelText("Proposed self-healing unified diff");
     expect(diffPre).toHaveTextContent("+Enforce JSON Schema AgentDecisionContract");
     const firstDiagSha = within(panel).getByTestId("healing-diagnosis-sha256").textContent;
-    expect(firstDiagSha).toMatch(/^[0-9a-f]{64}$/);
+    expect(firstDiagSha).toMatch(/^fnv1a:[0-9a-f]+$/);
 
     await user.click(within(panel).getByRole("button", { name: "Apply Patch & Promote Golden Eval" }));
     expect((await within(panel).findAllByText("VERIFIED_HEALED")).length).toBeGreaterThanOrEqual(1);

@@ -96,11 +96,11 @@ export function FlightTapeScrubberAndRadar({
   const waterfallMetrics = useMemo(() => {
     const totalMs = Math.max(
       1,
-      steps.reduce((acc, s) => acc + Math.max(10, s.duration_ms), 0),
+      steps.reduce((acc, s) => acc + Math.max(10, s.duration_ms ?? 0), 0),
     );
     let elapsedMs = 0;
     return steps.map((st) => {
-      const dur = Math.max(10, st.duration_ms);
+      const dur = Math.max(10, st.duration_ms ?? 0);
       const startPct = Math.min(82, Math.round((elapsedMs / totalMs) * 100));
       const widthPct = Math.max(18, Math.min(100 - startPct, Math.round((dur / totalMs) * 100)));
       elapsedMs += dur;
@@ -126,14 +126,6 @@ export function FlightTapeScrubberAndRadar({
           workspace_id: workspaceId,
           trace_id: traceId,
           workflow_id: "WF-01",
-          fs_reads: ["core/billing/ledger.py", "core/security/p10_gate.py", "core/studio/wal_trace.py"],
-          fs_writes: [".keelway/wal/flight_tape.sqlite"],
-          blocked_paths: ["/etc/passwd", "~/.ssh/id_ed25519"],
-          egress_attempts: 0,
-          blocked_egress_hosts: ["telemetry.unapproved-egress.invalid"],
-          p10_gates_triggered: Math.max(1, steps.filter((s) => s.dlp_redacted).length),
-          seatbelted: true,
-          syscalls_audited: 164 + steps.length * 12,
         },
         activeRbacRole,
       );
@@ -159,7 +151,7 @@ export function FlightTapeScrubberAndRadar({
           candidate_prompt_text: overridePrompt,
           candidate_model_id: overrideModel,
           min_pass_rate: 0.95,
-          baseline_cost_usd: activeTape?.total_cost_usd ?? 0.0179,
+          baseline_cost_usd: activeTape?.total_cost_usd ?? undefined,
         },
         activeRbacRole,
       );
@@ -229,7 +221,7 @@ export function FlightTapeScrubberAndRadar({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono text-[11px]">
                     <span className="font-semibold text-fg">
-                      {`Span #${step.step_index} · ${step.node_name} (${step.duration_ms}ms)`}
+                      {`Span #${step.step_index} · ${step.node_name} (${step.duration_ms != null ? `${step.duration_ms}ms` : "unmeasured"})`}
                     </span>
                     <span
                       className={`rounded-xs border px-1.5 py-0.2 text-[11px] font-semibold ${
@@ -265,7 +257,7 @@ export function FlightTapeScrubberAndRadar({
           <div className="rounded-xs border border-border bg-canvas p-2 font-mono text-[11px]">
             <div className="flex items-center justify-between text-fg">
               <span className="font-semibold">Original Trunk</span>
-              <span className="text-fg-muted">{`$${(activeTape?.total_cost_usd ?? 0).toFixed(4)}`}</span>
+              <span className="text-fg-muted">{activeTape?.total_cost_usd != null ? `$${activeTape.total_cost_usd.toFixed(4)}` : "cost unmeasured"}</span>
             </div>
             <div className="mt-0.5 truncate text-[11px] text-fg-muted">
               {`Linear replay across ${steps.length} recorded OTel spans`}
@@ -336,13 +328,14 @@ export function FlightTapeScrubberAndRadar({
           <div className="grid gap-1.5 font-mono text-[11px] sm:grid-cols-2">
             <div className="rounded-xs border border-border bg-canvas p-2">
               <div className="text-[11px] text-fg-muted">FS Reads &amp; Writes</div>
-              <div className="mt-0.5 truncate text-fg">{activeAudit.fs_reads.join(", ")}</div>
-              <div className="truncate text-[11px] text-accent">{`write: ${activeAudit.fs_writes.join(", ")}`}</div>
+              <div className="mt-0.5 truncate text-fg">{activeAudit.fs_reads.length > 0 ? activeAudit.fs_reads.join(", ") : "fs reads unreported"}</div>
+              <div className="truncate text-[11px] text-accent">{`write: ${activeAudit.fs_writes.length > 0 ? activeAudit.fs_writes.join(", ") : "unreported"}`}</div>
             </div>
 
             <div className="rounded-xs border border-border bg-canvas p-2">
               <div className="text-[11px] text-fg-muted">Blocked Escape Paths</div>
               <div className="mt-0.5 flex flex-wrap gap-1">
+                {activeAudit.blocked_paths.length === 0 ? <span className="text-[11px] text-fg-muted">none reported</span> : null}
                 {activeAudit.blocked_paths.map((bp) => (
                   <span
                     key={bp}
@@ -356,12 +349,12 @@ export function FlightTapeScrubberAndRadar({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-border bg-canvas px-2.5 py-1.5 font-mono text-[11px]">
-            <span className="font-semibold text-ok">
-              {activeAudit.zero_unapproved_egress ? "✓ Zero Unapproved Egress" : "! Egress Review Needed"}
+            <span className={activeAudit.zero_unapproved_egress === false ? "font-semibold text-danger" : "font-semibold text-ok"}>
+              {activeAudit.zero_unapproved_egress == null ? "Egress policy unreported" : activeAudit.zero_unapproved_egress ? "✓ Zero Unapproved Egress" : "! Egress Review Needed"}
             </span>
-            <span className="text-fg-muted">{`${activeAudit.audit_id} · Syscalls Audited: ${activeAudit.syscalls_audited}`}</span>
-            <code title={activeAudit.audit_sha256} className="max-w-[220px] truncate text-accent">
-              {activeAudit.audit_sha256}
+            <span className="text-fg-muted">{`${activeAudit.audit_id} · Syscalls Audited: ${activeAudit.syscalls_audited ?? "unmeasured"}`}</span>
+            <code title={activeAudit.audit_sha256 ?? "audit digest unreported"} className="max-w-[220px] truncate text-accent">
+              {activeAudit.audit_sha256 ?? "audit digest unreported"}
             </code>
           </div>
           </>

@@ -409,6 +409,7 @@ export function AgentsWorkspaceView({
                   <h3 className="font-mono text-xs font-semibold text-fg">{agent.name}</h3>
                   <div className="flex items-center gap-1.5">
                     <SemanticBadge kind={agent.status === "needs_approval" ? "needs-approval" : "ready"} />
+                    {agent.seeded ? <SemanticBadge kind="seeded" /> : null}
                     {agent.registration === "draft" ? (
                       <SemanticBadge kind="not-saved" labelOverride="Local draft" />
                     ) : registryVeto ? (
@@ -635,6 +636,7 @@ export function AgentsWorkspaceView({
                           : "ready"
                     }
                   />
+                  {team.seeded ? <SemanticBadge kind="seeded" /> : null}
                 </div>
                 <p className="text-xs text-fg-muted">{team.description}</p>
                 {experienceMode === "builder" ? (

@@ -11,7 +11,7 @@ export interface FlowScheduleItem {
   last_run_epoch: number | null;
   last_status: string | null;
   last_error: string | null;
-  enabled: boolean;
+  enabled: boolean | null;
 }
 
 export interface KflowDagItem {
@@ -65,7 +65,7 @@ export async function fetchFlowSchedules(role?: RbacRoleId): Promise<{ schedules
       last_run_epoch: typeof s.last_run_epoch === "number" ? s.last_run_epoch : null,
       last_status: typeof s.last_status === "string" ? s.last_status : null,
       last_error: typeof s.last_error === "string" ? s.last_error : null,
-      enabled: s.enabled !== false,
+      enabled: typeof s.enabled === "boolean" ? s.enabled : null,
     })),
   };
 }
@@ -103,7 +103,7 @@ export async function postCreateSchedule(payload: { flow_id: string; interval_se
       last_run_epoch: typeof raw.last_run_epoch === "number" ? raw.last_run_epoch : null,
       last_status: typeof raw.last_status === "string" ? raw.last_status : null,
       last_error: typeof raw.last_error === "string" ? raw.last_error : null,
-      enabled: raw.enabled !== false,
+      enabled: typeof raw.enabled === "boolean" ? raw.enabled : null,
     },
   };
 }

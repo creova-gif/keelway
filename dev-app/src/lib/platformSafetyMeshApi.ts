@@ -17,12 +17,12 @@ export interface SafetyEdgeInput { from_node: string; to_node: string; condition
 export interface VerifyWorkflowSafetyRequest { workspace_id?: string; workflow_id?: string; workflow_name?: string; nodes?: SafetyNodeInput[]; edges?: SafetyEdgeInput[]; airgap_mode?: boolean; inject_p10_guards?: boolean; }
 export interface SafetyInvariantCheck { invariant_id: SafetyInvariantId; passed: boolean; description: string; }
 export interface SafetyViolationItem { invariant_id: string; severity: SafetySeverity; offending_node: string; counterexample_path: string[]; remediation: string; }
-export interface SafetyVerificationRecord { verification_id: string; workspace_id: string; workflow_id: string; workflow_name: string; status: SafetyVerificationStatus; states_explored: number; invariants_checked: SafetyInvariantCheck[]; violations: SafetyViolationItem[]; p10_guards_injected: string[]; dlp_redactions: number; proof_sha256: string; created_at: string; }
+export interface SafetyVerificationRecord { verification_id: string; workspace_id: string; workflow_id: string; workflow_name: string; status: SafetyVerificationStatus; states_explored: number; invariants_checked: SafetyInvariantCheck[]; violations: SafetyViolationItem[]; p10_guards_injected: string[]; dlp_redactions: number; proof_sha256: string; created_at: string; simulated?: boolean; }
 export interface RegisterMeshNodeRequest { workspace_id?: string; node_id?: string; name: string; tier: MeshTier; hardware_hal: MeshHardwareHal; region?: string; vram_gb?: number; status?: MeshNodeStatus; }
-export interface MeshNodeRecord { node_id: string; workspace_id: string; name: string; tier: MeshTier; hardware_hal: MeshHardwareHal; region: string; vram_gb: number; status: MeshNodeStatus; attestation_sha256: string; registered_at: string; }
+export interface MeshNodeRecord { node_id: string; workspace_id: string; name: string; tier: MeshTier; hardware_hal: MeshHardwareHal; region: string; vram_gb: number; status: MeshNodeStatus; attestation_sha256: string; registered_at: string; simulated?: boolean; }
 export interface DispatchMeshHandoffRequest { workspace_id?: string; workflow_name?: string; task_summary?: string; data_classification?: DataClassification; allow_sanitized_burst?: boolean; force_raw_cloud_burst?: boolean; }
 export interface MeshStagePlacement { stage_name: string; target_tier: MeshTier; node_id: string; model_id: string; hardware_hal: string; zero_raw_pii_egress: boolean; cost_usd: number; }
-export interface MeshHandoffRecord { handoff_id: string; workspace_id: string; workflow_name: string; data_classification: DataClassification; status: MeshHandoffStatus; edge_node_id: string; burst_node_id: string | null; stages: MeshStagePlacement[]; total_cost_usd: number; dlp_redactions: number; attestation_sha256: string; created_at: string; }
+export interface MeshHandoffRecord { handoff_id: string; workspace_id: string; workflow_name: string; data_classification: DataClassification; status: MeshHandoffStatus; edge_node_id: string; burst_node_id: string | null; stages: MeshStagePlacement[]; total_cost_usd: number; dlp_redactions: number; attestation_sha256: string; created_at: string; simulated?: boolean; }
 
 export class PlatformSafetyMeshHttpError extends Error {
   readonly status: number;
@@ -43,7 +43,8 @@ export function canRbacMutateSafetyMesh(role: SafetyMeshRbacRole): boolean {
 const INITIAL_FETCH_FN = typeof globalThis.fetch === "function" ? globalThis.fetch : undefined;
 const DLP_PATTERNS = [/Bearer\s+[^\s)",]+/gi, /sk-[A-Za-z0-9_-]{10,}/g, /AKIA[0-9A-Z]{12,}/g, /ghp_[A-Za-z0-9]{12,}/g];
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const shaDigest = (seed: string): string => `sha256:${[1, 2, 3, 4].map((i) => computeLocalFingerprintHex(`sm:${i}:${seed}`)).join("")}`;
+// Locally computed digests are FNV-1a fingerprints, never SHA-256 — label them fnv1a:.
+const shaDigest = (seed: string): string => `fnv1a:${computeLocalFingerprintHex(seed)}`;
 const skipTestFetch = (): boolean =>
   import.meta.env.MODE === "test" &&
   (typeof globalThis.fetch !== "function" || (!("mock" in (globalThis.fetch as unknown as Record<string, unknown>)) && globalThis.fetch === INITIAL_FETCH_FN));
@@ -68,8 +69,8 @@ function ensureSeededNodes(ws: string): MeshNodeRecord[] {
   if (existing && existing.length > 0) return existing;
   const now = new Date().toISOString();
   const seeded: MeshNodeRecord[] = [
-    { node_id: "edge-mac-m3-max", workspace_id: ws, name: "Edge Mac Studio M3 Max", tier: "edge_local", hardware_hal: "apple_metal_secure_enclave", region: "local-loopback", vram_gb: 64, status: "ONLINE", attestation_sha256: shaDigest(`${ws}:edge-mac-m3-max`), registered_at: now },
-    { node_id: "cluster-h100-us-east", workspace_id: ws, name: "Cluster H100 Confidential Compute", tier: "cluster_burst", hardware_hal: "nvidia_h100_cc", region: "us-east-tee", vram_gb: 80, status: "ONLINE", attestation_sha256: shaDigest(`${ws}:cluster-h100-us-east`), registered_at: now },
+    { node_id: "edge-mac-m3-max", workspace_id: ws, name: "Edge Mac Studio M3 Max", tier: "edge_local", hardware_hal: "apple_metal_secure_enclave", region: "local-loopback", vram_gb: 64, status: "ONLINE", attestation_sha256: shaDigest(`${ws}:edge-mac-m3-max`), registered_at: now, simulated: true },
+    { node_id: "cluster-h100-us-east", workspace_id: ws, name: "Cluster H100 Confidential Compute", tier: "cluster_burst", hardware_hal: "nvidia_h100_cc", region: "us-east-tee", vram_gb: 80, status: "ONLINE", attestation_sha256: shaDigest(`${ws}:cluster-h100-us-east`), registered_at: now, simulated: true },
   ];
   nodesByWs.set(ws, seeded);
   return seeded;
@@ -113,6 +114,7 @@ export async function verifyWorkflowSafety(req: VerifyWorkflowSafetyRequest = {}
   const airgap = req.airgap_mode ?? false; const injectP10 = req.inject_p10_guards ?? false;
   const res = await apiRequest("/v1/platform/safety/verify", { method: "POST", body: JSON.stringify({ workspace_id: ws, workflow_id: wfId, workflow_name: wfName, ...(req.nodes ? { nodes: req.nodes } : {}), ...(req.edges ? { edges: req.edges } : {}), airgap_mode: airgap, inject_p10_guards: injectP10 }) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && typeof res.data.verification_id === "string") return res.data as unknown as SafetyVerificationRecord;
+  if (!skipTestFetch()) throw new PlatformSafetyMeshHttpError(503, "Safety/Mesh runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const rawNodes: SafetyNodeInput[] = req.nodes ?? [
     { node_id: "ingest_invoice", role: "agent", tool_kind: "read_only", requires_p10: false, max_iterations: 1, data_classification: "internal" },
@@ -144,7 +146,7 @@ export async function verifyWorkflowSafety(req: VerifyWorkflowSafetyRequest = {}
     { invariant_id: "bounded_termination", passed: invBounded, description: "All cyclic transitions satisfy 1 <= max_iterations <= 10." },
     { invariant_id: "airgap_zero_egress", passed: invAirgap, description: "Air-gap and restricted_pii nodes prohibit raw cloud_egress." },
   ];
-  const rec: SafetyVerificationRecord = { verification_id: verId, workspace_id: ws, workflow_id: wfId, workflow_name: wfName, status, states_explored: nodes.length, invariants_checked: invariants, violations, p10_guards_injected: injected, dlp_redactions: countScrubbedSecrets(JSON.stringify(req)), proof_sha256: shaDigest(`${verId}:${status}:${injected.join(",")}:${airgap}`), created_at: new Date().toISOString() };
+  const rec: SafetyVerificationRecord = { verification_id: verId, workspace_id: ws, workflow_id: wfId, workflow_name: wfName, status, states_explored: nodes.length, invariants_checked: invariants, violations, p10_guards_injected: injected, dlp_redactions: countScrubbedSecrets(JSON.stringify(req)), proof_sha256: shaDigest(`${verId}:${status}:${injected.join(",")}:${airgap}`), created_at: new Date().toISOString(), simulated: true };
   verificationsByWs.set(ws, [rec, ...(verificationsByWs.get(ws) ?? [])]);
   return rec;
 }
@@ -152,6 +154,7 @@ export async function verifyWorkflowSafety(req: VerifyWorkflowSafetyRequest = {}
 export async function listSafetyVerifications(workspaceId = "default", limit = 25, role: SafetyMeshRbacRole = "owner", actor?: string): Promise<SafetyVerificationRecord[]> {
   const res = await apiRequest("/v1/platform/safety/verifications", { method: "GET" }, { workspace_id: workspaceId, limit: String(limit) }, role, actor);
   if (res.ok && isRecord(res.data) && Array.isArray(res.data.verifications)) return res.data.verifications as SafetyVerificationRecord[];
+  if (!skipTestFetch()) throw new PlatformSafetyMeshHttpError(503, "Safety/Mesh runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   return (verificationsByWs.get(workspaceId) ?? []).slice(0, limit);
 }
 
@@ -159,10 +162,11 @@ export async function registerMeshNode(req: RegisterMeshNodeRequest, role: Safet
   const ws = req.workspace_id ?? "default";
   const res = await apiRequest("/v1/platform/mesh/nodes", { method: "POST", body: JSON.stringify({ workspace_id: ws, node_id: req.node_id, name: req.name, tier: req.tier, hardware_hal: req.hardware_hal, region: req.region ?? "local-loopback", vram_gb: req.vram_gb ?? 32, status: req.status ?? "ONLINE" }) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && typeof res.data.node_id === "string") return res.data as unknown as MeshNodeRecord;
+  if (!skipTestFetch()) throw new PlatformSafetyMeshHttpError(503, "Safety/Mesh runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const current = ensureSeededNodes(ws); localSeq += 1;
   const nodeId = req.node_id ?? `mesh-${computeLocalFingerprintHex(`${ws}:${req.name}:${localSeq}`).slice(0, 10)}`;
-  const node: MeshNodeRecord = { node_id: nodeId, workspace_id: ws, name: req.name, tier: req.tier, hardware_hal: req.hardware_hal, region: req.region ?? "local-loopback", vram_gb: req.vram_gb ?? 32, status: req.status ?? "ONLINE", attestation_sha256: shaDigest(`${ws}:${nodeId}:${req.hardware_hal}`), registered_at: new Date().toISOString() };
+  const node: MeshNodeRecord = { node_id: nodeId, workspace_id: ws, name: req.name, tier: req.tier, hardware_hal: req.hardware_hal, region: req.region ?? "local-loopback", vram_gb: req.vram_gb ?? 32, status: req.status ?? "ONLINE", attestation_sha256: shaDigest(`${ws}:${nodeId}:${req.hardware_hal}`), registered_at: new Date().toISOString(), simulated: true };
   nodesByWs.set(ws, [node, ...current.filter((n) => n.node_id !== nodeId)]);
   return node;
 }
@@ -180,6 +184,7 @@ export async function dispatchMeshHandoff(req: DispatchMeshHandoffRequest = {}, 
   const allowBurst = req.allow_sanitized_burst ?? true; const forceRaw = req.force_raw_cloud_burst ?? false;
   const res = await apiRequest("/v1/platform/mesh/dispatch", { method: "POST", body: JSON.stringify({ workspace_id: ws, workflow_name: wfName, task_summary: taskSummary, data_classification: dataClass, allow_sanitized_burst: allowBurst, force_raw_cloud_burst: forceRaw }) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && typeof res.data.handoff_id === "string") return res.data as unknown as MeshHandoffRecord;
+  if (!skipTestFetch()) throw new PlatformSafetyMeshHttpError(503, "Safety/Mesh runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   if (forceRaw && dataClass === "restricted_pii") throw new PlatformSafetyMeshHttpError(422, "mesh_sovereignty_violation: Raw restricted_pii workload cannot burst off edge_local without local sanitization.", "mesh_sovereignty_violation");
   const nodes = ensureSeededNodes(ws);
@@ -195,7 +200,7 @@ export async function dispatchMeshHandoff(req: DispatchMeshHandoffRequest = {}, 
   localSeq += 1; const handoffId = `mho-${computeLocalFingerprintHex(`${ws}:${wfName}:${localSeq}`).slice(0, 12)}`;
   const status: MeshHandoffStatus = useBurst ? "ATTESTED_COMPLETE" : "PINNED_EDGE_ONLY";
   const totalCost = Number(stages.reduce((acc, s) => acc + s.cost_usd, 0).toFixed(4));
-  const rec: MeshHandoffRecord = { handoff_id: handoffId, workspace_id: ws, workflow_name: wfName, data_classification: dataClass, status, edge_node_id: edge.node_id, burst_node_id: useBurst ? burst.node_id : null, stages, total_cost_usd: totalCost, dlp_redactions: countScrubbedSecrets(taskSummary), attestation_sha256: shaDigest(`${handoffId}:${status}:${dataClass}`), created_at: new Date().toISOString() };
+  const rec: MeshHandoffRecord = { handoff_id: handoffId, workspace_id: ws, workflow_name: wfName, data_classification: dataClass, status, edge_node_id: edge.node_id, burst_node_id: useBurst ? burst.node_id : null, stages, total_cost_usd: totalCost, dlp_redactions: countScrubbedSecrets(taskSummary), attestation_sha256: shaDigest(`${handoffId}:${status}:${dataClass}`), created_at: new Date().toISOString(), simulated: true };
   handoffsByWs.set(ws, [rec, ...(handoffsByWs.get(ws) ?? [])]);
   return rec;
 }
@@ -203,5 +208,6 @@ export async function dispatchMeshHandoff(req: DispatchMeshHandoffRequest = {}, 
 export async function listMeshHandoffs(workspaceId = "default", limit = 25, role: SafetyMeshRbacRole = "owner", actor?: string): Promise<MeshHandoffRecord[]> {
   const res = await apiRequest("/v1/platform/mesh/handoffs", { method: "GET" }, { workspace_id: workspaceId, limit: String(limit) }, role, actor);
   if (res.ok && isRecord(res.data) && Array.isArray(res.data.handoffs)) return res.data.handoffs as MeshHandoffRecord[];
+  if (!skipTestFetch()) throw new PlatformSafetyMeshHttpError(503, "Safety/Mesh runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   return (handoffsByWs.get(workspaceId) ?? []).slice(0, limit);
 }

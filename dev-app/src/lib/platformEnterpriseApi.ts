@@ -39,15 +39,16 @@ export interface ScimUserListResponse {
 export interface P10QuorumProposalState {
   workspace_id: string;
   proposal_id: string;
-  initiator_id: string;
+  initiator_id: string | null;
   required_approvals: number;
   approvals_count: number;
   approvers: string[];
   status: P10QuorumStatus;
   quorum_met: boolean;
-  reason: string;
-  quorum_receipt_sha256: string;
-  updated_at: string;
+  reason: string | null;
+  quorum_receipt_sha256: string | null;
+  simulated?: boolean;
+  updated_at: string | null;
 }
 
 export interface SiemAuditExportResult {
@@ -56,16 +57,17 @@ export interface SiemAuditExportResult {
   record_count: number;
   batch_sha256: string;
   records: string[];
+  simulated?: boolean;
   exported_at: string;
 }
 
 export interface ObservabilityCounters {
-  keelway_kflow_runs_total: number;
-  keelway_crdt_entries_total: number;
-  keelway_mcp_servers_total: number;
-  keelway_scim_active_users: number;
-  keelway_p10_quorum_approved_total: number;
-  keelway_siem_exports_total: number;
+  keelway_kflow_runs_total: number | null;
+  keelway_crdt_entries_total: number | null;
+  keelway_mcp_servers_total: number | null;
+  keelway_scim_active_users: number | null;
+  keelway_p10_quorum_approved_total: number | null;
+  keelway_siem_exports_total: number | null;
 }
 
 export interface ObservabilityMetricsSnapshot {
@@ -73,6 +75,7 @@ export interface ObservabilityMetricsSnapshot {
   format: ObservabilityFormat;
   counters: ObservabilityCounters;
   prometheus_text: string;
+  source: "live" | "local_fallback";
   collected_at: string;
 }
 
@@ -412,20 +415,19 @@ function decodeQuorumState(raw: Record<string, unknown>, ws: string, fallbackPro
   const required = typeof raw.required_approvals === "number" ? raw.required_approvals : reqCount;
   const count = typeof raw.approvals_count === "number" ? raw.approvals_count : approvers.length;
   const met = raw.quorum_met === true || raw.status === "quorum_approved" || raw.status === "approved" || count >= required;
-  const h1 = computeLocalFingerprintHex(`quorum:${ws}:${fallbackProposal}:${approvers.join(",")}`);
-  const h2 = computeLocalFingerprintHex(`receipt:${fallbackProposal}:${count}/${required}`);
+  const receiptRaw = raw.quorum_receipt_sha256 ?? raw.receipt_sha256;
   return {
     workspace_id: String(raw.workspace_id ?? ws),
     proposal_id: String(raw.proposal_id ?? fallbackProposal),
-    initiator_id: String(raw.initiator_id ?? "ci-initiator@keelway.local"),
+    initiator_id: typeof raw.initiator_id === "string" && raw.initiator_id.length > 0 ? raw.initiator_id : null,
     required_approvals: required,
     approvals_count: count,
     approvers,
     status: met ? "quorum_approved" : "awaiting_quorum",
     quorum_met: met,
-    reason: String(raw.reason ?? "Production deployment P-10 dual-human quorum attestation"),
-    quorum_receipt_sha256: toSha(String(raw.quorum_receipt_sha256 ?? raw.receipt_sha256 ?? `${h1}${h2}`)),
-    updated_at: String(raw.updated_at ?? new Date().toISOString()),
+    reason: typeof raw.reason === "string" && raw.reason.length > 0 ? raw.reason : null,
+    quorum_receipt_sha256: typeof receiptRaw === "string" && receiptRaw.length > 0 ? toSha(receiptRaw) : null,
+    updated_at: typeof raw.updated_at === "string" ? raw.updated_at : null,
   };
 }
 
@@ -477,6 +479,9 @@ export async function approveP10Quorum(
   if (!proposalId || !approverId) {
     throw new PlatformEnterpriseHttpError(400, "Both proposal_id and human approver_id are required.");
   }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformEnterpriseHttpError(503, "Enterprise runtime unreachable — quorum approval was not recorded. Start the Keelway runtime and retry.");
+  }
   if (initiatorId && approverId.toLowerCase() === initiatorId.toLowerCase()) {
     throw new PlatformEnterpriseHttpError(
       409,
@@ -509,7 +514,8 @@ export async function approveP10Quorum(
     status: met ? "quorum_approved" : "awaiting_quorum",
     quorum_met: met,
     reason,
-    quorum_receipt_sha256: toSha(`${h1}${h2}`),
+    quorum_receipt_sha256: `fnv1a:${h1}${h2}`,
+    simulated: true,
     updated_at: new Date().toISOString(),
   };
   localQuorumStore.set(key, nextState);
@@ -541,10 +547,13 @@ export async function exportSiemAudit(
       workspace_id: String(d.workspace_id ?? workspaceId),
       format: d.format === "cef" || d.format === "jsonl" ? d.format : format,
       record_count: typeof d.record_count === "number" ? d.record_count : rawRecords.length,
-      batch_sha256: toSha(String(d.batch_sha256 ?? d.digest_sha256 ?? `${h}${h}`)),
+      batch_sha256: typeof (d.batch_sha256 ?? d.digest_sha256) === "string" && (d.batch_sha256 ?? d.digest_sha256) !== "" ? toSha(String(d.batch_sha256 ?? d.digest_sha256)) : `fnv1a:${h}${h}`,
       records: rawRecords,
       exported_at: String(d.exported_at ?? new Date().toISOString()),
     };
+  }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformEnterpriseHttpError(503, "SIEM export runtime unreachable — audit batch was not exported. Start the Keelway runtime and retry.");
   }
   localSiemCountByWs.set(workspaceId, (localSiemCountByWs.get(workspaceId) ?? 0) + 1);
   const events = [
@@ -576,8 +585,9 @@ export async function exportSiemAudit(
     workspace_id: workspaceId,
     format,
     record_count: records.length,
-    batch_sha256: toSha(`${h1}${h2}`),
+    batch_sha256: `fnv1a:${h1}${h2}`,
     records,
+    simulated: true,
     exported_at: new Date().toISOString(),
   };
 }
@@ -586,12 +596,14 @@ function buildPrometheusText(ws: string, counters: ObservabilityCounters): strin
   return [
     "# HELP keelway_kflow_runs_total Total KFlow topological DAG runs.",
     "# TYPE keelway_kflow_runs_total counter",
-    `keelway_kflow_runs_total{workspace_id="${ws}"} ${counters.keelway_kflow_runs_total}`,
-    `keelway_crdt_entries_total{workspace_id="${ws}"} ${counters.keelway_crdt_entries_total}`,
-    `keelway_mcp_servers_total{workspace_id="${ws}"} ${counters.keelway_mcp_servers_total}`,
-    `keelway_scim_active_users{workspace_id="${ws}"} ${counters.keelway_scim_active_users}`,
-    `keelway_p10_quorum_approved_total{workspace_id="${ws}"} ${counters.keelway_p10_quorum_approved_total}`,
-    `keelway_siem_exports_total{workspace_id="${ws}"} ${counters.keelway_siem_exports_total}`,
+    ...(([
+      ["keelway_kflow_runs_total", counters.keelway_kflow_runs_total],
+      ["keelway_crdt_entries_total", counters.keelway_crdt_entries_total],
+      ["keelway_mcp_servers_total", counters.keelway_mcp_servers_total],
+      ["keelway_scim_active_users", counters.keelway_scim_active_users],
+      ["keelway_p10_quorum_approved_total", counters.keelway_p10_quorum_approved_total],
+      ["keelway_siem_exports_total", counters.keelway_siem_exports_total],
+    ] as const).filter(([, v]) => v != null).map(([k, v]) => `${k}{workspace_id="${ws}"} ${v}`)),
   ].join("\n");
 }
 
@@ -608,17 +620,17 @@ export async function fetchObservabilityMetrics(
   );
   const scimActiveFallback = getOrSeedScimUsers(workspaceId).filter((u) => u.active).length;
   const fallbackCounters: ObservabilityCounters = {
-    keelway_kflow_runs_total: 4,
-    keelway_crdt_entries_total: 6,
-    keelway_mcp_servers_total: 4,
+    keelway_kflow_runs_total: null,
+    keelway_crdt_entries_total: null,
+    keelway_mcp_servers_total: null,
     keelway_scim_active_users: scimActiveFallback,
-    keelway_p10_quorum_approved_total: localQuorumApprovedCountByWs.get(workspaceId) ?? 1,
-    keelway_siem_exports_total: localSiemCountByWs.get(workspaceId) ?? 1,
+    keelway_p10_quorum_approved_total: localQuorumApprovedCountByWs.get(workspaceId) ?? 0,
+    keelway_siem_exports_total: localSiemCountByWs.get(workspaceId) ?? 0,
   };
 
   if (res.ok && isRecord(res.data) && (isRecord(res.data.counters) || Array.isArray(res.data.resourceMetrics) || typeof res.data.prometheus_text === "string")) {
     const rawC = isRecord(res.data.counters) ? res.data.counters : res.data;
-    const num = (k: keyof ObservabilityCounters): number => (typeof rawC[k] === "number" ? Number(rawC[k]) : fallbackCounters[k]);
+    const num = (k: keyof ObservabilityCounters): number | null => (typeof rawC[k] === "number" ? Number(rawC[k]) : null);
     const counters: ObservabilityCounters = {
       keelway_kflow_runs_total: num("keelway_kflow_runs_total"),
       keelway_crdt_entries_total: num("keelway_crdt_entries_total"),
@@ -632,13 +644,14 @@ export async function fetchObservabilityMetrics(
       format,
       counters,
       prometheus_text: typeof res.data.prometheus_text === "string" ? res.data.prometheus_text : buildPrometheusText(workspaceId, counters),
+      source: "live",
       collected_at: String(res.data.collected_at ?? new Date().toISOString()),
     };
   }
   if (res.ok && res.rawText.includes("keelway_kflow_runs_total")) {
-    const parseMetric = (name: keyof ObservabilityCounters): number => {
+    const parseMetric = (name: keyof ObservabilityCounters): number | null => {
       const m = new RegExp(`${name}(?:\\{[^}]*\\})?\\s+(\\d+(?:\\.\\d+)?)`).exec(res.rawText);
-      return m ? Number(m[1]) : fallbackCounters[name];
+      return m ? Number(m[1]) : null;
     };
     const counters: ObservabilityCounters = {
       keelway_kflow_runs_total: parseMetric("keelway_kflow_runs_total"),
@@ -648,7 +661,7 @@ export async function fetchObservabilityMetrics(
       keelway_p10_quorum_approved_total: parseMetric("keelway_p10_quorum_approved_total"),
       keelway_siem_exports_total: parseMetric("keelway_siem_exports_total"),
     };
-    return { workspace_id: workspaceId, format, counters, prometheus_text: res.rawText.trim(), collected_at: new Date().toISOString() };
+    return { workspace_id: workspaceId, format, counters, prometheus_text: res.rawText.trim(), source: "live", collected_at: new Date().toISOString() };
   }
 
   return {
@@ -656,6 +669,7 @@ export async function fetchObservabilityMetrics(
     format,
     counters: fallbackCounters,
     prometheus_text: buildPrometheusText(workspaceId, fallbackCounters),
+    source: "local_fallback",
     collected_at: new Date().toISOString(),
   };
 }

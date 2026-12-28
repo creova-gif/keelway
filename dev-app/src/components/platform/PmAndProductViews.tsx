@@ -80,7 +80,7 @@ export function ProjectManagerView({
           ...iss,
           dependencies: p?.dependencies ?? iss.dependencies,
           linkedPrdId: p?.linkedPrdId ?? iss.linkedPrdId,
-          description: p?.description ?? `Deliver ${iss.title} under Seatbelt isolation with SHA-256 Record provenance.`,
+          description: p?.description ?? iss.description,
         };
       }),
     [localIssues, patchesById],
@@ -124,7 +124,7 @@ export function ProjectManagerView({
       return;
     }
     setInspectedIssueId(iss.id);
-    setDraftDesc(iss.description);
+    setDraftDesc(iss.description ?? "");
     setDraftDeps(iss.dependencies.join(", "));
     setDraftPrd(iss.linkedPrdId ?? "PRD-01");
     setSavedInspectId(null);
@@ -310,7 +310,7 @@ export function ProjectManagerView({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs font-semibold text-accent">{issue.id}</span>
                   <h3 className="text-xs font-semibold text-fg">{issue.title}</h3>
-                  <span className="font-mono text-[11px] uppercase text-fg-muted">{issue.priority}</span>
+                  <span className="font-mono text-[11px] uppercase text-fg-muted">{issue.priority ?? "unreported"}</span>
                   {issue.seeded ? <SemanticBadge kind="seeded" /> : null}
                   {issue.status === "in_progress" ? (
                     <span className="inline-flex items-center gap-1.5 text-[11px] text-running">
@@ -337,7 +337,8 @@ export function ProjectManagerView({
                 <Button size="sm" variant="ghost" aria-expanded={inspectedIssueId === issue.id} aria-label={`Inspect ${issue.id}`} onClick={() => openInspector(issue)}>
                   Inspect
                 </Button>
-                <select aria-label={`Status for ${issue.id}`} value={issue.status} onChange={(e) => handleStatusChange(issue.id, e.target.value as PmIssueStatus)} className={CTRL_CLS}>
+                <select aria-label={`Status for ${issue.id}`} value={issue.status ?? ""} onChange={(e) => handleStatusChange(issue.id, e.target.value as PmIssueStatus)} className={CTRL_CLS}>
+                  {!issue.status ? <option value="" disabled>Unreported</option> : null}
                   {KANBAN_COLUMNS.map((col) => <option key={col.id} value={col.id}>{col.label}</option>)}
                 </select>
                 <Button size="sm" variant="secondary" aria-label={`Delegate to Agent for ${issue.id}`} onClick={() => handleDelegate(issue.id)}>
@@ -349,8 +350,8 @@ export function ProjectManagerView({
         </section>
       ) : (
         <section aria-label="Kanban sprint board" className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
-          {KANBAN_COLUMNS.map((col) => {
-            const colIssues = visibleIssues.filter((iss) => iss.status === col.id);
+          {[...KANBAN_COLUMNS, ...(visibleIssues.some((iss) => !iss.status) ? [{ id: "unreported" as const, label: "Unreported" }] : [])].map((col) => {
+            const colIssues = visibleIssues.filter((iss) => (col.id === "unreported" ? !iss.status : iss.status === col.id));
             return (
               <div key={col.id} className="flex flex-col gap-2 rounded-md border border-border-strong bg-chrome p-2.5">
                 <div className="flex items-center justify-between border-b border-border pb-1.5">
@@ -363,12 +364,13 @@ export function ProjectManagerView({
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-mono font-semibold text-accent">{issue.id}</span>
                         <span className="flex items-center gap-1.5">
-                          <span className="font-mono text-[11px] uppercase text-fg-muted">{issue.priority}</span>
+                          <span className="font-mono text-[11px] uppercase text-fg-muted">{issue.priority ?? "unreported"}</span>
                           {issue.seeded ? <SemanticBadge kind="seeded" /> : null}
                         </span>
                       </div>
                       <h3 className="font-medium text-fg">{issue.title}</h3>
-                      <select aria-label={`Status for ${issue.id}`} value={issue.status} onChange={(e) => handleStatusChange(issue.id, e.target.value as PmIssueStatus)} className="min-h-ctrl-sm w-full rounded-xs border border-border-control bg-canvas px-1.5 py-0.5 text-[11px] text-fg">
+                      <select aria-label={`Status for ${issue.id}`} value={issue.status ?? ""} onChange={(e) => handleStatusChange(issue.id, e.target.value as PmIssueStatus)} className="min-h-ctrl-sm w-full rounded-xs border border-border-control bg-canvas px-1.5 py-0.5 text-[11px] text-fg">
+                        {!issue.status ? <option value="" disabled>Unreported</option> : null}
                         {KANBAN_COLUMNS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
                       </select>
                       <div className="flex items-center justify-between gap-1 pt-1">
