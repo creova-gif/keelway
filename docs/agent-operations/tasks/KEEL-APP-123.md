@@ -79,3 +79,10 @@ T4 — Runs and execution inspection (founder order: T4 Runs, T5 Overview, T6 Ap
 
 - `npx tsc --noEmit` → clean; `npx vite build` → clean (dist rebuilt)
 - unified-10view 10/10; settings-and-app 17/17; approval-queue-view + p10-approval-safety 18/18; live-agent-run + orchestration-map + notifications-center 39/39; marketplace-account + phase20 green
+- R11 `ecf0352f`/`529902fb`: 10 findings — decoder honest-absent sweep (manifest sha256:verified fallback, split_label, region/traffic-weight, PM sprint/milestone/RICE, SBOM packagesCount/generatedAt, receiptSigned); runLabsBenchmark only upgrades on self-declared live payloads; $4.18 BYOM spend line removed; Inbox Review threads task.id; publish in-flight guard; queue open→ stays enabled offline; governance fallbackModelId loading gate.
+
+## Verification (R11)
+
+- `npx tsc --noEmit` → clean; `npx vite build` → clean (dist `index-BUfWgSc6.js`)
+- settings-and-app 17/17; unified-10view + marketplace-account 19/19; shell-and-palette + p4-ux-grammar 48/48; approval-queue-view + p10-approval-safety 18/18
+- Test updates: Labs tests now stub runLabsBenchmark with self-declared live payloads (matches honest decoder contract); spies hoisted above render for prop-default binding
