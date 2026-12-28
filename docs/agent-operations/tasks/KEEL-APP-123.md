@@ -86,3 +86,13 @@ T4 — Runs and execution inspection (founder order: T4 Runs, T5 Overview, T6 Ap
 - `npx tsc --noEmit` → clean; `npx vite build` → clean (dist `index-BUfWgSc6.js`)
 - settings-and-app 17/17; unified-10view + marketplace-account 19/19; shell-and-palette + p4-ux-grammar 48/48; approval-queue-view + p10-approval-safety 18/18
 - Test updates: Labs tests now stub runLabsBenchmark with self-declared live payloads (matches honest decoder contract); spies hoisted above render for prop-default binding
+
+## R12 (feat/p4-ux-grammar, draft PR #470)
+
+- `c37c58ac`/`5a22c881`: 13 findings — KFlow DAG runs fail closed when runtime unreachable outside test env (local sim labeled `simulated`, no minted receipt/digest/token claims); vault/webhook decoder fabrications removed (`seeded` flags, `fnv1a:` labels for client fingerprints); SSE digests no longer truncated under `sha256:`; marketplace packages drop invented publisher/price/split/category defaults (`uncategorized` union added + filter chip); sprint/milestone stamps derive from data (no `Sprint 14`/`SPR-01` on new issues); feedback decoder drops invented persona/impactScore/linkedPrdId; prompt-gate records decode honest `UNREPORTED` verdict + nullable `gate_sha256`/cost; workflow `tokenBudget` optional end-to-end ("budget unreported" renders); InboxPopover "Latest tape" hoisted to honest section-level action; cli-verifier card downgraded to `prototype` epistemic status.
+
+## Verification (R12)
+
+- `npx tsc --noEmit` → clean; `npx vite build` → clean (dist `index-BOnfdLWL.js`)
+- phase8-kflow-crdt-sbom 3/3; phase5-runtime-vault-rbac 2/2; unified-10view 10/10; phase11+phase15+marketplace-account 16/16; files-record-settings+settings-and-app 30/30; shell-and-palette+notifications-center 36/36
+- Test updates: phase8 RBAC elevation now clicks Apply confirm (matches real elevation gate); `fnv1a:` digest pins for local CRDT snapshots
