@@ -67,3 +67,15 @@ T3 Evidence workspace building on feat/p4-console-t3 (founder authorized 2026-12
 ## Next action
 
 T4 — Runs and execution inspection (founder order: T4 Runs, T5 Overview, T6 Approvals, T7 Environment).
+
+## Critique→fix closed loop (feat/p4-ux-grammar, draft PR #470)
+
+- R8 `2c30d92b`/`fb1589bb`: 18 findings (fabricated offline writes, pushState churn, companion trio, Monaco token drift, landmark names).
+- R9 `140b047c`/`c675734c`: 5 findings + focus-mount race (gate card zero-height, apiDecoders fabricated spend/provenance, fixture agent inflation, aria-disabled Send, install revert).
+- R10 `1ee9adaf`/`38ab9852`: 7 findings — GET /v1/governance/spend/{tenant_id} wired (no more $18.40/$1.42 fabrications); decision receipts thread real audit_seq from new approve/decision rows + proposalTitle; agent_loop get_state publishes model_id/prompt_version; settlement split derives from record split_label; publish returns server manifest_sha256 w/ rollback; ⌘K opens selected task; queue heading wired to jump-focus.
+- Test hardening: asyncUtilTimeout 8s; 60s budgets on heavyweight multi-view/axe tests; sync→async queries on lazy views; pins updated for honest values.
+
+## Verification (R10)
+
+- `npx tsc --noEmit` → clean; `npx vite build` → clean (dist rebuilt)
+- unified-10view 10/10; settings-and-app 17/17; approval-queue-view + p10-approval-safety 18/18; live-agent-run + orchestration-map + notifications-center 39/39; marketplace-account + phase20 green
