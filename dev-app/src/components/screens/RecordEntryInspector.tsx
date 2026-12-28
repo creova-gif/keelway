@@ -335,9 +335,9 @@ export function RecordEntryInspector({
             <div className="flex items-baseline justify-between gap-2 pt-0.5">
               <dt className="text-fg-muted">Approval</dt>
               <dd className="text-end text-fg">
-                <span className="font-medium">{entry.approvalLabel}</span>
+                <span className="font-medium">{entry.approvalLabel ?? "not recorded"}</span>
                 <span className="ms-1.5 font-mono text-[11px] text-fg-muted">
-                  {entry.approvedByHuman ? "· Human P-10" : "· Policy"}
+                  {entry.approvedByHuman === true ? "· Human P-10" : entry.approvedByHuman === false ? "· Policy" : ""}
                 </span>
               </dd>
             </div>
@@ -349,7 +349,9 @@ export function RecordEntryInspector({
             Model & Prompt Provenance
           </h3>
           <div className="font-mono text-xs tabular-nums text-fg">
-            {`${entry.modelId} ${entry.modelVersion} · prompt ${entry.promptVersion}`}
+            {entry.modelId
+              ? `${entry.modelId}${entry.modelVersion ? ` ${entry.modelVersion}` : ""}${entry.promptVersion ? ` · prompt ${entry.promptVersion}` : ""}`
+              : "not recorded"}
           </div>
           <div className="space-y-0.5">
             <div className="text-[11px] text-fg-muted">System prompt hash</div>
@@ -357,7 +359,7 @@ export function RecordEntryInspector({
               dir="ltr"
               className="unicode-bidi-isolate block break-all rounded-xs border border-border bg-code px-2 py-1 font-mono text-[11px] text-fg"
             >
-              {entry.systemPromptHash}
+              {entry.systemPromptHash ?? "not recorded"}
             </code>
           </div>
         </div>

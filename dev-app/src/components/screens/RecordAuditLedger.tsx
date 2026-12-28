@@ -338,7 +338,7 @@ export function RecordAuditLedger({
 
   const targetOptions = useMemo(() => buildDistinctOptions("All targets", entries.map((e) => e.target)), [entries]);
   const actionOptions = useMemo(() => buildDistinctOptions("All actions", entries.map((e) => e.action)), [entries]);
-  const modelOptions = useMemo(() => buildDistinctOptions("All models", entries.map((e) => e.modelId)), [entries]);
+  const modelOptions = useMemo(() => buildDistinctOptions("All models", entries.map((e) => e.modelId ?? "")), [entries]);
   const dateOptions = useMemo(
     () =>
       buildDistinctOptions(
@@ -667,7 +667,11 @@ export function RecordAuditLedger({
                         </div>
                       </td>
                       <td className="px-3 py-2 font-mono whitespace-nowrap text-fg">
-                        {`${entry.modelId} ${entry.modelVersion} · ${entry.promptVersion}`}
+                        {entry.modelId ? (
+                          `${entry.modelId}${entry.modelVersion ? ` ${entry.modelVersion}` : ""}${entry.promptVersion ? ` · ${entry.promptVersion}` : ""}`
+                        ) : (
+                          <span className="text-fg-dim">not recorded</span>
+                        )}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1.5 text-fg">
@@ -676,7 +680,7 @@ export function RecordAuditLedger({
                               ✓
                             </span>
                           ) : null}
-                          <span>{entry.approvalLabel}</span>
+                          <span>{entry.approvalLabel ?? <span className="text-fg-dim">not recorded</span>}</span>
                         </span>
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">

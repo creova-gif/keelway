@@ -617,6 +617,11 @@ export function useUnifiedPlatformState(options: {
       void request.then((res) => {
         if (!res.ok) {
           recordDiagnostic("api-failure", "platform", "marketplace install toggle rejected");
+          setInstalledPackageIds((prev) =>
+            wasInstalled
+              ? prev.includes(packageId) ? prev : [...prev, packageId]
+              : prev.filter((id) => id !== packageId),
+          );
           setConnectivityNonce((n) => n + 1);
         }
       });

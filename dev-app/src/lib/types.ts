@@ -308,12 +308,12 @@ export interface RecordLedgerEntry {
   actorLabel: string;
   action: string;
   target: string;
-  modelId: string;
-  modelVersion: string;
-  promptVersion: string;
-  systemPromptHash: string;
-  approvalLabel: string;
-  approvedByHuman: boolean;
+  modelId?: string;
+  modelVersion?: string;
+  promptVersion?: string;
+  systemPromptHash?: string;
+  approvalLabel?: string;
+  approvedByHuman?: boolean;
   outcome: RecordOutcomeKind;
   hash: string;
   prevHash: string;

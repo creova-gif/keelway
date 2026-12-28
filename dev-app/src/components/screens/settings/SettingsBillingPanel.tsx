@@ -207,7 +207,9 @@ export function SettingsBillingPanel({
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-fg">Daily USD Spend</span>
                 <span className="font-mono font-semibold tabular-nums text-fg">
-                  {`$${(policy.dailySpendUsd ?? 0).toFixed(2)} / $${(policy.dailyBudgetUsd ?? 0).toFixed(2)}`}
+                  {policy.dailySpendUsd === undefined
+                    ? `— / $${(policy.dailyBudgetUsd ?? 0).toFixed(2)}`
+                    : `$${policy.dailySpendUsd.toFixed(2)} / $${(policy.dailyBudgetUsd ?? 0).toFixed(2)}`}
                 </span>
               </div>
               <div

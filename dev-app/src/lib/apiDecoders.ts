@@ -423,18 +423,14 @@ export function decodeAuditEntry(raw: unknown, idx: number): RecordLedgerEntry |
     actorLabel: asString(raw.actorLabel || raw.actor, "system"),
     action: asString(raw.action, "event"),
     target: asString(raw.target || raw.resource, "-"),
-    modelId: asString(raw.modelId || raw.model_id, "coder-7b"),
-    modelVersion: asString(raw.modelVersion || raw.model_version, "2.5.1"),
-    promptVersion: asString(raw.promptVersion || raw.prompt_version, "p-14"),
-    systemPromptHash: asString(
-      raw.systemPromptHash || raw.system_prompt_hash,
-      "sha256:9f4c2e8a71b0d43e6f92a1c88e051d2b74a1c309e8f1a2b3c4d5e6f708192a3b",
-    ),
-    approvalLabel: asString(
-      raw.approvalLabel || raw.approval_label,
-      allowedBool ? "Allow once · you" : "Denied · policy",
-    ),
-    approvedByHuman: typeof raw.approvedByHuman === "boolean" ? raw.approvedByHuman : allowedBool,
+    // Provenance is pass-through only — rows that lack it render "not
+    // recorded" rather than fabricated model/approval claims.
+    modelId: asString(raw.modelId || raw.model_id) || undefined,
+    modelVersion: asString(raw.modelVersion || raw.model_version) || undefined,
+    promptVersion: asString(raw.promptVersion || raw.prompt_version) || undefined,
+    systemPromptHash: asString(raw.systemPromptHash || raw.system_prompt_hash) || undefined,
+    approvalLabel: asString(raw.approvalLabel || raw.approval_label) || undefined,
+    approvedByHuman: typeof raw.approvedByHuman === "boolean" ? raw.approvedByHuman : undefined,
     outcome: (
       validOutcomes.has(rawOutcome) ? rawOutcome : allowedBool ? "allowed" : "denied"
     ) as RecordLedgerEntry["outcome"],
@@ -697,13 +693,14 @@ export function decodeTenantPolicy(raw: unknown): TenantGovernancePolicy | null 
   const validZones = new Set<DataResidencyZone>(["local_only", "africa_sovereign", "eu_sovereign", "global"]);
   const rawDlp = raw.dlpEnabled ?? raw.dlp_enabled ?? raw.log_redacted_prompts;
   const rawFallback = raw.fallbackToOpencoreOnBudgetExceeded ?? raw.fallback_to_opencore_on_budget_exceeded;
+  const rawDailySpend = raw.dailySpendUsd ?? raw.daily_spend_usd;
   return {
     tenantId: asString(raw.tenantId || raw.tenant_id, "default"),
     name: asString(raw.name, "Local Sovereign Workspace"),
     residencyZone: validZones.has(rawZone as DataResidencyZone) ? (rawZone as DataResidencyZone) : "local_only",
     dlpEnabled: typeof rawDlp === "boolean" ? rawDlp : true,
     dailyBudgetUsd: asNumber(raw.dailyBudgetUsd ?? raw.daily_spend_limit_usd, 10),
-    dailySpendUsd: asNumber(raw.dailySpendUsd ?? raw.daily_spend_usd, 1.42),
+    dailySpendUsd: typeof rawDailySpend === "number" ? rawDailySpend : undefined,
     monthlyBudgetUsd: asNumber(raw.monthlyBudgetUsd ?? raw.monthly_spend_limit_usd, 150),
     currentSpendUsd: asNumber(raw.currentSpendUsd ?? raw.current_spend_usd, 0),
     warnThresholdPct: asNumber(raw.warnThresholdPct ?? raw.warn_threshold_pct, 80),

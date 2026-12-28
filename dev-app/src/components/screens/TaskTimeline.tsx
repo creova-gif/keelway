@@ -297,7 +297,7 @@ export function TaskTimeline({
 }: TaskTimelineProps): React.JSX.Element {
   const renderItems = useMemo(() => groupTimelineEntries(entries), [entries]);
   return (
-    <ol aria-label="Session timeline" className="flex-1 space-y-3 overflow-y-auto">
+    <ol aria-label="Session timeline" className="space-y-3">
       {entries.length === 0 ? (
         <li className="rounded-sm border border-border bg-surface px-3 py-2 text-xs text-fg-muted">
           No timeline events recorded yet — run a step to populate the session.

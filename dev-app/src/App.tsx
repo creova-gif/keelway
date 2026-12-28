@@ -288,7 +288,18 @@ export function App({
   const [activeModelId, setActiveModelId] = useState("keelway-core:7b");
   const [activeModelLabel, setActiveModelLabel] = useState("coder-7b v2.5.1");
 
-  const approvalHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const approvalHeadingNodeRef = useRef<HTMLHeadingElement | null>(null);
+  const approvalHeadingFocusPendingRef = useRef(false);
+  // Callback ref: when a jump-to-gate is pending, focus the heading the
+  // moment it mounts instead of racing a timer against the commit.
+  const approvalHeadingRef = useCallback((node: HTMLHeadingElement | null) => {
+    approvalHeadingNodeRef.current = node;
+    if (node && approvalHeadingFocusPendingRef.current) {
+      approvalHeadingFocusPendingRef.current = false;
+      // Defer past the palette's close/focus-restore so the gate heading wins.
+      setTimeout(() => node.focus(), 0);
+    }
+  }, []);
   const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const navNonceRef = useRef(0);
   const airGapLockedRef = useRef(egress.airGapLocked);
@@ -792,7 +803,21 @@ export function App({
       setTasksPane("approvals");
       handleSelectSection("tasks");
     }
-    setTimeout(() => approvalHeadingRef.current?.focus(), 0);
+    // Flag a pending focus — the callback ref fires on mount. If the heading
+    // is already mounted (queue already open), focus directly.
+    approvalHeadingFocusPendingRef.current = true;
+    setTimeout(() => {
+      const node = approvalHeadingNodeRef.current;
+      if (node && approvalHeadingFocusPendingRef.current) {
+        approvalHeadingFocusPendingRef.current = false;
+        node.focus();
+      }
+    }, 0);
+    // If no gate card mounts within a few seconds, drop the pending flag so
+    // a later-unrelated mount doesn't steal focus.
+    setTimeout(() => {
+      approvalHeadingFocusPendingRef.current = false;
+    }, 4000);
   }, [openTaskDetail, tasks, handleSelectSection]);
 
   const handleSelectActiveModel = useCallback(

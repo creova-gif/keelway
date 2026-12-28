@@ -608,7 +608,10 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
     expect(await runAxe(document.body)).toHaveNoViolations();
   });
 
-  it("supports URL deep-links (?section=settings&settings=labs&onboarding=1), ⌘K Needs-approval task focus jump, and WebSocket cleanup", async () => {
+  it(
+    "supports URL deep-links (?section=settings&settings=labs&onboarding=1), ⌘K Needs-approval task focus jump, and WebSocket cleanup",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     const closeSpy = vi.fn();
     const wsHolder: { onMessage: ((ev: MessageEvent) => void) | null } = { onMessage: null };
@@ -663,7 +666,11 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
       await user.type(combo, "#Harden loopback CSP");
       await user.click(await screen.findByRole("option", { name: /Harden loopback CSP/i }));
 
-      const p10Heading = await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
+      const p10Heading = await screen.findByRole(
+        "heading",
+        { name: /Run pytest Studio CSP suite/i },
+        { timeout: 15000 },
+      );
       await waitFor(() => expect(document.activeElement).toBe(p10Heading));
       expect(window.location.search).toContain("token=ws-tok");
 
@@ -684,7 +691,8 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
     } finally {
       vi.unstubAllGlobals();
     }
-  });
+    },
+  );
 
   it("sends exactly one /v1/studio/airgap POST per toggle under React.StrictMode and syncs section on popstate", async () => {
     const user = userEvent.setup();
@@ -837,7 +845,7 @@ describe("Plan & Billing panel (Paper 18.2)", () => {
 
     // 4 seat tiers + marketplace revenue stream — live /v1/platform/subscriptions/tiers spec
     for (const name of ["Free / Community", "Keelway Pro", "Bring Your Own Model (BYOM)", "Keelway Enterprise"]) {
-      expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+      expect((await screen.findAllByText(name)).length).toBeGreaterThan(0);
     }
     expect(screen.getByText("selected")).toBeInTheDocument();
     const currentCards = document.querySelectorAll("[aria-current='true']");

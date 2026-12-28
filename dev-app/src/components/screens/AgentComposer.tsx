@@ -498,7 +498,9 @@ export function AgentComposer({
                     ? "Type a message to send"
                     : undefined
             }
-            onClick={onSubmitPrompt}
+            onClick={() => {
+              if (!isSendSoftDisabled) onSubmitPrompt();
+            }}
           >
             Send
           </Button>

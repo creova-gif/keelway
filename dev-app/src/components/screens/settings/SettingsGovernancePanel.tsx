@@ -286,7 +286,7 @@ export function SettingsGovernancePanel({
     }
   };
 
-  const dailySpend = policy.dailySpendUsd ?? 1.42;
+  const dailySpend = policy.dailySpendUsd ?? 0;
   const dailyBudget = policy.dailyBudgetUsd ?? 10.0;
   const dailyPct = dailyBudget > 0 ? Math.min(100, Math.round((dailySpend / dailyBudget) * 100)) : 100;
   const spendPct =
