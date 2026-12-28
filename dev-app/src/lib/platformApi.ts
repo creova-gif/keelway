@@ -25,13 +25,13 @@ export interface MarketplacePublishPayload {
 
 export interface ClusterNodeItem {
   nodeId: string; runtime: "ollama_metal" | "vllm" | "ray_serve"; runtimeLabel: string;
-  region: "airgap_local" | "us" | "eu" | "africa"; gpuModel: string;
-  totalVramGb: number; freeVramGb: number;
+  region?: "airgap_local" | "us" | "eu" | "africa"; gpuModel: string;
+  totalVramGb?: number; freeVramGb?: number;
   status: "healthy" | "drained" | "unhealthy"; loadedModels: string[];
 }
 
 export interface ModelCanaryItem {
-  modelId: string; stage: "stable" | "canary" | "deprecated" | "retired" | "shadow"; trafficWeightPct: number;
+  modelId: string; stage: "stable" | "canary" | "deprecated" | "retired" | "shadow"; trafficWeightPct?: number;
 }
 
 export interface MarketplaceSettlementSummary {
@@ -129,8 +129,8 @@ function decodeServerPackage(raw: unknown): MarketplacePackageItem | null {
     revenueSplitLabel,
     priceLabel,
     summary: typeof raw.summary === "string" ? raw.summary : String(raw.description ?? ""),
-    manifestSha256: rawSha.startsWith("sha256:") ? rawSha : `sha256:${(rawSha || "verified").slice(0, 12)}`,
-    securityVerified: raw.securityVerified !== false && raw.security_verified !== false,
+    manifestSha256: rawSha,
+    securityVerified: raw.securityVerified === true || raw.security_verified === true,
   };
 }
 
@@ -143,8 +143,8 @@ function decodeServerIssue(raw: unknown): PmIssueItem | null {
   return {
     id: raw.id, title: raw.title, status, priority,
     description: typeof raw.description === "string" ? raw.description : undefined,
-    sprint: typeof raw.sprint === "string" ? raw.sprint : String(raw.sprint_id ?? "Sprint 14 · Sovereign Platform"),
-    milestone: typeof raw.milestone === "string" ? raw.milestone : "v1.1 Unified GA",
+    sprint: typeof raw.sprint === "string" ? raw.sprint : typeof raw.sprint_id === "string" ? raw.sprint_id : undefined,
+    milestone: typeof raw.milestone === "string" ? raw.milestone : undefined,
     dependencies: Array.isArray(raw.dependencies) ? raw.dependencies.filter((d): d is string => typeof d === "string") : [],
     assignedAgentId: typeof raw.assignedAgentId === "string" ? raw.assignedAgentId : typeof raw.assignee_agent === "string" ? raw.assignee_agent : undefined,
     linkedPrdId: typeof raw.linkedPrdId === "string" ? raw.linkedPrdId : typeof raw.prd_id === "string" ? raw.prd_id : undefined,
@@ -159,7 +159,7 @@ function decodeServerPrd(raw: unknown): ProductPrdItem | null {
     id: raw.id,
     title: raw.title,
     problemStatement: typeof raw.problemStatement === "string" ? raw.problemStatement : String(raw.summary ?? ""),
-    riceScore: typeof raw.riceScore === "number" ? raw.riceScore : 90,
+    riceScore: typeof raw.riceScore === "number" ? raw.riceScore : undefined,
     releaseStage: raw.status === "approved" ? "in_delivery" : "discovery",
     linkedIssueIds: Array.isArray(raw.linkedIssueIds) ? raw.linkedIssueIds.filter((i): i is string => typeof i === "string") : [],
     acceptanceCriteria: rawCriteria.map((ac, i) =>
@@ -367,10 +367,11 @@ function decodeClusterNode(raw: unknown): ClusterNodeItem | null {
   const rtRaw = String(raw.runtime ?? "vllm");
   const runtime: ClusterNodeItem["runtime"] = rtRaw === "ollama_metal" || rtRaw === "ray_serve" ? rtRaw : "vllm";
   const runtimeLabel = runtime === "ollama_metal" ? "Apple Metal" : runtime === "ray_serve" ? "Ray Serve" : "vLLM";
-  const regRaw = String(raw.region ?? "us");
-  const region: ClusterNodeItem["region"] = regRaw === "airgap_local" || regRaw === "eu" || regRaw === "africa" ? regRaw : "us";
-  const totalVramGb = typeof raw.total_vram_gb === "number" ? raw.total_vram_gb : typeof raw.totalVramGb === "number" ? raw.totalVramGb : 32;
-  const freeVramGb = typeof raw.free_vram_gb === "number" ? raw.free_vram_gb : typeof raw.freeVramGb === "number" ? raw.freeVramGb : totalVramGb;
+  const regRaw = typeof raw.region === "string" ? raw.region : "";
+  const region: ClusterNodeItem["region"] =
+    regRaw === "airgap_local" || regRaw === "eu" || regRaw === "africa" || regRaw === "us" ? regRaw : undefined;
+  const totalVramGb = typeof raw.total_vram_gb === "number" ? raw.total_vram_gb : typeof raw.totalVramGb === "number" ? raw.totalVramGb : undefined;
+  const freeVramGb = typeof raw.free_vram_gb === "number" ? raw.free_vram_gb : typeof raw.freeVramGb === "number" ? raw.freeVramGb : undefined;
   const stRaw = String(raw.status ?? "healthy");
   return {
     nodeId: String(raw.node_id ?? raw.nodeId), runtime, runtimeLabel, region,
@@ -390,11 +391,15 @@ export async function fetchClusterAndSettlementSnapshot(): Promise<ClusterAndSet
   const rawNodes = Array.isArray(nodesRes.data) ? nodesRes.data : isRecord(nodesRes.data) && Array.isArray(nodesRes.data.nodes) ? nodesRes.data.nodes : [];
   const lcObj = isRecord(lcRes.data) ? lcRes.data : {};
   const rawLc = Array.isArray(lcRes.data) ? lcRes.data : Array.isArray(lcObj.entries) ? lcObj.entries : Array.isArray(lcObj.models) ? lcObj.models : Array.isArray(lcObj.canaries) ? lcObj.canaries : [];
-  const canaries: ModelCanaryItem[] = rawLc.filter(isRecord).map((m) => ({
-    modelId: String(m.model_id ?? m.modelId ?? m.id ?? "keelway-core:7b"),
-    stage: m.stage === "canary" || m.stage === "deprecated" || m.stage === "retired" || m.stage === "shadow" ? m.stage : "stable",
-    trafficWeightPct: Number(m.traffic_weight_pct ?? m.trafficWeightPct ?? m.canary_weight_pct ?? m.weight_pct ?? 100),
-  }));
+  const canaries: ModelCanaryItem[] = rawLc.filter(isRecord).map((m) => {
+    const weightRaw = m.traffic_weight_pct ?? m.trafficWeightPct ?? m.canary_weight_pct ?? m.weight_pct;
+    const weight = Number(weightRaw);
+    return {
+      modelId: String(m.model_id ?? m.modelId ?? m.id ?? "keelway-core:7b"),
+      stage: m.stage === "canary" || m.stage === "deprecated" || m.stage === "retired" || m.stage === "shadow" ? m.stage : "stable",
+      trafficWeightPct: weightRaw === undefined || weightRaw === null || !Number.isFinite(weight) ? undefined : weight,
+    };
+  });
   const stRoot = isRecord(setRes.data) ? setRes.data : {};
   const stTotals = isRecord(stRoot.totals) ? stRoot.totals : stRoot;
   const hasSettlement = isRecord(stRoot.totals) || typeof stTotals.gross_usd === "number" || typeof stTotals.grossUsd === "number";

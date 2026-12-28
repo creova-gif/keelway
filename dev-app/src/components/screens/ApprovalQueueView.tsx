@@ -382,7 +382,6 @@ export function ApprovalQueueView({
                       <button
                         type="button"
                         onClick={() => onOpenTask(task.id)}
-                        disabled={offline}
                         className="mb-1.5 flex w-full items-center gap-3 rounded-sm border border-border bg-canvas px-3 py-2.5 text-left transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <span className="min-w-0 flex-1">
@@ -410,7 +409,7 @@ export function ApprovalQueueView({
                       <button
                         type="button"
                         onClick={() => onOpenAgent?.(agent.id)}
-                        disabled={offline || !onOpenAgent}
+                        disabled={!onOpenAgent}
                         className="mb-1.5 flex w-full items-center gap-3 rounded-sm border border-border bg-canvas px-3 py-2.5 text-left transition-colors hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <span className="min-w-0 flex-1">

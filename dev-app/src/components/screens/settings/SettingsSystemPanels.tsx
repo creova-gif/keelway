@@ -638,7 +638,7 @@ export function SettingsGeneralPanel({
 }): React.JSX.Element {
   const [chain, setChain] = useState<ChainVerificationState | null>(null);
   const [chainFailed, setChainFailed] = useState(false);
-  const [sbom, setSbom] = useState<{ spdxVersion: string; packagesCount: number; generatedAt: string; zeroCdnVerified: boolean } | null>(null);
+  const [sbom, setSbom] = useState<{ spdxVersion: string; packagesCount?: number; generatedAt?: string; zeroCdnVerified: boolean } | null>(null);
   const [sbomFailed, setSbomFailed] = useState(false);
   const verifyChainRef = useRef(verifyChainFn);
   verifyChainRef.current = verifyChainFn;
@@ -669,7 +669,7 @@ export function SettingsGeneralPanel({
     ? "unavailable"
     : sbom === null
       ? "checking…"
-      : `${sbom.spdxVersion} · ${sbom.packagesCount} components`;
+      : `${sbom.spdxVersion} · ${sbom.packagesCount != null ? `${sbom.packagesCount} components` : "component count unreported"}`;
 
   return (
     <div className="space-y-5 text-ui text-fg">

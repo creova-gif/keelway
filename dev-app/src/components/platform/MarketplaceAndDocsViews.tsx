@@ -86,6 +86,7 @@ export function MarketplaceWorkspaceView({
   const [pkgPriceUsd, setPkgPriceUsd] = useState("14");
   const [scanReport, setScanReport] = useState<MarketplaceScanReport | null>(null);
   const [publishedCurrentScan, setPublishedCurrentScan] = useState(false);
+  const [publishing, setPublishing] = useState(false);
 
   useEffect(() => {
     setLocalInstalledIds(installedPackageIds);
@@ -185,28 +186,32 @@ export function MarketplaceWorkspaceView({
   };
 
   const handlePublishScanned = () => {
+    if (publishing) return;
     const { report, pkg, publishPayload } = evaluateCandidate();
     setScanReport(report);
     if (!report.passed) {
       setPublishedCurrentScan(false);
       return;
     }
+    setPublishing(true);
     setLocalPublished((prev) => [pkg, ...prev]);
     setLocalInstalledIds((prev) => (prev.includes(pkg.id) ? prev : [...prev, pkg.id]));
-    void onPublishVerifiedPackage(pkg, publishPayload).then((res) => {
-      if (!res.ok) {
-        setLocalPublished((prev) => prev.filter((p) => p.id !== pkg.id));
-        setLocalInstalledIds((prev) => prev.filter((id) => id !== pkg.id));
-        setPublishedCurrentScan(false);
-        return;
-      }
-      if (res.manifestSha256) {
-        setLocalPublished((prev) =>
-          prev.map((p) => (p.id === pkg.id ? { ...p, manifestSha256: res.manifestSha256! } : p)),
-        );
-      }
-      setPublishedCurrentScan(true);
-    });
+    void onPublishVerifiedPackage(pkg, publishPayload)
+      .then((res) => {
+        if (!res.ok) {
+          setLocalPublished((prev) => prev.filter((p) => p.id !== pkg.id));
+          setLocalInstalledIds((prev) => prev.filter((id) => id !== pkg.id));
+          setPublishedCurrentScan(false);
+          return;
+        }
+        if (res.manifestSha256) {
+          setLocalPublished((prev) =>
+            prev.map((p) => (p.id === pkg.id ? { ...p, manifestSha256: res.manifestSha256! } : p)),
+          );
+        }
+        setPublishedCurrentScan(true);
+      })
+      .finally(() => setPublishing(false));
   };
 
   return (
@@ -281,11 +286,15 @@ export function MarketplaceWorkspaceView({
                   <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 text-fg-muted">
                     {pkg.revenueSplitLabel}
                   </span>
-                  <code className="text-fg-muted">{pkg.manifestSha256}</code>
+                  {pkg.manifestSha256 ? (
+                    <code className="text-fg-muted">{pkg.manifestSha256}</code>
+                  ) : (
+                    <span className="text-fg-muted">manifest hash not published</span>
+                  )}
                 </div>
                 {isInstalled ? (
                   <div className="mt-1.5 rounded-xs border border-accent/35 bg-accent-subtle px-2 py-1 font-mono text-[11px] text-accent">
-                    {`Installed · manifest ${pkg.manifestSha256} · scoped writes editable via Configure`}
+                    {`Installed · ${pkg.manifestSha256 ? `manifest ${pkg.manifestSha256}` : "manifest unsigned"} · scoped writes editable via Configure`}
                   </div>
                 ) : null}
               </div>
@@ -430,15 +439,15 @@ export function MarketplaceWorkspaceView({
           </label>
           <div className="flex flex-wrap items-center gap-2 md:col-span-3">
             <Button type="button" size="sm" variant="secondary" onClick={handleScanOnly}>Run Security Scan</Button>
-            <Button type="submit" size="sm" variant="primary">Scan &amp; Publish Package</Button>
+            <Button type="submit" size="sm" variant="primary" loading={publishing}>Scan &amp; Publish Package</Button>
             <Button
               type="button"
               size="sm"
               variant="primary"
-              disabled={!scanReport || !scanReport.passed || publishedCurrentScan}
+              disabled={publishing || !scanReport || !scanReport.passed || publishedCurrentScan}
               onClick={handlePublishScanned}
             >
-              Publish Verified Package to Workspace
+              {publishing ? "Publishing…" : "Publish Verified Package to Workspace"}
             </Button>
           </div>
         </form>

@@ -846,7 +846,7 @@ export function decodeSettlementSummary(raw: unknown): SettlementSummary | null 
     grossUsd: asNumber(totals.gross_usd, 0),
     creatorPayoutUsd: asNumber(totals.creator_payout_usd, 0),
     platformFeeUsd: asNumber(totals.platform_fee_usd, 0),
-    receiptSigned: true,
+    receiptSigned: raw.receipt_signed === true || totals.receipt_signed === true,
   };
 }
 

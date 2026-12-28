@@ -12,7 +12,7 @@ export function isDenialEntry(entry: RecordLedgerEntry): boolean {
 export interface InboxPopoverProps {
   tasks: SidebarTaskItem[];
   onSelectTask?: (taskId: string) => void;
-  onJumpToApprovalHeading?: () => void;
+  onJumpToApprovalHeading?: (taskId?: string) => void;
   /** Opens the Evidence destination — a real tape seq deep-selects the row. */
   onOpenRecord?: (seq?: number) => void;
   fetchAuditEntriesFn?: () => Promise<RecordLedgerEntry[]>;
@@ -140,7 +140,7 @@ export function InboxPopover({
                     type="button"
                     onClick={() => {
                       onSelectTask?.(task.id);
-                      onJumpToApprovalHeading?.();
+                      onJumpToApprovalHeading?.(task.id);
                       setOpen(false);
                     }}
                     className="shrink-0 rounded-xs border border-ochre/60 px-2 py-0.5 font-mono text-[11px] font-semibold text-ochre hover:bg-ochre-subtle"

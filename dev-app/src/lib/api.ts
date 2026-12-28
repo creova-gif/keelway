@@ -1304,7 +1304,7 @@ export async function mintScopedKey(label: string, scopes: string[], capUsd: num
   );
 }
 
-export async function fetchSbom(): Promise<{ spdxVersion: string; packagesCount: number; generatedAt: string; zeroCdnVerified: boolean }> {
+export async function fetchSbom(): Promise<{ spdxVersion: string; packagesCount?: number; generatedAt?: string; zeroCdnVerified: boolean }> {
   return requestSameOriginDecoded(
     "/v1/sbom",
     { method: "GET" },
@@ -1315,9 +1315,9 @@ export async function fetchSbom(): Promise<{ spdxVersion: string; packagesCount:
       const spdxVersion = raw.bomFormat ? `${String(raw.bomFormat)}-${asString(raw.specVersion, "1.5")}` : asString(raw.spdxVersion, "SPDX-2.3");
       return {
         spdxVersion,
-        packagesCount: asNumber(raw.packagesCount, components.length || 38),
-        generatedAt: asString(raw.generatedAt || meta.timestamp, "2026-11-14T00:00:00Z"),
-        zeroCdnVerified: typeof raw.zeroCdnVerified === "boolean" ? raw.zeroCdnVerified : true,
+        packagesCount: typeof raw.packagesCount === "number" ? raw.packagesCount : components.length > 0 ? components.length : undefined,
+        generatedAt: asString(raw.generatedAt || meta.timestamp) || undefined,
+        zeroCdnVerified: raw.zeroCdnVerified === true,
       };
     },
     () => ({ spdxVersion: "SPDX-2.3", packagesCount: 38, generatedAt: "2026-11-14T00:00:00Z", zeroCdnVerified: true }),
@@ -1325,28 +1325,29 @@ export async function fetchSbom(): Promise<{ spdxVersion: string; packagesCount:
 }
 
 export async function runLabsBenchmark(kind: "benchmark" | "swarm" | "speculative" | "drift"): Promise<{
-  kind: string; epistemicStatus: "live"; metricLabel: string; metricValue: string; completedAt: string;
+  kind: string; epistemicStatus: "live" | "simulated"; metricLabel: string; metricValue: string; completedAt: string;
 }> {
   const endpoint = kind === "swarm" ? "/v1/eval/swarm" : "/v1/eval/benchmark";
-  return requestSameOriginDecoded(
+  return requestSameOriginDecoded<{
+    kind: string; epistemicStatus: "live" | "simulated"; metricLabel: string; metricValue: string; completedAt: string;
+  }>(
     endpoint,
     { method: "POST", body: JSON.stringify({ mode: "mock" }) },
     (raw) => {
       if (!isRecord(raw)) return null;
-      if (raw.epistemicStatus === "live" && typeof raw.metricValue === "string") {
-        return { kind: asString(raw.kind, kind), epistemicStatus: "live", metricLabel: asString(raw.metricLabel, "Measured result"), metricValue: raw.metricValue, completedAt: asString(raw.completedAt, new Date().toISOString()) };
-      }
-      const tel = isRecord(raw.telemetry) ? raw.telemetry : {};
-      const results = Array.isArray(raw.results) ? raw.results : [];
+      // Only a payload that self-declares live metrics may upgrade the card —
+      // anything else fails decode so the caller's error path keeps the
+      // card's existing honest status rather than rendering invented numbers.
+      if (raw.epistemicStatus !== "live" || typeof raw.metricValue !== "string") return null;
       return {
-        kind,
+        kind: asString(raw.kind, kind),
         epistemicStatus: "live",
-        metricLabel: kind === "swarm" ? "Swarm cost & residency audit" : "Measured benchmark",
-        metricValue: kind === "swarm" ? `Savings ${asNumber(tel.savings_pct, 68).toFixed(1)}% · ${asNumber(tel.total_calls, 6)} calls` : `${results.length || 7} benchmark tasks verified`,
-        completedAt: new Date().toISOString(),
+        metricLabel: asString(raw.metricLabel, "Measured result"),
+        metricValue: raw.metricValue,
+        completedAt: asString(raw.completedAt, new Date().toISOString()),
       };
     },
-    () => ({ kind, epistemicStatus: "live", metricLabel: kind === "swarm" ? "Verified quorum pass rate" : "Measured throughput", metricValue: kind === "swarm" ? "100% (3/3 local agents)" : "48.4 tok/s · p50 182ms", completedAt: new Date().toISOString() }),
+    () => ({ kind, epistemicStatus: "simulated", metricLabel: "Simulated run — backend unreachable", metricValue: "no measured result", completedAt: new Date().toISOString() }),
   );
 }
 

@@ -307,9 +307,9 @@ export function ProjectManagerView({
                   ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-fg-muted">
-                  <span>{issue.sprint}</span>
+                  <span>{issue.sprint ?? "unassigned sprint"}</span>
                   <span aria-hidden="true">·</span>
-                  <span>{issue.milestone}</span>
+                  <span>{issue.milestone ?? "no milestone"}</span>
                   {issue.linkedPrdId ? <span className="text-accent">{`· ${issue.linkedPrdId}`}</span> : null}
                   {issue.assignedAgentId ? <span className="text-fg-muted">{`· Agent: ${issue.assignedAgentId}`}</span> : null}
                   {issue.dependencies.length > 0 ? (
@@ -569,7 +569,7 @@ export function ProductWorkspaceView({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-xs font-semibold text-accent">{prd.id}</span>
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg">{`RICE ${prd.riceScore}`}</span>
+                    <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg">{prd.riceScore !== undefined ? `RICE ${prd.riceScore}` : "RICE unscored"}</span>
                     <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 font-mono text-[11px] uppercase text-accent">
                       {prd.releaseStage.replace("_", " ")}
                     </span>

@@ -79,8 +79,8 @@ export function SettingsGovernancePanel({
   const [verifyKeyResult, setVerifyKeyResult] = useState<ScopedKeyVerifyResult | null>(null);
   const [sbomInfo, setSbomInfo] = useState<{
     spdxVersion: string;
-    packagesCount: number;
-    generatedAt: string;
+    packagesCount?: number;
+    generatedAt?: string;
     zeroCdnVerified: boolean;
   } | null>(null);
   const [loadingSbom, setLoadingSbom] = useState(false);
@@ -448,7 +448,7 @@ export function SettingsGovernancePanel({
           <p className="mt-0.5 text-xs text-fg-muted">
             Hard budget ceiling with zero-downtime fallback to{" "}
             <code dir="ltr" className="unicode-bidi-isolate font-mono text-fg">
-              {policy.fallbackModelId}
+              {policyLoaded ? policy.fallbackModelId : "loading…"}
             </code>{" "}
             ($0.00/tok local loopback).
           </p>
@@ -556,8 +556,8 @@ export function SettingsGovernancePanel({
             {sbomInfo ? (
               <div className="font-mono text-[11px] text-fg-muted">
                 <code dir="ltr" className="unicode-bidi-isolate">{sbomInfo.spdxVersion}</code>
-                {` · ${sbomInfo.packagesCount} packages · `}
-                {sbomInfo.zeroCdnVerified ? "Zero external CDN assets verified" : "Unverified"}
+                {sbomInfo.packagesCount != null ? ` · ${sbomInfo.packagesCount} packages` : " · package count unreported"}
+                {` · ${sbomInfo.zeroCdnVerified ? "Zero external CDN assets verified" : "Unverified"}`}
               </div>
             ) : (
               <div className="text-fg-muted">CycloneDX / SPDX dependency manifest &amp; zero-CDN bundle check.</div>

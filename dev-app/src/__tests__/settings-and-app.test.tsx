@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { SettingsWorkspace } from "@/components/screens/SettingsWorkspace";
 import { App } from "@/App";
+import * as api from "@/lib/api";
 import { runAxe } from "@/test/setup";
 import "@/styles/tokens.css";
 
@@ -404,6 +405,13 @@ describe("Screen 10 — SettingsGovernancePanel (Governance, Tenant Keys & Spend
 describe("Screen 11 — SettingsSystemPanels (Network, Appearance, Labs, General & Keyboard)", () => {
   it("renders Orla's exact copy, guards Alt+A Air-Gap shortcut when typing in inputs, updates theme/density/RTL, and upgrades Labs from Simulated to Live", async () => {
     const user = userEvent.setup();
+    const benchmarkSpy = vi.spyOn(api, "runLabsBenchmark").mockResolvedValue({
+      kind: "benchmark",
+      epistemicStatus: "live",
+      metricLabel: "Loopback measured",
+      metricValue: "58.2 tok/s",
+      completedAt: "2026-11-14T03:00:00Z",
+    });
     const initialRender = render(<SettingsWorkspace defaultSubSection="network" />);
 
     expect(
@@ -485,6 +493,7 @@ describe("Screen 11 — SettingsSystemPanels (Network, Appearance, Labs, General
       expect(within(benchCard).getByText("Live")).toBeInTheDocument();
       expect(benchCard).not.toHaveClass("border-dashed");
     });
+    benchmarkSpy.mockRestore();
 
     // General & Keyboard sections render cleanly
     await user.click(within(nav).getByRole("button", { name: /General & Workspace/i }));
@@ -629,6 +638,13 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
     }
     vi.stubGlobal("WebSocket", MockWs);
 
+    const swarmSpy = vi.spyOn(api, "runLabsBenchmark").mockResolvedValue({
+      kind: "swarm",
+      epistemicStatus: "live",
+      metricLabel: "Measured quorum",
+      metricValue: "3/3 quorum",
+      completedAt: "2026-11-14T03:00:00Z",
+    });
     try {
       window.history.replaceState({}, "", "/app/?token=ws-tok&section=settings&settings=labs&onboarding=1");
       const { unmount } = render(<App />);
@@ -646,6 +662,7 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
       expect(swarmCard).toHaveClass("border-dashed");
       await user.click(within(swarmCard).getByRole("button", { name: /Run swarm eval/i }));
       await waitFor(() => expect(within(swarmCard).getByText("Live")).toBeInTheDocument());
+      swarmSpy.mockRestore();
 
       // Live WebSocket event updates Record #seq in status bar
       expect(wsHolder.onMessage).not.toBeNull();

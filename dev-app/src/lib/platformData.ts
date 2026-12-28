@@ -61,8 +61,8 @@ export interface PmIssueItem {
   description?: string;
   status: PmIssueStatus;
   priority: PmIssuePriority;
-  sprint: string;
-  milestone: string;
+  sprint?: string;
+  milestone?: string;
   dependencies: string[];
   assignedAgentId?: string;
   linkedPrdId?: string;
@@ -73,7 +73,7 @@ export interface ProductPrdItem {
   id: string;
   title: string;
   problemStatement: string;
-  riceScore: number;
+  riceScore?: number;
   releaseStage: "discovery" | "in_delivery" | "beta" | "ga";
   linkedIssueIds: string[];
   acceptanceCriteria: Array<{ id: string; text: string; met: boolean }>;

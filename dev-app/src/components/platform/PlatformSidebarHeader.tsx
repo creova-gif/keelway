@@ -32,7 +32,7 @@ export interface PlatformSidebarHeaderProps {
   platformHydration?: "loading" | "live" | "example";
   inboxTasks?: SidebarTaskItem[];
   onInboxSelectTask?: (taskId: string) => void;
-  onInboxJumpToApproval?: () => void;
+  onInboxJumpToApproval?: (taskId?: string) => void;
   /** Opens the Evidence destination — a real tape seq deep-selects the row. */
   onOpenRecordAudit?: (seq?: number) => void;
   /** Server-reported egress telemetry — drives the posture chip (P4 IA §4). */

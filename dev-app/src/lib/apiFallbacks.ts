@@ -743,5 +743,5 @@ export function getFallbackSubscriptionTiers(): BackendTierSpec[] {
 }
 
 export function getFallbackSettlementSummary(): SettlementSummary {
-  return { count: 0, grossUsd: 0, creatorPayoutUsd: 0, platformFeeUsd: 0, receiptSigned: true };
+  return { count: 0, grossUsd: 0, creatorPayoutUsd: 0, platformFeeUsd: 0, receiptSigned: false };
 }

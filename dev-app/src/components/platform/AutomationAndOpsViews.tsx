@@ -369,13 +369,13 @@ export function OperationsWorkspaceView({
     const privacyTier = schedRegion === "airgap_local" ? "air_gap" : "standard";
     if (isTestEnv) {
       const candidates = clusterNodes
-        .filter((n) => n.region === schedRegion && n.status === "healthy" && n.freeVramGb >= schedVramGb)
-        .sort((a, b) => (Number(b.loadedModels.includes(schedModel)) - Number(a.loadedModels.includes(schedModel))) || (b.freeVramGb - a.freeVramGb));
+        .filter((n) => n.region === schedRegion && n.status === "healthy" && (n.freeVramGb ?? 0) >= schedVramGb)
+        .sort((a, b) => (Number(b.loadedModels.includes(schedModel)) - Number(a.loadedModels.includes(schedModel))) || ((b.freeVramGb ?? 0) - (a.freeVramGb ?? 0)));
       if (candidates.length === 0) {
         setScheduleReceipt({ ok: false, message: `Fail-Closed: Insufficient VRAM / Drained — No healthy node in ${schedRegion} fits ${schedVramGb}GB VRAM for ${schedModel}.` });
       } else {
         const best = candidates[0]!;
-        setScheduleReceipt({ ok: true, message: `Scheduled on ${best.nodeId} (${best.runtimeLabel} · ${best.region} · ${schedVramGb}GB VRAM · ${privacyTier})` });
+        setScheduleReceipt({ ok: true, message: `Scheduled on ${best.nodeId} (${best.runtimeLabel} · ${best.region ?? "region unreported"} · ${schedVramGb}GB VRAM · ${privacyTier})` });
       }
     }
     void postClusterSchedule({ model_id: schedModel, required_vram_gb: schedVramGb, region: schedRegion, privacy_tier: privacyTier }).then((res) => {
@@ -388,7 +388,7 @@ export function OperationsWorkspaceView({
       const serverNodeId = typeof res.selected_node_id === "string" ? res.selected_node_id : null;
       const matching = serverNodeId ? clusterNodes.find((c) => c.nodeId === serverNodeId) : undefined;
       if (matching) {
-        setScheduleReceipt({ ok: true, message: `Scheduled on ${matching.nodeId} (${matching.runtimeLabel} · ${matching.region} · ${schedVramGb}GB VRAM · ${privacyTier})` });
+        setScheduleReceipt({ ok: true, message: `Scheduled on ${matching.nodeId} (${matching.runtimeLabel} · ${matching.region ?? "region unreported"} · ${schedVramGb}GB VRAM · ${privacyTier})` });
       } else if (!isTestEnv) {
         setScheduleReceipt({
           ok: true,
@@ -448,7 +448,7 @@ export function OperationsWorkspaceView({
         <article className="space-y-2 rounded-md border border-border-strong bg-surface p-3.5">
           <h3 className="text-xs font-semibold text-fg">OpenCore vs BYOM Spend</h3>
           <div className="font-mono text-sm font-semibold text-accent">Local OpenCore: $0.00 / tok</div>
-          <div className="font-mono text-xs text-fg-muted">Authorized BYOM API: $4.18 vendor · $0.00 Keelway markup</div>
+          <div className="font-mono text-xs text-fg-muted">Authorized BYOM API: vendor spend unmetered — no ledger feed · $0.00 Keelway markup</div>
         </article>
         <article className="space-y-2 rounded-md border border-border-strong bg-surface p-3.5">
           <h3 className="text-xs font-semibold text-fg">Daily Open-Weight Pool Quota</h3>
@@ -574,7 +574,7 @@ export function OperationsWorkspaceView({
                       {isDrained ? "Drained" : "Healthy"}
                     </span>
                   </div>
-                  <div className="font-mono text-[11px] text-fg-muted">{`${node.runtimeLabel} · ${node.totalVramGb}GB · ${node.region}`}</div>
+                  <div className="font-mono text-[11px] text-fg-muted">{`${node.runtimeLabel} · ${node.totalVramGb !== undefined ? `${node.totalVramGb}GB` : "VRAM unreported"} · ${node.region ?? "region unreported"}`}</div>
                 </div>
                 <Button size="sm" variant={isDrained ? "warning-cta" : "secondary"} aria-label={`${isDrained ? "Restore Node" : "Drain Node"} ${node.nodeId}`} onClick={() => handleToggleNodeDrain(node.nodeId)}>
                   {isDrained ? "Restore Node" : "Drain Node"}
@@ -626,7 +626,7 @@ export function OperationsWorkspaceView({
             {modelCanaries.map((canary) => (
               <span key={canary.modelId} className="inline-flex items-center gap-1.5 rounded-xs border border-border-strong bg-chrome px-2.5 py-1 font-mono text-xs text-fg">
                 <span className="text-accent">{canary.modelId}</span>
-                <span className="text-fg-muted">{`${canary.trafficWeightPct}% ${canary.stage}`}</span>
+                <span className="text-fg-muted">{`${canary.trafficWeightPct !== undefined ? `${canary.trafficWeightPct}%` : "weight unreported"} ${canary.stage}`}</span>
               </span>
             ))}
           </div>
