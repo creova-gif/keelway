@@ -14,12 +14,12 @@ export interface VaultAndWebhooksPanelProps {
 }
 
 const SEED_SECRETS: VaultSecretMetaItem[] = [
-  { name: "OPENAI_BYOM_KEY", namespace: "byom", maskedPreview: "sk-p****9921", fingerprintSha256: "sha256:4a91c8e2d0b377f1", version: 1, cipher: "AES-256-GCM", updatedAt: "Seeded · WAL" },
-  { name: "PARTNER_WEBHOOK_KEY", namespace: "webhooks", maskedPreview: "whse****4410", fingerprintSha256: "sha256:9d03b7c4e812aa50", version: 2, cipher: "AES-256-GCM", updatedAt: "Seeded · WAL" },
+  { name: "OPENAI_BYOM_KEY", namespace: "byom", maskedPreview: "sk-p****9921", version: 1, cipher: "AES-256-GCM", updatedAt: "Seeded · WAL", seeded: true },
+  { name: "PARTNER_WEBHOOK_KEY", namespace: "webhooks", maskedPreview: "whse****4410", version: 2, cipher: "AES-256-GCM", updatedAt: "Seeded · WAL", seeded: true },
 ];
 
 const SEED_WEBHOOKS: WebhookEndpointItem[] = [
-  { id: "wh-sovereign-audit", url: "https://hooks.keelway.internal/v1/audit-events", events: ["run.completed", "p10.approved", "vault.rotated"], description: "Enterprise SIEM & plugin receipt subscriber", active: true, createdAt: "Seeded · Active" },
+  { id: "wh-sovereign-audit", url: "https://hooks.keelway.internal/v1/audit-events", events: ["run.completed", "p10.approved", "vault.rotated"], description: "Enterprise SIEM & plugin receipt subscriber", active: true, createdAt: "Seeded · Active", seeded: true },
 ];
 
 const WEBHOOK_EVENT_TOPICS = ["run.completed", "p10.held", "p10.approved", "vault.rotated"] as const;
@@ -71,7 +71,7 @@ export function VaultAndWebhooksPanel({
     if (!cleanName || !rawSecret) return;
 
     const maskedPreview = maskSecretValue(rawSecret);
-    const fingerprintSha256 = `sha256:${computeLocalFingerprintHex(`${cleanName}:v1:${rawSecret.length}:${maskedPreview}`)}`;
+    const fingerprintSha256 = `fnv1a:${computeLocalFingerprintHex(`${cleanName}:v1:${rawSecret.length}:${maskedPreview}`)}`;
     const optimistic: VaultSecretMetaItem = {
       name: cleanName, namespace: secretNamespace, maskedPreview, fingerprintSha256,
       version: 1, cipher: "AES-256-GCM", updatedAt: "Encrypted just now",
@@ -93,9 +93,9 @@ export function VaultAndWebhooksPanel({
     if (!canMutate) return;
     const typedReplacement = secretInputRef.current?.value.trim() ?? "";
     if (secretInputRef.current) secretInputRef.current.value = "";
-    const nextVersion = target.version + 1;
+    const nextVersion = (target.version ?? 1) + 1;
     const nextMask = typedReplacement ? maskSecretValue(typedReplacement) : target.maskedPreview;
-    const nextFp = `sha256:${computeLocalFingerprintHex(`${target.name}:v${nextVersion}:${nextMask}`)}`;
+    const nextFp = `fnv1a:${computeLocalFingerprintHex(`${target.name}:v${nextVersion}:${nextMask}`)}`;
     setSecrets((prev) => prev.map((s) => s.name === target.name ? { ...s, version: nextVersion, maskedPreview: nextMask, fingerprintSha256: nextFp, updatedAt: "Rotated just now" } : s));
     void postRotateVaultSecret({
       workspaceId, name: target.name, namespace: target.namespace, secretValue: typedReplacement,
@@ -216,10 +216,11 @@ export function VaultAndWebhooksPanel({
                 <div className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2 font-mono">
                     <span className="font-semibold text-fg">{item.name}</span>
-                    <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 text-[11px] text-accent">{item.maskedPreview}</span>
-                    <span className="text-[11px] text-fg-muted">{`v${item.version} · ${item.cipher}`}</span>
+                    {item.seeded ? <SemanticBadge kind="seeded" /> : null}
+                    <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 text-[11px] text-accent">{item.maskedPreview ?? "no preview"}</span>
+                    <span className="text-[11px] text-fg-muted">{`v${item.version ?? "?"} · ${item.cipher}`}</span>
                   </div>
-                  <div className="font-mono text-[11px] text-fg-muted">{`ns:${item.namespace} · ${item.fingerprintSha256} · ${item.updatedAt}`}</div>
+                  <div className="font-mono text-[11px] text-fg-muted">{`ns:${item.namespace} · ${item.fingerprintSha256 ?? "fingerprint unreported"}${item.updatedAt ? ` · ${item.updatedAt}` : ""}`}</div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Button size="sm" variant="secondary" disabled={!canMutate} aria-label={`Rotate Secret ${item.name}`} onClick={() => handleRotateSecret(item)}>Rotate Secret</Button>
@@ -275,7 +276,8 @@ export function VaultAndWebhooksPanel({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="space-y-0.5">
                       <code dir="ltr" className="unicode-bidi-isolate font-mono text-xs font-semibold text-fg">{wh.url}</code>
-                      <div className="font-mono text-[11px] text-fg-muted">{`Events: ${wh.events.join(", ")} · ${wh.createdAt}`}</div>
+                      {wh.seeded ? <SemanticBadge kind="seeded" /> : null}
+                      <div className="font-mono text-[11px] text-fg-muted">{`Events: ${wh.events.join(", ") || "none reported"}${wh.createdAt ? ` · ${wh.createdAt}` : ""}`}</div>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <Button size="sm" variant="secondary" disabled={!canMutate} aria-label={`Send Signed Test Ping ${wh.url}`} onClick={() => { void handleSendTestPing(wh); }}>Send Signed Test Ping</Button>

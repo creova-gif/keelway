@@ -94,7 +94,7 @@ const INITIAL_LABS_CARDS: LabsCardRecord[] = [
     kind: "benchmark",
     title: "Chain verifier (CLI)",
     summary: "Independent offline SHA-256 & Merkle root audit verification tool.",
-    epistemicStatus: "live",
+    epistemicStatus: "prototype",
     metricLabel: "CLI command",
     metricValue: "python3 cli.py audit verify",
     methodologyNote: "Verifies SQLite WAL and exported NDJSON bundles with zero network access.",

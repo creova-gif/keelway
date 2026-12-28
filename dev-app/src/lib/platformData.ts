@@ -82,10 +82,10 @@ export interface ProductPrdItem {
 
 export interface UserFeedbackItem {
   id: string;
-  persona: string;
+  persona?: string;
   quote: string;
-  impactScore: number;
-  linkedPrdId: string;
+  impactScore?: number;
+  linkedPrdId?: string;
   seeded?: boolean;
 }
 
@@ -106,7 +106,7 @@ export interface AutomationWorkflowItem {
   triggerKind: "cron" | "webhook" | "event";
   triggerSpec: string;
   lastRunStatus: "passed" | "failed" | "running" | "ready";
-  tokenBudget: number;
+  tokenBudget?: number;
   nodes: WorkflowNodeItem[];
   seeded?: boolean;
 }
@@ -370,6 +370,7 @@ export const MARKETPLACE_CATEGORIES: Array<{ id: MarketplaceCategoryId; label: s
   { id: "automation_template", label: "Workflows" },
   { id: "dev_tool", label: "Dev Tools" },
   { id: "industry_enterprise_solution", label: "Enterprise" },
+  { id: "uncategorized", label: "Uncategorized" },
 ];
 
 export const INITIAL_MARKETPLACE_PACKAGES: MarketplacePackageItem[] = [

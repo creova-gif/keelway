@@ -5,7 +5,7 @@ export type WorkspaceRbacRole = RbacRoleId;
 export type KflowSyncDirection = "code_to_graph" | "graph_to_code";
 export type StudioSdkLanguage = "python" | "typescript";
 export type BlastRadiusRiskTier = "nominal_confined" | "contained_guarded" | "elevated_review";
-export type PromptGateVerdict = "PASS" | "BLOCK";
+export type PromptGateVerdict = "PASS" | "BLOCK" | "UNREPORTED";
 
 export interface StudioKflowNodeInput {
   id: string; label?: string; agent_id?: string; depends_on?: string[]; requires_p10?: boolean;
@@ -60,9 +60,9 @@ export interface EvaluatePromptGateRequest {
 
 export interface PromptGateEvaluationRecord {
   gate_run_id: string; workspace_id: string; candidate_prompt_version: string; candidate_model_id: string;
-  verdict: PromptGateVerdict; cases_evaluated: number; passed_cases: number; pass_rate: number;
-  min_pass_rate: number; schema_valid_count: number; dlp_violations: number;
-  cost_delta_usd: number; dataset_source: string; gate_sha256: string; evaluated_at: string;
+  verdict: PromptGateVerdict; cases_evaluated?: number; passed_cases?: number; pass_rate?: number;
+  min_pass_rate?: number; schema_valid_count?: number; dlp_violations?: number;
+  cost_delta_usd?: number; dataset_source?: string; gate_sha256?: string; evaluated_at?: string;
 }
 
 export interface PromptGateRunListResponse {
@@ -494,23 +494,23 @@ export async function fetchBlastRadiusAudits(
   return { workspace_id: workspaceId, count: effective.length, total_audits: effective.length, audits: effective, source: "local_fallback" };
 }
 
-function decodePromptGateRecord(d: Record<string, unknown>, ws: string): PromptGateEvaluationRecord {
-  const runId = String(d.gate_run_id ?? `gate-${computeLocalFingerprintHex(ws).slice(0, 8)}`);
+function decodePromptGateRecord(d: Record<string, unknown>, ws: string): PromptGateEvaluationRecord | null {
+  if (typeof d.gate_run_id !== "string") return null;
   return {
-    gate_run_id: runId, workspace_id: String(d.workspace_id ?? ws),
-    candidate_prompt_version: String(d.candidate_prompt_version ?? "p-15"),
-    candidate_model_id: String(d.candidate_model_id ?? "keelway-core:7b"),
-    verdict: d.verdict === "BLOCK" ? "BLOCK" : "PASS",
-    cases_evaluated: typeof d.cases_evaluated === "number" ? d.cases_evaluated : 3,
-    passed_cases: typeof d.passed_cases === "number" ? d.passed_cases : 3,
-    pass_rate: typeof d.pass_rate === "number" ? d.pass_rate : 1,
-    min_pass_rate: typeof d.min_pass_rate === "number" ? d.min_pass_rate : 0.9,
-    schema_valid_count: typeof d.schema_valid_count === "number" ? d.schema_valid_count : 3,
-    dlp_violations: typeof d.dlp_violations === "number" ? d.dlp_violations : 0,
-    cost_delta_usd: typeof d.cost_delta_usd === "number" ? Number(d.cost_delta_usd.toFixed(6)) : -0.0084,
-    dataset_source: String(d.dataset_source ?? "golden_eval_wal"),
-    gate_sha256: toSha(String(d.gate_sha256 ?? computeStudioDigest64(`${ws}:${runId}`))),
-    evaluated_at: String(d.evaluated_at ?? new Date().toISOString()),
+    gate_run_id: d.gate_run_id, workspace_id: String(d.workspace_id ?? ws),
+    candidate_prompt_version: String(d.candidate_prompt_version ?? "unreported"),
+    candidate_model_id: String(d.candidate_model_id ?? "unreported"),
+    verdict: d.verdict === "PASS" ? "PASS" : d.verdict === "BLOCK" ? "BLOCK" : "UNREPORTED",
+    cases_evaluated: typeof d.cases_evaluated === "number" ? d.cases_evaluated : undefined,
+    passed_cases: typeof d.passed_cases === "number" ? d.passed_cases : undefined,
+    pass_rate: typeof d.pass_rate === "number" ? d.pass_rate : undefined,
+    min_pass_rate: typeof d.min_pass_rate === "number" ? d.min_pass_rate : undefined,
+    schema_valid_count: typeof d.schema_valid_count === "number" ? d.schema_valid_count : undefined,
+    dlp_violations: typeof d.dlp_violations === "number" ? d.dlp_violations : undefined,
+    cost_delta_usd: typeof d.cost_delta_usd === "number" ? Number(d.cost_delta_usd.toFixed(6)) : undefined,
+    dataset_source: typeof d.dataset_source === "string" ? d.dataset_source : undefined,
+    gate_sha256: typeof d.gate_sha256 === "string" ? toSha(d.gate_sha256) : undefined,
+    evaluated_at: typeof d.evaluated_at === "string" ? d.evaluated_at : undefined,
   };
 }
 
@@ -533,8 +533,16 @@ export async function evaluatePromptGate(
     undefined, role,
   );
   const raw = isRecord(res.data) && isRecord(res.data.gate_run) ? res.data.gate_run : isRecord(res.data) ? res.data : null;
-  if (res.ok && raw && typeof raw.gate_run_id === "string") return decodePromptGateRecord(raw, ws);
+  if (res.ok && raw && typeof raw.gate_run_id === "string") {
+    const decoded = decodePromptGateRecord(raw, ws);
+    if (decoded) return decoded;
+  }
   if (!canRbacMutateStudio(role)) throw new PlatformStudioHttpError(403, `RBAC Denied (${role}): Viewer role cannot run prompt regression gates.`);
+  if (!(res.status === 0 && shouldSkipUnmockedTestFetch())) {
+    throw new PlatformStudioHttpError(res.status || 503, res.status === 0
+      ? "Runtime unreachable — the prompt gate was not evaluated and no verdict was produced."
+      : `Prompt gate endpoint rejected the evaluation (HTTP ${res.status}); no local verdict was produced.`);
+  }
 
   localStudioSeq += 1;
   let dlpViolations = 0;
@@ -568,7 +576,7 @@ export async function fetchPromptGateRuns(
   const res = await requestStudioEndpoint("/v1/platform/studio/prompt-gate/runs", { method: "GET" }, { workspace_id: workspaceId }, role);
   const rawRuns = isRecord(res.data) && Array.isArray(res.data.runs) ? res.data.runs : null;
   if (res.ok && rawRuns) {
-    const runs = rawRuns.filter(isRecord).map((r) => decodePromptGateRecord(r, workspaceId));
+    const runs = rawRuns.filter(isRecord).map((r) => decodePromptGateRecord(r, workspaceId)).filter((r): r is PromptGateEvaluationRecord => r !== null);
     return { workspace_id: workspaceId, count: runs.length, total_runs: runs.length, runs, source: "live" };
   }
   const local = localGateRunsByWs.get(workspaceId) ?? [];

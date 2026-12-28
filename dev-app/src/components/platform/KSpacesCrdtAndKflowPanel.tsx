@@ -47,7 +47,7 @@ export function KSpacesCrdtAndKflowPanel({
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   const workflowId = activeWorkflow?.id ?? "WF-01";
-  const tokenBudget = activeWorkflow?.tokenBudget ?? 25_000;
+  const tokenBudget = activeWorkflow?.tokenBudget;
   const triggerLabel = activeWorkflow ? `${activeWorkflow.triggerKind}:${activeWorkflow.triggerSpec}` : "cron:0 2 * * *";
 
   useEffect(() => {
@@ -124,12 +124,12 @@ export function KSpacesCrdtAndKflowPanel({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-xs font-semibold text-fg">{`Topological KFlow Execution (${workflowId})`}</h3>
-              <p className="font-mono text-[11px] text-fg-muted">{`${effectiveNodes.length} DAG nodes · Budget ${tokenBudget} tok`}</p>
+              <p className="font-mono text-[11px] text-fg-muted">{`${effectiveNodes.length} DAG nodes · ${tokenBudget != null ? `Budget ${tokenBudget} tok` : "budget unreported"}`}</p>
             </div>
             {dagRun ? (
               <SemanticBadge
                 kind={dagRun.status === "completed" ? "passed" : dagRun.status === "awaiting_p10" ? "needs-approval" : "failed"}
-                labelOverride={dagRun.status}
+                labelOverride={dagRun.simulated ? `${dagRun.status} · simulated` : dagRun.status}
               />
             ) : null}
           </div>
@@ -148,11 +148,11 @@ export function KSpacesCrdtAndKflowPanel({
             <div className="space-y-2.5 rounded-xs border border-border bg-canvas p-2.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
                 <span className="text-fg">{dagRun.waves.map((_, idx) => `Wave ${idx}`).join(" -> ")}</span>
-                <span className="text-fg-muted">{`${dagRun.tokens_used} / ${dagRun.token_budget}`}</span>
+                <span className="text-fg-muted">{dagRun.tokens_used != null ? `${dagRun.tokens_used} / ${dagRun.token_budget ?? "unreported budget"}` : `tokens unmeasured${dagRun.token_budget != null ? ` · budget ${dagRun.token_budget}` : ""}`}</span>
               </div>
               <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
                 <span className="text-fg-muted">Receipt:</span>
-                <code className="max-w-[240px] truncate font-mono text-xs text-accent">{dagRun.receipt_sha256}</code>
+                <code className="max-w-[240px] truncate font-mono text-xs text-accent">{dagRun.receipt_sha256 ?? "none — run not ledger-committed"}</code>
               </div>
 
               {dagRun.status === "awaiting_p10" && dagRun.held_node_id ? (
@@ -221,7 +221,7 @@ export function KSpacesCrdtAndKflowPanel({
             </div>
             <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
               <span className="text-fg-muted">State Digest:</span>
-              <code className="max-w-[240px] truncate font-mono text-xs text-accent">{crdtState?.state_digest_sha256 ?? "sha256:pending"}</code>
+              <code className="max-w-[240px] truncate font-mono text-xs text-accent">{crdtState?.state_digest_sha256 ?? (crdtState ? "digest unreported" : "pending")}</code>
             </div>
             {crdtState && crdtState.entries.length > 0 ? (
               <ul aria-label="Synced CRDT entries" className="space-y-1 border-t border-border pt-1.5 font-mono text-[11px]">

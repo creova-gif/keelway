@@ -42,10 +42,11 @@ describe("Phase 8C — Live KFlow Topological Runner, KSpaces CRDT Sync & Cyclon
     const execBtn = within(kflowSection).getByRole("button", { name: /Execute Topological DAG/i });
     await user.click(execBtn);
 
-    expect(await within(kflowSection).findByText("awaiting_p10")).toBeInTheDocument();
+    expect(await within(kflowSection).findByText(/awaiting_p10/)).toBeInTheDocument();
     expect(within(kflowSection).getByText("Wave 0 -> Wave 1")).toBeInTheDocument();
     expect(within(kflowSection).getByText("Held at P-10 node: n-2")).toBeInTheDocument();
-    expect(within(kflowSection).getAllByText(/^sha256:/i).length).toBeGreaterThan(0);
+    expect(within(kflowSection).getByText("none — run not ledger-committed")).toBeInTheDocument();
+    expect(within(kflowSection).getByText(/· simulated/)).toBeInTheDocument();
 
     const rbacSelect = screen.getByLabelText(/Active RBAC role/i);
 
@@ -61,18 +62,19 @@ describe("Phase 8C — Live KFlow Topological Runner, KSpaces CRDT Sync & Cyclon
     expect(within(kflowSection).getByRole("button", { name: /Approve Held DAG Node/i })).toBeDisabled();
 
     await user.selectOptions(rbacSelect, "owner");
+    await user.click(await screen.findByRole("button", { name: "Apply" }));
     const approveBtn = within(kflowSection).getByRole("button", { name: /Approve Held DAG Node/i });
     expect(approveBtn).toBeEnabled();
     await user.click(approveBtn);
 
-    expect(await within(kflowSection).findByText("completed")).toBeInTheDocument();
+    expect(await within(kflowSection).findByText(/completed/)).toBeInTheDocument();
     expect(within(kflowSection).queryByText("Held at P-10 node: n-2")).toBeNull();
 
     const axeResults = await axe(container);
     expect(axeResults.violations).toHaveLength(0);
   });
 
-  it("syncs KSpaces CRDT operations across multiple peers, updates vector clock & SHA-256 state digest, locks mutations for viewer, and passes axe WCAG 2.2 AA", async () => {
+  it("syncs KSpaces CRDT operations across multiple peers, updates vector clock & local state digest, locks mutations for viewer, and passes axe WCAG 2.2 AA", async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -94,7 +96,7 @@ describe("Phase 8C — Live KFlow Topological Runner, KSpaces CRDT Sync & Cyclon
     expect(await within(crdtRegion).findByText("peer-local-ide: 1")).toBeInTheDocument();
     expect(within(crdtRegion).getByText("Active CRDT Keys: 1")).toBeInTheDocument();
     expect(within(crdtRegion).getByText(/sprint\.active_focus = KEEL-GA-015/i)).toBeInTheDocument();
-    const digestAfterPeer1 = within(crdtRegion).getByText(/^sha256:[0-9a-f]+/i).textContent;
+    const digestAfterPeer1 = within(crdtRegion).getByText(/^fnv1a:[0-9a-f]+/i).textContent;
 
     await user.clear(peerInput);
     await user.type(peerInput, "peer-ci-runner");
@@ -107,7 +109,7 @@ describe("Phase 8C — Live KFlow Topological Runner, KSpaces CRDT Sync & Cyclon
     expect(await within(crdtRegion).findByText("peer-ci-runner: 2")).toBeInTheDocument();
     expect(within(crdtRegion).getByText("peer-local-ide: 1")).toBeInTheDocument();
     expect(within(crdtRegion).getByText("Active CRDT Keys: 2")).toBeInTheDocument();
-    const digestAfterPeer2 = within(crdtRegion).getByText(/^sha256:[0-9a-f]+/i).textContent;
+    const digestAfterPeer2 = within(crdtRegion).getByText(/^fnv1a:[0-9a-f]+/i).textContent;
     expect(digestAfterPeer2).not.toBe(digestAfterPeer1);
 
     await user.selectOptions(screen.getByLabelText(/Active RBAC role/i), "viewer");

@@ -123,9 +123,9 @@ export function generateLocalBlueprint(
   };
 
   const issues: PmIssueItem[] = [
-    { id: issueIds[0]!, title: `Design data schema & UI views for ${cleanIdea}`, status: "todo", priority: "high", sprint: "Sprint 15 · Blueprint Delivery", milestone: "Blueprint v1", dependencies: [], assignedAgentId: "nocode-app-builder", linkedPrdId: prdId },
-    { id: issueIds[1]!, title: `Wire KFlow notifications & RBAC rules for ${cleanIdea}`, status: "todo", priority: "high", sprint: "Sprint 15 · Blueprint Delivery", milestone: "Blueprint v1", dependencies: [issueIds[0]!], assignedAgentId: "workflow-automator", linkedPrdId: prdId },
-    { id: issueIds[2]!, title: `Run sandboxed QA & P-10 launch gate for ${cleanIdea}`, status: "backlog", priority: "medium", sprint: "Sprint 15 · Blueprint Delivery", milestone: "Blueprint v1", dependencies: [issueIds[1]!], assignedAgentId: "qa-ci-runner", linkedPrdId: prdId },
+    { id: issueIds[0]!, title: `Design data schema & UI views for ${cleanIdea}`, status: "todo", priority: "high", dependencies: [], assignedAgentId: "nocode-app-builder", linkedPrdId: prdId },
+    { id: issueIds[1]!, title: `Wire KFlow notifications & RBAC rules for ${cleanIdea}`, status: "todo", priority: "high", dependencies: [issueIds[0]!], assignedAgentId: "workflow-automator", linkedPrdId: prdId },
+    { id: issueIds[2]!, title: `Run sandboxed QA & P-10 launch gate for ${cleanIdea}`, status: "backlog", priority: "medium", dependencies: [issueIds[1]!], assignedAgentId: "qa-ci-runner", linkedPrdId: prdId },
   ];
 
   const workflow: AutomationWorkflowItem = {

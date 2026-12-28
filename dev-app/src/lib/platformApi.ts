@@ -105,26 +105,24 @@ async function requestPlatformJson(
 
 function decodeServerPackage(raw: unknown): MarketplacePackageItem | null {
   if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.name !== "string") return null;
-  const rawKind = String(raw.category ?? raw.kind ?? "agent_skill") as MarketplaceCategoryId;
-  const category: MarketplaceCategoryId = VALID_CATEGORIES.has(rawKind) ? rawKind : "agent_skill";
+  const rawKind = String(raw.category ?? raw.kind ?? "") as MarketplaceCategoryId;
+  const category: MarketplaceCategoryId = VALID_CATEGORIES.has(rawKind) ? rawKind : "uncategorized";
   const tierRaw = String(raw.publisherTier ?? raw.publisher_tier ?? "verified_third_party");
   const publisherTier: MarketplacePackageItem["publisherTier"] =
     tierRaw === "first_party" || tierRaw === "enterprise_partner" ? tierRaw : "verified_third_party";
-  const priceUsd = typeof raw.price_usd === "number" ? raw.price_usd : 0;
+  const priceUsd = typeof raw.price_usd === "number" ? raw.price_usd : null;
   const priceLabel = typeof raw.priceLabel === "string"
     ? raw.priceLabel
-    : raw.pricing_model === "enterprise" ? "Enterprise" : priceUsd <= 0 ? "Included" : `$${priceUsd} / mo`;
+    : raw.pricing_model === "enterprise" ? "Enterprise" : priceUsd !== null ? (priceUsd <= 0 ? "Included" : `$${priceUsd} / mo`) : "price unreported";
   const revenueSplitLabel = typeof raw.revenueSplitLabel === "string"
     ? raw.revenueSplitLabel
-    : publisherTier === "first_party"
-      ? "100% First-Party · $0 Fee"
-      : publisherTier === "enterprise_partner" ? "80% Partner / 20% Platform" : "85% Creator / 15% Platform";
+    : typeof raw.revenue_split_label === "string" ? raw.revenue_split_label : "split unreported";
   const rawSha = typeof raw.manifestSha256 === "string" ? raw.manifestSha256 : String(raw.manifest_sha256 ?? "");
   return {
     id: raw.id,
     name: raw.name,
     category,
-    publisher: typeof raw.publisher === "string" ? raw.publisher : "Workspace Creator",
+    publisher: typeof raw.publisher === "string" ? raw.publisher : "publisher unreported",
     publisherTier,
     revenueSplitLabel,
     priceLabel,
@@ -165,7 +163,7 @@ function decodeServerPrd(raw: unknown): ProductPrdItem | null {
     acceptanceCriteria: rawCriteria.map((ac, i) =>
       isRecord(ac) && typeof ac.text === "string"
         ? { id: String(ac.id ?? `${raw.id}-ac-${i}`), text: ac.text, met: Boolean(ac.met) }
-        : { id: `${raw.id}-ac-${i}`, text: String(ac), met: true },
+        : { id: `${raw.id}-ac-${i}`, text: String(ac), met: false },
     ),
     seeded: raw.seeded === true || undefined,
   };
@@ -182,7 +180,7 @@ function decodeServerWorkflow(raw: unknown): AutomationWorkflowItem | null {
     triggerKind,
     triggerSpec: trig,
     lastRunStatus: raw.status === "failed" ? "failed" : "ready",
-    tokenBudget: typeof raw.tokenBudget === "number" ? raw.tokenBudget : 25_000,
+    tokenBudget: typeof raw.tokenBudget === "number" ? raw.tokenBudget : typeof raw.token_budget === "number" ? raw.token_budget : undefined,
     nodes: (Array.isArray(raw.nodes) ? raw.nodes : []).filter(isRecord).map((n, i) => ({
       id: String(n.id ?? `n-${i}`),
       label: String(n.label ?? "Step"),
@@ -214,9 +212,9 @@ export function decodeNoCodeBlueprint(
     issues,
     workflow,
     assignedTeamId: typeof teamRun?.team_id === "string" ? teamRun.team_id : "",
-    assignedTeamName: typeof teamRun?.team_name === "string" ? teamRun.team_name : "Agent team",
+    assignedTeamName: typeof teamRun?.team_name === "string" ? teamRun.team_name : "team unassigned",
     teamRunStatus: typeof teamRun?.status === "string" ? teamRun.status : undefined,
-    generatedAt: new Date().toISOString(),
+    generatedAt: typeof data.generatedAt === "string" ? data.generatedAt : typeof data.generated_at === "string" ? data.generated_at : new Date().toISOString(),
   };
 }
 
@@ -247,10 +245,10 @@ function decodeServerFeedback(raw: unknown): UserFeedbackItem | null {
   if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.quote !== "string") return null;
   return {
     id: raw.id,
-    persona: typeof raw.persona === "string" ? raw.persona : "Workspace Operator",
+    persona: typeof raw.persona === "string" ? raw.persona : undefined,
     quote: raw.quote,
-    impactScore: Number(raw.impactScore ?? raw.impact_score ?? 8.5),
-    linkedPrdId: String(raw.linkedPrdId ?? raw.linked_prd_id ?? "PRD-01"),
+    impactScore: Number.isFinite(raw.impactScore) ? Number(raw.impactScore) : Number.isFinite(raw.impact_score) ? Number(raw.impact_score) : undefined,
+    linkedPrdId: typeof raw.linkedPrdId === "string" ? raw.linkedPrdId : typeof raw.linked_prd_id === "string" ? raw.linked_prd_id : undefined,
     seeded: raw.seeded === true || undefined,
   };
 }
@@ -315,7 +313,7 @@ export async function postPlatformIssue(payload: {
       status: payload.status ?? "todo",
       assignee_agent: payload.assignedAgentId ?? "feature-coder",
       ...(payload.prdId ? { prd_id: payload.prdId } : {}),
-      sprint_id: payload.sprintId ?? "SPR-01",
+      ...(payload.sprintId ? { sprint_id: payload.sprintId } : {}),
     }),
   });
   return { ok: res.ok, data: res.data };
@@ -469,7 +467,7 @@ export async function patchPlatformIssue(issueId: string, patch: Record<string, 
 }
 
 export async function postProductFeedback(payload: {
-  persona: string; quote: string; impact_score: number; linked_prd_id?: string; workspace_id?: string;
+  persona?: string; quote: string; impact_score?: number; linked_prd_id?: string; workspace_id?: string;
 }): Promise<Record<string, unknown> | null> {
   return safeMutateRecord("/v1/platform/product/feedback", "POST", { workspace_id: "default", ...payload });
 }

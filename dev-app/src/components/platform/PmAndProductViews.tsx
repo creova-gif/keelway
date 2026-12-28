@@ -94,6 +94,21 @@ export function ProjectManagerView({
   const doneCount = useMemo(() => enrichedIssues.filter((iss) => iss.status === "done").length, [enrichedIssues]);
   const totalCount = enrichedIssues.length;
   const velocityPct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+  const modalLabel = useMemo(
+    () =>
+      (key: "sprint" | "milestone") => {
+        const counts = new Map<string, number>();
+        for (const iss of enrichedIssues) {
+          const v = iss[key];
+          if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+        }
+        if (!counts.size) return null;
+        return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+      },
+    [enrichedIssues],
+  );
+  const sprintLabel = modalLabel("sprint") ?? "Sprint unreported";
+  const milestoneLabel = modalLabel("milestone");
   const inspectedIssue = useMemo(() => enrichedIssues.find((i) => i.id === inspectedIssueId) ?? null, [enrichedIssues, inspectedIssueId]);
 
   const knownPrdIds = useMemo(() => {
@@ -135,8 +150,6 @@ export function ProjectManagerView({
         title: clean,
         status: "todo",
         priority: newPriority,
-        sprint: "Sprint 14 · Sovereign Platform",
-        milestone: "v1.1 Unified GA",
         dependencies: [],
         assignedAgentId: newAgent,
       },
@@ -170,8 +183,8 @@ export function ProjectManagerView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-fg-muted">
-          <span className="rounded-xs border border-border bg-surface px-2 py-1">Sprint 14 · Sovereign Platform</span>
-          <span className="rounded-xs border border-accent/40 bg-accent-subtle px-2 py-1 text-accent">Milestone: v1.1 Unified GA</span>
+          <span className="rounded-xs border border-border bg-surface px-2 py-1">{sprintLabel}</span>
+          <span className="rounded-xs border border-accent/40 bg-accent-subtle px-2 py-1 text-accent">{milestoneLabel ? `Milestone: ${milestoneLabel}` : "Milestone unreported"}</span>
         </div>
       </div>
 
@@ -483,7 +496,7 @@ export function ProductWorkspaceView({
       id: `fb-local-${Date.now()}`,
       persona: cleanPersona,
       quote: cleanQuote,
-      impactScore: Number(fbImpact) || 9.0,
+      impactScore: Number.isFinite(fbImpact) ? fbImpact : undefined,
       linkedPrdId: fbPrdId,
     };
     setLocalFeedback((prev) => [entry, ...prev]);
@@ -643,10 +656,10 @@ export function ProductWorkspaceView({
             <article key={item.id} className="rounded-md border border-border bg-surface p-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 font-semibold text-fg">
-                  {item.persona}
+                  {item.persona ?? "Unattributed"}
                   {item.seeded ? <SemanticBadge kind="seeded" /> : null}
                 </span>
-                <span className="font-mono text-[11px] text-accent">{`Impact ${item.impactScore}/10 · ${item.linkedPrdId}`}</span>
+                <span className="font-mono text-[11px] text-accent">{`${item.impactScore != null ? `Impact ${item.impactScore}/10` : "Impact unreported"}${item.linkedPrdId ? ` · ${item.linkedPrdId}` : ""}`}</span>
               </div>
               <p className="mt-1.5 text-xs text-fg-muted">{`“${item.quote}”`}</p>
             </article>

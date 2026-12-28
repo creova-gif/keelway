@@ -246,7 +246,7 @@ export function AutomationWorkspaceView({
                     </span>
                   </div>
                   <div className="mt-0.5 font-mono text-[11px] text-fg-muted">
-                    {`Trigger: ${wf.triggerKind.toUpperCase()} (${wf.triggerSpec}) · Budget: ${wf.tokenBudget.toLocaleString()} tok`}
+                    {`Trigger: ${wf.triggerKind.toUpperCase()} (${wf.triggerSpec}) · ${wf.tokenBudget != null ? `Budget: ${wf.tokenBudget.toLocaleString()} tok` : "Budget unreported"}`}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">

@@ -165,21 +165,23 @@ export function InboxPopover({
                       {task.modelLabel ? `${task.modelLabel} · ` : ""}{task.updatedAt}
                     </p>
                   </div>
-                  {onOpenRecord ? (
-                    <button
-                      type="button"
-                      title="Open the latest tape record in Evidence"
-                      onClick={() => {
-                        onOpenRecord();
-                        setOpen(false);
-                      }}
-                      className="shrink-0 rounded-xs px-1.5 py-0.5 font-mono text-[11px] font-semibold text-fg-muted hover:bg-canvas hover:text-fg"
-                    >
-                      Latest tape →
-                    </button>
-                  ) : null}
                 </li>
               ))}
+              {runOutcomes.length > 0 && onOpenRecord ? (
+                <li className="flex justify-end px-3 py-2">
+                  <button
+                    type="button"
+                    title="Open the latest tape record in Evidence"
+                    onClick={() => {
+                      onOpenRecord();
+                      setOpen(false);
+                    }}
+                    className="rounded-xs px-1.5 py-0.5 font-mono text-[11px] font-semibold text-fg-muted hover:bg-canvas hover:text-fg"
+                  >
+                    Latest tape →
+                  </button>
+                </li>
+              ) : null}
             </ul>
           )}
           {denials && denials.length > 0 ? (

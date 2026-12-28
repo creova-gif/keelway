@@ -45,6 +45,8 @@ function resolveVerdictStyle(verdict: PromptGateVerdict): string {
       return "border-ok/50 bg-ok-subtle text-ok";
     case "BLOCK":
       return "border-danger/55 bg-danger-subtle text-danger";
+    case "UNREPORTED":
+      return "border-border bg-canvas text-fg-muted";
     default: {
       const _exhaustive: never = verdict;
       return _exhaustive;
@@ -398,17 +400,21 @@ export function FlightTapeScrubberAndRadar({
                     {latestGate.verdict}
                   </span>
                   <span className="font-semibold text-fg">
-                    {`Pass Rate: ${Math.round(latestGate.pass_rate * 100)}% (${latestGate.passed_cases}/${latestGate.cases_evaluated})`}
+                    {latestGate.pass_rate != null
+                      ? `Pass Rate: ${Math.round(latestGate.pass_rate * 100)}% (${latestGate.passed_cases ?? "?"}/${latestGate.cases_evaluated ?? "?"})`
+                      : "Pass rate unreported"}
                   </span>
                 </div>
                 <span className="text-accent">
-                  {`cost_delta_usd: ${latestGate.cost_delta_usd >= 0 ? "+" : ""}${latestGate.cost_delta_usd.toFixed(4)}`}
+                  {latestGate.cost_delta_usd != null
+                    ? `cost_delta_usd: ${latestGate.cost_delta_usd >= 0 ? "+" : ""}${latestGate.cost_delta_usd.toFixed(4)}`
+                    : "cost_delta_usd: unreported"}
                 </span>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-fg-muted">
-                <span>{`${latestGate.gate_run_id} · Schema Valid: ${latestGate.schema_valid_count}/${latestGate.cases_evaluated} · DLP Violations: ${latestGate.dlp_violations}`}</span>
-                <code title={latestGate.gate_sha256} className="max-w-[220px] truncate text-accent">
-                  {latestGate.gate_sha256}
+                <span>{`${latestGate.gate_run_id} · Schema Valid: ${latestGate.schema_valid_count ?? "?"}/${latestGate.cases_evaluated ?? "?"} · DLP Violations: ${latestGate.dlp_violations ?? "unreported"}`}</span>
+                <code title={latestGate.gate_sha256 ?? "gate digest unreported"} className="max-w-[220px] truncate text-accent">
+                  {latestGate.gate_sha256 ?? "gate digest unreported"}
                 </code>
               </div>
             </div>

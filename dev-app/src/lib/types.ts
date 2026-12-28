@@ -31,7 +31,8 @@ export type MarketplaceCategoryId =
   | "plugin_extension"
   | "automation_template"
   | "dev_tool"
-  | "industry_enterprise_solution";
+  | "industry_enterprise_solution"
+  | "uncategorized";
 
 export type SettingsSubSection =
   | "permissions"

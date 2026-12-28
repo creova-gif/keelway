@@ -8,12 +8,12 @@ export interface WorkspaceDirectoryItem {
   isolationMode?: "sqlite_wal_local" | "airgap_seatbelt" | "vpc_tenant";
 }
 export interface VaultSecretMetaItem {
-  name: string; namespace: string; maskedPreview: string; fingerprintSha256: string;
-  version: number; cipher: "AES-256-GCM"; updatedAt: string;
+  name: string; namespace: string; maskedPreview?: string; fingerprintSha256?: string;
+  version?: number; cipher: "AES-256-GCM"; updatedAt?: string; seeded?: boolean;
 }
 export interface WebhookEndpointItem {
   id: string; url: string; events: string[]; description: string;
-  active: boolean; createdAt: string; lastSignature?: string;
+  active: boolean; createdAt?: string; lastSignature?: string; seeded?: boolean;
 }
 export interface WebhookDeliveryReceipt {
   webhookId: string; eventId: string; eventType: string;
@@ -167,13 +167,14 @@ export async function postRbacCheck(payload: { workspaceId: string; actorId?: st
 
 function decodeVaultItem(raw: unknown): VaultSecretMetaItem | null {
   if (!isRecord(raw) || typeof raw.name !== "string") return null;
-  const fp = String(raw.fingerprint_sha256 ?? raw.fingerprintSha256 ?? computeLocalFingerprintHex(raw.name));
+  const rawFp = raw.fingerprint_sha256 ?? raw.fingerprintSha256;
+  const fp = typeof rawFp === "string" ? rawFp : undefined;
   return {
     name: raw.name, namespace: typeof raw.namespace === "string" ? raw.namespace : "byom",
-    maskedPreview: String(raw.masked_preview ?? raw.maskedPreview ?? "secr****0000"),
-    fingerprintSha256: fp.startsWith("sha256:") ? fp : `sha256:${fp.slice(0, 16)}`,
-    version: typeof raw.version === "number" ? raw.version : 1, cipher: "AES-256-GCM",
-    updatedAt: String(raw.updated_at ?? raw.updatedAt ?? "Just now"),
+    maskedPreview: typeof (raw.masked_preview ?? raw.maskedPreview) === "string" ? String(raw.masked_preview ?? raw.maskedPreview) : undefined,
+    fingerprintSha256: fp ? (fp.startsWith("sha256:") ? fp : `sha256:${fp}`) : undefined,
+    version: typeof raw.version === "number" ? raw.version : undefined, cipher: "AES-256-GCM",
+    updatedAt: typeof (raw.updated_at ?? raw.updatedAt) === "string" ? String(raw.updated_at ?? raw.updatedAt) : undefined,
   };
 }
 
@@ -185,7 +186,7 @@ export async function fetchVaultSecrets(workspaceId = "default"): Promise<VaultS
 
 export async function postVaultSecret(payload: { workspaceId?: string; name: string; namespace: string; secretValue: string; role?: RbacRoleId }): Promise<{ ok: boolean; item: VaultSecretMetaItem }> {
   const masked = maskSecretValue(payload.secretValue);
-  const fp = `sha256:${computeLocalFingerprintHex(`${payload.name}:v1:${payload.secretValue.length}:${masked}`)}`;
+  const fp = `fnv1a:${computeLocalFingerprintHex(`${payload.name}:v1:${payload.secretValue.length}:${masked}`)}`;
   const res = await requestRuntimeJson("/v1/platform/vault/secrets", {
     method: "POST", body: JSON.stringify({ workspace_id: payload.workspaceId ?? "default", name: payload.name, namespace: payload.namespace, secret_value: payload.secretValue }),
   }, undefined, payload.role);
@@ -196,7 +197,7 @@ export async function postVaultSecret(payload: { workspaceId?: string; name: str
 export async function postRotateVaultSecret(payload: { workspaceId?: string; name: string; namespace?: string; secretValue: string; currentVersion?: number; currentMask?: string; role?: RbacRoleId }): Promise<{ ok: boolean; item: VaultSecretMetaItem }> {
   const nextVer = (payload.currentVersion ?? 1) + 1;
   const masked = payload.secretValue.trim() ? maskSecretValue(payload.secretValue) : (payload.currentMask ?? "secr****rot2");
-  const fp = `sha256:${computeLocalFingerprintHex(`${payload.name}:v${nextVer}:${masked}`)}`;
+  const fp = `fnv1a:${computeLocalFingerprintHex(`${payload.name}:v${nextVer}:${masked}`)}`;
   const res = await requestRuntimeJson(`/v1/platform/vault/secrets/${encodeURIComponent(payload.name)}/rotate`, {
     method: "POST", body: JSON.stringify({ workspace_id: payload.workspaceId ?? "default", secret_value: payload.secretValue.trim() || `rotated-v${nextVer}-nonce` }),
   }, undefined, payload.role);
@@ -215,8 +216,9 @@ export async function fetchWebhooks(workspaceId = "default"): Promise<WebhookEnd
   if (!res.ok || !list) return null;
   return list.filter(isRecord).map((w, idx) => ({
     id: String(w.id ?? w.webhook_id ?? `wh-${idx + 1}`), url: String(w.url ?? ""),
-    events: Array.isArray(w.events) ? w.events.map(String) : ["run.completed"],
-    description: String(w.description ?? "Signed webhook subscriber"), active: w.active !== false, createdAt: String(w.created_at ?? "Active"),
+    events: Array.isArray(w.events) ? w.events.map(String) : [],
+    description: typeof w.description === "string" ? w.description : "subscriber", active: w.active !== false,
+    createdAt: typeof w.created_at === "string" ? w.created_at : typeof w.createdAt === "string" ? w.createdAt : undefined,
   })).filter((w) => Boolean(w.url));
 }
 
@@ -269,7 +271,7 @@ function decodeSseEvent(raw: unknown, fallbackRunId: string, seq: number, fallba
     seq: typeof raw.seq === "number" ? raw.seq : seq, runId: String(raw.run_id ?? raw.runId ?? fallbackRunId), type: rawType,
     label: String(raw.label ?? raw.step ?? rawType), detail: String(raw.detail ?? raw.message ?? "Verified runtime event."),
     timestamp: String(raw.timestamp ?? `${new Date().toISOString().slice(11, 19)} UTC`),
-    receiptSha256: sha ? (sha.startsWith("sha256:") ? sha : `sha256:${sha.slice(0, 16)}`) : undefined,
+    receiptSha256: sha ? (sha.startsWith("sha256:") ? sha : `sha256:${sha}`) : undefined,
   };
 }
 
