@@ -5,6 +5,7 @@ import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import {
   isTrustedUserEvent,
   type P10ApprovalDecisionPayload,
+  type P10DecisionSubmitMeta,
   type P10ApprovalProposal,
   type P10ApprovalReceipt,
   type P10DecisionAction,
@@ -42,6 +43,7 @@ export interface P10ApprovalCardProps {
   onFocusCapture?: React.FocusEventHandler<HTMLElement>;
   onSubmitDecision?: (
     payload: P10ApprovalDecisionPayload,
+    meta?: P10DecisionSubmitMeta,
   ) => Promise<P10ApprovalReceipt | void> | P10ApprovalReceipt | void;
   onRetryPreview?: (proposalId: string) => void;
   onCreateScopedRule?: (rule: P10ScopedRuleSpec) => void;
@@ -424,7 +426,7 @@ export function P10ApprovalCard({
 
       setSubmitError(null);
       try {
-        const result = onSubmitDecision?.(payload);
+        const result = onSubmitDecision?.(payload, { proposalTitle: proposal.title });
         if (isPromiseLike<P10ApprovalReceipt | void>(result)) {
           setSubmitting(true);
           Promise.resolve(result)
@@ -619,7 +621,7 @@ export function P10ApprovalCard({
         <span className="flex shrink-0 items-center gap-2">
           <span className="font-mono text-[11px] text-fg-muted">
             <code dir="ltr" className="unicode-bidi-isolate">
-              {`${proposal.modelId}@${proposal.modelVersion} · ${proposal.promptVersion}`}
+              {`${proposal.modelId}${proposal.modelVersion ? `@${proposal.modelVersion}` : ""} · ${proposal.promptVersion}`}
             </code>
           </span>
           {onInspect ? (

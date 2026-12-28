@@ -265,6 +265,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
         decision: "deny",
         denyReason: "Preview unavailable; rerun diff first",
       }),
+      expect.objectContaining({ proposalTitle: "Run Vitest unit suite in Seatbelt" }),
     );
 
     // Fresh ready proposal MUST reject untrusted synthetic click & keydown events, then accept trusted Cmd+Shift+Y
@@ -293,6 +294,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
     expect(onSubmitDecision).toHaveBeenCalledTimes(1);
     expect(onSubmitDecision).toHaveBeenLastCalledWith(
       expect.objectContaining({ proposalId: "prop-ready-untrusted", decision: "allow_once" }),
+      expect.objectContaining({ proposalTitle: "Run Vitest unit suite in Seatbelt" }),
     );
     readyView.unmount();
   });
@@ -361,6 +363,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
         decision: "allow_once",
         confirmedExternalSend: true,
       }),
+      expect.objectContaining({ proposalTitle: "POST bundle to staging.creova.example" }),
     );
     unmountNet();
 
@@ -382,6 +385,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
     fireEvent.keyDown(window, { key: "N", metaKey: true, shiftKey: true });
     expect(onSubmitDecision).toHaveBeenCalledWith(
       expect.objectContaining({ proposalId: "prop-net-deny", decision: "deny" }),
+      expect.objectContaining({ proposalTitle: "POST bundle to edge.creova.example" }),
     );
     denyView.unmount();
     onSubmitDecision.mockClear();
@@ -429,6 +433,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
           promptVersion: "p-14",
         }),
       }),
+      expect.objectContaining({ proposalTitle: "Run Vitest unit suite in Seatbelt" }),
     );
     scopedView.unmount();
 
@@ -684,6 +689,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
     expect(onSubmitDecision).toHaveBeenCalledTimes(1);
     expect(onSubmitDecision).toHaveBeenLastCalledWith(
       expect.objectContaining({ proposalId: "prop-multi-1", decision: "allow_once" }),
+      expect.objectContaining({ proposalTitle: "Card One pytest" }),
     );
     expect(screen.getByTestId("p10-receipt-prop-multi-1")).toBeInTheDocument();
 
@@ -698,6 +704,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
     expect(onSubmitDecision).toHaveBeenCalledTimes(2);
     expect(onSubmitDecision).toHaveBeenLastCalledWith(
       expect.objectContaining({ proposalId: "prop-multi-3", decision: "deny" }),
+      expect.objectContaining({ proposalTitle: "Card Three ruff" }),
     );
     expect(screen.getByTestId("p10-receipt-prop-multi-3")).toBeInTheDocument();
 

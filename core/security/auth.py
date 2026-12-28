@@ -226,8 +226,10 @@ def _chain_hash(prev_hash: str, fields: Dict[str, Any]) -> str:
     return hashlib.sha256((prev_hash + canonical).encode("utf-8")).hexdigest()
 
 
-async def record_audit(principal: Principal, action: str, resource: str, allowed: bool) -> None:
-    """Append one entry in its own committed transaction, so denials survive the request's rollback."""
+async def record_audit(principal: Principal, action: str, resource: str, allowed: bool) -> Optional[int]:
+    """Append one entry in its own committed transaction, so denials survive the request's rollback.
+
+    Returns the committed entry's `seq` so callers can link receipts to the real ledger row."""
     fields = _audit_fields(
         principal.actor, principal.role.value, action, resource[:512], allowed,
         datetime.now(timezone.utc).isoformat(),
@@ -240,10 +242,13 @@ async def record_audit(principal: Principal, action: str, resource: str, allowed
                 prev = (await db.execute(
                     select(AuditEventRecord.entry_hash).order_by(AuditEventRecord.seq.desc()).limit(1)
                 )).scalar_one_or_none() or GENESIS_HASH
-                db.add(AuditEventRecord(**fields, prev_hash=prev, entry_hash=_chain_hash(prev, fields)))
+                entry = AuditEventRecord(**fields, prev_hash=prev, entry_hash=_chain_hash(prev, fields))
+                db.add(entry)
                 try:
+                    await db.flush()
+                    committed_seq = entry.seq
                     await db.commit()
-                    return
+                    return committed_seq
                 except IntegrityError:
                     await db.rollback()
         raise RuntimeError("Could not append audit entry after concurrent retries.")

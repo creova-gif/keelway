@@ -49,7 +49,7 @@ import { buildTaskTimeline, segmentActivity } from "@/lib/taskTimeline";
 import type {
   EgressBarMode,
   FileDiffHunk,
-  P10ApprovalDecisionPayload,
+  P10ApprovalDecisionPayload, P10DecisionSubmitMeta,
   P10ApprovalProposal,
   P10ApprovalReceipt,
   P10ScopedRuleSpec,
@@ -122,6 +122,7 @@ export interface TasksWorkspaceProps {
   onSendPrompt?: (prompt: string) => void;
   onSubmitDecision?: (
     payload: P10ApprovalDecisionPayload,
+    meta?: P10DecisionSubmitMeta,
   ) => Promise<P10ApprovalReceipt | void> | P10ApprovalReceipt | void;
   onRetryPreview?: (proposalId: string) => void;
   onCreateScopedRule?: (rule: P10ScopedRuleSpec) => void;
@@ -577,9 +578,12 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   const liveProposals = useMemo<P10ApprovalProposal[]>(
     () =>
       livePending && !livePending.requires_quorum
-        ? [pendingToProposal(livePending, { modelId: activeModelLabel })]
+        ? [pendingToProposal(livePending, {
+            modelId: liveRun?.state.model_id ?? undefined,
+            promptVersion: liveRun?.state.prompt_version ?? undefined,
+          })]
         : [],
-    [livePending, activeModelLabel],
+    [livePending, liveRun?.state.model_id, liveRun?.state.prompt_version],
   );
   const effectiveProposals = useMemo(
     () => [...proposals, ...liveProposals],
@@ -753,6 +757,9 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
         return Promise.resolve(
           approveAgentStep(liveRun.taskId, { approved, remember, arguments: modifiedArguments, reason }),
         ).then((res) => {
+          if (typeof res.data?.audit_seq === "number") {
+            fallbackReceipt.recordSeq = res.data.audit_seq;
+          }
           const result = res.data?.approval_result;
           const resultStatus = typeof result?.status === "string" ? result.status : null;
           const gateStillPending =
@@ -773,7 +780,11 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
             setLogLines((prev) => [...prev, `[agent] approve rejected: ${detail}`]);
             throw new Error(`Approval rejected by runtime: ${detail}`);
           }
-          const callerResult = onSubmitDecision?.(payload);
+          const callerResult = onSubmitDecision?.(payload, {
+            recordSeq: res.data?.audit_seq,
+            agentStatus: res.data?.agent_state?.status,
+            proposalTitle: proposal.title,
+          });
           if (isPromiseLike<P10ApprovalReceipt | void>(callerResult)) {
             return callerResult.then((resolved) => {
               const finalReceipt = resolved ?? fallbackReceipt;
@@ -787,7 +798,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
         });
       }
 
-      const callerResult = onSubmitDecision?.(payload);
+      const callerResult = onSubmitDecision?.(payload, { proposalTitle: proposal.title });
       if (isPromiseLike<P10ApprovalReceipt | void>(callerResult)) {
         return Promise.resolve(callerResult).then((resolved) => {
           const finalReceipt = resolved ?? fallbackReceipt;

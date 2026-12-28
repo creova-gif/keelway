@@ -34,7 +34,7 @@ export interface MarketplaceWorkspaceViewProps {
   onPublishVerifiedPackage: (
     pkg: MarketplacePackageItem,
     publishPayload: MarketplacePublishPayload,
-  ) => void;
+  ) => Promise<{ ok: boolean; manifestSha256?: string }>;
   workspaceId?: string;
   activeRbacRole?: WorkspaceRbacRole;
 }
@@ -193,8 +193,20 @@ export function MarketplaceWorkspaceView({
     }
     setLocalPublished((prev) => [pkg, ...prev]);
     setLocalInstalledIds((prev) => (prev.includes(pkg.id) ? prev : [...prev, pkg.id]));
-    onPublishVerifiedPackage(pkg, publishPayload);
-    setPublishedCurrentScan(true);
+    void onPublishVerifiedPackage(pkg, publishPayload).then((res) => {
+      if (!res.ok) {
+        setLocalPublished((prev) => prev.filter((p) => p.id !== pkg.id));
+        setLocalInstalledIds((prev) => prev.filter((id) => id !== pkg.id));
+        setPublishedCurrentScan(false);
+        return;
+      }
+      if (res.manifestSha256) {
+        setLocalPublished((prev) =>
+          prev.map((p) => (p.id === pkg.id ? { ...p, manifestSha256: res.manifestSha256! } : p)),
+        );
+      }
+      setPublishedCurrentScan(true);
+    });
   };
 
   return (
@@ -257,7 +269,9 @@ export function MarketplaceWorkspaceView({
                 <div className="flex flex-wrap items-center gap-1.5 pt-1 font-mono text-[11px]">
                   {pkg.securityVerified ? (
                     <span className="rounded-xs border border-ok/40 bg-ok-subtle px-1.5 py-0.5 text-ok">
-                      SHA-256 + Prompt-Injection Verified
+                      {pkg.manifestSha256.startsWith("sha256:")
+                        ? "SHA-256 + Prompt-Injection Verified"
+                        : "Prompt-Injection Verified"}
                     </span>
                   ) : (
                     <span className="rounded-xs border border-danger/40 bg-danger-subtle px-1.5 py-0.5 text-danger">
@@ -353,7 +367,7 @@ export function MarketplaceWorkspaceView({
             </p>
           </div>
           <span className="rounded-xs border border-accent/40 bg-accent-subtle px-2 py-0.5 font-mono text-[11px] text-accent">
-            Verified Split: 85% Creator / 15% Platform
+            Declared Split: 85% Creator / 15% Platform
           </span>
         </div>
 

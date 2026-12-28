@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalloutBanner } from "@/components/ui/CalloutBanner";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -11,6 +11,7 @@ import type { LifecycleAgentItem } from "@/lib/platformData";
 import {
   isTrustedUserEvent,
   type P10ApprovalDecisionPayload,
+  type P10DecisionSubmitMeta,
   type P10ApprovalProposal,
   type P10ApprovalReceipt,
   type P10ScopedRuleSpec,
@@ -54,6 +55,7 @@ export interface ApprovalQueueViewProps {
   isCompanion?: boolean;
   onSubmitDecision?: (
     payload: P10ApprovalDecisionPayload,
+    meta?: P10DecisionSubmitMeta,
   ) => Promise<P10ApprovalReceipt | void> | P10ApprovalReceipt | void;
   onCreateScopedRule?: (rule: P10ScopedRuleSpec) => void;
   /** Deep-link into the Level-2 workspace for gates that have no proposal object. */
@@ -61,6 +63,9 @@ export interface ApprovalQueueViewProps {
   /** Open the agents surface — where an agent-level P-10 hold is decided. */
   onOpenAgent?: (agentId: string) => void;
   onBackToQueue: () => void;
+  /** External callback ref for the gate heading — lets the host route
+   * jump-to-gate focus onto this surface, not just the task workspace. */
+  externalHeadingRef?: (node: HTMLHeadingElement | null) => void;
 }
 
 type GateRiskTier = "tier3" | "tier2";
@@ -112,9 +117,17 @@ export function ApprovalQueueView({
   onOpenTask,
   onOpenAgent,
   onBackToQueue,
+  externalHeadingRef,
 }: ApprovalQueueViewProps): React.JSX.Element {
   const listRef = useRef<HTMLUListElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
+  const setHeadingRef = useCallback(
+    (node: HTMLHeadingElement | null) => {
+      headingRef.current = node;
+      externalHeadingRef?.(node);
+    },
+    [externalHeadingRef],
+  );
   const cardActionsRef = useRef<P10ApprovalCardActions | null>(null);
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const [escCleared, setEscCleared] = useState(false);
@@ -428,7 +441,7 @@ export function ApprovalQueueView({
                     aria-label="Pending approval (read-only)"
                     className="rounded-md border border-border bg-surface p-5"
                   >
-                    <h2 ref={headingRef} tabIndex={-1} className="text-sm font-semibold text-fg outline-none">
+                    <h2 ref={setHeadingRef} tabIndex={-1} className="text-sm font-semibold text-fg outline-none">
                       {selectedProposal.title}
                     </h2>
                     <p className="mt-1 text-xs text-fg-muted">{selectedProposal.summary}</p>
@@ -442,7 +455,7 @@ export function ApprovalQueueView({
                   <P10ApprovalCard
                     proposal={selectedProposal}
                     receipt={receipts[selectedProposal.id] ?? null}
-                    headingRef={headingRef}
+                    headingRef={setHeadingRef}
                     actionsRef={cardActionsRef}
                     onSubmitDecision={onSubmitDecision}
                     onCreateScopedRule={onCreateScopedRule}

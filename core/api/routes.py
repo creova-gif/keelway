@@ -2418,11 +2418,18 @@ async def approve_agent_action(task_id: str, payload: dict, principal: Principal
         overridden_arguments=overridden_arguments,
         deny_reason=deny_reason,
     )
+    audit_seq = await record_audit(
+        principal,
+        "agent_step_approve" if approved else "agent_step_deny",
+        f"task {task_id} result={res.get('status', 'unknown')}",
+        True,
+    )
     return {
         "task_id": task_id,
         "approval_result": res,
         "rule": rule.to_dict() if rule else None,
         "agent_state": await _publish_agent(agent),
+        "audit_seq": audit_seq,
     }
 
 

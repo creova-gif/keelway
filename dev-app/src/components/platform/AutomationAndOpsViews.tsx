@@ -37,7 +37,7 @@ const SEED_MODEL_CANARIES: ModelCanaryItem[] = [
 ];
 
 const SEED_SETTLEMENT_SUMMARY: MarketplaceSettlementSummary = {
-  count: 14, grossUsd: 480.0, creatorPayoutUsd: 408.0, platformFeeUsd: 72.0, verifiedSplitLabel: "85% Creator / 15% Platform",
+  count: 14, grossUsd: 480.0, creatorPayoutUsd: 408.0, platformFeeUsd: 72.0, splitLabel: "85% Creator / 15% Platform",
 };
 
 const utcStamp = (): string => `${new Date().toISOString().slice(11, 19)} UTC`;
@@ -640,10 +640,10 @@ export function OperationsWorkspaceView({
       <section aria-label="Marketplace settlement and creator payout ledger" className="space-y-3 rounded-md border border-border-strong bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-fg">Marketplace Settlement &amp; Creator Payout Ledger</h2>
-          {settlement ? (
+          {settlement?.splitLabel ? (
             <span className="inline-flex items-center gap-1.5 text-[11px] text-ok">
               <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-ok" />
-              {settlement.verifiedSplitLabel}
+              {settlement.splitLabel}
             </span>
           ) : null}
         </div>
@@ -654,15 +654,15 @@ export function OperationsWorkspaceView({
         ) : (
         <div className="grid gap-3 md:grid-cols-3">
           <div className="rounded-sm border border-border bg-chrome p-2.5">
-            <div className="text-[11px] text-fg-muted">Verified Gross Volume (USD)</div>
+            <div className="text-[11px] text-fg-muted">Gross Volume (USD)</div>
             <div className="mt-0.5 font-mono text-sm font-semibold text-fg">{`$${settlement.grossUsd.toFixed(2)} USD`}</div>
           </div>
           <div className="rounded-sm border border-border bg-chrome p-2.5">
-            <div className="text-[11px] text-fg-muted">Creator Payout (85% Split)</div>
+            <div className="text-[11px] text-fg-muted">Creator Payout</div>
             <div className="mt-0.5 font-mono text-sm font-semibold text-accent">{`$${settlement.creatorPayoutUsd.toFixed(2)} USD`}</div>
           </div>
           <div className="rounded-sm border border-border bg-chrome p-2.5">
-            <div className="text-[11px] text-fg-muted">Platform Fee (15% Split)</div>
+            <div className="text-[11px] text-fg-muted">Platform Fee</div>
             <div className="mt-0.5 font-mono text-sm font-semibold text-fg">{`$${settlement.platformFeeUsd.toFixed(2)} USD`}</div>
           </div>
         </div>

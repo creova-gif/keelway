@@ -6,6 +6,7 @@ import type {
   ManifestInspectResult, MintedScopedApiKeyResult, OpenCoreWeightItem,
   RecordLedgerEntry, RoutingExplainRequest, RoutingExplainResult,
   ScopedApiKeyItem, ScopedKeyVerifyResult, StudioWsEvent, TenantGovernancePolicy, WorkspaceFileNode,
+  GovernanceSpendSnapshot,
   BackendTierSpec,
   SettlementSummary,
   AuditMerkleRoot,
@@ -20,6 +21,7 @@ import {
   getFallbackAuditEntries, getFallbackChainVerification, getFallbackDiffHunks,
   getFallbackDoctorChecks, getFallbackFileContent, getFallbackFilesTree,
   getFallbackGitProposal, getFallbackGovernancePersistence, getFallbackGovernancePolicy,
+  getFallbackGovernanceSpend,
   getFallbackManifests, getFallbackMerkleProof, getFallbackOpenCoreWeights,
   getFallbackRoutingExplanation, getFallbackScopedKeys, getFallbackSymbols,
   inferLanguageFromPath, inspectManifestLocally, mintFallbackScopedKey,
@@ -35,7 +37,7 @@ import {
   decodeAgentRegistry, decodeGovernancePersistence, decodeRegistryToggle, decodeManifestInspectResult, decodeManifestItem,
   decodeManifestList, decodeMerkleProof, decodeMintedScopedKey, decodeOpenCoreWeights,
   decodeRoutingExplanation, decodeScopedKey, decodeStudioDiff, decodeSymbols,
-  decodeTenantPolicy, isRecord,
+  decodeTenantPolicy, decodeGovernanceSpend, isRecord,
   decodeSubscriptionTiers,
   decodeSettlementSummary,
   decodeAuditMerkleRoot,
@@ -1215,6 +1217,23 @@ export async function fetchGovernancePolicy(): Promise<TenantGovernancePolicy> {
     decodeTenantPolicy,
     getFallbackGovernancePolicy,
   );
+}
+
+export async function fetchGovernanceSpend(): Promise<GovernanceSpendSnapshot | null> {
+  if (shouldUseOfflineFallbackInTest()) {
+    noteDataFallback();
+    return getFallbackGovernanceSpend();
+  }
+  try {
+    const res = await fetch("/v1/governance/spend/default", {
+      method: "GET",
+      headers: buildAuthHeaders(),
+    });
+    if (!res.ok) return null;
+    return decodeGovernanceSpend(await res.json());
+  } catch {
+    return null;
+  }
 }
 
 export async function updateGovernancePolicy(

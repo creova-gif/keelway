@@ -156,7 +156,7 @@ describe("Phase 20C — Cryptographic MCP Lockfile, Rug-Pull Firewall & Conforma
         packages={INITIAL_MARKETPLACE_PACKAGES}
         installedPackageIds={["pkg-wcag-skill"]}
         onToggleInstallPackage={() => {}}
-        onPublishVerifiedPackage={() => {}}
+        onPublishVerifiedPackage={async () => ({ ok: true })}
         workspaceId="default"
         activeRbacRole="owner"
       />,

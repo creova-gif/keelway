@@ -4,6 +4,7 @@ import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import { StatCard } from "@/components/ui/StatCard";
 import {
   fetchGovernancePolicy,
+  fetchGovernanceSpend,
   fetchSettlementSummary,
   fetchSubscriptionTiers,
 } from "@/lib/api";
@@ -35,6 +36,7 @@ export interface SettingsBillingPanelProps {
   onChangeSubscriptionTier?: (tier: SubscriptionTierId) => void;
   fetchTiersFn?: () => Promise<BackendTierSpec[]>;
   fetchPolicyFn?: () => Promise<TenantGovernancePolicy>;
+  fetchSpendFn?: typeof fetchGovernanceSpend;
   fetchSettlementFn?: () => Promise<SettlementSummary>;
 }
 
@@ -43,6 +45,7 @@ export function SettingsBillingPanel({
   onChangeSubscriptionTier,
   fetchTiersFn = fetchSubscriptionTiers,
   fetchPolicyFn = fetchGovernancePolicy,
+  fetchSpendFn = fetchGovernanceSpend,
   fetchSettlementFn = fetchSettlementSummary,
 }: SettingsBillingPanelProps) {
   const [tiers, setTiers] = useState<BackendTierSpec[] | null>(null);
@@ -52,11 +55,22 @@ export function SettingsBillingPanel({
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
-    Promise.allSettled([fetchTiersFn(), fetchPolicyFn(), fetchSettlementFn()]).then(
-      ([tiersRes, policyRes, settlementRes]) => {
+    Promise.allSettled([fetchTiersFn(), fetchPolicyFn(), fetchSpendFn(), fetchSettlementFn()]).then(
+      ([tiersRes, policyRes, spendRes, settlementRes]) => {
         if (!mountedRef.current) return;
         if (tiersRes.status === "fulfilled") setTiers(tiersRes.value);
-        if (policyRes.status === "fulfilled") setPolicy(policyRes.value);
+        if (policyRes.status === "fulfilled") {
+          const spend = spendRes.status === "fulfilled" ? spendRes.value : null;
+          setPolicy(
+            spend
+              ? {
+                  ...policyRes.value,
+                  dailySpendUsd: spend.dailySpentUsd,
+                  currentSpendUsd: spend.monthlySpentUsd,
+                }
+              : policyRes.value,
+          );
+        }
         if (settlementRes.status === "fulfilled") setSettlement(settlementRes.value);
         if (tiersRes.status === "rejected" && policyRes.status === "rejected") {
           setLoadError("Billing sources unreachable — showing cached tier specs only.");
@@ -66,16 +80,19 @@ export function SettingsBillingPanel({
     return () => {
       mountedRef.current = false;
     };
-  }, [fetchTiersFn, fetchPolicyFn, fetchSettlementFn]);
+  }, [fetchTiersFn, fetchPolicyFn, fetchSpendFn, fetchSettlementFn]);
 
   const currentMeta = SUBSCRIPTION_TIERS[subscriptionTier];
   const currentSpec = tiers?.find((t) => t.id === subscriptionTier);
   const monthlyPct =
-    policy && policy.monthlyBudgetUsd > 0
+    policy && policy.currentSpendUsd !== undefined && policy.monthlyBudgetUsd > 0
       ? Math.min(100, Math.round((policy.currentSpendUsd / policy.monthlyBudgetUsd) * 100))
       : null;
   const isOverCap =
-    !!policy && policy.currentSpendUsd >= policy.monthlyBudgetUsd && policy.monthlyBudgetUsd > 0;
+    !!policy &&
+    policy.currentSpendUsd !== undefined &&
+    policy.currentSpendUsd >= policy.monthlyBudgetUsd &&
+    policy.monthlyBudgetUsd > 0;
   const isWarnSpend = !isOverCap && monthlyPct != null && monthlyPct >= (policy?.warnThresholdPct ?? 80);
 
   return (
@@ -235,13 +252,15 @@ export function SettingsBillingPanel({
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-fg">Monthly USD Spend</span>
                 <span className="font-mono font-semibold tabular-nums text-fg">
-                  {`$${policy.currentSpendUsd.toFixed(2)} / $${policy.monthlyBudgetUsd.toFixed(2)}`}
+                  {policy.currentSpendUsd === undefined
+                    ? `— / $${policy.monthlyBudgetUsd.toFixed(2)}`
+                    : `$${policy.currentSpendUsd.toFixed(2)} / $${policy.monthlyBudgetUsd.toFixed(2)}`}
                 </span>
               </div>
               <div
                 role="progressbar"
                 aria-label="Billing monthly USD spend"
-                aria-valuenow={Number(policy.currentSpendUsd.toFixed(2))}
+                aria-valuenow={Number((policy.currentSpendUsd ?? 0).toFixed(2))}
                 aria-valuemin={0}
                 aria-valuemax={Math.max(1, policy.monthlyBudgetUsd)}
                 className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"

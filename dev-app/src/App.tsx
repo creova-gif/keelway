@@ -51,8 +51,8 @@ import { isKnownWorkspaceId } from "@/lib/workspaceLinks";
 import type { TaskQueueFilters } from "@/components/screens/TaskQueueView";
 import type {
   CodeSymbolItem, ContrastMode, DensityMode, EgressTelemetryState, FileDiffHunk, LocaleCode,
-  OpenCoreWeightItem, P10ApprovalDecisionPayload, P10ApprovalReceipt, P10ScopedRuleSpec,
-  PlatformViewId, RailSection, ApprovalRuleItem, SettingsSubSection, SidebarTaskItem, ThemeMode,
+  OpenCoreWeightItem, P10ApprovalDecisionPayload, P10ApprovalReceipt, P10DecisionSubmitMeta, P10ScopedRuleSpec,
+  PlatformViewId, RailSection, ApprovalRuleItem, SettingsSubSection, SidebarTaskItem, TaskStatus, ThemeMode,
   WorkspaceFileNode,
 } from "@/lib/types";
 
@@ -792,8 +792,10 @@ export function App({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleToggleAirGap]);
 
-  const handleJumpToApprovalHeading = useCallback(() => {
-    const pendingTask = tasks.find((t) => t.status === "needs_approval");
+  const handleJumpToApprovalHeading = useCallback((taskId?: string) => {
+    const pendingTask = taskId
+      ? tasks.find((t) => t.id === taskId)
+      : tasks.find((t) => t.status === "needs_approval");
     if (pendingTask) {
       openTaskDetail(pendingTask.id);
     } else {
@@ -829,26 +831,44 @@ export function App({
   );
 
   const handleProposalDecision = useCallback(
-    (payload: P10ApprovalDecisionPayload): P10ApprovalReceipt => {
-      const nextSeq = recordSeqLatest + 1;
-      const receipt = buildApprovalReceipt(payload, nextSeq);
+    (payload: P10ApprovalDecisionPayload, meta?: P10DecisionSubmitMeta): P10ApprovalReceipt => {
+      const proposal = INITIAL_PROPOSALS.find((p) => p.id === payload.proposalId);
+      const recordSeq = meta?.recordSeq ?? proposal?.recordSeqCandidate;
+      const receipt = buildApprovalReceipt(payload, recordSeq, meta?.proposalTitle ?? proposal?.title);
       setReceiptsByProposalId((prev) => ({ ...prev, [payload.proposalId]: receipt }));
-      setRecordSeqLatest(nextSeq);
+      if (meta?.recordSeq != null) {
+        setRecordSeqLatest((prev) => Math.max(prev, meta.recordSeq!));
+      }
+      const agentStatus = meta?.agentStatus;
+      const nextStatus: TaskStatus | null =
+        agentStatus === "awaiting_approval"
+          ? "needs_approval"
+          : agentStatus === "running"
+            ? "running"
+            : agentStatus === "completed"
+              ? "done"
+              : agentStatus === "failed"
+                ? "failed"
+                : null;
       setTasks((prev) =>
         prev.map((t) =>
           t.id === payload.taskId
-            ? { ...t, status: payload.decision === "deny" ? "ready" : "done", updatedAt: "just now" }
+            ? { ...t, status: nextStatus ?? "ready", updatedAt: "just now" }
             : t,
         ),
       );
       pushToast(
         payload.decision === "deny" ? "danger" : "ok",
-        payload.decision === "deny" ? "P-10 denied — run aborted" : "P-10 approved — receipt sealed",
-        `seq ${nextSeq} · ${payload.decision}`,
+        payload.decision === "deny"
+          ? "P-10 denied — run aborted"
+          : recordSeq != null
+            ? "P-10 approved — receipt sealed"
+            : "P-10 approved — recorded",
+        recordSeq != null ? `seq ${recordSeq} · ${payload.decision}` : `${payload.decision} · local record`,
       );
       return receipt;
     },
-    [recordSeqLatest],
+    [],
   );
 
   const handleCreateScopedRule = useCallback(
@@ -1155,6 +1175,7 @@ export function App({
         handleSelectPlatformView("agents");
       }}
       onBackToQueue={() => setTasksPane("queue")}
+      externalHeadingRef={approvalHeadingRef}
       offline={runtimeOffline}
       isCompanion={effectiveMobileCompanion}
     />

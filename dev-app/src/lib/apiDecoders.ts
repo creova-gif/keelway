@@ -1,7 +1,7 @@
 import type {
   AgentManifestItem, AgentRegistryRecord, ApprovalRuleItem, ApprovalRulesListResponse, AuditMerkleProof, ChainVerificationState, CodeSymbolItem, DataResidencyZone,
   DoctorCheckItem, EgressTelemetryState, FileDiffHunk, GitCommitProposal, GitCommitResult,
-  GovernancePersistenceInfo, ManifestInspectResult, MintedScopedApiKeyResult, OpenCoreWeightItem,
+  GovernancePersistenceInfo, GovernanceSpendSnapshot, ManifestInspectResult, MintedScopedApiKeyResult, OpenCoreWeightItem,
   P10DiffLine, RecordLedgerEntry, RoutingExplainRequest, RoutingExplainResult, ScopedApiKeyItem,
   TenantGovernancePolicy, WorkspaceFileNode,
   BackendTierSpec,
@@ -694,6 +694,7 @@ export function decodeTenantPolicy(raw: unknown): TenantGovernancePolicy | null 
   const rawDlp = raw.dlpEnabled ?? raw.dlp_enabled ?? raw.log_redacted_prompts;
   const rawFallback = raw.fallbackToOpencoreOnBudgetExceeded ?? raw.fallback_to_opencore_on_budget_exceeded;
   const rawDailySpend = raw.dailySpendUsd ?? raw.daily_spend_usd;
+  const rawCurrentSpend = raw.currentSpendUsd ?? raw.current_spend_usd;
   return {
     tenantId: asString(raw.tenantId || raw.tenant_id, "default"),
     name: asString(raw.name, "Local Sovereign Workspace"),
@@ -702,13 +703,29 @@ export function decodeTenantPolicy(raw: unknown): TenantGovernancePolicy | null 
     dailyBudgetUsd: asNumber(raw.dailyBudgetUsd ?? raw.daily_spend_limit_usd, 10),
     dailySpendUsd: typeof rawDailySpend === "number" ? rawDailySpend : undefined,
     monthlyBudgetUsd: asNumber(raw.monthlyBudgetUsd ?? raw.monthly_spend_limit_usd, 150),
-    currentSpendUsd: asNumber(raw.currentSpendUsd ?? raw.current_spend_usd, 0),
+    currentSpendUsd:
+      typeof rawCurrentSpend === "number" ? rawCurrentSpend : undefined,
     warnThresholdPct: asNumber(raw.warnThresholdPct ?? raw.warn_threshold_pct, 80),
     hardCapEnforced: typeof raw.hardCapEnforced === "boolean" ? raw.hardCapEnforced : true,
     fallbackToOpencoreOnBudgetExceeded: typeof rawFallback === "boolean" ? rawFallback : true,
     fallbackModelId: asString(raw.fallbackModelId || raw.fallback_model_id, "keelway-core:7b"),
     requireHumanApprovalForNetwork: typeof raw.requireHumanApprovalForNetwork === "boolean" ? raw.requireHumanApprovalForNetwork : true,
     updatedAt: asString(raw.updatedAt || raw.updated_at, new Date().toISOString()),
+  };
+}
+
+export function decodeGovernanceSpend(raw: unknown): GovernanceSpendSnapshot | null {
+  if (!isRecord(raw)) return null;
+  const daily = raw.dailySpentUsd ?? raw.daily_spent_usd;
+  const monthly = raw.monthlySpentUsd ?? raw.monthly_spent_usd;
+  if (typeof daily !== "number" || typeof monthly !== "number") return null;
+  return {
+    tenantId: asString(raw.tenantId || raw.tenant_id, "default"),
+    dailySpentUsd: daily,
+    monthlySpentUsd: monthly,
+    totalTokens: asNumber(raw.totalTokens ?? raw.total_tokens, 0),
+    dayUtc: asString(raw.dayUtc || raw.day_utc, ""),
+    monthUtc: asString(raw.monthUtc || raw.month_utc, ""),
   };
 }
 

@@ -15,7 +15,7 @@ import type {
   GitCommitResult, GovernancePersistenceInfo, ManifestInspectResult,
   MintedScopedApiKeyResult, OpenCoreWeightItem, RecordLedgerEntry,
   RoutingExplainRequest, RoutingExplainResult, ScopedApiKeyItem, ScopedKeyVerifyResult,
-  TenantGovernancePolicy, WorkspaceFileNode,
+  TenantGovernancePolicy, GovernanceSpendSnapshot, WorkspaceFileNode,
   BackendTierSpec,
   SettlementSummary,
 } from "./types";
@@ -387,6 +387,15 @@ export const getFallbackAuditEntries = (): RecordLedgerEntry[] => structuredClon
 export const getFallbackManifests = (): AgentManifestItem[] => structuredClone(manifestsState);
 export const getFallbackOpenCoreWeights = (): OpenCoreWeightItem[] => structuredClone(INITIAL_OPENCORE_WEIGHTS);
 export const getFallbackGovernancePolicy = (): TenantGovernancePolicy => structuredClone(governancePolicyState);
+// Simulated spend snapshot for test-mode offline fallback (labeled simulated boundary).
+export const getFallbackGovernanceSpend = (): GovernanceSpendSnapshot => ({
+  tenantId: "default",
+  dailySpentUsd: 0,
+  monthlySpentUsd: 0,
+  totalTokens: 0,
+  dayUtc: "",
+  monthUtc: "",
+});
 export const getFallbackScopedKeys = (): ScopedApiKeyItem[] => structuredClone(scopedKeysState);
 
 export function getFallbackFileContent(path: string): {

@@ -35,7 +35,9 @@ export interface ModelCanaryItem {
 }
 
 export interface MarketplaceSettlementSummary {
-  count: number; grossUsd: number; creatorPayoutUsd: number; platformFeeUsd: number; verifiedSplitLabel: string;
+  count: number; grossUsd: number; creatorPayoutUsd: number; platformFeeUsd: number;
+  /** Split label derived from the ledger's publisher tiers — null when no records exist. */
+  splitLabel: string | null;
 }
 
 export interface ClusterAndSettlementSnapshot {
@@ -319,25 +321,25 @@ export async function postPlatformIssue(payload: {
   return { ok: res.ok, data: res.data };
 }
 
-export async function postMarketplaceInstall(packageId: string, workspaceId = "default"): Promise<{ ok: boolean }> {
+export async function postMarketplaceInstall(packageId: string, workspaceId = "default"): Promise<{ ok: boolean; status: number }> {
   const res = await requestPlatformJson("/v1/platform/marketplace/install", {
     method: "POST", body: JSON.stringify({ package_id: packageId, workspace_id: workspaceId }),
   });
-  return { ok: res.ok };
+  return { ok: res.ok, status: res.status };
 }
 
-export async function postMarketplaceUninstall(packageId: string, workspaceId = "default"): Promise<{ ok: boolean }> {
+export async function postMarketplaceUninstall(packageId: string, workspaceId = "default"): Promise<{ ok: boolean; status: number }> {
   const res = await requestPlatformJson("/v1/platform/marketplace/uninstall", {
     method: "POST", body: JSON.stringify({ package_id: packageId, workspace_id: workspaceId }),
   });
-  return { ok: res.ok };
+  return { ok: res.ok, status: res.status };
 }
 
-export async function postMarketplacePublish(payload: MarketplacePublishPayload): Promise<{ ok: boolean; data: unknown }> {
+export async function postMarketplacePublish(payload: MarketplacePublishPayload): Promise<{ ok: boolean; status: number; data: unknown }> {
   const res = await requestPlatformJson("/v1/platform/marketplace/publish", {
     method: "POST", body: JSON.stringify(payload),
   });
-  return { ok: res.ok, data: res.data };
+  return { ok: res.ok, status: res.status, data: res.data };
 }
 
 export async function postTeamDispatch(
@@ -396,6 +398,24 @@ export async function fetchClusterAndSettlementSnapshot(): Promise<ClusterAndSet
   const stRoot = isRecord(setRes.data) ? setRes.data : {};
   const stTotals = isRecord(stRoot.totals) ? stRoot.totals : stRoot;
   const hasSettlement = isRecord(stRoot.totals) || typeof stTotals.gross_usd === "number" || typeof stTotals.grossUsd === "number";
+  const rawSettlements = Array.isArray(stRoot.settlements) ? stRoot.settlements : [];
+  const SETTLEMENT_TIER_LABELS: Record<string, string> = {
+    verified_third_party: "85% Creator / 15% Platform",
+    enterprise_partner: "80% Partner / 20% Platform",
+    first_party: "100% First-Party",
+  };
+  const labels = new Set(
+    rawSettlements
+      .map((r) => {
+        if (!isRecord(r)) return null;
+        if (typeof r.split_label === "string") return r.split_label;
+        const tier = typeof r.publisher_tier === "string" ? r.publisher_tier : null;
+        return tier ? (SETTLEMENT_TIER_LABELS[tier] ?? tier) : null;
+      })
+      .filter((l): l is string => l !== null),
+  );
+  const splitLabel =
+    labels.size === 0 ? null : labels.size === 1 ? [...labels][0]! : "Mixed splits — see ledger";
   return {
     nodes: rawNodes.map(decodeClusterNode).filter((n): n is ClusterNodeItem => n !== null),
     canaries,
@@ -403,7 +423,7 @@ export async function fetchClusterAndSettlementSnapshot(): Promise<ClusterAndSet
       count: Number(stTotals.count ?? 0), grossUsd: Number(stTotals.gross_usd ?? stTotals.grossUsd ?? 0),
       creatorPayoutUsd: Number(stTotals.creator_payout_usd ?? stTotals.creatorPayoutUsd ?? 0),
       platformFeeUsd: Number(stTotals.platform_fee_usd ?? stTotals.platformFeeUsd ?? 0),
-      verifiedSplitLabel: "85% Creator / 15% Platform",
+      splitLabel,
     } : null,
   };
 }

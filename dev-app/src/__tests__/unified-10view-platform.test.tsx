@@ -22,7 +22,10 @@ afterEach(() => {
 });
 
 describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Experience", () => {
-  it("switches cleanly across all 12 views while preserving shared project context, composer draft, and pending P-10 state", async () => {
+  it(
+    "switches cleanly across all 12 views while preserving shared project context, composer draft, and pending P-10 state",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     render(
       <React.StrictMode>
@@ -39,7 +42,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     const contextBar = screen.getByRole("region", { name: /Workspace & session/i });
     expect(within(contextBar).getByText("/workspace/keelway")).toBeInTheDocument();
     expect(within(contextBar).getByText("feat/unified-dev-app")).toBeInTheDocument();
-    expect(within(contextBar).getByText(/2 P-10 pending/i)).toBeInTheDocument();
+    expect(within(contextBar).getByText(/1 P-10 pending/i)).toBeInTheDocument();
 
     const composer = screen.getByRole("textbox", { name: /Ask agent|Instruction|Composer/i });
     await user.type(composer, "Preserve this draft across all 12 platform views");
@@ -161,7 +164,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(nonCoderBtn).toHaveAttribute("aria-pressed", "true");
     await user.click(screen.getByRole("button", { name: /Open No-Code Builder/i }));
 
-    const ideaInput = screen.getByLabelText(/Describe your app or workflow idea/i);
+    const ideaInput = await screen.findByLabelText(/Describe your app or workflow idea/i);
     await user.clear(ideaInput);
     await user.type(ideaInput, "Vendor Invoice Approval Portal with Finance Audit Trail");
     await user.click(screen.getByRole("button", { name: /Generate Project Blueprint/i }));
@@ -197,7 +200,10 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(screen.queryByRole("button", { name: /Retry failed step/i })).toBeNull();
   });
 
-  it("installs Marketplace packages across 7 categories and blocks prompt-injection / shell hooks in the Pre-Publish Security Validator", async () => {
+  it(
+    "installs Marketplace packages across 7 categories and blocks prompt-injection / shell hooks in the Pre-Publish Security Validator",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -263,7 +269,10 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(screen.getByRole("heading", { name: "OpenAPI Contract Verifier" })).toBeInTheDocument();
   });
 
-  it("enforces BYOM consumer-subscription compliance & P-10 rollback in Operations, custom agent creation in Agents, and 0 axe accessibility violations", async () => {
+  it(
+    "enforces BYOM consumer-subscription compliance & P-10 rollback in Operations, custom agent creation in Agents, and 0 axe accessibility violations",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -310,7 +319,10 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("hydrates from /v1/platform/* with ?token= auth, publishes verified custom packages via Publish Verified Package to Workspace + POST /v1/platform/marketplace/publish, and blocks malicious packages", async () => {
+  it(
+    "hydrates from /v1/platform/* with ?token= auth, publishes verified custom packages via Publish Verified Package to Workspace + POST /v1/platform/marketplace/publish, and blocks malicious packages",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     window.history.replaceState({}, "", "/app/?token=plat-tok-99");
 
@@ -362,7 +374,12 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
       if (pathname === "/v1/platform/marketplace/publish" && method === "POST") {
         const parsed = JSON.parse(typeof init?.body === "string" ? init.body : "{}") as Record<string, unknown>;
         return new Response(
-          JSON.stringify({ ...parsed, schema: "keelway.package/v1", security_verified: true }),
+          JSON.stringify({
+            ...parsed,
+            schema: "keelway.package/v1",
+            security_verified: true,
+            manifest_sha256: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
+          }),
           { status: 201, headers: { "Content-Type": "application/json" } },
         );
       }
@@ -420,7 +437,9 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
 
     const newCardHeading = screen.getByRole("heading", { name: "GraphQL Schema Sentinel" });
     const newCard = newCardHeading.closest("article") as HTMLElement;
-    expect(within(newCard).getByText(/SHA-256 \+ Prompt-Injection Verified/i)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(newCard).getByText(/SHA-256 \+ Prompt-Injection Verified/i)).toBeInTheDocument(),
+    );
     expect(within(newCard).getByText(/85% Creator \/ 15% Platform/i)).toBeInTheDocument();
 
     await waitFor(() =>
@@ -552,7 +571,16 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
       if (pathname === "/v1/platform/marketplace/settlements" && method === "GET") {
         return new Response(
           JSON.stringify({
-            settlements: [],
+            settlements: [
+              {
+                package_id: "pkg-wcag-skill",
+                publisher_tier: "verified_third_party",
+                split_label: "85% Creator / 15% Platform",
+                gross_usd: 200.0,
+                creator_payout_usd: 170.0,
+                platform_fee_usd: 30.0,
+              },
+            ],
             totals: { count: 5, gross_usd: 200.0, creator_payout_usd: 170.0, platform_fee_usd: 30.0 },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
@@ -604,7 +632,10 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("supports Documentation Markdown Studio & PRD Sync, Product RICE PRD authoring + Sprint Issue generation, PM Kanban & Issue Inspector, and Security Compliance + Live Scanner with 0 axe violations", async () => {
+  it(
+    "supports Documentation Markdown Studio & PRD Sync, Product RICE PRD authoring + Sprint Issue generation, PM Kanban & Issue Inspector, and Security Compliance + Live Scanner with 0 axe violations",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });

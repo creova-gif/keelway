@@ -172,6 +172,7 @@ describe("ApprovalQueueView — P-10 queue (artboard 25.9, ACCESSIBILITY_V2)", (
     fireEvent.keyDown(list, { key: "a" });
     expect(onSubmitDecision).toHaveBeenCalledWith(
       expect.objectContaining({ proposalId: "p-1", decision: "allow_once" }),
+      expect.objectContaining({ proposalTitle: "Allow me" }),
     );
   });
 
@@ -181,6 +182,7 @@ describe("ApprovalQueueView — P-10 queue (artboard 25.9, ACCESSIBILITY_V2)", (
     fireEvent.keyDown(list, { key: "d" });
     expect(onSubmitDecision).toHaveBeenCalledWith(
       expect.objectContaining({ proposalId: "p-1", decision: "deny" }),
+      expect.objectContaining({ proposalTitle: "Deny me" }),
     );
   });
 

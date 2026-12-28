@@ -262,11 +262,11 @@ describe("Screen 10 — SettingsGovernancePanel (Governance, Tenant Keys & Spend
     await user.selectOptions(residencySelect, "africa_sovereign");
     await waitFor(() => expect(residencySelect).toHaveValue("africa_sovereign"));
 
-    // Daily ($1.42 / $10.00) and Monthly ($18.40 / $150.00) USD spend meters + DLP toggle + OpenCore fallback + SBOM
-    expect(screen.getByRole("progressbar", { name: /Daily USD spend/i })).toBeInTheDocument();
-    expect(screen.getByText("$1.42 / $10.00")).toBeInTheDocument();
+    // Daily + Monthly USD spend meters read the simulated-zero snapshot in test env + DLP toggle + OpenCore fallback + SBOM
+    expect(await screen.findByRole("progressbar", { name: /Daily USD spend/i })).toBeInTheDocument();
+    expect(await screen.findByText("$0.00 / $10.00")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: /Monthly USD spend/i })).toBeInTheDocument();
-    expect(screen.getByText("$18.40 / $150.00")).toBeInTheDocument();
+    expect(screen.getByText("$0.00 / $150.00")).toBeInTheDocument();
     expect(screen.getByText("keelway-core:7b")).toBeInTheDocument();
 
     const dlpCheckbox = screen.getByRole("checkbox", { name: /Redact secrets & PII before external egress/i });

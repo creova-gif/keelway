@@ -9,13 +9,13 @@ import type {
   ProductPrdItem,
 } from "@/lib/platformData";
 
-function deterministicShortHash(text: string): string {
+function deterministicClientFingerprint(text: string): string {
   let h = 2166136261;
   for (let i = 0; i < text.length; i += 1) {
     h ^= text.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
-  return `sha256:${(h >>> 0).toString(16).padStart(8, "0")}e4b9`;
+  return `fnv1a:${(h >>> 0).toString(16).padStart(8, "0")}`;
 }
 
 export function scanMarketplacePackageClient(input: MarketplaceScanInput): MarketplaceScanReport {
@@ -66,7 +66,7 @@ export function scanMarketplacePackageClient(input: MarketplaceScanInput): Marke
   return {
     passed: findings.length === 0,
     riskGrade: findings.length > 0 ? "BLOCKED" : input.requiresP10Approval ? "A" : "B",
-    manifestSha256: deterministicShortHash(`${input.name}:${input.category}:${input.instructions}`),
+    manifestSha256: deterministicClientFingerprint(`${input.name}:${input.category}:${input.instructions}`),
     revenueSplitLabel,
     findings,
   };

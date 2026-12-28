@@ -33,7 +33,7 @@ export interface DevAppShellProps {
   agents?: SidebarAgentItem[];
   onSelectAgent?: (agentId: string) => void;
   pendingApprovalCount?: number;
-  onJumpToApprovalHeading?: () => void;
+  onJumpToApprovalHeading?: (taskId?: string) => void;
   /** Opens the ⌘⇧O fleet overlay — Direction-B session table as overlay mode. */
   onOpenFleetOverlay?: () => void;
   contextSidebarContent?: React.ReactNode;

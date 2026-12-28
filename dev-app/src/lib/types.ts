@@ -177,7 +177,8 @@ export interface P10ApprovalProposal {
   previewStatus: P10PreviewStatus;
   previewError?: string;
   modelId: string;
-  modelVersion: string;
+  /** Concrete version when the runtime exposes one; agent-loop bindings carry only modelId. */
+  modelVersion?: string;
   promptVersion: string;
   confidence?: ProvisionalConfidence;
   domainPolicyCode?: string;
@@ -207,6 +208,15 @@ export interface P10ApprovalDecisionPayload {
   confirmedExternalSend?: boolean;
   decidedBy: "human_keyboard_or_pointer";
   decidedAt: string;
+}
+
+export interface P10DecisionSubmitMeta {
+  /** Committed audit-ledger seq for the decision row — present only when the runtime recorded one. */
+  recordSeq?: number;
+  /** Agent-loop status from the approve response; drives task status when present. */
+  agentStatus?: string;
+  /** Title of the gated proposal so the receipt names the real action. */
+  proposalTitle?: string;
 }
 
 export interface P10ApprovalReceipt {
@@ -539,13 +549,22 @@ export interface TenantGovernancePolicy {
   dailyBudgetUsd?: number;
   dailySpendUsd?: number;
   monthlyBudgetUsd: number;
-  currentSpendUsd: number;
+  currentSpendUsd?: number;
   warnThresholdPct: number;
   hardCapEnforced: boolean;
   fallbackToOpencoreOnBudgetExceeded: boolean;
   fallbackModelId: string;
   requireHumanApprovalForNetwork: boolean;
   updatedAt: string;
+}
+
+export interface GovernanceSpendSnapshot {
+  tenantId: string;
+  dailySpentUsd: number;
+  monthlySpentUsd: number;
+  totalTokens: number;
+  dayUtc: string;
+  monthUtc: string;
 }
 
 export interface ScopedKeyVerifyResult {

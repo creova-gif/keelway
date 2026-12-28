@@ -27,7 +27,7 @@ export interface CommandPaletteProps {
   onSelectPlatformView?: (view: PlatformViewId) => void;
   onSelectDestination?: (destination: ConsoleDestinationId) => void;
   onSelectTask?: (taskId: string) => void;
-  onJumpToApprovalHeading?: () => void;
+  onJumpToApprovalHeading?: (taskId?: string) => void;
   onSelectFile?: (filePath: string) => void;
   onSelectSymbol?: (symbol: CodeSymbolItem) => void;
   onSelectSettingOrModel?: (item: CommandPaletteSettingItem) => void;
@@ -217,7 +217,7 @@ export function CommandPalette({
         key: `task-${t.id}`, group: "Tasks", primaryLabel: t.title, codeTarget: t.branch, badgeKind: TASK_BADGE_MAP[t.status],
         onActivate: () => {
           onSelectTask?.(t.id);
-          if (t.status === "needs_approval") onJumpToApprovalHeading?.();
+          if (t.status === "needs_approval") onJumpToApprovalHeading?.(t.id);
           setOpen(false);
         },
       }));

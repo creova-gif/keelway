@@ -6,6 +6,7 @@ import { SettingsPanelHeader } from "@/components/screens/settings/SettingsPanel
 import {
   fetchGovernancePersistence,
   fetchGovernancePolicy,
+  fetchGovernanceSpend,
   fetchSbom,
   fetchScopedKeys,
   mintScopedKey,
@@ -15,6 +16,7 @@ import {
 import type {
   DataResidencyZone,
   GovernancePersistenceInfo,
+  GovernanceSpendSnapshot,
   MintedScopedApiKeyResult,
   ScopedApiKeyItem,
   ScopedKeyVerifyResult,
@@ -24,6 +26,7 @@ import type {
 export interface SettingsGovernancePanelProps {
   fetchPersistenceFn?: typeof fetchGovernancePersistence;
   fetchPolicyFn?: typeof fetchGovernancePolicy;
+  fetchSpendFn?: typeof fetchGovernanceSpend;
   updatePolicyFn?: typeof updateGovernancePolicy;
   fetchKeysFn?: typeof fetchScopedKeys;
   mintKeyFn?: typeof mintScopedKey;
@@ -37,9 +40,7 @@ const DEFAULT_POLICY: TenantGovernancePolicy = {
   residencyZone: "local_only",
   dlpEnabled: true,
   dailyBudgetUsd: 10.0,
-  dailySpendUsd: 1.42,
   monthlyBudgetUsd: 150.0,
-  currentSpendUsd: 18.4,
   warnThresholdPct: 80,
   hardCapEnforced: true,
   fallbackToOpencoreOnBudgetExceeded: true,
@@ -58,6 +59,7 @@ const RESIDENCY_OPTIONS: ReadonlyArray<{ value: DataResidencyZone; label: string
 export function SettingsGovernancePanel({
   fetchPersistenceFn = fetchGovernancePersistence,
   fetchPolicyFn = fetchGovernancePolicy,
+  fetchSpendFn = fetchGovernanceSpend,
   updatePolicyFn = updateGovernancePolicy,
   fetchKeysFn = fetchScopedKeys,
   mintKeyFn = mintScopedKey,
@@ -68,6 +70,8 @@ export function SettingsGovernancePanel({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [policyLoaded, setPolicyLoaded] = useState(false);
   const [policy, setPolicy] = useState<TenantGovernancePolicy>(DEFAULT_POLICY);
+  const [spend, setSpend] = useState<GovernanceSpendSnapshot | null>(null);
+  const [spendLoaded, setSpendLoaded] = useState(false);
   const [budgetDraft, setBudgetDraft] = useState("150");
   const [keys, setKeys] = useState<ScopedApiKeyItem[]>([]);
   const [verifyTokenInput, setVerifyTokenInput] = useState("");
@@ -111,10 +115,23 @@ export function SettingsGovernancePanel({
   fetchPolicyRef.current = fetchPolicyFn;
   const fetchKeysRef = useRef(fetchKeysFn);
   fetchKeysRef.current = fetchKeysFn;
+  const fetchSpendRef = useRef(fetchSpendFn);
+  fetchSpendRef.current = fetchSpendFn;
 
   useEffect(() => {
     mountedRef.current = true;
     let cancelled = false;
+    fetchSpendRef
+      .current()
+      .then((snapshot) => {
+        if (cancelled) return;
+        setSpend(snapshot);
+        setSpendLoaded(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setSpendLoaded(true);
+      });
     Promise.all([
       fetchPersistenceRef.current(),
       fetchPolicyRef.current(),
@@ -286,15 +303,22 @@ export function SettingsGovernancePanel({
     }
   };
 
-  const dailySpend = policy.dailySpendUsd ?? 0;
+  const dailySpend = spend?.dailySpentUsd ?? policy.dailySpendUsd;
+  const monthlySpend = spend?.monthlySpentUsd ?? policy.currentSpendUsd;
   const dailyBudget = policy.dailyBudgetUsd ?? 10.0;
-  const dailyPct = dailyBudget > 0 ? Math.min(100, Math.round((dailySpend / dailyBudget) * 100)) : 100;
+  const dailyPct =
+    dailySpend !== undefined && dailyBudget > 0
+      ? Math.min(100, Math.round((dailySpend / dailyBudget) * 100))
+      : 0;
   const spendPct =
-    policy.monthlyBudgetUsd > 0
-      ? Math.min(100, Math.round((policy.currentSpendUsd / policy.monthlyBudgetUsd) * 100))
-      : 100;
-  const isOverCap = policy.currentSpendUsd >= policy.monthlyBudgetUsd && policy.monthlyBudgetUsd > 0;
-  const isWarnSpend = !isOverCap && spendPct >= policy.warnThresholdPct;
+    monthlySpend !== undefined && policy.monthlyBudgetUsd > 0
+      ? Math.min(100, Math.round((monthlySpend / policy.monthlyBudgetUsd) * 100))
+      : 0;
+  const isOverCap =
+    monthlySpend !== undefined &&
+    monthlySpend >= policy.monthlyBudgetUsd &&
+    policy.monthlyBudgetUsd > 0;
+  const isWarnSpend = !isOverCap && monthlySpend !== undefined && spendPct >= policy.warnThresholdPct;
 
   return (
     <div className="space-y-5 text-ui text-fg">
@@ -430,50 +454,68 @@ export function SettingsGovernancePanel({
           </p>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2">
-          <div className="space-y-1.5 rounded-sm border border-border bg-canvas p-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-fg">Daily USD Spend</span>
-              <span className="font-mono font-semibold tabular-nums text-fg">
-                {`$${dailySpend.toFixed(2)} / $${dailyBudget.toFixed(2)}`}
-              </span>
-            </div>
-            <div
-              role="progressbar"
-              aria-label="Daily USD spend"
-              aria-valuenow={Number(dailySpend.toFixed(2))}
-              aria-valuemin={0}
-              aria-valuemax={Math.max(1, dailyBudget)}
-              className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
-            >
-              <div className="h-full bg-accent transition-all duration-base ease-settle" style={{ width: `${dailyPct}%` }} />
-            </div>
-          </div>
-
-          <div className="space-y-1.5 rounded-sm border border-border bg-canvas p-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-fg">Monthly USD Spend</span>
-              <span className="font-mono font-semibold tabular-nums text-fg">
-                {`$${policy.currentSpendUsd.toFixed(2)} / $${policy.monthlyBudgetUsd.toFixed(2)}`}
-              </span>
-            </div>
-            <div
-              role="progressbar"
-              aria-label="Monthly USD spend"
-              aria-valuenow={Number(policy.currentSpendUsd.toFixed(2))}
-              aria-valuemin={0}
-              aria-valuemax={Math.max(1, policy.monthlyBudgetUsd)}
-              className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
-            >
+        {policyLoaded ? (
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="space-y-1.5 rounded-sm border border-border bg-canvas p-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-fg">Daily USD Spend</span>
+                <span className="font-mono font-semibold tabular-nums text-fg">
+                  {dailySpend !== undefined
+                    ? `$${dailySpend.toFixed(2)} / $${dailyBudget.toFixed(2)}`
+                    : `— / $${dailyBudget.toFixed(2)}`}
+                </span>
+              </div>
               <div
-                className={`h-full transition-all duration-base ease-settle ${
-                  isOverCap ? "bg-danger" : isWarnSpend ? "bg-warning" : "bg-accent"
-                }`}
-                style={{ width: `${spendPct}%` }}
-              />
+                role="progressbar"
+                aria-label="Daily USD spend"
+                aria-valuenow={Number((dailySpend ?? 0).toFixed(2))}
+                aria-valuemin={0}
+                aria-valuemax={Math.max(1, dailyBudget)}
+                className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
+              >
+                <div className="h-full bg-accent transition-all duration-base ease-settle" style={{ width: `${dailyPct}%` }} />
+              </div>
+            </div>
+
+            <div className="space-y-1.5 rounded-sm border border-border bg-canvas p-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-fg">Monthly USD Spend</span>
+                <span className="font-mono font-semibold tabular-nums text-fg">
+                  {monthlySpend !== undefined
+                    ? `$${monthlySpend.toFixed(2)} / $${policy.monthlyBudgetUsd.toFixed(2)}`
+                    : `— / $${policy.monthlyBudgetUsd.toFixed(2)}`}
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Monthly USD spend"
+                aria-valuenow={Number((monthlySpend ?? 0).toFixed(2))}
+                aria-valuemin={0}
+                aria-valuemax={Math.max(1, policy.monthlyBudgetUsd)}
+                className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
+              >
+                <div
+                  className={`h-full transition-all duration-base ease-settle ${
+                    isOverCap ? "bg-danger" : isWarnSpend ? "bg-warning" : "bg-accent"
+                  }`}
+                  style={{ width: `${spendPct}%` }}
+                />
+              </div>
             </div>
           </div>
-        </div>
+        ) : (
+          <p className="rounded-sm border border-border bg-canvas px-3 py-2 text-xs text-fg-muted">
+            {loadError
+              ? "Spend caps unavailable — tenant policy did not load from the server."
+              : "Loading tenant policy…"}
+          </p>
+        )}
+
+        {spendLoaded && spend === null ? (
+          <p className="text-[11px] leading-4 text-fg-muted">
+            Cloud spend is not metered for this tenant — caps still enforce locally.
+          </p>
+        ) : null}
 
         <form onSubmit={(e) => void handleBudgetUpdate(e)} className="flex flex-wrap items-end gap-2.5">
           <div className="space-y-1">

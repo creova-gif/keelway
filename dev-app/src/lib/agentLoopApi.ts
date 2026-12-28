@@ -56,6 +56,9 @@ export interface AgentRunState {
   live?: boolean;
   ended?: boolean;
   resumable?: boolean;
+  /** Model the loop is bound to — absent when the run never bound one. */
+  model_id?: string | null;
+  prompt_version?: string | null;
 }
 
 export interface AgentRunSummary {
@@ -88,6 +91,8 @@ export interface AgentApproveResponse {
   approval_result: Record<string, unknown>;
   rule?: Record<string, unknown> | null;
   agent_state?: AgentRunState;
+  /** Committed audit-ledger seq for the decision row, when the runtime recorded one. */
+  audit_seq?: number;
 }
 
 export interface AgentApiResult<T> {
@@ -334,8 +339,8 @@ export function pendingToProposal(
     targetPath: typeof args.path === "string" ? args.path : undefined,
     command: typeof args.command === "string" ? args.command : undefined,
     previewStatus: "ready",
-    modelId: meta.modelId ?? "agent-loop",
-    modelVersion: meta.modelId ?? "unbound",
+    modelId: meta.modelId ?? "unbound",
+    modelVersion: undefined,
     promptVersion: meta.promptVersion ?? "unbound",
     createdAt: new Date().toISOString(),
   };

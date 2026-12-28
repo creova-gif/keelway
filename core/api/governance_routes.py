@@ -266,6 +266,17 @@ async def record_tenant_spend(
         raise HTTPException(status_code=exc.status_code, detail=exc.reason) from exc
 
 
+@router.get("/spend/{tenant_id}", response_model=SpendSnapshot)
+async def get_tenant_spend(
+    tenant_id: str,
+    _: Principal = Depends(current_principal),
+    engine: TenantGovernanceEngine = Depends(get_governance_engine),
+) -> SpendSnapshot:
+    if engine.get_tenant(tenant_id) is None:
+        raise HTTPException(status_code=404, detail=f"Tenant '{tenant_id}' not found.")
+    return engine.spend_meter.get_spend(tenant_id)
+
+
 @router.get("/emergency-stop", response_model=EmergencyStopStatusResponse)
 async def get_emergency_stop_status(
     _: Principal = Depends(current_principal),

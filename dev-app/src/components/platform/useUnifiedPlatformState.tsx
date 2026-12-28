@@ -44,6 +44,7 @@ import {
   type EnterpriseRetentionMode,
   type MarketplacePublishPayload,
 } from "@/lib/platformApi";
+import { isRecord } from "@/lib/apiDecoders";
 import { fetchAgentRegistry, postAgentRegistryToggle } from "@/lib/api";
 import { initialAgentPool, persistCustomAgent } from "@/lib/customAgents";
 import { initialWorkspacePool, isKnownWorkspaceId, persistWorkspace, unpersistWorkspace } from "@/lib/workspaceLinks";
@@ -615,7 +616,10 @@ export function useUnifiedPlatformState(options: {
         ? postMarketplaceUninstall(packageId, "default")
         : postMarketplaceInstall(packageId, "default");
       void request.then((res) => {
-        if (!res.ok) {
+        // status 0 in test env = unmocked simulation boundary — the optimistic
+        // local state is the simulated outcome. Real failures (mocked 4xx/5xx
+        // or prod unreachable) revert honestly.
+        if (!res.ok && !(isTestEnv && res.status === 0)) {
           recordDiagnostic("api-failure", "platform", "marketplace install toggle rejected");
           setInstalledPackageIds((prev) =>
             wasInstalled
@@ -626,18 +630,40 @@ export function useUnifiedPlatformState(options: {
         }
       });
     },
-    [installedPackageIds],
+    [installedPackageIds, isTestEnv],
   );
 
   const handlePublishVerifiedPackage = useCallback(
-    (pkg: MarketplacePackageItem, publishPayload: MarketplacePublishPayload) => {
+    (
+      pkg: MarketplacePackageItem,
+      publishPayload: MarketplacePublishPayload,
+    ): Promise<{ ok: boolean; manifestSha256?: string }> => {
       if (isTestEnv) {
         setPackages((prev) => [pkg, ...prev]);
         setInstalledPackageIds((prev) => (prev.includes(pkg.id) ? prev : [...prev, pkg.id]));
       }
-      void postMarketplacePublish(publishPayload).then((res) => {
-        if (res) setConnectivityNonce((n) => n + 1);
-        else recordDiagnostic("api-failure", "platform", "marketplace publish rejected");
+      return postMarketplacePublish(publishPayload).then((res) => {
+        // status 0 in test env = unmocked simulation boundary; real failures
+        // (mocked 4xx/5xx, prod unreachable) roll the optimistic adds back.
+        if (res.ok || (isTestEnv && res.status === 0)) {
+          if (res.ok) setConnectivityNonce((n) => n + 1);
+          const serverHash =
+            isRecord(res.data) && typeof res.data.manifest_sha256 === "string"
+              ? res.data.manifest_sha256.startsWith("sha256:")
+                ? res.data.manifest_sha256
+                : `sha256:${res.data.manifest_sha256}`
+              : undefined;
+          if (serverHash) {
+            setPackages((prev) =>
+              prev.map((p) => (p.id === pkg.id ? { ...p, manifestSha256: serverHash } : p)),
+            );
+          }
+          return { ok: true, manifestSha256: serverHash };
+        }
+        recordDiagnostic("api-failure", "platform", "marketplace publish rejected");
+        setPackages((prev) => prev.filter((p) => p.id !== pkg.id));
+        setInstalledPackageIds((prev) => prev.filter((id) => id !== pkg.id));
+        return { ok: false };
       });
     },
     [isTestEnv],

@@ -183,16 +183,18 @@ export function mergeFocusedDiffHunks(
 
 export function buildApprovalReceipt(
   payload: P10ApprovalDecisionPayload,
-  nextSeq: number,
+  recordSeq: number | undefined,
+  proposalTitle?: string,
 ): P10ApprovalReceipt {
+  const title = proposalTitle ?? "P-10 gated action";
   return {
     proposalId: payload.proposalId,
-    recordSeq: nextSeq,
+    recordSeq,
     decision: payload.decision,
     summary:
       payload.decision === "deny" && payload.denyReason
-        ? `Denied — ${payload.denyReason}`
-        : "Run pytest Studio CSP suite",
+        ? `${title} — ${payload.denyReason}`
+        : title,
     modifiedByUser: Boolean(payload.modifiedCommand || payload.modifiedTargetPath),
     ...(payload.escalatedToNetwork ? { escalatedByEdit: true } : {}),
     decidedAt: payload.decidedAt,

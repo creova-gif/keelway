@@ -799,6 +799,8 @@ class AutonomousAgentLoop:
                 for s in self.plan
             ],
             "pending_approval": self.pending_approval,
+            "model_id": self.model_id,
+            "prompt_version": self.prompt_version,
             "events_count": len(self.events),
             "recent_events": self.events[-10:],
             "manifest": self.guard.summary() if self.guard is not None else None,
