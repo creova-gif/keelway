@@ -496,7 +496,7 @@ export function buildAuditBundleFromEntries(entries: RecordLedgerEntry[]): {
   jsonl: string;
   csv: string;
   verifierScript: string;
-  chainStatus: "verified" | "broken";
+  chainStatus: "verified" | "broken" | "unverified";
 } {
   return {
     format: "keelway-record-bundle/v1",
@@ -510,7 +510,7 @@ export function buildAuditBundleFromEntries(entries: RecordLedgerEntry[]): {
       ),
     ].join("\n"),
     verifierScript: "#!/usr/bin/env python3\n# Standalone SHA-256 chain verifier\n",
-    chainStatus: "verified",
+    chainStatus: "unverified",
   };
 }
 

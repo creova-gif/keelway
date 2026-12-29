@@ -545,17 +545,17 @@ export interface GovernancePersistenceInfo {
 export interface TenantGovernancePolicy {
   tenantId: string;
   name: string;
-  residencyZone: DataResidencyZone;
+  residencyZone: DataResidencyZone | "unreported";
   dlpEnabled?: boolean;
   dailyBudgetUsd?: number;
   dailySpendUsd?: number;
-  monthlyBudgetUsd: number;
+  monthlyBudgetUsd: number | null;
   currentSpendUsd?: number;
-  warnThresholdPct: number;
-  hardCapEnforced: boolean;
-  fallbackToOpencoreOnBudgetExceeded: boolean;
+  warnThresholdPct: number | null;
+  hardCapEnforced: boolean | null;
+  fallbackToOpencoreOnBudgetExceeded: boolean | null;
   fallbackModelId: string;
-  requireHumanApprovalForNetwork: boolean;
+  requireHumanApprovalForNetwork: boolean | null;
   updatedAt: string;
 }
 

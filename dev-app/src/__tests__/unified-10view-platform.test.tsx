@@ -401,6 +401,24 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
           headers: { "Content-Type": "application/json" },
         });
       }
+      if (pathname === "/v1/platform/khub/skills" && method === "GET") {
+        const skills = [
+          { skill_id: "kstack.investigate", name: "kstack.investigate", version: "1.0.0", source_type: "kstack_builtin", description: "Bundle investigation skill.", bundle_digest_sha256: "sha256:" + "ab".repeat(32), air_gap_ready: true },
+          { skill_id: "kstack.security", name: "kstack.security", version: "1.0.0", source_type: "kstack_builtin", description: "Security audit skill.", bundle_digest_sha256: "sha256:" + "cd".repeat(32), air_gap_ready: true },
+        ];
+        return new Response(
+          JSON.stringify({
+            workspace_id: "default",
+            source: "live_registry",
+            air_gap_compliant: true,
+            total_skills: skills.length,
+            builtin_verified_count: skills.length,
+            catalog_digest_sha256: "sha256:" + "ef".repeat(32),
+            skills,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
       return new Response(JSON.stringify({ ok: true }), {
         status: 200,
         headers: { "Content-Type": "application/json" },

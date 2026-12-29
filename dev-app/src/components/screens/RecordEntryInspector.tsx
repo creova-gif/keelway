@@ -16,7 +16,7 @@ export interface ExportBundleReceipt {
   jsonlLines: number;
   csvRows: number;
   hasPythonVerifier: boolean;
-  chainStatus: "verified" | "broken";
+  chainStatus: "verified" | "broken" | "unverified";
   anchor?: {
     headHash: string;
     signature: string;

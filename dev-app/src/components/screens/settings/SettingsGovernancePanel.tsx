@@ -142,7 +142,7 @@ export function SettingsGovernancePanel({
         setPersistence(pers);
         setPolicy(pol);
         setPolicyLoaded(true);
-        setBudgetDraft(String(pol.monthlyBudgetUsd));
+        setBudgetDraft(pol.monthlyBudgetUsd != null ? String(pol.monthlyBudgetUsd) : "");
         setKeys(loadedKeys);
       })
       .catch((err) => {
@@ -214,12 +214,12 @@ export function SettingsGovernancePanel({
       const updated = await updatePolicyFn({ monthlyBudgetUsd: numeric });
       if (mountedRef.current) {
         setPolicy(updated);
-        setBudgetDraft(String(updated.monthlyBudgetUsd));
+        setBudgetDraft(updated.monthlyBudgetUsd != null ? String(updated.monthlyBudgetUsd) : "");
       }
     } catch {
       if (mountedRef.current) {
         setPolicy(prevPolicy);
-        setBudgetDraft(String(prevPolicy.monthlyBudgetUsd));
+        setBudgetDraft(prevPolicy.monthlyBudgetUsd != null ? String(prevPolicy.monthlyBudgetUsd) : "");
       }
     } finally {
       updatingBudgetRef.current = false;
@@ -305,20 +305,21 @@ export function SettingsGovernancePanel({
 
   const dailySpend = spend?.dailySpentUsd ?? policy.dailySpendUsd;
   const monthlySpend = spend?.monthlySpentUsd ?? policy.currentSpendUsd;
-  const dailyBudget = policy.dailyBudgetUsd ?? 10.0;
+  const dailyBudget = policy.dailyBudgetUsd ?? 0;
   const dailyPct =
     dailySpend !== undefined && dailyBudget > 0
       ? Math.min(100, Math.round((dailySpend / dailyBudget) * 100))
       : 0;
+  const monthlyBudget = policy.monthlyBudgetUsd ?? 0;
   const spendPct =
-    monthlySpend !== undefined && policy.monthlyBudgetUsd > 0
-      ? Math.min(100, Math.round((monthlySpend / policy.monthlyBudgetUsd) * 100))
+    monthlySpend !== undefined && monthlyBudget > 0
+      ? Math.min(100, Math.round((monthlySpend / monthlyBudget) * 100))
       : 0;
   const isOverCap =
     monthlySpend !== undefined &&
-    monthlySpend >= policy.monthlyBudgetUsd &&
-    policy.monthlyBudgetUsd > 0;
-  const isWarnSpend = !isOverCap && monthlySpend !== undefined && spendPct >= policy.warnThresholdPct;
+    monthlyBudget > 0 &&
+    monthlySpend >= monthlyBudget;
+  const isWarnSpend = !isOverCap && monthlySpend !== undefined && policy.warnThresholdPct != null && spendPct >= policy.warnThresholdPct;
 
   return (
     <div className="space-y-5 text-ui text-fg">
@@ -413,6 +414,11 @@ export function SettingsGovernancePanel({
               }}
               className="min-h-ctrl-sm w-full rounded-xs border border-border-control bg-canvas px-2.5 py-1 text-xs text-fg"
             >
+              {policy.residencyZone === "unreported" && (
+                <option value="unreported" disabled>
+                  unreported
+                </option>
+              )}
               {RESIDENCY_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
@@ -425,7 +431,7 @@ export function SettingsGovernancePanel({
             <input
               id={dlpCheckboxId}
               type="checkbox"
-              checked={policy.dlpEnabled ?? true}
+              checked={policy.dlpEnabled === true}
               onChange={(e) => void handleDlpToggle(e.target.checked)}
               className="h-4 w-4 accent-accent"
             />
@@ -481,9 +487,11 @@ export function SettingsGovernancePanel({
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-fg">Monthly USD Spend</span>
                 <span className="font-mono font-semibold tabular-nums text-fg">
-                  {monthlySpend !== undefined
-                    ? `$${monthlySpend.toFixed(2)} / $${policy.monthlyBudgetUsd.toFixed(2)}`
-                    : `— / $${policy.monthlyBudgetUsd.toFixed(2)}`}
+                  {policy.monthlyBudgetUsd == null
+                    ? "budget unreported"
+                    : monthlySpend !== undefined
+                      ? `$${monthlySpend.toFixed(2)} / $${policy.monthlyBudgetUsd.toFixed(2)}`
+                      : `— / $${policy.monthlyBudgetUsd.toFixed(2)}`}
                 </span>
               </div>
               <div
@@ -491,7 +499,7 @@ export function SettingsGovernancePanel({
                 aria-label="Monthly USD spend"
                 aria-valuenow={Number((monthlySpend ?? 0).toFixed(2))}
                 aria-valuemin={0}
-                aria-valuemax={Math.max(1, policy.monthlyBudgetUsd)}
+                aria-valuemax={Math.max(1, policy.monthlyBudgetUsd ?? 1)}
                 className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
               >
                 <div
@@ -541,7 +549,7 @@ export function SettingsGovernancePanel({
           <input
             id={fallbackCheckboxId}
             type="checkbox"
-            checked={policy.fallbackToOpencoreOnBudgetExceeded}
+            checked={policy.fallbackToOpencoreOnBudgetExceeded === true}
             onChange={(e) => void handleFallbackToggle(e.target.checked)}
             className="h-4 w-4 accent-accent"
           />

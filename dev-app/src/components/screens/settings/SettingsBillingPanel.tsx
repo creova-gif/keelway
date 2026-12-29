@@ -85,15 +85,15 @@ export function SettingsBillingPanel({
   const currentMeta = SUBSCRIPTION_TIERS[subscriptionTier];
   const currentSpec = tiers?.find((t) => t.id === subscriptionTier);
   const monthlyPct =
-    policy && policy.currentSpendUsd !== undefined && policy.monthlyBudgetUsd > 0
-      ? Math.min(100, Math.round((policy.currentSpendUsd / policy.monthlyBudgetUsd) * 100))
+    policy && policy.currentSpendUsd !== undefined && (policy.monthlyBudgetUsd ?? 0) > 0
+      ? Math.min(100, Math.round((policy.currentSpendUsd / (policy.monthlyBudgetUsd ?? 1)) * 100))
       : null;
   const isOverCap =
     !!policy &&
     policy.currentSpendUsd !== undefined &&
-    policy.currentSpendUsd >= policy.monthlyBudgetUsd &&
-    policy.monthlyBudgetUsd > 0;
-  const isWarnSpend = !isOverCap && monthlyPct != null && monthlyPct >= (policy?.warnThresholdPct ?? 80);
+    (policy.monthlyBudgetUsd ?? 0) > 0 &&
+    policy.currentSpendUsd >= (policy.monthlyBudgetUsd ?? 0);
+  const isWarnSpend = !isOverCap && monthlyPct != null && policy?.warnThresholdPct != null && monthlyPct >= policy.warnThresholdPct;
 
   return (
     <div className="space-y-5 text-ui text-fg">
@@ -224,9 +224,11 @@ export function SettingsBillingPanel({
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-fg">Daily USD Spend</span>
                 <span className="font-mono font-semibold tabular-nums text-fg">
-                  {policy.dailySpendUsd === undefined
-                    ? `— / $${(policy.dailyBudgetUsd ?? 0).toFixed(2)}`
-                    : `$${policy.dailySpendUsd.toFixed(2)} / $${(policy.dailyBudgetUsd ?? 0).toFixed(2)}`}
+                  {policy.dailyBudgetUsd === undefined
+                    ? "budget unreported"
+                    : policy.dailySpendUsd === undefined
+                      ? `— / $${policy.dailyBudgetUsd.toFixed(2)}`
+                      : `$${policy.dailySpendUsd.toFixed(2)} / $${policy.dailyBudgetUsd.toFixed(2)}`}
                 </span>
               </div>
               <div
@@ -252,9 +254,11 @@ export function SettingsBillingPanel({
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-fg">Monthly USD Spend</span>
                 <span className="font-mono font-semibold tabular-nums text-fg">
-                  {policy.currentSpendUsd === undefined
-                    ? `— / $${policy.monthlyBudgetUsd.toFixed(2)}`
-                    : `$${policy.currentSpendUsd.toFixed(2)} / $${policy.monthlyBudgetUsd.toFixed(2)}`}
+                  {policy.monthlyBudgetUsd == null
+                    ? "budget unreported"
+                    : policy.currentSpendUsd === undefined
+                      ? `— / $${policy.monthlyBudgetUsd.toFixed(2)}`
+                      : `$${policy.currentSpendUsd.toFixed(2)} / $${policy.monthlyBudgetUsd.toFixed(2)}`}
                 </span>
               </div>
               <div
@@ -262,7 +266,7 @@ export function SettingsBillingPanel({
                 aria-label="Billing monthly USD spend"
                 aria-valuenow={Number((policy.currentSpendUsd ?? 0).toFixed(2))}
                 aria-valuemin={0}
-                aria-valuemax={Math.max(1, policy.monthlyBudgetUsd)}
+                aria-valuemax={Math.max(1, policy.monthlyBudgetUsd ?? 1)}
                 className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
               >
                 <div

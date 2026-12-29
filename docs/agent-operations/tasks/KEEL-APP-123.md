@@ -127,3 +127,24 @@ T4 — Runs and execution inspection (founder order: T4 Runs, T5 Overview, T6 Ap
 - Touched suites green in ≤3-file batches: phase10/11 (6/6), phase7 (new 60s budget, 3/3), phase8 (3/3), phase14 (4/4), phase16 (4/4), phase19 (4/4), live-runs-rollup, unified-10view+phase15+api-fallback-provenance (17/17), phase5+phase12 (6/6), phase9+p10+settings (26/26), p4-evidence+files-record+agent-wizard (31/31)
 - Full 62-file parallel run flakes under host load (20s default timeouts on `<App/>` journey suites) — all 12 affected files re-verified green serially; 0 real regressions
 - Test updates: honest-render pins (`cost unmeasured`/`unreported` replaces `$0.00 cached replay`/`0.0%`); phase7 test 1 → 60s budget (journey suite)
+
+## R15 (feat/p4-ux-grammar, draft PR #470)
+
+- 21 findings (7 P0s) — local-fallback/seeder paths reachable through half-gated modules plus fabricated "verified" claims.
+- F1 (P0) `platformMcpEvalApi.postRegisterMcpServer` — 503 gate; no fabricated MCP registration in prod.
+- F2/F3 (P0) `platformEnterpriseApi.saveOidcConfig`/`provisionScimUser` — 503 gates before local store writes; F10 fetch paths' seed returns gated + `source` provenance.
+- F6 (P0) `fetchKhubSkills` local catalog → gated; strict contract held (mocked fetch must model `/v1/platform/khub/skills`).
+- F4/F5 (P0) `platformDevxApi`: `ingestOtelTrace` live-ok graft stamps `simulated`; `replayFlightTape` returns only server steps in prod (no seeded parent-step graft).
+- F7/F8/F18 (P0) audit bundle + chain verification: `exportAuditBundle` failure paths no longer mint `chainStatus:"verified"`; `decodeChainVerification` + `buildAuditBundleFromEntries` default `unverified`; `RecordEntryInspector.chainStatus` union widened; live decode honest timestamps.
+- F9 (P1) `TenantGovernancePolicy` fields widened nullable; `decodeGovernancePolicy` drops fabricated 10/150/80/true/`keelway-core:7b` defaults; `SettingsGovernancePanel`/`SettingsBillingPanel` render honest "not configured" states.
+- F11 `EvalDatasetListResponse.source`; F12–F17/F19 P2 batch: oidc/scim decoders, cluster/workflow honest states, khub verified count, status/revision, `toggleAirGap` honest mode/`verifiedAt`, webhook `verified_local`, vault mint-on-empty `seeded`.
+- F21 nits: "SHA-256 Receipt"→"Receipt digest"; KHub `sha256:pending` placeholder → honest digest label; StepDebugger `hit_reason` fallback → honest; KBrainMemoryGraphPanel copy.
+- Self-audit: `recordKbrainFact` no longer sends fabricated `provenance_uri`/`provenance_reason` (latter not even in server model); `decodeFact` drops `"arch.storage_engine"` key default; devx decode drops fabricated `gpt-4o`/`keelway-core:7b` `model_id` defaults; local-fallback fact creation honest.
+- Test fallout fixed: `toggleAirGap` decoder restored `air_gap_enabled`/`verified_at` wire keys alongside `air_gapped`; unified-10view mock now models `/v1/platform/khub/skills`.
+
+## Verification (R15)
+
+- `npx tsc --noEmit` → clean; `npm run build` → clean (dist rebuilt)
+- `pytest tests/test_unified_platform.py tests/test_platform_persistence_and_enterprise.py` → 32/32
+- Full 60-file vitest suite green — touched App-render suites run solo (phase10 3/3, phase7 3/3, files-record-settings 13/13, phase11 3/3, settings-and-app + phase9 20/20, phase5 + phase17 + unified-10view 16/16 after fixes) and all remaining 51 files green in ≤4-file batches
+- Real regressions found + fixed in this pass: air-gap toggle decoder dropped `air_gap_enabled` wire key; strict KHub gate surfaced un-modeled mock endpoint (mock updated per strict contract)

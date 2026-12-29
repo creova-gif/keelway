@@ -228,32 +228,31 @@ function decodeOidcConfig(raw: Record<string, unknown>, ws: string): EnterpriseO
   return {
     workspace_id: String(raw.workspace_id ?? ws),
     issuer,
-    client_id: String(raw.client_id ?? "keelway-sovereign-web"),
-    audience: String(raw.audience ?? "https://api.keelway.local"),
+    client_id: String(raw.client_id ?? "unreported"),
+    audience: String(raw.audience ?? "unreported"),
     jwks_uri: String(raw.jwks_uri ?? `${issuer.replace(/\/$/, "")}/.well-known/jwks.json`),
-    enabled: raw.enabled !== false,
-    enforce_pkce: raw.enforce_pkce !== false,
+    enabled: raw.enabled === true,
+    enforce_pkce: raw.enforce_pkce === true,
     group_role_mapping: mapping,
-    updated_at: String(raw.updated_at ?? new Date().toISOString()),
+    updated_at: String(raw.updated_at ?? "unreported"),
   };
 }
 
 function decodeScimUser(raw: Record<string, unknown>, ws: string, idx = 0): ScimUserResource {
-  const userName = String(raw.userName ?? raw.user_name ?? raw.email ?? `user-${idx + 1}@enterprise.example`);
+  const userName = String(raw.userName ?? raw.user_name ?? raw.email ?? "unreported");
   const rawGroups = Array.isArray(raw.groups) ? raw.groups : [];
   const groups = rawGroups
     .map((g) => (typeof g === "string" ? g : isRecord(g) ? String(g.value ?? g.display ?? "") : ""))
     .filter(Boolean);
-  const effectiveGroups = groups.length > 0 ? groups : ["keelway-auditors"];
-  const mappedRole = normalizeRole(raw.mapped_role ?? raw.role, mapGroupsToRole(effectiveGroups));
+  const mappedRole = normalizeRole(raw.mapped_role ?? raw.role, mapGroupsToRole(groups));
   return {
     id: String(raw.id ?? `scim_${computeLocalFingerprintHex(`${ws}:${userName}`).slice(0, 10)}`),
     userName,
     displayName: String(raw.displayName ?? raw.display_name ?? userName.split("@")[0] ?? userName),
-    groups: effectiveGroups,
+    groups,
     mapped_role: mappedRole,
-    active: raw.active !== false,
-    created_at: String(raw.created_at ?? raw.meta_created ?? new Date().toISOString()),
+    active: raw.active === true,
+    created_at: String(raw.created_at ?? raw.meta_created ?? "unreported"),
   };
 }
 
@@ -262,6 +261,9 @@ export async function fetchOidcConfig(workspaceId = "default", role?: RbacRoleId
   const raw = isRecord(res.data) && isRecord(res.data.oidc) ? res.data.oidc : isRecord(res.data) ? res.data : null;
   if (res.ok && raw && (typeof raw.issuer === "string" || typeof raw.issuer_url === "string" || typeof raw.client_id === "string")) {
     return decodeOidcConfig(raw, workspaceId);
+  }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformEnterpriseHttpError(503, "Enterprise runtime unreachable — OIDC config unavailable.");
   }
   return getOrSeedOidc(workspaceId);
 }
@@ -300,6 +302,9 @@ export async function saveOidcConfig(
   if (!body.issuer.startsWith("https://") && !body.issuer.startsWith("http://127.0.0.1") && !body.issuer.startsWith("http://localhost")) {
     throw new PlatformEnterpriseHttpError(400, "OIDC issuer URL must use HTTPS (or loopback HTTP).");
   }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformEnterpriseHttpError(503, "Enterprise runtime unreachable — OIDC config was not updated.");
+  }
   const updated: EnterpriseOidcConfig = {
     ...current,
     ...body,
@@ -331,6 +336,9 @@ export async function fetchScimUsers(workspaceId = "default", role?: RbacRoleId)
       workspace_id: workspaceId,
       Resources: resources,
     };
+  }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformEnterpriseHttpError(503, "Enterprise runtime unreachable — SCIM user list unavailable.");
   }
   const local = getOrSeedScimUsers(workspaceId);
   return {
@@ -381,6 +389,9 @@ export async function provisionScimUser(
   }
   if (!cleanEmail || !cleanEmail.includes("@")) {
     throw new PlatformEnterpriseHttpError(400, "Valid SCIM 2.0 user email (userName) is required.");
+  }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformEnterpriseHttpError(503, "Enterprise runtime unreachable — SCIM user was not provisioned.");
   }
   const oidc = getOrSeedOidc(ws);
   const mappedRole = mapGroupsToRole(groups, oidc.group_role_mapping);

@@ -280,7 +280,7 @@ export function StepDebuggerAndBridgePanel({
                   <span className="font-semibold text-fg">{`Step ${session.current_step_index + 1}/${session.total_steps} · Depth ${session.step_depth}`}</span>
                   <span className="text-accent">{`${activeFrame.node_id} · ${activeFrame.tool_name} · ${activeFrame.agent_id} ($${activeFrame.cost_usd.toFixed(2)})`}</span>
                 </div>
-                <div className="text-fg-muted">{`Hit Reason: ${session.hit_reason ?? "Execution completed cleanly"}`}</div>
+                <div className="text-fg-muted">{`Hit Reason: ${session.hit_reason ?? "unreported"}`}</div>
                 <ol aria-label="Debugger call stack" className="space-y-1 border-t border-border pt-1.5">
                   {callStack.map((entry) => (
                     <li key={`${entry.frame_index}-${entry.depth}-${entry.node_id}`} className="flex items-center justify-between gap-2 text-[11px] text-fg">

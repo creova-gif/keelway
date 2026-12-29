@@ -206,7 +206,7 @@ export function FlightTapeDebuggerPanel({
         <div role="status" className="space-y-1.5 rounded-sm border border-ok/40 bg-ok-subtle px-3 py-2 font-mono text-xs text-fg">
           {replayReceipt ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>{`Counterfactual Fork Ready: ${forkBadgeId} · cached_steps_reused: ${replayReceipt.cached_steps_reused} · cost_delta_usd: ${replayReceipt.cost_delta_usd != null ? `${replayReceipt.cost_delta_usd >= 0 ? "+" : ""}${replayReceipt.cost_delta_usd.toFixed(4)}` : "unmeasured"}${replayReceipt.tape.simulated ? " · simulated" : ""}`}</span>
+              <span>{`Counterfactual Fork Ready: ${forkBadgeId} · cached_steps_reused: ${replayReceipt.cached_steps_reused ?? "unreported"} · cost_delta_usd: ${replayReceipt.cost_delta_usd != null ? `${replayReceipt.cost_delta_usd >= 0 ? "+" : ""}${replayReceipt.cost_delta_usd.toFixed(4)}` : "unmeasured"}${replayReceipt.tape.simulated ? " · simulated" : ""}`}</span>
               <code className="max-w-[240px] truncate text-[11px] text-accent">{replayReceipt.tape_sha256}</code>
             </div>
           ) : null}

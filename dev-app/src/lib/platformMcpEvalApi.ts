@@ -153,6 +153,9 @@ export async function postRegisterMcpServer(payload: {
     const detail = isRecord(res.data) && typeof (res.data.detail ?? res.data.error) === "string" ? String(res.data.detail ?? res.data.error) : "Rejected by MCP SSRF / RBAC policy.";
     return { ok: false, error: `SSRF / Policy Blocked: ${detail}` };
   }
+  if (!res.ok && !shouldSkipUnmockedTestFetch()) {
+    return { ok: false, error: "MCP runtime unreachable — server was not registered." };
+  }
   const raw = isRecord(res.data) && isRecord(res.data.server) ? res.data.server : isRecord(res.data) ? res.data : {};
   return { ok: true, server: {
     id: typeof raw.id === "string" ? raw.id : id, workspace_id: ws, name: typeof raw.name === "string" ? raw.name : cleanName,

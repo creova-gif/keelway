@@ -561,11 +561,14 @@ export async function toggleAirGap(
           ? raw.airGapEnabled
           : typeof raw.air_gapped === "boolean"
             ? raw.air_gapped
-            : enabled;
+            : typeof raw.air_gap_enabled === "boolean"
+              ? raw.air_gap_enabled
+              : null;
+      if (airGapEnabled === null) return null;
       return {
         airGapEnabled,
         mode: airGapEnabled ? "air_gapped_verified" : "unmeasured",
-        verifiedAt: asString(raw.verifiedAt || raw.timestamp, new Date().toISOString()),
+        verifiedAt: asString(raw.verifiedAt ?? raw.verified_at ?? raw.timestamp, "unreported"),
       };
     },
     () => ({
@@ -1020,7 +1023,7 @@ export async function exportAuditBundle(): Promise<{
   jsonl: string;
   csv: string;
   verifierScript: string;
-  chainStatus: "verified" | "broken";
+  chainStatus: "verified" | "broken" | "unverified";
 }> {
   if (shouldUseOfflineFallbackInTest()) {
     return buildAuditBundleFromEntries(getFallbackAuditEntries());
@@ -1034,7 +1037,8 @@ export async function exportAuditBundle(): Promise<{
       headers,
     });
     if (!response.ok) {
-      return buildAuditBundleFromEntries(getFallbackAuditEntries());
+      if (import.meta.env.MODE === "test") return buildAuditBundleFromEntries(getFallbackAuditEntries());
+      throw new Error(`Audit bundle export failed (HTTP ${response.status}).`);
     }
 
     const rawText = await response.text();
@@ -1050,14 +1054,14 @@ export async function exportAuditBundle(): Promise<{
         if (isRecord(parsed) && typeof parsed.jsonl === "string" && typeof parsed.csv === "string") {
           return {
             format: asString(parsed.format, "keelway-record-bundle/v1"),
-            generatedAt: asString(parsed.generatedAt, new Date().toISOString()),
+            generatedAt: asString(parsed.generatedAt, "unreported"),
             jsonl: parsed.jsonl,
             csv: parsed.csv,
             verifierScript: asString(
               parsed.verifierScript,
               "#!/usr/bin/env python3\n# Standalone SHA-256 chain verifier\n",
             ),
-            chainStatus: parsed.chainStatus === "broken" ? "broken" : "verified",
+            chainStatus: parsed.chainStatus === "verified" ? "verified" : parsed.chainStatus === "broken" ? "broken" : "unverified",
           };
         }
         if (Array.isArray(parsed)) {
@@ -1079,8 +1083,9 @@ export async function exportAuditBundle(): Promise<{
       .map((line, idx) => decodeAuditEntry(JSON.parse(line) as unknown, idx))
       .filter((e): e is RecordLedgerEntry => e !== null);
     return { ...buildAuditBundleFromEntries(parsedEntries), jsonl: trimmed };
-  } catch {
-    return buildAuditBundleFromEntries(getFallbackAuditEntries());
+  } catch (err) {
+    if (import.meta.env.MODE === "test") return buildAuditBundleFromEntries(getFallbackAuditEntries());
+    throw err instanceof Error ? err : new Error("Audit bundle export failed.");
   }
 }
 

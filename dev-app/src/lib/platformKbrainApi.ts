@@ -6,7 +6,7 @@ export type WorkspaceRbacRole = RbacRoleId;
 export type { RbacRoleId };
 
 export type KbrainMemoryScope = "local_session" | "project" | "team" | "org";
-export type KbrainFactStatus = "proposed" | "approved" | "conflict" | "corrected" | "withdrawn";
+export type KbrainFactStatus = "proposed" | "approved" | "conflict" | "corrected" | "withdrawn" | "unreported";
 export type KbrainResolutionAction = "approve" | "withdraw" | "reject";
 export type KbrainConflictResolution =
   | KbrainResolutionAction
@@ -23,7 +23,7 @@ export interface KbrainMemoryFact {
   scope: KbrainMemoryScope;
   statement: string;
   status: KbrainFactStatus;
-  revision: number;
+  revision: number | null;
   provenance_uri: string | null;
   provenance_reason: string | null;
   fact_sha256: string;
@@ -264,10 +264,10 @@ function getOrSeedWorkspaceFacts(ws: string): KbrainMemoryFact[] {
 }
 
 function decodeFact(raw: Record<string, unknown>, ws: string, defaultScore: number | null = null): KbrainMemoryFact {
-  const key = String(raw.key ?? "arch.storage_engine");
+  const key = String(raw.key ?? "unreported");
   const scope = normalizeScope(raw.scope, "project");
   const statement = String(raw.statement ?? "");
-  const revision = typeof raw.revision === "number" ? raw.revision : 1;
+  const revision = typeof raw.revision === "number" ? raw.revision : null;
   const id = String(raw.id ?? raw.fact_id ?? `kb_${computeLocalFingerprintHex(`${ws}:${key}:${statement}`).slice(0, 10)}`);
   const rawConflicts = Array.isArray(raw.conflict_with_ids)
     ? raw.conflict_with_ids
@@ -277,7 +277,7 @@ function decodeFact(raw: Record<string, unknown>, ws: string, defaultScore: numb
         ? [raw.conflict_with_fact_id]
         : [];
   const rawScore = typeof raw.hybrid_score === "number" ? raw.hybrid_score : typeof raw.score === "number" ? raw.score : defaultScore;
-  const status = normalizeStatus(raw.status, raw.conflict_detected === true ? "conflict" : "proposed");
+  const status = normalizeStatus(raw.status, raw.conflict_detected === true ? "conflict" : "unreported");
   const resolvedApprover = typeof raw.approved_by === "string" ? raw.approved_by : typeof raw.resolved_by === "string" ? raw.resolved_by : null;
   return {
     id,
@@ -291,7 +291,7 @@ function decodeFact(raw: Record<string, unknown>, ws: string, defaultScore: numb
     provenance_reason: typeof raw.provenance_reason === "string" ? raw.provenance_reason : null,
     fact_sha256: typeof (raw.fact_sha256 ?? raw.sha256) === "string" && (raw.fact_sha256 ?? raw.sha256) !== ""
       ? toSha(String(raw.fact_sha256 ?? raw.sha256))
-      : computeDigest64(`${ws}:${scope}:${key}:${statement}:${revision}`),
+      : computeDigest64(`${ws}:${scope}:${key}:${statement}:${revision ?? "unreported"}`),
     hybrid_score: rawScore != null ? Number(rawScore.toFixed(4)) : null,
     conflict_with_ids: rawConflicts.map((c) => String(c)).filter(Boolean),
     approved_by: resolvedApprover,
@@ -412,8 +412,8 @@ export async function recordKbrainFact(
         key: cleanKey,
         statement: cleanStatement,
         scope,
-        provenance_uri: payload.provenance_uri ?? "studio://docs/kbrain",
-        provenance_reason: payload.provenance_reason ?? "Operator memory assertion",
+        ...(payload.provenance_uri ? { provenance_uri: payload.provenance_uri } : {}),
+        ...(payload.provenance_reason ? { provenance_reason: payload.provenance_reason } : {}),
         auto_approve: payload.auto_approve ?? true,
       }),
     },
@@ -461,8 +461,8 @@ export async function recordKbrainFact(
     statement: cleanStatement,
     status: conflicting.length > 0 ? "conflict" : payload.auto_approve === false ? "proposed" : "approved",
     revision: 1,
-    provenance_uri: payload.provenance_uri ?? "studio://docs/kbrain",
-    provenance_reason: payload.provenance_reason ?? "Operator memory assertion",
+    provenance_uri: payload.provenance_uri ?? "workspace",
+    provenance_reason: payload.provenance_reason ?? null,
     fact_sha256: computeDigest64(`${ws}:${scope}:${cleanKey}:${cleanStatement}:${localFactCounter}`),
     hybrid_score: null,
     conflict_with_ids: conflicting.map((c) => c.id),
@@ -587,7 +587,7 @@ export async function resolveKbrainFact(
   const resolved: KbrainMemoryFact = {
     ...target,
     status: action === "withdraw" || action === "reject" ? "withdrawn" : "approved",
-    revision: target.revision + 1,
+    revision: (target.revision ?? 0) + 1,
     approved_by: action === "approve" ? `${role}@keelway.local` : target.approved_by,
     conflict_with_ids: [],
     simulated: true,
@@ -681,6 +681,9 @@ export async function fetchKhubSkills(
       skills,
     };
   }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformKbrainHttpError(503, "KBrain runtime unreachable — KHub skill catalog unavailable.");
+  }
   return buildLocalKhubCatalog(workspaceId);
 }
 
@@ -707,7 +710,7 @@ export async function verifyKhubMirror(
     const verifiedIds = Array.isArray(d.verified_skill_ids)
       ? d.verified_skill_ids.map((x) => String(x))
       : skillIds ?? [];
-    const count = typeof d.skills_verified === "number" ? d.skills_verified : verifiedIds.length || SEED_KHUB_SKILLS.length;
+    const count = typeof d.skills_verified === "number" ? d.skills_verified : verifiedIds.length;
     return {
       workspace_id: String(d.workspace_id ?? workspaceId),
       mirror_format: String(d.mirror_format ?? d.bundle_format ?? "khub-airgap-mirror-v1"),

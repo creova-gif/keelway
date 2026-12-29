@@ -76,7 +76,7 @@ export interface ProductPrdItem {
   title: string;
   problemStatement: string;
   riceScore?: number;
-  releaseStage: "discovery" | "in_delivery" | "beta" | "ga";
+  releaseStage: "discovery" | "in_delivery" | "beta" | "ga" | "unreported";
   linkedIssueIds: string[];
   acceptanceCriteria: Array<{ id: string; text: string; met: boolean }>;
   seeded?: boolean;
@@ -96,7 +96,7 @@ export interface WorkflowNodeItem {
   label: string;
   agentId: string;
   dependsOn: string[];
-  status: "passed" | "failed" | "running" | "ready";
+  status: "passed" | "failed" | "running" | "ready" | "unreported";
   requiresP10?: boolean;
   lastOutput?: string;
   errorDetail?: string;
@@ -105,9 +105,9 @@ export interface WorkflowNodeItem {
 export interface AutomationWorkflowItem {
   id: string;
   name: string;
-  triggerKind: "cron" | "webhook" | "event";
+  triggerKind: "cron" | "webhook" | "event" | "manual";
   triggerSpec: string;
-  lastRunStatus: "passed" | "failed" | "running" | "ready";
+  lastRunStatus: "passed" | "failed" | "running" | "ready" | "unreported";
   tokenBudget?: number;
   nodes: WorkflowNodeItem[];
   seeded?: boolean;

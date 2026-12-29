@@ -454,12 +454,15 @@ export function decodeAuditEntry(raw: unknown, idx: number): RecordLedgerEntry |
 
 export function decodeChainVerification(raw: unknown): ChainVerificationState | null {
   if (!isRecord(raw)) return null;
-  const status: ChainVerificationState["status"] =
-    raw.status === "verified" || raw.status === "broken" || raw.status === "checking"
+  const status: ChainVerificationState["status"] | null =
+    raw.status === "verified" || raw.status === "broken" || raw.status === "checking" || raw.status === "unverified"
       ? raw.status
       : raw.valid === false || raw.ok === false || raw.chain_valid === false
         ? "broken"
-        : "verified";
+        : raw.valid === true || raw.ok === true || raw.chain_valid === true
+          ? "verified"
+          : null;
+  if (status === null) return null;
   const rawBroken = raw.brokenAtSeq ?? raw.broken_at_seq ?? raw.broken_at;
   return {
     status,
@@ -468,7 +471,7 @@ export function decodeChainVerification(raw: unknown): ChainVerificationState | 
     expectedPrevHash: asString(raw.expectedPrevHash || raw.expected_prev_hash) || undefined,
     actualPrevHash: asString(raw.actualPrevHash || raw.actual_prev_hash) || undefined,
     merkleRoot: asString(raw.merkleRoot || raw.merkle_root || raw.head_hash) || undefined,
-    verifiedAt: asString(raw.verifiedAt || raw.verified_at, new Date().toISOString()),
+    verifiedAt: asString(raw.verifiedAt || raw.verified_at, "unreported"),
   };
 }
 
@@ -689,28 +692,31 @@ export function decodeGovernancePersistence(raw: unknown): GovernancePersistence
 
 export function decodeTenantPolicy(raw: unknown): TenantGovernancePolicy | null {
   if (!isRecord(raw)) return null;
-  const rawZone = asString(raw.residencyZone || raw.residency_zone, "local_only");
+  const rawZone = asString(raw.residencyZone || raw.residency_zone, "unreported");
   const validZones = new Set<DataResidencyZone>(["local_only", "africa_sovereign", "eu_sovereign", "global"]);
   const rawDlp = raw.dlpEnabled ?? raw.dlp_enabled ?? raw.log_redacted_prompts;
   const rawFallback = raw.fallbackToOpencoreOnBudgetExceeded ?? raw.fallback_to_opencore_on_budget_exceeded;
   const rawDailySpend = raw.dailySpendUsd ?? raw.daily_spend_usd;
   const rawCurrentSpend = raw.currentSpendUsd ?? raw.current_spend_usd;
+  const rawMonthlyBudget = raw.monthlyBudgetUsd ?? raw.monthly_spend_limit_usd;
+  const rawWarnThreshold = raw.warnThresholdPct ?? raw.warn_threshold_pct;
+  const rawDailyBudget = raw.dailyBudgetUsd ?? raw.daily_spend_limit_usd;
   return {
     tenantId: asString(raw.tenantId || raw.tenant_id, "default"),
     name: asString(raw.name, "Local Sovereign Workspace"),
-    residencyZone: validZones.has(rawZone as DataResidencyZone) ? (rawZone as DataResidencyZone) : "local_only",
-    dlpEnabled: typeof rawDlp === "boolean" ? rawDlp : true,
-    dailyBudgetUsd: asNumber(raw.dailyBudgetUsd ?? raw.daily_spend_limit_usd, 10),
+    residencyZone: validZones.has(rawZone as DataResidencyZone) ? (rawZone as DataResidencyZone) : "unreported",
+    dlpEnabled: typeof rawDlp === "boolean" ? rawDlp : undefined,
+    dailyBudgetUsd: typeof rawDailyBudget === "number" ? rawDailyBudget : undefined,
     dailySpendUsd: typeof rawDailySpend === "number" ? rawDailySpend : undefined,
-    monthlyBudgetUsd: asNumber(raw.monthlyBudgetUsd ?? raw.monthly_spend_limit_usd, 150),
+    monthlyBudgetUsd: typeof rawMonthlyBudget === "number" ? rawMonthlyBudget : null,
     currentSpendUsd:
       typeof rawCurrentSpend === "number" ? rawCurrentSpend : undefined,
-    warnThresholdPct: asNumber(raw.warnThresholdPct ?? raw.warn_threshold_pct, 80),
-    hardCapEnforced: typeof raw.hardCapEnforced === "boolean" ? raw.hardCapEnforced : true,
-    fallbackToOpencoreOnBudgetExceeded: typeof rawFallback === "boolean" ? rawFallback : true,
-    fallbackModelId: asString(raw.fallbackModelId || raw.fallback_model_id, "keelway-core:7b"),
-    requireHumanApprovalForNetwork: typeof raw.requireHumanApprovalForNetwork === "boolean" ? raw.requireHumanApprovalForNetwork : true,
-    updatedAt: asString(raw.updatedAt || raw.updated_at, new Date().toISOString()),
+    warnThresholdPct: typeof rawWarnThreshold === "number" ? rawWarnThreshold : null,
+    hardCapEnforced: typeof raw.hardCapEnforced === "boolean" ? raw.hardCapEnforced : null,
+    fallbackToOpencoreOnBudgetExceeded: typeof rawFallback === "boolean" ? rawFallback : null,
+    fallbackModelId: asString(raw.fallbackModelId || raw.fallback_model_id, "unreported"),
+    requireHumanApprovalForNetwork: typeof raw.requireHumanApprovalForNetwork === "boolean" ? raw.requireHumanApprovalForNetwork : null,
+    updatedAt: asString(raw.updatedAt || raw.updated_at, "unreported"),
   };
 }
 
@@ -742,12 +748,12 @@ export function decodeScopedKey(raw: unknown, defaultCapUsd = 10): ScopedApiKeyI
       : [],
     spendCapUsd: asNumber(raw.spendCapUsd ?? raw.spend_cap_usd, defaultCapUsd),
     spentUsd: asNumber(raw.spentUsd ?? raw.spent_usd, 0),
-    createdAt: asString(raw.createdAt || raw.created_at, new Date().toISOString()),
+    createdAt: asString(raw.createdAt || raw.created_at, "unreported"),
     revokedAt:
       typeof raw.revokedAt === "string"
         ? raw.revokedAt
         : raw.revoked === true
-          ? new Date().toISOString()
+          ? "unreported"
           : null,
   };
 }

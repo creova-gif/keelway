@@ -146,7 +146,7 @@ export function GoldenEvalScorecardPanel({
               <div className="font-mono text-sm font-semibold text-fg">{evalRun.duration_ms != null ? `${evalRun.duration_ms}ms` : "unmeasured"}</div>
             </div>
             <div className="rounded-sm border border-border bg-chrome px-3 py-2">
-              <div className="font-mono text-[11px] uppercase text-fg-muted">SHA-256 Receipt</div>
+              <div className="font-mono text-[11px] uppercase text-fg-muted">Receipt Digest</div>
               <code className="block truncate font-mono text-xs font-semibold text-accent">
                 {evalRun.receipt_sha256}
               </code>

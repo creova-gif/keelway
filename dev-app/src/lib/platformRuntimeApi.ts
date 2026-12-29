@@ -17,7 +17,7 @@ export interface WebhookEndpointItem {
 }
 export interface WebhookDeliveryReceipt {
   webhookId: string; eventId: string; eventType: string;
-  signatureHeader: string; timestamp: string; status: "delivered" | "verified_local" | "unreachable";
+  signatureHeader: string; timestamp: string; status: "delivered" | "verified_local" | "unreachable" | "failed";
 }
 export interface LiveExecutionEvent {
   seq: number; runId: string;
@@ -184,17 +184,18 @@ export async function fetchVaultSecrets(workspaceId = "default"): Promise<VaultS
   return res.ok && list ? list.map(decodeVaultItem).filter((i): i is VaultSecretMetaItem => i !== null) : null;
 }
 
-export async function postVaultSecret(payload: { workspaceId?: string; name: string; namespace: string; secretValue: string; role?: RbacRoleId }): Promise<{ ok: boolean; item: VaultSecretMetaItem }> {
+export async function postVaultSecret(payload: { workspaceId?: string; name: string; namespace: string; secretValue: string; role?: RbacRoleId }): Promise<{ ok: boolean; item: VaultSecretMetaItem | null }> {
   const masked = maskSecretValue(payload.secretValue);
   const fp = `fnv1a:${computeLocalFingerprintHex(`${payload.name}:v1:${payload.secretValue.length}:${masked}`)}`;
   const res = await requestRuntimeJson("/v1/platform/vault/secrets", {
     method: "POST", body: JSON.stringify({ workspace_id: payload.workspaceId ?? "default", name: payload.name, namespace: payload.namespace, secret_value: payload.secretValue }),
   }, undefined, payload.role);
   const decoded = res.ok ? decodeVaultItem(isRecord(res.data) && isRecord(res.data.secret) ? res.data.secret : res.data) : null;
-  return { ok: okOrTestEnv(res), item: decoded ?? { name: payload.name, namespace: payload.namespace, maskedPreview: masked, fingerprintSha256: fp, version: 1, cipher: "AES-256-GCM", updatedAt: "Just now" } };
+  const ok = okOrTestEnv(res) && (decoded != null || !res.ok);
+  return { ok, item: decoded ?? (ok ? { name: payload.name, namespace: payload.namespace, maskedPreview: masked, fingerprintSha256: fp, version: 1, cipher: "AES-256-GCM" as const, updatedAt: "unreported", seeded: true } : null) };
 }
 
-export async function postRotateVaultSecret(payload: { workspaceId?: string; name: string; namespace?: string; secretValue: string; currentVersion?: number; currentMask?: string; role?: RbacRoleId }): Promise<{ ok: boolean; item: VaultSecretMetaItem }> {
+export async function postRotateVaultSecret(payload: { workspaceId?: string; name: string; namespace?: string; secretValue: string; currentVersion?: number; currentMask?: string; role?: RbacRoleId }): Promise<{ ok: boolean; item: VaultSecretMetaItem | null }> {
   const nextVer = (payload.currentVersion ?? 1) + 1;
   const masked = payload.secretValue.trim() ? maskSecretValue(payload.secretValue) : (payload.currentMask ?? "secr****rot2");
   const fp = `fnv1a:${computeLocalFingerprintHex(`${payload.name}:v${nextVer}:${masked}`)}`;
@@ -202,7 +203,8 @@ export async function postRotateVaultSecret(payload: { workspaceId?: string; nam
     method: "POST", body: JSON.stringify({ workspace_id: payload.workspaceId ?? "default", secret_value: payload.secretValue.trim() || `rotated-v${nextVer}-nonce` }),
   }, undefined, payload.role);
   const decoded = res.ok ? decodeVaultItem(isRecord(res.data) && isRecord(res.data.secret) ? res.data.secret : res.data) : null;
-  return { ok: okOrTestEnv(res), item: decoded ?? { name: payload.name, namespace: payload.namespace ?? "byom", maskedPreview: masked, fingerprintSha256: fp, version: nextVer, cipher: "AES-256-GCM", updatedAt: "Just now" } };
+  const ok = okOrTestEnv(res) && (decoded != null || !res.ok);
+  return { ok, item: decoded ?? (ok ? { name: payload.name, namespace: payload.namespace ?? "byom", maskedPreview: masked, fingerprintSha256: fp, version: nextVer, cipher: "AES-256-GCM" as const, updatedAt: "unreported", seeded: true } : null) };
 }
 
 export async function deleteVaultSecret(name: string, workspaceId = "default", role?: RbacRoleId): Promise<{ ok: boolean }> {
@@ -259,7 +261,7 @@ export async function postTestWebhook(webhookId: string, workspaceId = "default"
     eventType: String(raw.event_type ?? "webhook.ping"),
     signatureHeader: unreachable ? "" : typeof serverSig === "string" ? (rawSig.startsWith("sha256=") ? rawSig : `sha256=${rawSig}`) : `${rawSig} (locally computed — not delivered)`,
     timestamp: String(raw.timestamp ?? new Date().toISOString()),
-    status: unreachable ? "unreachable" : res.ok ? "delivered" : "verified_local",
+    status: unreachable ? "unreachable" : res.ok ? "delivered" : "failed",
   };
 }
 

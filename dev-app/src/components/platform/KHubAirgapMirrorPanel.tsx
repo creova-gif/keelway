@@ -67,7 +67,7 @@ export function KHubAirgapMirrorPanel({
   const skills = catalog?.skills ?? [];
   const builtinCount = catalog?.builtin_verified_count ?? skills.length;
   const isAirGapCompliant = catalog?.air_gap_compliant !== false;
-  const catalogDigest = catalog?.catalog_digest_sha256 ?? "sha256:pending";
+  const catalogDigest = catalog?.catalog_digest_sha256 ?? "unreported";
 
   return (
     <section
@@ -80,7 +80,7 @@ export function KHubAirgapMirrorPanel({
             KHub Air-Gapped Skill Registry &amp; Bundle Mirror Verifier
           </h2>
           <p className="text-xs text-fg-muted">
-            Offline-verified <code className="font-mono text-accent">kstack_builtin</code> role skill bundles with deterministic SHA-256 tar roundtrip attestation and zero external egress.
+            Offline-verified <code className="font-mono text-accent">kstack_builtin</code> role skill bundles with deterministic digest tar roundtrip attestation and zero external egress.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">

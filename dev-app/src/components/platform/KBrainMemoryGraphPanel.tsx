@@ -145,7 +145,7 @@ export function KBrainMemoryGraphPanel({
           })
           .filter((item) => item.status !== "corrected" && item.status !== "withdrawn"),
       );
-      setStatusMessage(`P-10 Conflict Resolved · Approved "${resolved.key}" (rev ${resolved.revision})`);
+      setStatusMessage(`P-10 Conflict Resolved · Approved "${resolved.key}" (rev ${resolved.revision ?? "unreported"})`);
     } catch (err) {
       setAlertMessage(err instanceof Error ? err.message : "Failed to resolve KBrain conflict.");
     } finally {

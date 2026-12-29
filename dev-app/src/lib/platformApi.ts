@@ -27,7 +27,7 @@ export interface ClusterNodeItem {
   nodeId: string; runtime: "ollama_metal" | "vllm" | "ray_serve"; runtimeLabel: string;
   region?: "airgap_local" | "us" | "eu" | "africa"; gpuModel: string;
   totalVramGb?: number; freeVramGb?: number;
-  status: "healthy" | "drained" | "unhealthy"; loadedModels: string[];
+  status: "healthy" | "drained" | "unhealthy" | "unreported"; loadedModels: string[];
 }
 
 export interface ModelCanaryItem {
@@ -159,7 +159,7 @@ function decodeServerPrd(raw: unknown): ProductPrdItem | null {
     title: raw.title,
     problemStatement: typeof raw.problemStatement === "string" ? raw.problemStatement : String(raw.summary ?? ""),
     riceScore: typeof raw.riceScore === "number" ? raw.riceScore : undefined,
-    releaseStage: raw.status === "approved" ? "in_delivery" : "discovery",
+    releaseStage: raw.status === "approved" ? "in_delivery" : raw.status === "beta" || raw.status === "ga" || raw.status === "discovery" || raw.status === "in_delivery" ? raw.status : "unreported",
     linkedIssueIds: Array.isArray(raw.linkedIssueIds) ? raw.linkedIssueIds.filter((i): i is string => typeof i === "string") : [],
     acceptanceCriteria: rawCriteria.map((ac, i) =>
       isRecord(ac) && typeof ac.text === "string"
@@ -172,22 +172,22 @@ function decodeServerPrd(raw: unknown): ProductPrdItem | null {
 
 function decodeServerWorkflow(raw: unknown): AutomationWorkflowItem | null {
   if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.name !== "string") return null;
-  const trig = String(raw.triggerSpec ?? raw.trigger ?? "manual");
+  const trig = String(raw.triggerSpec ?? raw.trigger ?? "");
   const triggerKind: AutomationWorkflowItem["triggerKind"] =
-    trig.includes("cron") || trig.includes("*") ? "cron" : trig.includes("webhook") ? "webhook" : "event";
+    trig.includes("cron") || trig.includes("*") ? "cron" : trig.includes("webhook") ? "webhook" : trig.includes("manual") ? "manual" : trig ? "event" : "manual";
   return {
     id: raw.id,
     name: raw.name,
     triggerKind,
     triggerSpec: trig,
-    lastRunStatus: raw.status === "failed" ? "failed" : "ready",
+    lastRunStatus: raw.status === "failed" || raw.status === "passed" || raw.status === "running" || raw.status === "ready" ? raw.status : "unreported",
     tokenBudget: typeof raw.tokenBudget === "number" ? raw.tokenBudget : typeof raw.token_budget === "number" ? raw.token_budget : undefined,
     nodes: (Array.isArray(raw.nodes) ? raw.nodes : []).filter(isRecord).map((n, i) => ({
       id: String(n.id ?? `n-${i}`),
       label: String(n.label ?? "Step"),
       agentId: String(n.agentId ?? n.agent ?? "workflow-automator"),
       dependsOn: Array.isArray(n.dependsOn) ? n.dependsOn.filter((d): d is string => typeof d === "string") : [],
-      status: n.status === "failed" ? "failed" : n.status === "passed" || n.status === "running" ? n.status : "ready",
+      status: n.status === "failed" || n.status === "passed" || n.status === "running" || n.status === "ready" ? n.status : "unreported",
       requiresP10: typeof n.requiresP10 === "boolean" ? n.requiresP10 : typeof n.requires_p10 === "boolean" ? n.requires_p10 : undefined,
       lastOutput: typeof n.lastOutput === "string" ? n.lastOutput : typeof n.last_output === "string" ? n.last_output : undefined,
     })),
@@ -215,7 +215,7 @@ export function decodeNoCodeBlueprint(
     assignedTeamId: typeof teamRun?.team_id === "string" ? teamRun.team_id : "",
     assignedTeamName: typeof teamRun?.team_name === "string" ? teamRun.team_name : "team unassigned",
     teamRunStatus: typeof teamRun?.status === "string" ? teamRun.status : undefined,
-    generatedAt: typeof data.generatedAt === "string" ? data.generatedAt : typeof data.generated_at === "string" ? data.generated_at : new Date().toISOString(),
+    generatedAt: typeof data.generatedAt === "string" ? data.generatedAt : typeof data.generated_at === "string" ? data.generated_at : "unreported",
   };
 }
 
@@ -371,11 +371,11 @@ function decodeClusterNode(raw: unknown): ClusterNodeItem | null {
     regRaw === "airgap_local" || regRaw === "eu" || regRaw === "africa" || regRaw === "us" ? regRaw : undefined;
   const totalVramGb = typeof raw.total_vram_gb === "number" ? raw.total_vram_gb : typeof raw.totalVramGb === "number" ? raw.totalVramGb : undefined;
   const freeVramGb = typeof raw.free_vram_gb === "number" ? raw.free_vram_gb : typeof raw.freeVramGb === "number" ? raw.freeVramGb : undefined;
-  const stRaw = String(raw.status ?? "healthy");
+  const stRaw = String(raw.status ?? "");
   return {
     nodeId: String(raw.node_id ?? raw.nodeId), runtime, runtimeLabel, region,
-    gpuModel: String(raw.gpu_model ?? raw.gpuModel ?? runtimeLabel), totalVramGb, freeVramGb,
-    status: stRaw === "drained" || stRaw === "unhealthy" ? stRaw : "healthy",
+    gpuModel: String(raw.gpu_model ?? raw.gpuModel ?? "unreported"), totalVramGb, freeVramGb,
+    status: stRaw === "drained" || stRaw === "unhealthy" || stRaw === "healthy" ? stRaw : "unreported",
     loadedModels: Array.isArray(raw.loaded_models ?? raw.loadedModels) ? ((raw.loaded_models ?? raw.loadedModels) as unknown[]).map(String) : [],
   };
 }

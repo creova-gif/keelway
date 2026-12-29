@@ -80,7 +80,7 @@ export function VaultAndWebhooksPanel({
     setSecretName("");
     void postVaultSecret({ workspaceId, name: cleanName, namespace: secretNamespace, secretValue: rawSecret, role: activeRbacRole }).then((res) => {
       if (res.ok) {
-        setSecrets((prev) => prev.map((s) => (s.name === cleanName ? res.item : s)));
+        setSecrets((prev) => prev.map((s) => (s.name === cleanName && res.item ? res.item : s)));
         setVaultFeedback({ tone: "ok", text: `Stored ${cleanName} (${maskedPreview}) in AES-256-GCM SQLite WAL vault.` });
       } else {
         setSecrets((prev) => prev.filter((s) => s.name !== cleanName));
@@ -102,7 +102,7 @@ export function VaultAndWebhooksPanel({
       currentVersion: target.version, currentMask: target.maskedPreview, role: activeRbacRole,
     }).then((res) => {
       if (res.ok) {
-        setSecrets((prev) => prev.map((s) => (s.name === target.name ? res.item : s)));
+        setSecrets((prev) => prev.map((s) => (s.name === target.name && res.item ? res.item : s)));
         setVaultFeedback({ tone: "ok", text: `Rotated ${target.name} to v${nextVersion}.` });
       } else {
         setSecrets((prev) => prev.map((s) => (s.name === target.name ? target : s)));
