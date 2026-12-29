@@ -298,7 +298,8 @@ export type RecordOutcomeKind =
   | "allowed"
   | "denied"
   | "blocked"
-  | "failed";
+  | "failed"
+  | "unreported";
 
 export interface RecordFourDRouteReceipt {
   privacy: "private" | "internal" | "public";
@@ -535,11 +536,17 @@ export type DataResidencyZone =
 export interface GovernancePersistenceInfo {
   engine: string;
   journalMode: string;
-  synchronous: string;
-  dbPath: string;
-  walBytes: number;
-  foreignKeys: boolean;
-  healthy: boolean;
+  synchronous: string | null;
+  dbPath: string | null;
+  walBytes: number | null;
+  foreignKeys: boolean | null;
+  healthy: boolean | null;
+  backend?: string;
+  tenantsCount?: number;
+  keysCount?: number;
+  auditEventsCount?: number;
+  chainHead?: string;
+  emergencyStopEngaged?: boolean;
 }
 
 export interface TenantGovernancePolicy {

@@ -560,7 +560,7 @@ export async function exportSiemAudit(
       record_count: typeof d.record_count === "number" ? d.record_count : rawRecords.length,
       batch_sha256: typeof (d.batch_sha256 ?? d.digest_sha256) === "string" && (d.batch_sha256 ?? d.digest_sha256) !== "" ? toSha(String(d.batch_sha256 ?? d.digest_sha256)) : `fnv1a:${h}${h}`,
       records: rawRecords,
-      exported_at: String(d.exported_at ?? new Date().toISOString()),
+      exported_at: String(d.exported_at ?? "unreported"),
     };
   }
   if (!shouldSkipUnmockedTestFetch()) {
@@ -656,7 +656,7 @@ export async function fetchObservabilityMetrics(
       counters,
       prometheus_text: typeof res.data.prometheus_text === "string" ? res.data.prometheus_text : buildPrometheusText(workspaceId, counters),
       source: "live",
-      collected_at: String(res.data.collected_at ?? new Date().toISOString()),
+      collected_at: String(res.data.collected_at ?? "unreported"),
     };
   }
   if (res.ok && res.rawText.includes("keelway_kflow_runs_total")) {
@@ -672,7 +672,7 @@ export async function fetchObservabilityMetrics(
       keelway_p10_quorum_approved_total: parseMetric("keelway_p10_quorum_approved_total"),
       keelway_siem_exports_total: parseMetric("keelway_siem_exports_total"),
     };
-    return { workspace_id: workspaceId, format, counters, prometheus_text: res.rawText.trim(), source: "live", collected_at: new Date().toISOString() };
+    return { workspace_id: workspaceId, format, counters, prometheus_text: res.rawText.trim(), source: "live", collected_at: "unreported" };
   }
 
   return {

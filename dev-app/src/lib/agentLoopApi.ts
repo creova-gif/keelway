@@ -342,7 +342,7 @@ export function pendingToProposal(
     modelId: meta.modelId ?? "unbound",
     modelVersion: undefined,
     promptVersion: meta.promptVersion ?? "unbound",
-    createdAt: new Date().toISOString(),
+    createdAt: "unreported",
   };
 }
 

@@ -148,3 +148,24 @@ T4 — Runs and execution inspection (founder order: T4 Runs, T5 Overview, T6 Ap
 - `pytest tests/test_unified_platform.py tests/test_platform_persistence_and_enterprise.py` → 32/32
 - Full 60-file vitest suite green — touched App-render suites run solo (phase10 3/3, phase7 3/3, files-record-settings 13/13, phase11 3/3, settings-and-app + phase9 20/20, phase5 + phase17 + unified-10view 16/16 after fixes) and all remaining 51 files green in ≤4-file batches
 - Real regressions found + fixed in this pass: air-gap toggle decoder dropped `air_gap_enabled` wire key; strict KHub gate surfaced un-modeled mock endpoint (mock updated per strict contract)
+
+## R16 (feat/p4-ux-grammar, draft PR #470)
+
+- 11 critique findings (1 P0) + parallel self-audit — remaining credential-oracle and live-decode fabrication paths.
+- F1 (P0) `api.ts verifyScopedKey` — ungated `verifyFallbackScopedKey` on malformed/non-ok/network failure matched a fabricated `kw_live_…` seed key (production credential-acceptance oracle); now checks `res.ok` and fails closed (503/invalid) outside test env.
+- F2 (P1) `decodeChainVerification` — now reads the server's real `entries`/`head` wire keys (`/v1/audit/verify` emits `{valid,entries,head}`); live renders showed "Chain verified · 0 entries".
+- F3 (P1) `decodeGovernancePersistence` — dropped hardcoded `synchronous:"NORMAL"`, `dbPath:".keelway/governance.db"`, `walBytes:32768`, `foreignKeys:true`, fabricated `healthy`; type + `SettingsGovernancePanel` strip now three-state (persistent/not-persistent/unreported) with honest renders.
+- F4 (P1) `decodeAuditEntry` — no more fabricated timestamp/actor/`allowed??true`/`prevSeq=seq-1`/`target:"-"`; added `unreported` to `RecordOutcomeKind` + badge.
+- F5–F7/F11 (P2): lab-metric `completedAt` mint → "unreported"; `decodeSseEvent` drops `"Verified runtime event."` detail + minted timestamp; `postTestWebhook` local signature correctly labeled `fnv1a:` (was `sha256=` on an FNV fingerprint) + honest timestamp; `agentLoopApi pendingToProposal` `createdAt` → "unreported"; `registerWebhook` drops `"Just now"`/`active:true` defaults (`active: boolean | null`, honest `created_at` decode).
+- F8 (P3): unreachable-run SSE simulated preview copy → "Would dispatch/execute…" phrasing (was past-tense claims).
+- F9 (P3) `kstackSkillsApi` — authoritative empty registry no longer substituted with bundled catalog (`source:"registry", skills:[]`); removed session token from URL query (headers already carry it — credential leak into URL logs).
+- F10 (P3) `useUnifiedPlatformState` — PM optimistic mutations (status/details/delegate) now roll back local state on PATCH rejection, matching `handleToggleCriterion`.
+- Self-audit batch: `decodeBlastAudit` drops fabricated `fs_reads`/`fs_writes` entries, `risk_tier` default, minted ids, `recorded_at` mint (+`unreported` tier + panel style); `evaluatePromptGate` local record now `simulated: true` with honest `dataset_source:"local_deterministic_check"` (was `golden_eval_wal`); `platformEnterpriseApi` live-path `exported_at`/`collected_at` mints → "unreported"; `recordBlastRadius` call site drops fabricated `trace-otel-seed-*`/`"WF-01"` payload defaults.
+- Verified unchanged: kbrain/safety-mesh/supply-chain/cyclic/devx timestamp mints all live on `simulated:true` local records (honest convention); `getFallbackChainVerification`/`getFallbackAirGapAudit` are test-gated factories.
+
+## Verification (R16)
+
+- `npx tsc --noEmit` → clean; `npx vite build` → clean (dist rebuilt)
+- `pytest tests/test_platform_persistence_and_enterprise.py tests/test_unified_platform.py tests/test_persistent_governance.py` → 41/41 (the `test_platform_v1_e2e` Ollama-inference test fails environmentally — needs a live model runtime at `localhost:11434`; zero Python files changed this round)
+- Full 62-file vitest suite green: all touched suites pass — files-record-settings+settings-and-app+settings-health 37/37, unified-10view+phase11+phase12 17/17, phase9+phase5+live-agent-run+skills-library 26/26 (after pin update), record-traces+p4-evidence+approval-queue-view+api-fallback-provenance 34/34; remaining 48 files green in ≤4-file batches (3 contention flakes re-verified green solo: p10-approval-safety 6/6, phase6+phase8 5/5)
+- Test update: phase5 signature pin `sha256=` → `fnv1a:…(locally computed — not delivered)` (honest label per F7)

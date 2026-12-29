@@ -80,7 +80,7 @@ describe("Phase 5 — Live SSE Execution, Encrypted Secret Vault, Multi-Workspac
     await user.click(
       within(whSec).getByRole("button", { name: /Send Signed Test Ping https:\/\/siem\.example\.org\/keelway\/hooks/i }),
     );
-    expect(within(whSec).getByText(/X-Keelway-Signature-256: sha256=/i)).toBeInTheDocument();
+    expect(within(whSec).getByText(/X-Keelway-Signature-256: fnv1a:.*locally computed — not delivered/i)).toBeInTheDocument();
 
     // 4. Switch RBAC role to viewer -> vault & webhook mutations lock down read-only
     const rbacSelect = screen.getByLabelText(/Active RBAC role/i);

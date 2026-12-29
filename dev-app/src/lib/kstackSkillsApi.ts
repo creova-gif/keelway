@@ -39,8 +39,6 @@ function buildKstackUrl(path: string, query?: Record<string, string | undefined>
       if (v) search.set(k, v);
     }
   }
-  const token = getStudioToken();
-  if (token) search.set("token", token);
   const qs = search.toString();
   return qs ? `${path}?${qs}` : path;
 }
@@ -176,7 +174,6 @@ export async function fetchKstackSkills(
     const skills = data
       .map(decodeRegistrySkill)
       .filter((s): s is KstackSkillItem => s !== null && !s.revoked);
-    if (skills.length === 0) return bundledCatalog();
     return { source: "registry", skills };
   } catch {
     return bundledCatalog();

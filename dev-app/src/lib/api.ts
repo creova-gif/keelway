@@ -1276,8 +1276,8 @@ export async function verifyScopedKey(apiKey: string): Promise<ScopedKeyVerifyRe
       headers: buildAuthHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ api_key: apiKey }),
     });
-    const raw: unknown = await res.json();
-    if (isRecord(raw) && typeof raw.valid === "boolean") {
+    const raw: unknown = await res.json().catch(() => null);
+    if (res.ok && isRecord(raw) && typeof raw.valid === "boolean") {
       return {
         valid: raw.valid,
         keyId: asString(raw.keyId || raw.key_id) || undefined,
@@ -1285,9 +1285,17 @@ export async function verifyScopedKey(apiKey: string): Promise<ScopedKeyVerifyRe
         reason: asString(raw.reason, raw.valid ? "Verified" : "Invalid key"),
       };
     }
-    return verifyFallbackScopedKey(apiKey);
+    return {
+      valid: false,
+      scopes: [],
+      reason: `Key verification unavailable (HTTP ${res.status || "unreachable"}) — key state unknown, not accepted.`,
+    };
   } catch {
-    return verifyFallbackScopedKey(apiKey);
+    return {
+      valid: false,
+      scopes: [],
+      reason: "Key verification unreachable — key state unknown, not accepted.",
+    };
   }
 }
 
@@ -1349,10 +1357,10 @@ export async function runLabsBenchmark(kind: "benchmark" | "swarm" | "speculativ
         epistemicStatus: "live",
         metricLabel: asString(raw.metricLabel, "Measured result"),
         metricValue: raw.metricValue,
-        completedAt: asString(raw.completedAt, new Date().toISOString()),
+        completedAt: asString(raw.completedAt, "unreported"),
       };
     },
-    () => ({ kind, epistemicStatus: "simulated", metricLabel: "Simulated run — backend unreachable", metricValue: "no measured result", completedAt: new Date().toISOString() }),
+    () => ({ kind, epistemicStatus: "simulated", metricLabel: "Simulated run — backend unreachable", metricValue: "no measured result", completedAt: "unreported" }),
   );
 }
 

@@ -4,7 +4,7 @@ import { computeLocalFingerprintHex, type RbacRoleId } from "@/lib/platformRunti
 export type WorkspaceRbacRole = RbacRoleId;
 export type KflowSyncDirection = "code_to_graph" | "graph_to_code";
 export type StudioSdkLanguage = "python" | "typescript";
-export type BlastRadiusRiskTier = "nominal_confined" | "contained_guarded" | "elevated_review";
+export type BlastRadiusRiskTier = "nominal_confined" | "contained_guarded" | "elevated_review" | "unreported";
 export type PromptGateVerdict = "PASS" | "BLOCK" | "UNREPORTED";
 
 export interface StudioKflowNodeInput {
@@ -63,6 +63,7 @@ export interface PromptGateEvaluationRecord {
   verdict: PromptGateVerdict; cases_evaluated?: number; passed_cases?: number; pass_rate?: number;
   min_pass_rate?: number; schema_valid_count?: number; dlp_violations?: number;
   cost_delta_usd?: number; dataset_source?: string; gate_sha256?: string; evaluated_at?: string;
+  simulated?: boolean;
 }
 
 export interface PromptGateRunListResponse {
@@ -418,7 +419,7 @@ function buildLocalBlastAudit(ws: string, req: RecordBlastRadiusRequest, seq: nu
     : blockedPaths.length > 0 || blockedHosts.length > 0 ? "contained_guarded" : "nominal_confined";
   const auditId = `blast-${computeLocalFingerprintHex(`${ws}:${traceId}:${seq}`).slice(0, 10)}`;
   return {
-    audit_id: auditId, workspace_id: ws, trace_id: traceId, workflow_id: req.workflow_id ?? "WF-01",
+    audit_id: auditId, workspace_id: ws, trace_id: traceId, workflow_id: req.workflow_id ?? "unreported",
     fs_reads: fsReads, fs_writes: fsWrites, blocked_paths: blockedPaths,
     egress_attempts: egressAttempts, blocked_egress_hosts: blockedHosts, p10_gates_triggered: p10Gates,
     seatbelted, zero_unapproved_egress: zeroUnapproved, syscalls_audited: req.syscalls_audited ?? 148 + seq * 6,
@@ -428,19 +429,19 @@ function buildLocalBlastAudit(ws: string, req: RecordBlastRadiusRequest, seq: nu
 }
 
 function decodeBlastAudit(d: Record<string, unknown>, ws: string): BlastRadiusAuditRecord {
-  const traceId = String(d.trace_id ?? `trace-otel-seed-${ws}`);
-  const auditId = String(d.audit_id ?? `blast-${computeLocalFingerprintHex(`${ws}:${traceId}`).slice(0, 8)}`);
+  const traceId = String(d.trace_id ?? "unreported");
+  const auditId = String(d.audit_id ?? "unreported");
   const rawTier = d.risk_tier;
   const riskTier: BlastRadiusRiskTier =
     rawTier === "nominal_confined" || rawTier === "contained_guarded" || rawTier === "elevated_review"
       ? rawTier
       : rawTier === "elevated_unblocked_egress"
         ? "elevated_review"
-        : "contained_guarded";
+        : "unreported";
   return {
-    audit_id: auditId, workspace_id: String(d.workspace_id ?? ws), trace_id: traceId, workflow_id: String(d.workflow_id ?? "WF-01"),
-    fs_reads: Array.isArray(d.fs_reads) ? d.fs_reads.map(String) : ["core/billing/ledger.py"],
-    fs_writes: Array.isArray(d.fs_writes) ? d.fs_writes.map(String) : [".keelway/wal/flight_tape.sqlite"],
+    audit_id: auditId, workspace_id: String(d.workspace_id ?? ws), trace_id: traceId, workflow_id: String(d.workflow_id ?? "unreported"),
+    fs_reads: Array.isArray(d.fs_reads) ? d.fs_reads.map(String) : [],
+    fs_writes: Array.isArray(d.fs_writes) ? d.fs_writes.map(String) : [],
     blocked_paths: Array.isArray(d.blocked_paths) ? d.blocked_paths.map(String) : [],
     egress_attempts: typeof d.egress_attempts === "number" ? d.egress_attempts : null,
     blocked_egress_hosts: Array.isArray(d.blocked_egress_hosts) ? d.blocked_egress_hosts.map(String) : [],
@@ -449,7 +450,7 @@ function decodeBlastAudit(d: Record<string, unknown>, ws: string): BlastRadiusAu
     zero_unapproved_egress: typeof d.zero_unapproved_egress === "boolean" ? d.zero_unapproved_egress : null,
     syscalls_audited: typeof d.syscalls_audited === "number" ? d.syscalls_audited : null,
     risk_tier: riskTier, audit_sha256: typeof d.audit_sha256 === "string" && d.audit_sha256.length > 0 ? toSha(d.audit_sha256) : null,
-    recorded_at: String(d.recorded_at ?? new Date().toISOString()),
+    recorded_at: String(d.recorded_at ?? "unreported"),
   };
 }
 
@@ -566,8 +567,8 @@ export async function evaluatePromptGate(
     gate_run_id: runId, workspace_id: ws, candidate_prompt_version: promptVersion, candidate_model_id: payload.candidate_model_id,
     verdict, cases_evaluated: casesEvaluated, passed_cases: passedCases, pass_rate: passRate, min_pass_rate: minPassRate,
     schema_valid_count: passedCases, dlp_violations: dlpViolations, cost_delta_usd: costDelta,
-    dataset_source: "golden_eval_wal", gate_sha256: computeStudioDigest64(`${ws}:${runId}:${verdict}:${passRate}:${promptText}`),
-    evaluated_at: new Date().toISOString(),
+    dataset_source: "local_deterministic_check", gate_sha256: computeStudioDigest64(`${ws}:${runId}:${verdict}:${passRate}:${promptText}`),
+    evaluated_at: new Date().toISOString(), simulated: true,
   };
   localGateRunsByWs.set(ws, [record, ...(localGateRunsByWs.get(ws) ?? [])]);
   return record;

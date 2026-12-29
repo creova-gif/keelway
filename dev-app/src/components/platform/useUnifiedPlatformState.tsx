@@ -330,10 +330,15 @@ export function useUnifiedPlatformState(options: {
   );
 
   const handleUpdateIssueStatus = useCallback((issueId: string, status: PmIssueStatus) => {
-    setIssues((prev) => prev.map((iss) => (iss.id === issueId ? { ...iss, status } : iss)));
+    let prior: PmIssueItem | undefined;
+    setIssues((prev) => {
+      prior = prev.find((iss) => iss.id === issueId);
+      return prev.map((iss) => (iss.id === issueId ? { ...iss, status } : iss));
+    });
     void patchPlatformIssue(issueId, { status }).then((res) => {
       if (!res) {
         recordDiagnostic("api-failure", "platform", "issue status update rejected");
+        if (prior) setIssues((prev) => prev.map((iss) => (iss.id === issueId ? prior! : iss)));
         setConnectivityNonce((n) => n + 1);
       }
     });
@@ -341,8 +346,10 @@ export function useUnifiedPlatformState(options: {
 
   const handleUpdateIssueDetails = useCallback(
     (issueId: string, updates: { description?: string; dependencies?: string[]; linkedPrdId?: string }) => {
-      setIssues((prev) =>
-        prev.map((iss) =>
+      let prior: PmIssueItem | undefined;
+      setIssues((prev) => {
+        prior = prev.find((iss) => iss.id === issueId);
+        return prev.map((iss) =>
           iss.id === issueId
             ? {
                 ...iss,
@@ -351,8 +358,8 @@ export function useUnifiedPlatformState(options: {
                 linkedPrdId: updates.linkedPrdId ?? iss.linkedPrdId,
               }
             : iss,
-        ),
-      );
+        );
+      });
       void patchPlatformIssue(issueId, {
         description: updates.description,
         dependencies: updates.dependencies,
@@ -360,6 +367,7 @@ export function useUnifiedPlatformState(options: {
       }).then((res) => {
         if (!res) {
           recordDiagnostic("api-failure", "platform", "issue details update rejected");
+          if (prior) setIssues((prev) => prev.map((iss) => (iss.id === issueId ? prior! : iss)));
           setConnectivityNonce((n) => n + 1);
         }
       });
@@ -368,16 +376,19 @@ export function useUnifiedPlatformState(options: {
   );
 
   const handleDelegateIssueToAgent = useCallback((issueId: string) => {
-    setIssues((prev) =>
-      prev.map((iss) =>
+    let prior: PmIssueItem | undefined;
+    setIssues((prev) => {
+      prior = prev.find((iss) => iss.id === issueId);
+      return prev.map((iss) =>
         iss.id === issueId
           ? { ...iss, status: "in_progress", assignedAgentId: iss.assignedAgentId ?? "feature-coder" }
           : iss,
-      ),
-    );
+      );
+    });
     void patchPlatformIssue(issueId, { status: "in_progress", assignee_agent: "feature-coder" }).then((res) => {
       if (!res) {
         recordDiagnostic("api-failure", "platform", "issue delegation rejected");
+        if (prior) setIssues((prev) => prev.map((iss) => (iss.id === issueId ? prior! : iss)));
         setConnectivityNonce((n) => n + 1);
       }
     });

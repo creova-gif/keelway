@@ -32,6 +32,8 @@ function resolveRiskBadgeStyle(tier: BlastRadiusRiskTier): { classes: string; la
       return { classes: "border-accent/50 bg-accent-subtle text-accent", label: "contained_guarded" };
     case "elevated_review":
       return { classes: "border-danger/55 bg-danger-subtle text-danger", label: "elevated_review" };
+    case "unreported":
+      return { classes: "border-border bg-canvas text-fg-muted", label: "unreported" };
     default: {
       const _exhaustive: never = tier;
       return _exhaustive;
@@ -70,7 +72,7 @@ export function FlightTapeScrubberAndRadar({
   const [busyBlast, setBusyBlast] = useState<boolean>(false);
   const [busyGate, setBusyGate] = useState<boolean>(false);
 
-  const traceId = activeTape?.trace_id ?? `trace-otel-seed-${workspaceId}`;
+  const traceId = activeTape?.trace_id ?? "unreported";
 
   useEffect(() => {
     let cancelled = false;
@@ -125,7 +127,6 @@ export function FlightTapeScrubberAndRadar({
         {
           workspace_id: workspaceId,
           trace_id: traceId,
-          workflow_id: "WF-01",
         },
         activeRbacRole,
       );
@@ -405,7 +406,7 @@ export function FlightTapeScrubberAndRadar({
                 </span>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-fg-muted">
-                <span>{`${latestGate.gate_run_id} · Schema Valid: ${latestGate.schema_valid_count ?? "?"}/${latestGate.cases_evaluated ?? "?"} · DLP Violations: ${latestGate.dlp_violations ?? "unreported"}`}</span>
+                <span>{`${latestGate.gate_run_id} · Schema Valid: ${latestGate.schema_valid_count ?? "?"}/${latestGate.cases_evaluated ?? "?"} · DLP Violations: ${latestGate.dlp_violations ?? "unreported"}${latestGate.simulated ? " · simulated" : ""}`}</span>
                 <code title={latestGate.gate_sha256 ?? "gate digest unreported"} className="max-w-[220px] truncate text-accent">
                   {latestGate.gate_sha256 ?? "gate digest unreported"}
                 </code>

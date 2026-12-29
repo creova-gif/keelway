@@ -325,7 +325,7 @@ export function SettingsGovernancePanel({
     <div className="space-y-5 text-ui text-fg">
       <SettingsPanelHeader
         title="Governance, Tenant Keys & Spend Caps"
-        status={persistence ? `SQLite ${persistence.journalMode.toUpperCase()}` : undefined}
+        status={persistence?.journalMode && persistence.journalMode !== "unreported" ? `SQLite ${persistence.journalMode.toUpperCase()}` : undefined}
         purpose={
           <>
             Crash-safe SQLite WAL persistence, sovereign data residency, automatic OpenCore
@@ -349,26 +349,31 @@ export function SettingsGovernancePanel({
         className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border-strong bg-surface px-4 py-3 text-xs"
       >
         <div className="flex flex-wrap items-center gap-2.5">
-          {persistence?.healthy !== false ? (
+          {persistence?.healthy === true ? (
             <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-ok">
               <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-ok" />
               SQLite WAL Crash-Safe
             </span>
-          ) : (
+          ) : persistence?.healthy === false ? (
             <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-warning">
               <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-warning" />
               Ephemeral memory · not WAL
             </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-fg-muted">
+              <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-fg-muted" />
+              Persistence unmeasured
+            </span>
           )}
           <span className="font-mono text-fg">
-            {`${persistence?.engine ?? "SQLite 3"} · journal=${persistence?.journalMode ?? "WAL"} · sync=${persistence?.synchronous ?? "NORMAL"}`}
+            {`${persistence?.engine ?? "unreported"} · journal=${persistence?.journalMode ?? "unreported"} · sync=${persistence?.synchronous ?? "unreported"}`}
           </span>
         </div>
         <code
           dir="ltr"
           className="unicode-bidi-isolate rounded-xs border border-border bg-code px-2 py-0.5 font-mono text-[11px] text-fg-muted"
         >
-          {persistence?.dbPath ?? ".keelway/governance.db"}
+          {persistence?.dbPath ?? "db path unreported"}
         </code>
       </section>
 

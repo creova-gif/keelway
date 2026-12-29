@@ -400,7 +400,7 @@ export function decodeManifestInspectResult(
 export function decodeAuditEntry(raw: unknown, idx: number): RecordLedgerEntry | null {
   if (!isRecord(raw)) return null;
   const seq = typeof raw.seq === "number" ? raw.seq : idx + 1;
-  const isoTimestamp = asString(raw.isoTimestamp || raw.timestamp, "2026-11-14T02:00:00Z");
+  const isoTimestamp = asString(raw.isoTimestamp || raw.timestamp, "unreported");
   const rawRole = asString(raw.actorKind || raw.role, "agent").toLowerCase();
   const actorKind: RecordLedgerEntry["actorKind"] =
     rawRole === "human" || rawRole === "engineer" || rawRole === "admin"
@@ -411,16 +411,16 @@ export function decodeAuditEntry(raw: unknown, idx: number): RecordLedgerEntry |
           ? "system"
           : "agent";
 
-  const allowedBool = typeof raw.allowed === "boolean" ? raw.allowed : true;
-  const rawOutcome = asString(raw.outcome, allowedBool ? "allowed" : "denied");
-  const validOutcomes = new Set(["passed", "ready", "allowed", "denied", "blocked", "failed"]);
+  const allowedBool = typeof raw.allowed === "boolean" ? raw.allowed : null;
+  const rawOutcome = asString(raw.outcome, allowedBool === null ? "unreported" : allowedBool ? "allowed" : "denied");
+  const validOutcomes = new Set(["passed", "ready", "allowed", "denied", "blocked", "failed", "unreported"]);
 
   return {
     seq,
-    timestampEt: asString(raw.timestampEt) || isoTimestamp,
+    timestampEt: asString(raw.timestampEt) || (isoTimestamp === "unreported" ? "unreported" : `${isoTimestamp} UTC`),
     isoTimestamp,
     actorKind,
-    actorLabel: asString(raw.actorLabel || raw.actor, "system"),
+    actorLabel: asString(raw.actorLabel || raw.actor, "unreported"),
     action: asString(raw.action, "event"),
     target: asString(raw.target || raw.resource, "-"),
     // Provenance is pass-through only — rows that lack it render "not
@@ -432,7 +432,13 @@ export function decodeAuditEntry(raw: unknown, idx: number): RecordLedgerEntry |
     approvalLabel: asString(raw.approvalLabel || raw.approval_label) || undefined,
     approvedByHuman: typeof raw.approvedByHuman === "boolean" ? raw.approvedByHuman : undefined,
     outcome: (
-      validOutcomes.has(rawOutcome) ? rawOutcome : allowedBool ? "allowed" : "denied"
+      validOutcomes.has(rawOutcome)
+        ? rawOutcome
+        : allowedBool === null
+          ? "unreported"
+          : allowedBool
+            ? "allowed"
+            : "denied"
     ) as RecordLedgerEntry["outcome"],
     hash: asString(raw.hash || raw.entry_hash, ""),
     prevHash: asString(raw.prevHash || raw.prev_hash, ""),
@@ -441,9 +447,7 @@ export function decodeAuditEntry(raw: unknown, idx: number): RecordLedgerEntry |
         ? raw.prevSeq
         : typeof raw.prev_seq === "number"
           ? raw.prev_seq
-          : seq > 1
-            ? seq - 1
-            : null,
+          : null,
     merkleRoot: asString(raw.merkleRoot || raw.merkle_root) || undefined,
     diffPath: asString(raw.diffPath || raw.diff_path) || undefined,
     fourDRoute: isRecord(raw.fourDRoute)
@@ -466,11 +470,11 @@ export function decodeChainVerification(raw: unknown): ChainVerificationState | 
   const rawBroken = raw.brokenAtSeq ?? raw.broken_at_seq ?? raw.broken_at;
   return {
     status,
-    totalEntries: asNumber(raw.totalEntries ?? raw.total_entries ?? raw.count, 0),
+    totalEntries: asNumber(raw.totalEntries ?? raw.total_entries ?? raw.entries ?? raw.count, 0),
     brokenAtSeq: typeof rawBroken === "number" ? rawBroken : undefined,
     expectedPrevHash: asString(raw.expectedPrevHash || raw.expected_prev_hash) || undefined,
     actualPrevHash: asString(raw.actualPrevHash || raw.actual_prev_hash) || undefined,
-    merkleRoot: asString(raw.merkleRoot || raw.merkle_root || raw.head_hash) || undefined,
+    merkleRoot: asString(raw.merkleRoot || raw.merkle_root || raw.head || raw.head_hash) || undefined,
     verifiedAt: asString(raw.verifiedAt || raw.verified_at, "unreported"),
   };
 }
@@ -678,15 +682,26 @@ export function decodeGovernancePersistence(raw: unknown): GovernancePersistence
   if (typeof raw.engine === "string" && typeof raw.journalMode === "string") {
     return raw as unknown as GovernancePersistenceInfo;
   }
-  const isSqliteWal = raw.backend === "sqlite_wal";
+  const backend = asString(raw.backend, "unreported");
+  const isSqliteWal = backend === "sqlite_wal";
+  const isMemory = backend === "memory";
   return {
-    engine: isSqliteWal ? "SQLite 3" : "In-Memory",
-    journalMode: isSqliteWal ? "WAL" : "MEMORY",
-    synchronous: "NORMAL",
-    dbPath: isSqliteWal ? ".keelway/governance.db" : ":memory:",
-    walBytes: asNumber(raw.wal_bytes, 32768),
-    foreignKeys: true,
-    healthy: Boolean(raw.persistent ?? true) && Boolean(raw.chain_verified ?? true),
+    engine: isSqliteWal ? "SQLite 3" : isMemory ? "In-Memory" : "unreported",
+    journalMode: isSqliteWal ? "WAL" : isMemory ? "MEMORY" : "unreported",
+    synchronous: asString(raw.synchronous) || null,
+    dbPath: asString(raw.db_path || raw.dbPath) || (isMemory ? ":memory:" : null),
+    walBytes: typeof raw.wal_bytes === "number" ? raw.wal_bytes : null,
+    foreignKeys: typeof raw.foreign_keys === "boolean" ? raw.foreign_keys : null,
+    healthy:
+      typeof raw.persistent === "boolean" && typeof raw.chain_verified === "boolean"
+        ? raw.persistent && raw.chain_verified
+        : null,
+    backend,
+    tenantsCount: typeof raw.tenants_count === "number" ? raw.tenants_count : undefined,
+    keysCount: typeof raw.keys_count === "number" ? raw.keys_count : undefined,
+    auditEventsCount: typeof raw.audit_events_count === "number" ? raw.audit_events_count : undefined,
+    chainHead: asString(raw.chain_head) || undefined,
+    emergencyStopEngaged: typeof raw.emergency_stop_engaged === "boolean" ? raw.emergency_stop_engaged : undefined,
   };
 }
 

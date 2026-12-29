@@ -13,7 +13,7 @@ export interface VaultSecretMetaItem {
 }
 export interface WebhookEndpointItem {
   id: string; url: string; events: string[]; description: string;
-  active: boolean; createdAt?: string; lastSignature?: string; seeded?: boolean;
+  active: boolean | null; createdAt?: string; lastSignature?: string; seeded?: boolean;
 }
 export interface WebhookDeliveryReceipt {
   webhookId: string; eventId: string; eventType: string;
@@ -219,7 +219,7 @@ export async function fetchWebhooks(workspaceId = "default"): Promise<WebhookEnd
   return list.filter(isRecord).map((w, idx) => ({
     id: String(w.id ?? w.webhook_id ?? `wh-${idx + 1}`), url: String(w.url ?? ""),
     events: Array.isArray(w.events) ? w.events.map(String) : [],
-    description: typeof w.description === "string" ? w.description : "subscriber", active: w.active !== false,
+    description: typeof w.description === "string" ? w.description : "subscriber", active: typeof w.active === "boolean" ? w.active : null,
     createdAt: typeof w.created_at === "string" ? w.created_at : typeof w.createdAt === "string" ? w.createdAt : undefined,
   })).filter((w) => Boolean(w.url));
 }
@@ -237,7 +237,8 @@ export async function postCreateWebhook(payload: { workspaceId?: string; url: st
   }
   const raw = isRecord(res.data) && isRecord(res.data.webhook) ? res.data.webhook : isRecord(res.data) ? res.data : {};
   const id = typeof (raw.id ?? raw.webhook_id) === "string" ? String(raw.id ?? raw.webhook_id) : `wh-${computeLocalFingerprintHex(payload.url).slice(0, 8)}`;
-  return { ok: true, webhook: { id, url: payload.url.trim(), events: payload.events, description: payload.description ?? "Workspace event subscriber", active: true, createdAt: "Just now" } };
+  const createdAt = typeof (raw.created_at ?? raw.createdAt) === "string" ? String(raw.created_at ?? raw.createdAt) : undefined;
+  return { ok: true, webhook: { id, url: payload.url.trim(), events: payload.events, description: payload.description ?? "Workspace event subscriber", active: typeof raw.active === "boolean" ? raw.active : null, createdAt } };
 }
 
 export async function deleteWebhook(webhookId: string, workspaceId = "default", role?: RbacRoleId): Promise<{ ok: boolean }> {
@@ -253,14 +254,14 @@ export async function postTestWebhook(webhookId: string, workspaceId = "default"
   // Only a signature the server returned is a delivery signature. In the test
   // environment (fetch skipped) a locally computed fingerprint stands in and is
   // explicitly marked; unreachable in production reports failure plainly.
-  const localSig = `sha256=${computeLocalFingerprintHex(`${webhookId}:ping`)}${computeLocalFingerprintHex(`${workspaceId}:hmac`)}`;
+  const localSig = `fnv1a:${computeLocalFingerprintHex(`${webhookId}:ping`)}${computeLocalFingerprintHex(`${workspaceId}:hmac`)}`;
   const unreachable = res.status === 0 && !shouldSkipUnmockedTestFetch();
   const rawSig = typeof serverSig === "string" ? serverSig : localSig;
   return {
     webhookId, eventId: String(raw.event_id ?? `evt_${computeLocalFingerprintHex(webhookId).slice(0, 10)}`),
     eventType: String(raw.event_type ?? "webhook.ping"),
     signatureHeader: unreachable ? "" : typeof serverSig === "string" ? (rawSig.startsWith("sha256=") ? rawSig : `sha256=${rawSig}`) : `${rawSig} (locally computed — not delivered)`,
-    timestamp: String(raw.timestamp ?? new Date().toISOString()),
+    timestamp: String(raw.timestamp ?? "unreported"),
     status: unreachable ? "unreachable" : res.ok ? "delivered" : "failed",
   };
 }
@@ -271,8 +272,8 @@ function decodeSseEvent(raw: unknown, fallbackRunId: string, seq: number, fallba
   const sha = typeof (raw.receipt_sha256 ?? raw.receiptSha256 ?? raw.sha256) === "string" ? String(raw.receipt_sha256 ?? raw.receiptSha256 ?? raw.sha256) : undefined;
   return {
     seq: typeof raw.seq === "number" ? raw.seq : seq, runId: String(raw.run_id ?? raw.runId ?? fallbackRunId), type: rawType,
-    label: String(raw.label ?? raw.step ?? rawType), detail: String(raw.detail ?? raw.message ?? "Verified runtime event."),
-    timestamp: String(raw.timestamp ?? `${new Date().toISOString().slice(11, 19)} UTC`),
+    label: String(raw.label ?? raw.step ?? rawType), detail: String(raw.detail ?? raw.message ?? "detail unreported"),
+    timestamp: String(raw.timestamp ?? "unreported"),
     receiptSha256: sha ? (sha.startsWith("sha256:") ? sha : `sha256:${sha}`) : undefined,
   };
 }
@@ -337,9 +338,9 @@ export async function startExecutionRunStream(params: {
     const ts = `${new Date().toISOString().slice(11, 19)} UTC`;
     const sim = { simulated: true as const };
     const fallbackEvents: LiveExecutionEvent[] = [
-      { seq: 1, runId: fallbackRunId, type: "run.started", label: `Dispatched ${params.kind} (${params.targetName ?? params.targetId})`, detail: `Seatbelt workspace "${params.workspaceId ?? "default"}" initialized for: ${params.objective}`, timestamp: ts, ...sim },
-      { seq: 2, runId: fallbackRunId, type: "step.tool_call", label: "Scoped AST & policy preflight", detail: `Executed read-only context inspection on ${params.targetId}`, timestamp: ts, ...sim },
-      { seq: 3, runId: fallbackRunId, type: "step.completed", label: "Synthesized deterministic execution plan", detail: "Diff & invariants verified in isolated sandbox", timestamp: ts, ...sim },
+      { seq: 1, runId: fallbackRunId, type: "run.started", label: `Would dispatch ${params.kind} (${params.targetName ?? params.targetId})`, detail: `Simulated preview — a seatbelt workspace "${params.workspaceId ?? "default"}" would be initialized for: ${params.objective}`, timestamp: ts, ...sim },
+      { seq: 2, runId: fallbackRunId, type: "step.tool_call", label: "Scoped AST & policy preflight", detail: `Simulated preview — would run read-only context inspection on ${params.targetId}`, timestamp: ts, ...sim },
+      { seq: 3, runId: fallbackRunId, type: "step.completed", label: "Synthesized deterministic execution plan", detail: "Simulated preview — diff & invariants would be verified in an isolated sandbox", timestamp: ts, ...sim },
       requiresP10
         ? { seq: 4, runId: fallbackRunId, type: "p10.held", label: "Held at P-10 Human-Only Checkpoint", detail: "Simulated preview — the run is not real; decisions cannot be committed while the runtime is unreachable.", timestamp: ts, status: "awaiting_p10_approval", ...sim }
         : { seq: 4, runId: fallbackRunId, type: "runtime.unreachable", label: "Runtime unreachable — simulated preview", detail: "Nothing was executed or committed to the Record ledger. Start the Keelway runtime to stream real executions.", timestamp: ts, status: "unreachable", ...sim },
