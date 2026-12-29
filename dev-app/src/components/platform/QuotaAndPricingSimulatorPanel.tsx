@@ -69,8 +69,11 @@ export function QuotaAndPricingSimulatorPanel({
   const [simRunning, setSimRunning] = useState<boolean>(false);
   const [simResult, setSimResult] = useState<PricingSimulationResult | null>(null);
 
+  const [simError, setSimError] = useState<string | null>(null);
+
   const handleRunSimulation = async () => {
     setSimRunning(true);
+    setSimError(null);
     try {
       const next = await postSimulatePricing({
         seats,
@@ -79,6 +82,9 @@ export function QuotaAndPricingSimulatorPanel({
         role: activeRbacRole,
       });
       setSimResult(next);
+    } catch (err) {
+      setSimResult(null);
+      setSimError(err instanceof Error ? err.message : "Pricing simulation failed.");
     } finally {
       setSimRunning(false);
     }
@@ -162,26 +168,32 @@ export function QuotaAndPricingSimulatorPanel({
         </Button>
       </div>
 
+      {simError ? (
+        <div role="alert" className="rounded-sm border border-danger/45 bg-danger-subtle px-3 py-2 font-mono text-xs text-fg">
+          {simError}
+        </div>
+      ) : null}
+
       {simResult ? (
         <div className="space-y-3 border-t border-border pt-3">
           <dl className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
               label="Personas supportive"
-              value={`${supportiveCount}/${simResult.personas.length}`}
-              delta={`${toPct(simResult.supportiveRate)}% vs ${toPct(simResult.legacySupportiveRate)}% legacy`}
+              value={simResult.personas.length > 0 ? `${supportiveCount}/${simResult.personas.length}` : "unreported"}
+              delta={simResult.supportiveRate != null && simResult.legacySupportiveRate != null ? `${toPct(simResult.supportiveRate)}% vs ${toPct(simResult.legacySupportiveRate)}% legacy` : "supportive rates unreported"}
             />
             <StatCard
               label="Hidden-fee distrust"
-              value={simResult.hiddenFeeDistrustScore.toFixed(2)}
+              value={simResult.hiddenFeeDistrustScore != null ? simResult.hiddenFeeDistrustScore.toFixed(2) : "unmeasured"}
             />
             <StatCard
               label="Pro gross margin P50/P95"
-              value={`${simResult.proGrossMarginP50Pct.toFixed(1)}% / ${simResult.proGrossMarginP95Pct.toFixed(1)}%`}
+              value={simResult.proGrossMarginP50Pct != null && simResult.proGrossMarginP95Pct != null ? `${simResult.proGrossMarginP50Pct.toFixed(1)}% / ${simResult.proGrossMarginP95Pct.toFixed(1)}%` : "unmeasured"}
             />
             <StatCard
               emphasis
               label="Saved vs 20% proxy tax"
-              value={`+$${simResult.proxyTaxSavingsMonthlyUsd}/mo`}
+              value={simResult.proxyTaxSavingsMonthlyUsd != null ? `+$${simResult.proxyTaxSavingsMonthlyUsd}/mo` : "unmeasured"}
             />
           </dl>
 
@@ -197,8 +209,8 @@ export function QuotaAndPricingSimulatorPanel({
                     <span className="text-fg-muted">{` · ${persona.role}`}</span>
                   </div>
                   <SemanticBadge
-                    kind={persona.stance === "supportive" ? "passed" : "reconfirm"}
-                    labelOverride={persona.stance === "supportive" ? "Supportive" : "Skeptical"}
+                    kind={persona.stance === "supportive" ? "passed" : persona.stance === "skeptical" ? "reconfirm" : "unmeasured"}
+                    labelOverride={persona.stance === "supportive" ? "Supportive" : persona.stance === "skeptical" ? "Skeptical" : "unreported"}
                   />
                 </div>
                 <div className="font-mono text-[11px] text-accent">
@@ -213,7 +225,7 @@ export function QuotaAndPricingSimulatorPanel({
             role="status"
             className="rounded-sm border border-border-strong bg-canvas px-3 py-2 font-mono text-xs text-fg"
           >
-            {simResult.reportSummary}
+            {simResult.simulated ? `[simulated] ${simResult.reportSummary}` : simResult.reportSummary}
           </div>
         </div>
       ) : null}

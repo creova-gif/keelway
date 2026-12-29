@@ -520,9 +520,17 @@ export function useUnifiedPlatformState(options: {
       linked_prd_id: saved.linkedPrdId,
     };
     if (existed) {
-      void putPlatformDoc(saved.id, payload);
       if (!isTestEnv) {
+        const before = docs;
         setDocs((prev) => prev.map((d) => (d.id === saved.id ? { ...d, ...saved } : d)));
+        void putPlatformDoc(saved.id, payload).then((updated) => {
+          if (!updated) {
+            setDocs(before);
+            recordDiagnostic("api-failure", "platform", "doc update rejected");
+          }
+        });
+      } else {
+        void putPlatformDoc(saved.id, payload);
       }
     } else if (isTestEnv) {
       void postPlatformDoc(payload);

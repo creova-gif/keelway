@@ -154,6 +154,9 @@ export function SkillsLibraryView(): React.JSX.Element {
           {snapshot?.source === "bundled" ? (
             <SemanticBadge kind="queued" labelOverride="bundled catalog" />
           ) : null}
+          {snapshot?.source === "unreachable" ? (
+            <SemanticBadge kind="failed" labelOverride="registry unreachable" />
+          ) : null}
           {snapshot ? (
             <Button
               variant="secondary"
@@ -232,7 +235,9 @@ export function SkillsLibraryView(): React.JSX.Element {
       <p className="font-mono text-[11px] text-fg-muted">
         {snapshot?.source === "registry"
           ? "Source: live /v1/kstack registry"
-          : "Source: bundled catalog shipped with this build (registry unreachable)"}
+          : snapshot?.source === "unreachable"
+            ? "Source: registry unreachable — no skills reported"
+            : "Source: bundled catalog shipped with this build (registry unreachable)"}
         {" · revoked skills hidden"}
       </p>
     </section>

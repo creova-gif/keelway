@@ -486,8 +486,8 @@ export interface OpenCoreWeightItem {
   name: string;
   version: string;
   quantization: string;
-  sizeGb: number;
-  vramGb: number;
+  sizeGb: number | null;
+  vramGb: number | null;
   status: "loaded" | "cached" | "available";
   sha256: string;
   license: string;
@@ -508,15 +508,15 @@ export interface RoutingExplainRequest {
 
 export interface RoutingExplainResult {
   allowed: boolean;
-  decision: "routed_local" | "routed_cloud" | "blocked_fail_closed";
+  decision: "routed_local" | "routed_cloud" | "blocked_fail_closed" | "unreported";
   selectedModel: string;
   provider: string;
   license?: string;
   hosting?: string;
-  dataBoundary: "local_loopback" | "sovereign_vpc" | "external_vendor_api";
+  dataBoundary: "local_loopback" | "sovereign_vpc" | "external_vendor_api" | "unreported";
   privacyClassification: "private" | "standard" | "internal" | "public";
-  estimatedCostUsd: number;
-  estimatedLatencyMs: number;
+  estimatedCostUsd: number | null;
+  estimatedLatencyMs: number | null;
   rationale: string;
   blockedReason?: string;
   evaluatedCandidates: Array<{
@@ -588,7 +588,7 @@ export interface ScopedApiKeyItem {
   prefix: string;
   scopes: string[];
   spendCapUsd: number;
-  spentUsd: number;
+  spentUsd: number | null;
   createdAt: string;
   revokedAt?: string | null;
 }

@@ -65,7 +65,7 @@ export function KHubAirgapMirrorPanel({
   };
 
   const skills = catalog?.skills ?? [];
-  const builtinCount = catalog?.builtin_verified_count ?? skills.length;
+  const builtinCount = catalog?.builtin_verified_count ?? null;
   const isAirGapCompliant = catalog?.air_gap_compliant !== false;
   const catalogDigest = catalog?.catalog_digest_sha256 ?? "unreported";
 
@@ -84,7 +84,7 @@ export function KHubAirgapMirrorPanel({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <SemanticBadge kind="opencore" detail={`kstack_builtin · ${builtinCount} Verified`} />
+          <SemanticBadge kind="opencore" detail={builtinCount != null ? `kstack_builtin · ${builtinCount} Verified` : "kstack_builtin · verified count unreported"} />
           <SemanticBadge
             kind={isAirGapCompliant ? "passed" : "reconfirm"}
             labelOverride={isAirGapCompliant ? "air_gap_compliant" : "egress_required"}
@@ -139,13 +139,13 @@ export function KHubAirgapMirrorPanel({
             <strong className="text-ok">
               {`${verification.mirror_format} · ${verification.verified ? "Verified" : "Failed"}${verification.simulated ? " · simulated" : ""}`}
             </strong>
-            {` · skills_verified: ${verification.skills_verified} · air_gap_compliant: ${verification.air_gap_compliant ? "yes" : "unverified"}`}
+            {` · skills_verified: ${verification.skills_verified ?? "unreported"} · air_gap_compliant: ${verification.air_gap_compliant ? "yes" : "unverified"}`}
           </span>
           <code
             className="max-w-[240px] truncate font-mono text-xs text-accent"
-            title={verification.mirror_digest_sha256}
+            title={verification.mirror_digest_sha256 ?? "unreported"}
           >
-            {verification.mirror_digest_sha256}
+            {verification.mirror_digest_sha256 ?? "digest unreported"}
           </code>
         </div>
       ) : null}
@@ -172,9 +172,9 @@ export function KHubAirgapMirrorPanel({
             <div className="border-t border-border pt-1.5">
               <code
                 className="block max-w-[220px] truncate font-mono text-[11px] text-fg-muted"
-                title={skill.bundle_digest_sha256}
+                title={skill.bundle_digest_sha256 ?? "unreported"}
               >
-                {skill.bundle_digest_sha256}
+                {skill.bundle_digest_sha256 ?? "digest unreported"}
               </code>
             </div>
           </article>

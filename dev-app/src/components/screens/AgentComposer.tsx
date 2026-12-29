@@ -515,8 +515,10 @@ export function AgentComposer({
           </div>
           {preflight.status === "simulated" ? (
             <p className="mt-1 font-mono text-[11px] text-fg-muted">
-              Route: {routeLabel(preflight.result)} · {preflight.result.selectedModel} · est. $
-              {preflight.result.estimatedCostUsd.toFixed(2)} / ~{preflight.result.estimatedLatencyMs}ms
+              Route: {routeLabel(preflight.result)} · {preflight.result.selectedModel} ·{" "}
+              {preflight.result.estimatedCostUsd != null && preflight.result.estimatedLatencyMs != null
+                ? `est. $${preflight.result.estimatedCostUsd.toFixed(2)} / ~${preflight.result.estimatedLatencyMs}ms`
+                : "cost/latency unreported"}
               {preflight.result.decision === "blocked_fail_closed" && preflight.result.blockedReason
                 ? ` — ${preflight.result.blockedReason}`
                 : ""}

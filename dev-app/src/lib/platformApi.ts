@@ -184,8 +184,8 @@ function decodeServerWorkflow(raw: unknown): AutomationWorkflowItem | null {
     tokenBudget: typeof raw.tokenBudget === "number" ? raw.tokenBudget : typeof raw.token_budget === "number" ? raw.token_budget : undefined,
     nodes: (Array.isArray(raw.nodes) ? raw.nodes : []).filter(isRecord).map((n, i) => ({
       id: String(n.id ?? `n-${i}`),
-      label: String(n.label ?? "Step"),
-      agentId: String(n.agentId ?? n.agent ?? "workflow-automator"),
+      label: String(n.label ?? "unreported"),
+      agentId: String(n.agentId ?? n.agent ?? "unreported"),
       dependsOn: Array.isArray(n.dependsOn) ? n.dependsOn.filter((d): d is string => typeof d === "string") : [],
       status: n.status === "failed" || n.status === "passed" || n.status === "running" || n.status === "ready" ? n.status : "unreported",
       requiresP10: typeof n.requiresP10 === "boolean" ? n.requiresP10 : typeof n.requires_p10 === "boolean" ? n.requires_p10 : undefined,

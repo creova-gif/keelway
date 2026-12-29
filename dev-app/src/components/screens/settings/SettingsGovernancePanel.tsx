@@ -641,7 +641,7 @@ export function SettingsGovernancePanel({
                     </div>
                   </td>
                   <td className="px-3 py-2 text-end font-mono text-fg">{`$${item.spendCapUsd.toFixed(2)}`}</td>
-                  <td className="px-3 py-2 text-end font-mono text-fg-muted">{`$${item.spentUsd.toFixed(2)}`}</td>
+                  <td className="px-3 py-2 text-end font-mono text-fg-muted">{item.spentUsd != null ? `$${item.spentUsd.toFixed(2)}` : "unmeasured"}</td>
                 </tr>
               ))}
             </tbody>

@@ -45,6 +45,7 @@ function resolveSessionBadge(status: DebuggerSessionStatus): { kind: SemanticBad
     case "PAUSED": return { kind: "needs-approval", labelOverride: "PAUSED" };
     case "COMPLETED": return { kind: "passed", labelOverride: "COMPLETED" };
     case "READY": return { kind: "ready", labelOverride: "READY" };
+    case "unreported": return { kind: "unmeasured", labelOverride: "unreported" };
     default: { const _exhaustive: never = status; return _exhaustive; }
   }
 }
@@ -57,12 +58,8 @@ export function StepDebuggerAndBridgePanel({
   const [breakpoints, setBreakpoints] = useState<DebuggerBreakpoint[]>([]);
   const [session, setSession] = useState<DebuggerSession | null>(null);
   const [lenses, setLenses] = useState<DebuggerCodeLensItem[]>([]);
-  const [cursorAttachUri, setCursorAttachUri] = useState<string>(
-    `cursor://keelway.vscode-keelway/attach?workspace=${encodeURIComponent(workspaceId)}&port=7420`,
-  );
-  const [vscodeAttachUri, setVscodeAttachUri] = useState<string>(
-    `vscode://keelway.vscode-keelway/attach?workspace=${encodeURIComponent(workspaceId)}&port=7420`,
-  );
+  const [cursorAttachUri, setCursorAttachUri] = useState<string | null>(null);
+  const [vscodeAttachUri, setVscodeAttachUri] = useState<string | null>(null);
   const [conditionType, setConditionType] = useState<DebuggerConditionType>("cost_usd_gt");
   const [thresholdInput, setThresholdInput] = useState<string>("0.25");
   const [varKey, setVarKey] = useState<string>("override_route");
@@ -161,8 +158,8 @@ export function StepDebuggerAndBridgePanel({
   const activeFrame = session?.active_frame ?? null;
   const callStack = session?.call_stack ?? [];
   const activeSessionQuery = session?.session_id ? `&session=${encodeURIComponent(session.session_id)}` : "";
-  const effectiveCursorUri = `${cursorAttachUri}${activeSessionQuery}`;
-  const effectiveVscodeUri = `${vscodeAttachUri}${activeSessionQuery}`;
+  const effectiveCursorUri = cursorAttachUri ? `${cursorAttachUri}${activeSessionQuery}` : null;
+  const effectiveVscodeUri = vscodeAttachUri ? `${vscodeAttachUri}${activeSessionQuery}` : null;
 
   return (
     <section
@@ -277,8 +274,8 @@ export function StepDebuggerAndBridgePanel({
             {session && activeFrame ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-fg">{`Step ${session.current_step_index + 1}/${session.total_steps} · Depth ${session.step_depth}`}</span>
-                  <span className="text-accent">{`${activeFrame.node_id} · ${activeFrame.tool_name} · ${activeFrame.agent_id} ($${activeFrame.cost_usd.toFixed(2)})`}</span>
+                  <span className="font-semibold text-fg">{`Step ${session.current_step_index + 1}/${session.total_steps ?? "unreported"} · Depth ${session.step_depth}`}</span>
+                  <span className="text-accent">{`${activeFrame.node_id} · ${activeFrame.tool_name} · ${activeFrame.agent_id} (${activeFrame.cost_usd != null ? `$${activeFrame.cost_usd.toFixed(2)}` : "cost unmeasured"})`}</span>
                 </div>
                 <div className="text-fg-muted">{`Hit Reason: ${session.hit_reason ?? "unreported"}`}</div>
                 <ol aria-label="Debugger call stack" className="space-y-1 border-t border-border pt-1.5">
@@ -332,12 +329,19 @@ export function StepDebuggerAndBridgePanel({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-xs font-semibold text-fg">4D Routing CodeLens &amp; IDE Bridge</h3>
               <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-                <a href={effectiveCursorUri} className="rounded-xs border border-accent/50 bg-accent-subtle px-2 py-0.5 font-semibold text-accent hover:underline">
-                  Attach in Cursor
-                </a>
-                <a href={effectiveVscodeUri} className="rounded-xs border border-border-strong bg-canvas px-2 py-0.5 font-semibold text-fg hover:underline">
-                  Attach in VS Code
-                </a>
+                {effectiveCursorUri ? (
+                  <a href={effectiveCursorUri} className="rounded-xs border border-accent/50 bg-accent-subtle px-2 py-0.5 font-semibold text-accent hover:underline">
+                    Attach in Cursor
+                  </a>
+                ) : null}
+                {effectiveVscodeUri ? (
+                  <a href={effectiveVscodeUri} className="rounded-xs border border-border-strong bg-canvas px-2 py-0.5 font-semibold text-fg hover:underline">
+                    Attach in VS Code
+                  </a>
+                ) : null}
+                {!effectiveCursorUri && !effectiveVscodeUri ? (
+                  <span className="text-fg-muted">IDE attach URIs unreported by runtime</span>
+                ) : null}
               </div>
             </div>
 
@@ -346,7 +350,7 @@ export function StepDebuggerAndBridgePanel({
                 <li key={`${lens.file_path}:${lens.symbol}`} className="rounded-xs border border-border bg-canvas px-2.5 py-1.5 font-mono text-[11px]">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <span className="font-semibold text-fg">{lens.symbol}</span>
-                    <span className="text-accent">{`${lens.model_checkpoint} · P50 ${lens.p50_latency_ms}ms · $${lens.avg_cost_usd.toFixed(2)}`}</span>
+                    <span className="text-accent">{`${lens.model_checkpoint} · ${lens.p50_latency_ms != null ? `P50 ${lens.p50_latency_ms}ms` : "P50 unmeasured"} · ${lens.avg_cost_usd != null ? `$${lens.avg_cost_usd.toFixed(2)}` : "cost unmeasured"}`}</span>
                   </div>
                   <div className="mt-0.5 truncate text-[11px] text-fg-muted">{lens.provenance_4d}</div>
                 </li>

@@ -492,6 +492,9 @@ export async function fetchBlastRadiusAudits(
     const audits = rawList.filter(isRecord).map((a) => decodeBlastAudit(a, workspaceId));
     return { workspace_id: workspaceId, count: audits.length, total_audits: audits.length, audits, source: "live" };
   }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformStudioHttpError(res.status || 503, "Blast-radius audit runtime unreachable — no local audit list is permitted outside the test environment. Start the Keelway runtime and retry.");
+  }
   const all = getOrSeedLocalBlastAudits(workspaceId);
   const filtered = traceId ? all.filter((a) => a.trace_id === traceId) : all;
   const effective = filtered.length > 0 ? filtered : all;
@@ -582,6 +585,9 @@ export async function fetchPromptGateRuns(
   if (res.ok && rawRuns) {
     const runs = rawRuns.filter(isRecord).map((r) => decodePromptGateRecord(r, workspaceId)).filter((r): r is PromptGateEvaluationRecord => r !== null);
     return { workspace_id: workspaceId, count: runs.length, total_runs: runs.length, runs, source: "live" };
+  }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformStudioHttpError(res.status || 503, "Prompt-gate runtime unreachable — no local run list is permitted outside the test environment. Start the Keelway runtime and retry.");
   }
   const local = localGateRunsByWs.get(workspaceId) ?? [];
   return { workspace_id: workspaceId, count: local.length, total_runs: local.length, runs: local, source: "local_fallback" };

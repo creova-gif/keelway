@@ -245,7 +245,7 @@ export function AgentsWorkspaceView({
     setCustomRole(tpl.name);
     setCustomInstructions(tpl.description);
     setCustomTools(tpl.tools.join(", "));
-    setCustomBudgetUsd(String(tpl.maxBudgetUsd));
+    if (tpl.maxBudgetUsd != null) setCustomBudgetUsd(String(tpl.maxBudgetUsd));
   };
 
   const step1Complete = customName.trim().length > 0 && customRole.trim().length > 0;

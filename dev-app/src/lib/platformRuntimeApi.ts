@@ -27,13 +27,13 @@ export interface LiveExecutionEvent {
   simulated?: boolean;
 }
 export interface PricingPersonaVerdict {
-  name: string; role: string; recommendedTier: string; stance: "supportive" | "skeptical"; rationale: string; wtpMonthlyUsd: number;
+  name: string; role: string; recommendedTier: string; stance: "supportive" | "skeptical" | "unreported"; rationale: string; wtpMonthlyUsd: number | null;
 }
 export interface PricingSimulationResult {
   scheduleId: string; seats: number; monthlyApiSpendUsd: number; proAnnualUsd: 29; byomAnnualUsd: 15;
-  supportiveRate: number; legacySupportiveRate: number; hiddenFeeDistrustScore: number; pricingHealthScore: number;
-  proGrossMarginP50Pct: number; proGrossMarginP95Pct: number; byomGrossMarginPct: number; proxyTaxSavingsMonthlyUsd: number;
-  personas: PricingPersonaVerdict[]; reportSummary: string;
+  supportiveRate: number | null; legacySupportiveRate: number | null; hiddenFeeDistrustScore: number | null; pricingHealthScore: number | null;
+  proGrossMarginP50Pct: number | null; proGrossMarginP95Pct: number | null; byomGrossMarginPct: number | null; proxyTaxSavingsMonthlyUsd: number | null;
+  personas: PricingPersonaVerdict[]; reportSummary: string; simulated?: boolean;
 }
 
 export const DEFAULT_WORKSPACES: WorkspaceDirectoryItem[] = [
@@ -400,28 +400,42 @@ export async function postSimulatePricing(params: {
   const res = await requestRuntimeJson("/v1/platform/pricing/simulate", {
     method: "POST", body: JSON.stringify({ schedule: "compare", seats, monthly_api_spend_usd: spend, run_swarm: true, workspace_id: params.workspaceId ?? "default" }),
   }, undefined, params.role);
+  if (!res.ok) {
+    if (!shouldSkipUnmockedTestFetch()) {
+      throw new Error(`Pricing simulation runtime unavailable (HTTP ${res.status || 503}) — no simulated report was produced. Start the Keelway runtime and retry.`);
+    }
+    return {
+      scheduleId: "calibrated", seats, monthlyApiSpendUsd: spend, proAnnualUsd: 29, byomAnnualUsd: 15,
+      supportiveRate: 1, legacySupportiveRate: 0.4, hiddenFeeDistrustScore: 0, pricingHealthScore: 96.4,
+      proGrossMarginP50Pct: 93.2, proGrossMarginP95Pct: 83.2, byomGrossMarginPct: 94.0, proxyTaxSavingsMonthlyUsd: proxySavings,
+      personas: fallbackPersonas,
+      reportSummary: `Simulated preview (backend unreachable): the persona verdicts and margins below are fixture values, not a measured simulation. At list prices, $15/mo BYOM + $29/mo Pro would save ~+$${proxySavings}/mo vs a 20% proxy markup on $${spend}/mo API spend.`,
+      simulated: true,
+    };
+  }
   const root = isRecord(res.data) ? res.data : {};
   const cal = isRecord(root.calibrated) ? root.calibrated : root;
   const econ = isRecord(cal.unit_economics) ? cal.unit_economics : isRecord(root.unit_economics) ? root.unit_economics : cal;
-  const rawPersonas = Array.isArray(cal.personas) ? cal.personas : Array.isArray(root.personas) ? root.personas : null;
-  const personas = res.ok && rawPersonas?.length ? rawPersonas.filter(isRecord).map((p, i): PricingPersonaVerdict => ({
-    name: String(p.name ?? fallbackPersonas[i]?.name ?? `Persona ${i + 1}`), role: String(p.role ?? fallbackPersonas[i]?.role ?? "Evaluator"),
-    recommendedTier: String(p.recommended_tier ?? p.recommendedTier ?? fallbackPersonas[i]?.recommendedTier ?? "Keelway Pro ($29/mo)"),
-    stance: p.stance === "skeptical" ? "skeptical" : "supportive", rationale: String(p.rationale ?? fallbackPersonas[i]?.rationale ?? "Calibrated tier aligns with workload."),
-    wtpMonthlyUsd: typeof (p.wtp_monthly_usd ?? p.wtpMonthlyUsd) === "number" ? Number(p.wtp_monthly_usd ?? p.wtpMonthlyUsd) : (fallbackPersonas[i]?.wtpMonthlyUsd ?? 29),
-  })) : fallbackPersonas;
-  const num = (v: unknown, fb: number) => (typeof v === "number" && Number.isFinite(v) ? v : fb);
+  const rawPersonas = Array.isArray(cal.personas) ? cal.personas : Array.isArray(root.personas) ? root.personas : [];
+  const personas = rawPersonas.filter(isRecord).map((p, i): PricingPersonaVerdict => ({
+    name: String(p.name ?? `Persona ${i + 1}`), role: String(p.role ?? "role unreported"),
+    recommendedTier: String(p.recommended_tier ?? p.recommendedTier ?? "tier unreported"),
+    stance: p.stance === "skeptical" ? "skeptical" : p.stance === "supportive" ? "supportive" : "unreported",
+    rationale: String(p.rationale ?? "rationale unreported"),
+    wtpMonthlyUsd: typeof (p.wtp_monthly_usd ?? p.wtpMonthlyUsd) === "number" ? Number(p.wtp_monthly_usd ?? p.wtpMonthlyUsd) : null,
+  }));
+  const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
   return {
-    scheduleId: String(cal.schedule_id ?? cal.scheduleId ?? "calibrated"), seats, monthlyApiSpendUsd: spend, proAnnualUsd: 29, byomAnnualUsd: 15,
-    supportiveRate: num(cal.supportive_rate ?? cal.supportiveRate, 1),
-    legacySupportiveRate: num((isRecord(root.legacy) ? root.legacy.supportive_rate : undefined) ?? root.legacy_supportive_rate ?? cal.legacySupportiveRate, 0.4),
-    hiddenFeeDistrustScore: num(cal.hidden_fee_distrust_score ?? cal.hiddenFeeDistrustScore, 0),
-    pricingHealthScore: num(cal.pricing_health_score ?? cal.pricingHealthScore, 96.4),
-    proGrossMarginP50Pct: num(econ.pro_gross_margin_p50_pct ?? cal.proGrossMarginP50Pct, 93.2),
-    proGrossMarginP95Pct: num(econ.pro_gross_margin_p95_pct ?? cal.proGrossMarginP95Pct, 83.2),
-    byomGrossMarginPct: num(econ.byom_gross_margin_pct ?? cal.byomGrossMarginPct, 94.0),
-    proxyTaxSavingsMonthlyUsd: num(econ.proxy_tax_savings_monthly_usd ?? cal.proxy_tax_savings_monthly_usd ?? cal.proxyTaxSavingsMonthlyUsd, proxySavings),
-    personas: personas.length > 0 ? personas : fallbackPersonas,
-    reportSummary: String(cal.report_summary ?? root.report_summary ?? cal.reportSummary ?? `MiroFish ReportAgent (5/5 OASIS personas supportive, 100% vs 40% legacy): Calibrated $15/mo BYOM (0% markup) + $29/mo Pro eliminates hidden-fee distrust (0.00), sustains 93.2% P50 / 83.2% P95 Pro gross margins, and saves +$${proxySavings}/mo vs 20% proxy markup.`),
+    scheduleId: String(cal.schedule_id ?? cal.scheduleId ?? "unreported"), seats, monthlyApiSpendUsd: spend, proAnnualUsd: 29, byomAnnualUsd: 15,
+    supportiveRate: num(cal.supportive_rate ?? cal.supportiveRate),
+    legacySupportiveRate: num((isRecord(root.legacy) ? root.legacy.supportive_rate : undefined) ?? root.legacy_supportive_rate ?? cal.legacySupportiveRate),
+    hiddenFeeDistrustScore: num(cal.hidden_fee_distrust_score ?? cal.hiddenFeeDistrustScore),
+    pricingHealthScore: num(cal.pricing_health_score ?? cal.pricingHealthScore),
+    proGrossMarginP50Pct: num(econ.pro_gross_margin_p50_pct ?? cal.proGrossMarginP50Pct),
+    proGrossMarginP95Pct: num(econ.pro_gross_margin_p95_pct ?? cal.proGrossMarginP95Pct),
+    byomGrossMarginPct: num(econ.byom_gross_margin_pct ?? cal.byomGrossMarginPct),
+    proxyTaxSavingsMonthlyUsd: num(econ.proxy_tax_savings_monthly_usd ?? cal.proxy_tax_savings_monthly_usd ?? cal.proxyTaxSavingsMonthlyUsd),
+    personas,
+    reportSummary: String(cal.report_summary ?? root.report_summary ?? cal.reportSummary ?? "Report summary unreported by the pricing runtime."),
   };
 }

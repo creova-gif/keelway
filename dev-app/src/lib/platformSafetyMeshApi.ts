@@ -174,6 +174,9 @@ export async function registerMeshNode(req: RegisterMeshNodeRequest, role: Safet
 export async function listMeshNodes(workspaceId = "default", role: SafetyMeshRbacRole = "owner", actor?: string): Promise<MeshNodeRecord[]> {
   const res = await apiRequest("/v1/platform/mesh/nodes", { method: "GET" }, { workspace_id: workspaceId }, role, actor);
   if (res.ok && isRecord(res.data) && Array.isArray(res.data.nodes)) return res.data.nodes as MeshNodeRecord[];
+  if (!skipTestFetch()) {
+    throw new PlatformSafetyMeshHttpError(res.status || 503, "Mesh node registry unreachable — no local node list is permitted outside the test environment. Start the Keelway runtime and retry.");
+  }
   return [...ensureSeededNodes(workspaceId)];
 }
 

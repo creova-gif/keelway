@@ -222,7 +222,7 @@ export function decodeGitProposal(raw: unknown): GitCommitProposal | null {
   const proposedMessage = asString(raw.proposedMessage || raw.proposed_message || raw.message);
   return {
     clean: Boolean(raw.clean),
-    branch: asString(raw.branch, "HEAD"),
+    branch: asString(raw.branch, "unreported"),
     filesCount: asNumber(raw.filesCount ?? raw.files_count, files.length),
     files,
     proposedTitle:
@@ -245,9 +245,9 @@ export function decodeGitCommitResult(raw: unknown, fallbackMsg: string): GitCom
   return {
     ok: typeof raw.ok === "boolean" ? raw.ok : raw.status === "committed",
     commitSha,
-    branch: asString(raw.branch, "HEAD"),
+    branch: asString(raw.branch, "unreported"),
     message: asString(raw.message, fallbackMsg),
-    author: asString(raw.author, "Keelway Developer"),
+    author: asString(raw.author, "unreported"),
     clean: typeof raw.clean === "boolean" ? raw.clean : true,
   };
 }
@@ -577,14 +577,14 @@ export function decodeOpenCoreWeights(raw: unknown): OpenCoreWeightItem[] | null
       return {
         id,
         name: asString(w.name, id),
-        version: asString(w.version, "1.0.0"),
-        quantization: asString(w.quantization || w.default_quantization, "Q4_K_M"),
-        sizeGb: asNumber(w.sizeGb ?? w.size_gb, 4.3),
-        vramGb: asNumber(w.vramGb ?? w.vram_gb ?? w.min_ram_gb, 4.6),
+        version: asString(w.version, "unreported"),
+        quantization: asString(w.quantization || w.default_quantization, "unreported"),
+        sizeGb: typeof (w.sizeGb ?? w.size_gb) === "number" ? Number(w.sizeGb ?? w.size_gb) : null,
+        vramGb: typeof (w.vramGb ?? w.vram_gb ?? w.min_ram_gb) === "number" ? Number(w.vramGb ?? w.vram_gb ?? w.min_ram_gb) : null,
         status,
-        sha256: asString(w.sha256, ""),
-        license: asString(w.license, "Apache-2.0"),
-        localLoopback: typeof w.localLoopback === "boolean" ? w.localLoopback : true,
+        sha256: asString(w.sha256, "unreported"),
+        license: asString(w.license, "unreported"),
+        localLoopback: w.localLoopback === true || w.local_loopback === true,
         simulated: w.simulated === true,
         runtimeAlias: w.runtime_alias === true || w.runtimeAlias === true,
       };
@@ -610,13 +610,15 @@ export function decodeRoutingExplanation(
 
   if ("privacy_compliant" in raw || "governance_provenance" in raw || "decision_id" in raw) {
     const prov = isRecord(raw.governance_provenance) ? raw.governance_provenance : {};
-    const rawBoundary = asString(prov.data_boundary, "zero_external_egress");
+    const rawBoundary = asString(prov.data_boundary, "");
     const dataBoundary: RoutingExplainResult["dataBoundary"] =
       rawBoundary === "external_vendor_api"
         ? "external_vendor_api"
         : rawBoundary === "vpc_network_boundary" || rawBoundary === "sovereign_vpc"
           ? "sovereign_vpc"
-          : "local_loopback";
+          : rawBoundary === "zero_external_egress" || rawBoundary === "local_loopback"
+            ? "local_loopback"
+            : "unreported";
 
     const selectedProvider =
       typeof raw.selected_provider === "string" ? raw.selected_provider : null;
@@ -658,17 +660,19 @@ export function decodeRoutingExplanation(
         ? "blocked_fail_closed"
         : dataBoundary === "external_vendor_api"
           ? "routed_cloud"
-          : "routed_local",
+          : dataBoundary === "unreported"
+            ? "unreported"
+            : "routed_local",
       selectedModel: privacyCompliant
-        ? asString(raw.requested_model) || req.model || "coder-7b@2.5.1"
+        ? asString(raw.requested_model) || req.model || "unreported"
         : "none",
-      provider: selectedProvider ?? asString(prov.operator, "blocked"),
+      provider: selectedProvider ?? asString(prov.operator, "unreported"),
       license: typeof prov.license === "string" ? prov.license : undefined,
       hosting: typeof prov.hosting === "string" ? prov.hosting : undefined,
       dataBoundary,
       privacyClassification,
-      estimatedCostUsd: asNumber(raw.estimated_cost_usd, 0),
-      estimatedLatencyMs: dataBoundary === "local_loopback" ? 185 : 620,
+      estimatedCostUsd: typeof raw.estimated_cost_usd === "number" ? raw.estimated_cost_usd : null,
+      estimatedLatencyMs: typeof raw.estimated_latency_ms === "number" ? raw.estimated_latency_ms : null,
       rationale,
       blockedReason: privacyCompliant ? undefined : rationale,
       evaluatedCandidates,
@@ -757,12 +761,12 @@ export function decodeScopedKey(raw: unknown, defaultCapUsd = 10): ScopedApiKeyI
   return {
     id,
     label: asString(raw.label || raw.name, "scoped-key"),
-    prefix: asString(raw.prefix || raw.key_prefix, "kw_live_…"),
+    prefix: asString(raw.prefix || raw.key_prefix, "unreported"),
     scopes: Array.isArray(raw.scopes)
       ? raw.scopes.filter((s): s is string => typeof s === "string")
       : [],
     spendCapUsd: asNumber(raw.spendCapUsd ?? raw.spend_cap_usd, defaultCapUsd),
-    spentUsd: asNumber(raw.spentUsd ?? raw.spent_usd, 0),
+    spentUsd: typeof (raw.spentUsd ?? raw.spent_usd) === "number" ? Number(raw.spentUsd ?? raw.spent_usd) : null,
     createdAt: asString(raw.createdAt || raw.created_at, "unreported"),
     revokedAt:
       typeof raw.revokedAt === "string"

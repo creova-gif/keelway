@@ -298,10 +298,12 @@ function decodeStep(raw: Record<string, unknown>, traceId: string, idx: number):
   };
 }
 
-function decodeTape(raw: Record<string, unknown>, ws: string): FlightTapeRecord {
+function decodeTape(raw: Record<string, unknown>, ws: string, allowCachedSteps = true): FlightTapeRecord {
   const traceId = String(raw.trace_id ?? raw.id ?? `trace-${computeLocalFingerprintHex(ws).slice(0, 8)}`);
   const rawSteps = Array.isArray(raw.steps) ? raw.steps.filter(isRecord) : [];
-  const steps = rawSteps.length > 0 ? rawSteps.map((s, idx) => decodeStep(s, traceId, idx)) : (cachedStepsByTraceId.get(traceId) ?? []);
+  const steps = rawSteps.length > 0
+    ? rawSteps.map((s, idx) => decodeStep(s, traceId, idx))
+    : (allowCachedSteps ? cachedStepsByTraceId.get(traceId) ?? [] : []);
   if (steps.length > 0) cachedStepsByTraceId.set(traceId, steps);
   const totalCost = typeof raw.total_cost_usd === "number"
     ? Number(raw.total_cost_usd.toFixed(6))
@@ -377,8 +379,11 @@ export async function fetchFlightTapes(
   const res = await requestDevxEndpoint("/v1/platform/traces", { method: "GET" }, { workspace_id: workspaceId }, role);
   const rawList = isRecord(res.data) && Array.isArray(res.data.tapes) ? res.data.tapes : isRecord(res.data) && Array.isArray(res.data.traces) ? res.data.traces : null;
   if (res.ok && rawList) {
-    const tapes = rawList.filter(isRecord).map((item) => decodeTape(item, workspaceId));
+    const tapes = rawList.filter(isRecord).map((item) => decodeTape(item, workspaceId, false));
     return { workspace_id: workspaceId, total_tapes: isRecord(res.data) && typeof res.data.total_tapes === "number" ? res.data.total_tapes : tapes.length, tapes, source: "live" };
+  }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformDevxHttpError(res.status || 503, "Flight-tape runtime unreachable — no local tape list is permitted outside the test environment. Start the Keelway runtime and retry.");
   }
   const seeded = getOrSeedLocalTapes(workspaceId);
   return { workspace_id: workspaceId, total_tapes: seeded.length, tapes: seeded, source: "local_fallback" };
@@ -469,11 +474,11 @@ export async function replayFlightTape(
 }
 
 function decodeEvalCase(raw: Record<string, unknown>, ws: string): EvalDatasetCaseRecord {
-  const caseId = String(raw.case_id ?? raw.id ?? `evalcase-${computeLocalFingerprintHex(ws).slice(0, 8)}`);
+  const caseId = String(raw.case_id ?? raw.id ?? `evalcase-local-${computeLocalFingerprintHex(ws).slice(0, 8)}`);
   const traceId = typeof raw.trace_id === "string" ? raw.trace_id : typeof raw.source_trace_id === "string" ? raw.source_trace_id : null;
   return {
     case_id: caseId, workspace_id: String(raw.workspace_id ?? ws), trace_id: traceId,
-    title: String(raw.title ?? raw.name ?? `Golden Eval · ${traceId ?? caseId}`),
+    title: String(raw.title ?? raw.name ?? "unreported"),
     step_count: typeof raw.step_count === "number" ? raw.step_count : null,
     expected_nodes: Array.isArray(raw.expected_nodes) ? raw.expected_nodes.map(String) : null,
     baseline_cost_usd: typeof raw.baseline_cost_usd === "number" ? Number(raw.baseline_cost_usd.toFixed(6)) : null,
@@ -523,6 +528,9 @@ export async function fetchEvalDatasetCases(
   if (res.ok && rawCases) {
     const cases = rawCases.filter(isRecord).map((c) => decodeEvalCase(c, workspaceId));
     return { workspace_id: workspaceId, total_cases: isRecord(res.data) && typeof res.data.total_cases === "number" ? res.data.total_cases : cases.length, cases, source: "live" };
+  }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformDevxHttpError(res.status || 503, "Eval-dataset runtime unreachable — no local case list is permitted outside the test environment. Start the Keelway runtime and retry.");
   }
   const local = localEvalCasesByWs.get(workspaceId) ?? [];
   return { workspace_id: workspaceId, total_cases: local.length, cases: local, source: "local_fallback" };

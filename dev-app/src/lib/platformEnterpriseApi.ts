@@ -90,7 +90,7 @@ export class PlatformEnterpriseHttpError extends Error {
 
 const INITIAL_FETCH_FN = typeof globalThis.fetch === "function" ? globalThis.fetch : undefined;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const toSha = (raw: string): string => (raw.startsWith("sha256:") ? raw : `sha256:${raw}`);
+const toSha = (raw: string): string => (/^[a-z0-9]+:/i.test(raw) ? raw : `sha256:${raw}`);
 
 const DEFAULT_GROUP_ROLE_MAP: Record<string, RbacRoleId> = {
   "keelway-owners": "owner",
@@ -246,7 +246,7 @@ function decodeScimUser(raw: Record<string, unknown>, ws: string, idx = 0): Scim
     .filter(Boolean);
   const mappedRole = normalizeRole(raw.mapped_role ?? raw.role, mapGroupsToRole(groups));
   return {
-    id: String(raw.id ?? `scim_${computeLocalFingerprintHex(`${ws}:${userName}`).slice(0, 10)}`),
+    id: String(raw.id ?? `scim_local_${computeLocalFingerprintHex(`${ws}:${userName}`).slice(0, 10)}`),
     userName,
     displayName: String(raw.displayName ?? raw.display_name ?? userName.split("@")[0] ?? userName),
     groups,
@@ -578,7 +578,7 @@ export async function exportSiemAudit(
       return `CEF:0|Keelway|SovereignCore|1.1|${ev.action}|${ev.action}|3|suser=${ev.actor} dvchost=${workspaceId} cs1=${entryHash}`;
     }
     if (format === "jsonl") {
-      return JSON.stringify({ seq: ev.seq, workspace_id: workspaceId, event_type: ev.action, actor: ev.actor, entry_sha256: `sha256:${entryHash}` });
+      return JSON.stringify({ seq: ev.seq, workspace_id: workspaceId, event_type: ev.action, actor: ev.actor, entry_sha256: `fnv1a:${entryHash}` });
     }
     return JSON.stringify({
       class_uid: 6003,
@@ -586,7 +586,7 @@ export async function exportSiemAudit(
       version: "1.2.0",
       severity: ev.severity,
       actor: { user: { uid: ev.actor } },
-      metadata: { product: { name: "Keelway Sovereign Core", vendor_name: "Keelway" }, correlation_uid: `sha256:${entryHash}` },
+      metadata: { product: { name: "Keelway Sovereign Core", vendor_name: "Keelway" }, correlation_uid: `fnv1a:${entryHash}` },
       activity_name: ev.action,
     });
   });
@@ -629,16 +629,6 @@ export async function fetchObservabilityMetrics(
     { workspace_id: workspaceId, format },
     role,
   );
-  const scimActiveFallback = getOrSeedScimUsers(workspaceId).filter((u) => u.active).length;
-  const fallbackCounters: ObservabilityCounters = {
-    keelway_kflow_runs_total: null,
-    keelway_crdt_entries_total: null,
-    keelway_mcp_servers_total: null,
-    keelway_scim_active_users: scimActiveFallback,
-    keelway_p10_quorum_approved_total: localQuorumApprovedCountByWs.get(workspaceId) ?? 0,
-    keelway_siem_exports_total: localSiemCountByWs.get(workspaceId) ?? 0,
-  };
-
   if (res.ok && isRecord(res.data) && (isRecord(res.data.counters) || Array.isArray(res.data.resourceMetrics) || typeof res.data.prometheus_text === "string")) {
     const rawC = isRecord(res.data.counters) ? res.data.counters : res.data;
     const num = (k: keyof ObservabilityCounters): number | null => (typeof rawC[k] === "number" ? Number(rawC[k]) : null);
@@ -675,6 +665,17 @@ export async function fetchObservabilityMetrics(
     return { workspace_id: workspaceId, format, counters, prometheus_text: res.rawText.trim(), source: "live", collected_at: "unreported" };
   }
 
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformEnterpriseHttpError(res.status || 503, "Observability runtime unreachable — no local metrics snapshot is permitted outside the test environment. Start the Keelway runtime and retry.");
+  }
+  const fallbackCounters: ObservabilityCounters = {
+    keelway_kflow_runs_total: null,
+    keelway_crdt_entries_total: null,
+    keelway_mcp_servers_total: null,
+    keelway_scim_active_users: getOrSeedScimUsers(workspaceId).filter((u) => u.active).length,
+    keelway_p10_quorum_approved_total: localQuorumApprovedCountByWs.get(workspaceId) ?? 0,
+    keelway_siem_exports_total: localSiemCountByWs.get(workspaceId) ?? 0,
+  };
   return {
     workspace_id: workspaceId,
     format,

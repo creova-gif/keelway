@@ -154,6 +154,9 @@ export async function fetchKflowRuns(workspaceId = "default", workflowId?: strin
   const res = await requestKflowJson("/v1/platform/automation/runs", { method: "GET" }, { workspace_id: workspaceId, workflow_id: workflowId }, role);
   const rawList = isRecord(res.data) && Array.isArray(res.data.runs) ? res.data.runs : Array.isArray(res.data) ? res.data : null;
   if (res.ok && rawList) return rawList.filter(isRecord).map((r) => decodeDagRun(r, workspaceId, workflowId ?? "WF-01"));
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformKflowHttpError(res.status || 503, "KFlow runs registry unreachable — no local run list is permitted outside the test environment. Start the Keelway runtime and retry.");
+  }
   const local = localRunsStore.get(workspaceId) ?? [];
   return workflowId ? local.filter((r) => r.workflow_id === workflowId) : local;
 }

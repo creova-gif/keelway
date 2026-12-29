@@ -132,7 +132,7 @@ describe("buildTaskTimeline", () => {
     });
     const card = entries.find((e) => e.kind === "gate_proposal");
     expect(card).toBeDefined();
-    expect(card!.ts).toBeGreaterThan(1700000000 * 1000);
+    expect(card!.ts).toBe(1700000000 * 1000); // card carries the proposal's own createdAt, never a minted now
   });
 
   it("renders resolved gates and policy denials as compact event rows", () => {

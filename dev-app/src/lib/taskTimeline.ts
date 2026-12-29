@@ -304,7 +304,7 @@ export function buildTaskTimeline(input: BuildTaskTimelineInput): TaskTimelineEn
 
   // Pending approval whose request event scrolled out of recent_events: still show the card.
   if (pendingProposal && !pendingCardPlaced) {
-    push({ kind: "gate_proposal", id: "gate-pending-now", proposal: pendingProposal, live: true, ts: Date.now() });
+    push({ kind: "gate_proposal", id: "gate-pending-now", proposal: pendingProposal, live: true, ts: tsOf(pendingProposal.createdAt) });
   }
 
   for (const p of input.extraProposals ?? []) {

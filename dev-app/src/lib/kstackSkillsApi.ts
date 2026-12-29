@@ -1,7 +1,7 @@
 import { getStudioToken } from "@/lib/api";
 import { KSTACK_SKILLS_FIXTURE, type KstackSkillFixture } from "@/lib/kstackSkillsFixture";
 
-export type KstackSkillSource = "registry" | "bundled";
+export type KstackSkillSource = "registry" | "bundled" | "unreachable";
 
 export interface KstackSkillItem extends KstackSkillFixture {
   digestSha256: string | null;
@@ -168,14 +168,14 @@ export async function fetchKstackSkills(
       headers.set("X-Keelway-Token", token);
     }
     const res = await fetch(url, { credentials: "same-origin", headers });
-    if (!res.ok) return bundledCatalog();
+    if (!res.ok) return shouldSkipUnmockedTestFetch() ? bundledCatalog() : { source: "unreachable", skills: [] };
     const data: unknown = await res.json();
-    if (!Array.isArray(data)) return bundledCatalog();
+    if (!Array.isArray(data)) return shouldSkipUnmockedTestFetch() ? bundledCatalog() : { source: "unreachable", skills: [] };
     const skills = data
       .map(decodeRegistrySkill)
       .filter((s): s is KstackSkillItem => s !== null && !s.revoked);
     return { source: "registry", skills };
   } catch {
-    return bundledCatalog();
+    return shouldSkipUnmockedTestFetch() ? bundledCatalog() : { source: "unreachable", skills: [] };
   }
 }

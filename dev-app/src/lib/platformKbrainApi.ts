@@ -50,7 +50,7 @@ export interface KhubSkillCatalogEntry {
   version: string;
   source_type: string;
   description: string;
-  bundle_digest_sha256: string;
+  bundle_digest_sha256: string | null;
   air_gap_ready: boolean;
 }
 
@@ -59,7 +59,7 @@ export interface KhubSkillsCatalogResponse {
   source: string;
   air_gap_compliant: boolean;
   total_skills: number;
-  builtin_verified_count: number;
+  builtin_verified_count: number | null;
   catalog_digest_sha256: string;
   skills: KhubSkillCatalogEntry[];
 }
@@ -69,10 +69,10 @@ export interface KhubMirrorVerificationResult {
   mirror_format: string;
   verified: boolean;
   air_gap_compliant: boolean;
-  skills_verified: number;
+  skills_verified: number | null;
   roundtrip_digests_matched: boolean;
-  mirror_digest_sha256: string;
-  verified_skill_ids: string[];
+  mirror_digest_sha256: string | null;
+  verified_skill_ids: string[] | null;
   verified_at: string | null;
   simulated?: boolean;
 }
@@ -89,7 +89,7 @@ export class PlatformKbrainHttpError extends Error {
 const INITIAL_FETCH_FN = typeof globalThis.fetch === "function" ? globalThis.fetch : undefined;
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
-const toSha = (raw: string): string => (raw.startsWith("sha256:") ? raw : `sha256:${raw}`);
+const toSha = (raw: string): string => (/^[a-z0-9]+:/i.test(raw) ? raw : `sha256:${raw}`);
 
 const SCOPE_LEVEL: Record<KbrainMemoryScope, number> = {
   local_session: 1,
@@ -268,7 +268,7 @@ function decodeFact(raw: Record<string, unknown>, ws: string, defaultScore: numb
   const scope = normalizeScope(raw.scope, "project");
   const statement = String(raw.statement ?? "");
   const revision = typeof raw.revision === "number" ? raw.revision : null;
-  const id = String(raw.id ?? raw.fact_id ?? `kb_${computeLocalFingerprintHex(`${ws}:${key}:${statement}`).slice(0, 10)}`);
+  const id = String(raw.id ?? raw.fact_id ?? `kb_local_${computeLocalFingerprintHex(`${ws}:${key}:${statement}`).slice(0, 10)}`);
   const rawConflicts = Array.isArray(raw.conflict_with_ids)
     ? raw.conflict_with_ids
     : Array.isArray(raw.conflicting_fact_ids)
@@ -661,14 +661,11 @@ export async function fetchKhubSkills(
         description: String(item.description ?? ""),
         bundle_digest_sha256: typeof (item.bundle_digest_sha256 ?? item.digest_sha256 ?? item.sha256) === "string" && (item.bundle_digest_sha256 ?? item.digest_sha256 ?? item.sha256) !== ""
           ? toSha(String(item.bundle_digest_sha256 ?? item.digest_sha256 ?? item.sha256))
-          : computeDigest64(skillId),
+          : null,
         air_gap_ready: item.air_gap_ready === true || item.air_gap_compliant === true,
       };
     });
-    const builtinCount =
-      typeof d.builtin_verified_count === "number"
-        ? d.builtin_verified_count
-        : skills.filter((s) => s.source_type.includes("builtin") || s.air_gap_ready).length;
+    const builtinCount = typeof d.builtin_verified_count === "number" ? d.builtin_verified_count : null;
     return {
       workspace_id: String(d.workspace_id ?? workspaceId),
       source: String(d.source ?? d.registry_source ?? "unreported"),
@@ -709,18 +706,18 @@ export async function verifyKhubMirror(
     const d = res.data;
     const verifiedIds = Array.isArray(d.verified_skill_ids)
       ? d.verified_skill_ids.map((x) => String(x))
-      : skillIds ?? [];
-    const count = typeof d.skills_verified === "number" ? d.skills_verified : verifiedIds.length;
+      : null;
+    const count = typeof d.skills_verified === "number" ? d.skills_verified : verifiedIds?.length ?? null;
     return {
       workspace_id: String(d.workspace_id ?? workspaceId),
-      mirror_format: String(d.mirror_format ?? d.bundle_format ?? "khub-airgap-mirror-v1"),
+      mirror_format: String(d.mirror_format ?? d.bundle_format ?? "unreported"),
       verified: d.verified === true,
       air_gap_compliant: d.air_gap_compliant === true,
       skills_verified: count,
       roundtrip_digests_matched: d.roundtrip_digests_matched === true,
       mirror_digest_sha256: typeof (d.mirror_digest_sha256 ?? d.catalog_digest_sha256) === "string" && (d.mirror_digest_sha256 ?? d.catalog_digest_sha256) !== ""
         ? toSha(String(d.mirror_digest_sha256 ?? d.catalog_digest_sha256))
-        : computeDigest64(`mirror:${workspaceId}:${count}`),
+        : null,
       verified_skill_ids: verifiedIds,
       verified_at: typeof d.verified_at === "string" ? d.verified_at : null,
     };

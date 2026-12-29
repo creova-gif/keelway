@@ -1432,7 +1432,7 @@ export function connectStudioWebSocket(
 
             const type = typeof parsed.type === "string" ? parsed.type : "studio.event";
             const timestamp =
-              typeof parsed.timestamp === "string" ? parsed.timestamp : new Date().toISOString();
+              typeof parsed.timestamp === "string" ? parsed.timestamp : "unreported";
 
             let payload: Record<string, unknown>;
             if (isRecord(parsed.payload)) {

@@ -11,7 +11,7 @@ export interface AgentBuilderTemplate {
   description: string;
   tools: string[];
   autonomy: string;
-  maxBudgetUsd: number;
+  maxBudgetUsd: number | null;
 }
 
 export interface AgentSpecInput {
@@ -119,9 +119,9 @@ export async function fetchAgentBuilderTemplates(): Promise<AgentBuilderTemplate
       credentials: "same-origin",
       headers: builderHeaders(false),
     });
-    if (!res.ok) return [...BUILTIN_AGENT_TEMPLATES];
+    if (!res.ok) return [];
     const raw: unknown = await res.json();
-    if (!isRecord(raw) || !Array.isArray(raw.templates)) return [...BUILTIN_AGENT_TEMPLATES];
+    if (!isRecord(raw) || !Array.isArray(raw.templates)) return [];
     const templates = raw.templates.flatMap((t): AgentBuilderTemplate[] => {
       if (!isRecord(t)) return [];
       return [{
@@ -129,13 +129,13 @@ export async function fetchAgentBuilderTemplates(): Promise<AgentBuilderTemplate
         name: asString(t.name),
         description: asString(t.description),
         tools: Array.isArray(t.tools) ? t.tools.filter((x): x is string => typeof x === "string") : [],
-        autonomy: asString(t.autonomy, "confirm_mutation"),
-        maxBudgetUsd: asNumber(t.max_budget_usd, 0.5),
+        autonomy: asString(t.autonomy, "unreported"),
+        maxBudgetUsd: typeof t.max_budget_usd === "number" ? t.max_budget_usd : null,
       }];
     }).filter((t) => t.id.length > 0);
-    return templates.length > 0 ? templates : [...BUILTIN_AGENT_TEMPLATES];
+    return templates;
   } catch {
-    return [...BUILTIN_AGENT_TEMPLATES];
+    return [];
   }
 }
 

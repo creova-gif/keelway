@@ -80,8 +80,8 @@ export function SettingsModelsPanel({
   const loadedWeight =
     weights.find((w) => w.id === activeModelId || `${w.name} v${w.version}` === activeModelId) ??
     weights.find((w) => w.status === "loaded");
-  const usedVramGb = loadedWeight ? loadedWeight.vramGb : 4.6;
-  const memoryPct = Math.min(100, Math.round((usedVramGb / HOST_TOTAL_MEMORY_GB) * 100));
+  const usedVramGb = loadedWeight?.vramGb ?? null;
+  const memoryPct = usedVramGb != null ? Math.min(100, Math.round((usedVramGb / HOST_TOTAL_MEMORY_GB) * 100)) : null;
 
   const handleSelectWeight = (weight: OpenCoreWeightItem) => {
     setWeights((prev) =>
@@ -127,6 +127,9 @@ export function SettingsModelsPanel({
     if (res.decision === "routed_cloud") {
       return <SemanticBadge kind="frontier" labelOverride="Routed cloud" />;
     }
+    if (res.decision === "unreported") {
+      return <SemanticBadge kind="unmeasured" labelOverride="Route unreported" />;
+    }
     return <SemanticBadge kind="opencore" labelOverride="Routed local" />;
   };
 
@@ -165,20 +168,20 @@ export function SettingsModelsPanel({
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium text-fg">Host Unified Memory / VRAM</span>
             <span className="font-mono tabular-nums text-fg-muted">
-              {`${usedVramGb.toFixed(1)} GB / ${HOST_TOTAL_MEMORY_GB.toFixed(1)} GB · measured`}
+              {usedVramGb != null ? `${usedVramGb.toFixed(1)} GB / ${HOST_TOTAL_MEMORY_GB.toFixed(1)} GB · measured` : "unmeasured"}
             </span>
           </div>
           <div
             role="progressbar"
             aria-label="Host unified memory utilization"
-            aria-valuenow={Number(usedVramGb.toFixed(1))}
+            aria-valuenow={usedVramGb != null ? Number(usedVramGb.toFixed(1)) : undefined}
             aria-valuemin={0}
             aria-valuemax={HOST_TOTAL_MEMORY_GB}
             className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
           >
             <div
               className="h-full bg-accent transition-all duration-base ease-settle"
-              style={{ width: `${memoryPct}%` }}
+              style={{ width: `${memoryPct ?? 0}%` }}
             />
           </div>
         </div>
@@ -248,7 +251,9 @@ export function SettingsModelsPanel({
                         <code dir="ltr" className="unicode-bidi-isolate">{weight.quantization}</code>
                       </td>
                       <td className="px-3 py-2 font-mono tabular-nums text-fg-muted">
-                        {`${weight.sizeGb.toFixed(1)} GB · ${weight.vramGb.toFixed(1)} GB VRAM`}
+                        {weight.sizeGb != null && weight.vramGb != null
+                          ? `${weight.sizeGb.toFixed(1)} GB · ${weight.vramGb.toFixed(1)} GB VRAM`
+                          : "unmeasured"}
                       </td>
                       <td className="px-3 py-2 font-mono text-fg-muted">
                         <code dir="ltr" className="unicode-bidi-isolate">
@@ -498,7 +503,9 @@ export function SettingsModelsPanel({
               <div className="flex flex-wrap items-center gap-2">
                 {renderDecisionBadge(explainResult)}
                 <span className="font-mono tabular-nums text-fg-muted">
-                  {`Est. $${explainResult.estimatedCostUsd.toFixed(3)} · ${explainResult.estimatedLatencyMs}ms`}
+                  {explainResult.estimatedCostUsd != null && explainResult.estimatedLatencyMs != null
+                    ? `Est. $${explainResult.estimatedCostUsd.toFixed(3)} · ${explainResult.estimatedLatencyMs}ms`
+                    : "Cost/latency unreported"}
                 </span>
               </div>
               <code dir="ltr" className="unicode-bidi-isolate rounded-xs border border-border-control bg-code px-1.5 py-0.5 font-mono text-[11px] text-fg">
@@ -512,16 +519,14 @@ export function SettingsModelsPanel({
                 framed={false}
                 label="License"
                 value={
-                  explainResult.license ??
-                  (explainResult.dataBoundary === "local_loopback" ? "Apache-2.0" : "Proprietary")
+                  explainResult.license ?? "unreported"
                 }
               />
               <StatCard
                 framed={false}
                 label="Hosting"
                 value={
-                  explainResult.hosting ??
-                  (explainResult.dataBoundary === "local_loopback" ? "Local Unified Memory" : "Managed Cloud")
+                  explainResult.hosting ?? "unreported"
                 }
               />
               <StatCard framed={false} label="Operator" value={explainResult.provider} />

@@ -4,28 +4,28 @@ import { computeLocalFingerprintHex, type RbacRoleId } from "@/lib/platformRunti
 export type WorkspaceRbacRole = RbacRoleId;
 export type DebuggerConditionType = "always" | "cost_usd_gt" | "hybrid_score_lt" | "before_shell_tool" | "before_p10_gate" | "line_match";
 export type DebuggerStepAction = "step_over" | "step_into" | "continue" | "mutate_state";
-export type DebuggerSessionStatus = "READY" | "PAUSED" | "COMPLETED";
+export type DebuggerSessionStatus = "READY" | "PAUSED" | "COMPLETED" | "unreported";
 
 export interface DebuggerBreakpoint {
   breakpoint_id: string; workspace_id: string; condition_type: DebuggerConditionType;
-  threshold: number; line_pattern?: string; label: string; enabled: boolean; created_at: string;
+  threshold: number; line_pattern?: string; label: string; enabled: boolean; created_at: string; simulated?: boolean;
 }
 export interface DebuggerStepFrame {
   step_index: number; node_id: string; agent_id: string; tool_name: string;
-  cost_usd: number; hybrid_score: number; requires_p10: boolean; source_line: string;
+  cost_usd: number | null; hybrid_score: number | null; requires_p10: boolean; source_line: string;
 }
 export interface DebuggerCallStackEntry { frame_index: number; node_id: string; agent_id: string; tool_name: string; depth: number; }
 export interface DebuggerSession {
   session_id: string; workspace_id: string; workflow_id: string; status: DebuggerSessionStatus;
-  current_step_index: number; total_steps: number; step_depth: number; hit_reason: string | null;
+  current_step_index: number; total_steps: number | null; step_depth: number; hit_reason: string | null;
   active_frame: DebuggerStepFrame; call_stack: DebuggerCallStackEntry[];
   variables: Record<string, unknown>; mutation_count: number; frame_sha256: string; steps: DebuggerStepFrame[]; simulated?: boolean;
 }
 export interface DebuggerCodeLensItem {
   symbol: string; file_path: string; line: number; model_checkpoint: string;
-  p50_latency_ms: number; avg_cost_usd: number; provenance_4d: string; cursor_attach_uri: string; vscode_attach_uri: string;
+  p50_latency_ms: number | null; avg_cost_usd: number | null; provenance_4d: string; cursor_attach_uri: string | null; vscode_attach_uri: string | null;
 }
-export interface DebuggerCodeLensResponse { workspace_id: string; lenses: DebuggerCodeLensItem[]; cursor_attach_uri: string; vscode_attach_uri: string; simulated?: boolean; }
+export interface DebuggerCodeLensResponse { workspace_id: string; lenses: DebuggerCodeLensItem[]; cursor_attach_uri: string | null; vscode_attach_uri: string | null; simulated?: boolean; }
 export interface SetDebuggerBreakpointRequest { workspace_id?: string; condition_type: DebuggerConditionType; threshold?: number; line_pattern?: string; label?: string; enabled?: boolean; }
 export interface StartDebuggerSessionRequest { workspace_id?: string; workflow_id?: string; initial_variables?: Record<string, unknown>; }
 export interface StepDebuggerSessionRequest { workspace_id?: string; action: DebuggerStepAction; state_patch?: Record<string, unknown>; }
@@ -94,8 +94,8 @@ function matchBreakpoint(step: DebuggerStepFrame, bp: DebuggerBreakpoint): strin
   if (!bp.enabled) return null;
   switch (bp.condition_type) {
     case "always": return "always (step boundary)";
-    case "cost_usd_gt": return step.cost_usd > bp.threshold ? `cost_usd_gt (${step.cost_usd.toFixed(2)} > ${bp.threshold.toFixed(2)})` : null;
-    case "hybrid_score_lt": return step.hybrid_score < bp.threshold ? `hybrid_score_lt (${step.hybrid_score.toFixed(2)} < ${bp.threshold.toFixed(2)})` : null;
+    case "cost_usd_gt": return step.cost_usd != null && step.cost_usd > bp.threshold ? `cost_usd_gt (${step.cost_usd.toFixed(2)} > ${bp.threshold.toFixed(2)})` : null;
+    case "hybrid_score_lt": return step.hybrid_score != null && step.hybrid_score < bp.threshold ? `hybrid_score_lt (${step.hybrid_score.toFixed(2)} < ${bp.threshold.toFixed(2)})` : null;
     case "before_shell_tool": return step.tool_name.includes("shell") ? `before_shell_tool (${step.tool_name})` : null;
     case "before_p10_gate": return step.requires_p10 ? `before_p10_gate (${step.node_id})` : null;
     case "line_match": { const needle = bp.line_pattern || "ledger"; return step.source_line.includes(needle) || step.node_id.includes(needle) ? `line_match (${needle})` : null; }
@@ -106,7 +106,7 @@ function matchBreakpoint(step: DebuggerStepFrame, bp: DebuggerBreakpoint): strin
 function getOrSeedBreakpoints(ws: string): DebuggerBreakpoint[] {
   const existing = breakpointsByWs.get(ws);
   if (existing) return existing;
-  const seeded: DebuggerBreakpoint[] = [{ breakpoint_id: `bp-seed-${ws}`, workspace_id: ws, condition_type: "cost_usd_gt", threshold: 0.25, label: "Pause when step spend > $0.25", enabled: true, created_at: "2026-11-15T00:00:00.000Z" }];
+  const seeded: DebuggerBreakpoint[] = [{ breakpoint_id: `bp-seed-${ws}`, workspace_id: ws, condition_type: "cost_usd_gt", threshold: 0.25, label: "Pause when step spend > $0.25", enabled: true, created_at: "2026-11-15T00:00:00.000Z", simulated: true }];
   breakpointsByWs.set(ws, seeded);
   return seeded;
 }
@@ -123,43 +123,44 @@ export function normalizeDebuggerSession(raw: Record<string, unknown>, fallbackW
   const depth = typeof raw.step_depth === "number" ? raw.step_depth : 0;
   const s = isRecord(raw.active_frame) ? raw.active_frame : isRecord(raw.active_step) ? raw.active_step : {};
   const activeFrame: DebuggerStepFrame = {
-    step_index: typeof s.step_index === "number" ? s.step_index : idx, node_id: String(s.node_id ?? "step_1"),
-    agent_id: String(s.agent_id ?? "governed-agent"), tool_name: String(s.tool_name ?? "step"),
-    cost_usd: typeof s.cost_usd === "number" ? s.cost_usd : 0, hybrid_score: typeof s.hybrid_score === "number" ? s.hybrid_score : 1,
-    requires_p10: Boolean(s.requires_p10), source_line: typeof s.source_line === "string" ? s.source_line : `workflows/refund_agent.py:${typeof s.line_number === "number" ? s.line_number : 1}`,
+    step_index: typeof s.step_index === "number" ? s.step_index : idx, node_id: String(s.node_id ?? "unreported"),
+    agent_id: String(s.agent_id ?? "unreported"), tool_name: String(s.tool_name ?? "unreported"),
+    cost_usd: typeof s.cost_usd === "number" ? s.cost_usd : null, hybrid_score: typeof s.hybrid_score === "number" ? s.hybrid_score : null,
+    requires_p10: Boolean(s.requires_p10), source_line: typeof s.source_line === "string" ? s.source_line : "unreported",
   };
   const rawStack = Array.isArray(raw.call_stack) ? raw.call_stack.filter(isRecord) : [];
   const callStack: DebuggerCallStackEntry[] = rawStack.length > 0
     ? rawStack.map((e) => ({ frame_index: typeof e.frame_index === "number" ? e.frame_index : idx, node_id: String(e.node_id ?? activeFrame.node_id), agent_id: String(e.agent_id ?? activeFrame.agent_id), tool_name: String(e.tool_name ?? activeFrame.tool_name ?? "step"), depth: typeof e.depth === "number" ? e.depth : 0 }))
     : buildCallStack([activeFrame], 0, depth);
-  const status: DebuggerSessionStatus = raw.status === "COMPLETED" ? "COMPLETED" : raw.status === "READY" ? "READY" : "PAUSED";
+  const status: DebuggerSessionStatus = raw.status === "COMPLETED" ? "COMPLETED" : raw.status === "READY" ? "READY" : raw.status === "PAUSED" ? "PAUSED" : "unreported";
   const sid = String(raw.session_id ?? `dbg-${fallbackWs}`);
   return {
-    session_id: sid, workspace_id: String(raw.workspace_id ?? fallbackWs), workflow_id: String(raw.workflow_id ?? "WF-STUDIO-01"),
-    status, current_step_index: idx, total_steps: typeof raw.total_steps === "number" ? raw.total_steps : Math.max(idx + 1, 3), step_depth: depth,
+    session_id: sid, workspace_id: String(raw.workspace_id ?? fallbackWs), workflow_id: String(raw.workflow_id ?? "unreported"),
+    status, current_step_index: idx, total_steps: typeof raw.total_steps === "number" ? raw.total_steps : null, step_depth: depth,
     hit_reason: typeof raw.hit_reason === "string" ? raw.hit_reason : null, active_frame: activeFrame, call_stack: callStack,
     variables: isRecord(raw.variables) ? raw.variables : {}, mutation_count: typeof raw.mutation_count === "number" ? raw.mutation_count : 0,
     frame_sha256: typeof raw.frame_sha256 === "string" ? raw.frame_sha256 : computeFrameSha256(`${sid}:${idx}:${depth}`),
-    steps: Array.isArray(raw.steps) ? (raw.steps as DebuggerStepFrame[]) : DEFAULT_STEPS.map((st) => ({ ...st })),
+    steps: Array.isArray(raw.steps) ? (raw.steps as DebuggerStepFrame[]) : [],
   };
 }
 
 export function normalizeCodeLensResponse(raw: Record<string, unknown>, fallbackWs = "default"): DebuggerCodeLensResponse {
   const ws = String(raw.workspace_id ?? fallbackWs);
   const bridge = isRecord(raw.bridge) ? raw.bridge : {};
-  const cursorUri = String(raw.cursor_attach_uri ?? bridge.cursor_attach_uri ?? `cursor://keelway.vscode-keelway/attach?workspace=${encodeURIComponent(ws)}&port=7420`);
-  const vscodeUri = String(raw.vscode_attach_uri ?? bridge.vscode_attach_uri ?? `vscode://keelway.vscode-keelway/attach?workspace=${encodeURIComponent(ws)}&port=7420`);
-  const rootFile = typeof raw.file_path === "string" ? raw.file_path : "workflows/refund_agent.py";
+  const cursorUri = String(raw.cursor_attach_uri ?? bridge.cursor_attach_uri ?? "");
+  const vscodeUri = String(raw.vscode_attach_uri ?? bridge.vscode_attach_uri ?? "");
+  const rootFile = typeof raw.file_path === "string" ? raw.file_path : "unreported";
   const rawLenses = Array.isArray(raw.lenses) ? raw.lenses.filter(isRecord) : [];
   return {
-    workspace_id: ws, cursor_attach_uri: cursorUri, vscode_attach_uri: vscodeUri,
+    workspace_id: ws, cursor_attach_uri: cursorUri || null, vscode_attach_uri: vscodeUri || null,
     lenses: rawLenses.map((l) => {
       const sym = String(l.symbol ?? "step");
       return {
         symbol: sym, file_path: String(l.file_path ?? rootFile), line: typeof l.line === "number" ? l.line : typeof l.line_start === "number" ? l.line_start : 1,
-        model_checkpoint: String(l.model_checkpoint ?? "keelway-core:7b"), p50_latency_ms: typeof l.p50_latency_ms === "number" ? l.p50_latency_ms : typeof l.p50_ms === "number" ? l.p50_ms : 120,
-        avg_cost_usd: typeof l.avg_cost_usd === "number" ? l.avg_cost_usd : 0, provenance_4d: String(l.provenance_4d ?? ""),
-        cursor_attach_uri: String(l.cursor_attach_uri ?? `${cursorUri}&symbol=${encodeURIComponent(sym)}`), vscode_attach_uri: String(l.vscode_attach_uri ?? `${vscodeUri}&symbol=${encodeURIComponent(sym)}`),
+        model_checkpoint: String(l.model_checkpoint ?? "unreported"), p50_latency_ms: typeof l.p50_latency_ms === "number" ? l.p50_latency_ms : typeof l.p50_ms === "number" ? l.p50_ms : null,
+        avg_cost_usd: typeof l.avg_cost_usd === "number" ? l.avg_cost_usd : null, provenance_4d: String(l.provenance_4d ?? ""),
+        cursor_attach_uri: typeof l.cursor_attach_uri === "string" ? l.cursor_attach_uri : cursorUri ? `${cursorUri}&symbol=${encodeURIComponent(sym)}` : null,
+        vscode_attach_uri: typeof l.vscode_attach_uri === "string" ? l.vscode_attach_uri : vscodeUri ? `${vscodeUri}&symbol=${encodeURIComponent(sym)}` : null,
       };
     }),
   };

@@ -124,7 +124,7 @@ export function buildPaletteModelsAndSettings(
       id: `model-${w.id.replace(/[^a-z0-9]+/gi, "-")}`,
       label: `Local OpenCore · ${displayLabel}`,
       kind: "model",
-      detail: `Loopback 127.0.0.1 · ${w.quantization} · ${w.vramGb.toFixed(1)} GB unified memory`,
+      detail: `Loopback 127.0.0.1 · ${w.quantization} · ${w.vramGb != null ? `${w.vramGb.toFixed(1)} GB` : "unmeasured"} unified memory`,
       modelId: w.id,
       modelLabel: displayLabel,
     });
