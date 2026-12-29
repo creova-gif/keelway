@@ -29,6 +29,7 @@ export interface FlightTapeRecord {
   service_name: string; status: string; step_count: number; total_tokens: number | null;
   total_cost_usd: number | null; cached_steps_reused: number; cost_delta_usd: number | null;
   dlp_redactions: number; tape_sha256: string; created_at: string; steps: FlightTapeStep[];
+  simulated?: boolean;
 }
 
 export interface FlightTapeListResponse {
@@ -47,8 +48,9 @@ export interface ReplayFlightTapeResponse {
 }
 
 export interface EvalDatasetCaseRecord {
-  case_id: string; workspace_id: string; trace_id: string; title: string; step_count: number;
-  expected_nodes: string[]; baseline_cost_usd: number | null; case_sha256: string; created_at: string;
+  case_id: string; workspace_id: string; trace_id: string | null; title: string; step_count: number | null;
+  expected_nodes: string[] | null; baseline_cost_usd: number | null; case_sha256: string; created_at: string;
+  simulated?: boolean;
 }
 
 export interface EvalDatasetListResponse {
@@ -57,13 +59,14 @@ export interface EvalDatasetListResponse {
 
 export interface MigratedKflowNode { id: string; handler: string; kind: string; requires_p10: boolean; }
 export interface MigratedKflowEdge { source: string; target: string; condition: string | null; is_back_edge: boolean; }
-export interface BoundedLoopPolicy { from_node: string; to_node: string; max_iterations: number; }
+export interface BoundedLoopPolicy { from_node: string; to_node: string; max_iterations: number | null; }
 
 export interface LangGraphMigrationResult {
   workspace_id: string; workflow_name: string; source_language: LangGraphSourceLanguage;
   nodes: MigratedKflowNode[]; edges: MigratedKflowEdge[]; p10_gates_injected: string[];
   cycles_detected: number; bounded_loop_policies: BoundedLoopPolicy[];
   legacy_warnings: string[]; kflow_sdk_code: string; migration_sha256: string;
+  source?: "server" | "client_static_parse";
 }
 
 export class PlatformDevxHttpError extends Error {
@@ -259,7 +262,7 @@ function buildTapeFromSpans(
     status: "recorded", step_count: steps.length, total_tokens: totalTokens, total_cost_usd: totalCost,
     cached_steps_reused: 0, cost_delta_usd: 0, dlp_redactions: dlpRedactions,
     tape_sha256: computeDigest64(`${ws}:${traceId}:${steps.map((s) => s.step_sha256).join("|")}`),
-    created_at: new Date().toISOString(), steps,
+    created_at: new Date().toISOString(), steps, simulated: true,
   };
   cachedStepsByTraceId.set(traceId, steps);
   return tape;
@@ -312,9 +315,9 @@ function decodeTape(raw: Record<string, unknown>, ws: string): FlightTapeRecord 
   return {
     trace_id: traceId, workspace_id: String(raw.workspace_id ?? ws),
     parent_trace_id: typeof raw.parent_trace_id === "string" && raw.parent_trace_id ? raw.parent_trace_id : null,
-    title: String(raw.title ?? raw.workflow_name ?? raw.trace_name ?? raw.service_name ?? "OTel GenAI Trace"),
-    service_name: String(raw.service_name ?? raw.source_framework ?? "keelway-agent-swarm"),
-    status: String(raw.status ?? "recorded"),
+    title: String(raw.title ?? raw.workflow_name ?? raw.trace_name ?? raw.service_name ?? traceId),
+    service_name: String(raw.service_name ?? raw.source_framework ?? "unreported"),
+    status: String(raw.status ?? "unreported"),
     step_count: typeof raw.step_count === "number" ? raw.step_count : typeof raw.total_steps === "number" ? raw.total_steps : steps.length,
     total_tokens: totalTokens,
     total_cost_usd: totalCost,
@@ -322,7 +325,7 @@ function decodeTape(raw: Record<string, unknown>, ws: string): FlightTapeRecord 
     cost_delta_usd: typeof raw.cost_delta_usd === "number" ? Number(raw.cost_delta_usd.toFixed(6)) : null,
     dlp_redactions: typeof raw.dlp_redactions === "number" ? raw.dlp_redactions : typeof raw.redacted_secrets_count === "number" ? raw.redacted_secrets_count : steps.filter((s) => s.dlp_redacted).length,
     tape_sha256: typeof raw.tape_sha256 === "string" || typeof raw.trace_sha256 === "string" || typeof raw.sha256 === "string" ? toSha(String(raw.tape_sha256 ?? raw.trace_sha256 ?? raw.sha256)) : computeDigest64(`${ws}:${traceId}`),
-    created_at: String(raw.created_at ?? new Date().toISOString()),
+    created_at: typeof raw.created_at === "string" ? raw.created_at : "unreported",
     steps,
   };
 }
@@ -356,6 +359,9 @@ export async function ingestOtelTrace(
   }
   if (!canRbacMutateDevx(role)) {
     throw new PlatformDevxHttpError(403, `RBAC Denied (${role}): Viewer role cannot ingest OTel flight-tape traces.`);
+  }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformDevxHttpError(503, "DevX runtime unreachable — trace was not ingested locally.");
   }
   localDevxSeq += 1;
   const traceId = payload.trace_id ?? `trace-otel-${ws}-${localDevxSeq}`;
@@ -423,6 +429,9 @@ export async function replayFlightTape(
   if (!canRbacMutateDevx(role)) {
     throw new PlatformDevxHttpError(403, `RBAC Denied (${role}): Viewer role cannot replay counterfactual flight-tapes.`);
   }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformDevxHttpError(503, "DevX runtime unreachable — counterfactual fork was not created.");
+  }
   const list = getOrSeedLocalTapes(workspaceId);
   const parent = list.find((t) => t.trace_id === traceId) ?? list[0]!;
   localDevxSeq += 1;
@@ -445,7 +454,7 @@ export async function replayFlightTape(
     title: `${parent.title} (Fork @ step ${fromStep} -> ${overrideModel})`,
     status: "counterfactual_fork", total_cost_usd: forkCost, cached_steps_reused: cachedReused, cost_delta_usd: costDelta,
     tape_sha256: computeDigest64(`${workspaceId}:${forkId}:${forkedSteps.map((s) => s.step_sha256).join("|")}`),
-    created_at: new Date().toISOString(), steps: forkedSteps,
+    created_at: new Date().toISOString(), steps: forkedSteps, simulated: true,
   };
   cachedStepsByTraceId.set(forkId, forkedSteps);
   localTapesByWs.set(workspaceId, [forkTape, ...list]);
@@ -459,15 +468,15 @@ export async function replayFlightTape(
 
 function decodeEvalCase(raw: Record<string, unknown>, ws: string): EvalDatasetCaseRecord {
   const caseId = String(raw.case_id ?? raw.id ?? `evalcase-${computeLocalFingerprintHex(ws).slice(0, 8)}`);
-  const traceId = String(raw.trace_id ?? raw.source_trace_id ?? "trace-otel-01");
+  const traceId = typeof raw.trace_id === "string" ? raw.trace_id : typeof raw.source_trace_id === "string" ? raw.source_trace_id : null;
   return {
     case_id: caseId, workspace_id: String(raw.workspace_id ?? ws), trace_id: traceId,
-    title: String(raw.title ?? raw.name ?? `Golden Eval · ${traceId}`),
-    step_count: typeof raw.step_count === "number" ? raw.step_count : 3,
-    expected_nodes: Array.isArray(raw.expected_nodes) ? raw.expected_nodes.map(String) : ["triage_router", "mcp_billing_lookup", "synthesis_critic"],
+    title: String(raw.title ?? raw.name ?? `Golden Eval · ${traceId ?? caseId}`),
+    step_count: typeof raw.step_count === "number" ? raw.step_count : null,
+    expected_nodes: Array.isArray(raw.expected_nodes) ? raw.expected_nodes.map(String) : null,
     baseline_cost_usd: typeof raw.baseline_cost_usd === "number" ? Number(raw.baseline_cost_usd.toFixed(6)) : null,
     case_sha256: typeof raw.case_sha256 === "string" || typeof raw.dataset_sha256 === "string" || typeof raw.sha256 === "string" ? toSha(String(raw.case_sha256 ?? raw.dataset_sha256 ?? raw.sha256)) : computeDigest64(`${ws}:${caseId}`),
-    created_at: String(raw.created_at ?? new Date().toISOString()),
+    created_at: typeof raw.created_at === "string" ? raw.created_at : "unreported",
   };
 }
 
@@ -486,6 +495,9 @@ export async function promoteTraceToEval(
   if (!canRbacMutateDevx(role)) {
     throw new PlatformDevxHttpError(403, `RBAC Denied (${role}): Viewer role cannot promote flight-tapes to golden evals.`);
   }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformDevxHttpError(503, "DevX runtime unreachable — eval case was not promoted.");
+  }
   const tapes = getOrSeedLocalTapes(workspaceId);
   const tape = tapes.find((t) => t.trace_id === traceId) ?? tapes[0]!;
   localDevxSeq += 1;
@@ -495,7 +507,7 @@ export async function promoteTraceToEval(
     title: title.trim() || `Golden Eval · ${tape.title}`, step_count: tape.step_count,
     expected_nodes: tape.steps.map((s) => s.node_name), baseline_cost_usd: tape.total_cost_usd,
     case_sha256: computeDigest64(`${workspaceId}:${caseId}:${tape.tape_sha256}`),
-    created_at: new Date().toISOString(),
+    created_at: new Date().toISOString(), simulated: true,
   };
   localEvalCasesByWs.set(workspaceId, [created, ...(localEvalCasesByWs.get(workspaceId) ?? [])]);
   return created;
@@ -578,6 +590,7 @@ function parseLanggraphStatically(
     p10_gates_injected: p10Gates, cycles_detected: boundedPolicies.length, bounded_loop_policies: boundedPolicies,
     legacy_warnings: legacyWarnings, kflow_sdk_code: kflowLines.join("\n"),
     migration_sha256: computeDigest64(`${ws}:${workflowName}:${sourceLanguage}:${sourceCode}`),
+    source: "client_static_parse",
   };
 }
 
@@ -605,19 +618,18 @@ export async function migrateLanggraphSource(
       : rawNodes.filter((n) => Boolean(n.requires_p10 ?? n.p10_human_gate ?? n.kind === "p10_human_gate")).map((n) => String(n.id ?? n.name));
     const nodes: MigratedKflowNode[] = rawNodes.map((n) => {
       const id = String(n.id ?? n.name ?? "node");
-      const reqP10 = Boolean(n.requires_p10 ?? n.p10_human_gate ?? p10Gates.includes(id) ?? n.kind === "p10_human_gate");
+      const reqP10 = Boolean(n.requires_p10 ?? n.p10_human_gate ?? (n.kind === "p10_human_gate" || p10Gates.includes(id)));
       return { id, handler: String(n.handler ?? n.callable ?? id), kind: reqP10 ? "p10_human_gate" : String(n.kind ?? "agent_task"), requires_p10: reqP10 };
     });
     const rawPolicies = Array.isArray(d.bounded_loop_policies) ? d.bounded_loop_policies.filter(isRecord) : [];
     const policies: BoundedLoopPolicy[] = rawPolicies.map((bp) => ({
-      from_node: String(bp.from_node ?? bp.source ?? (Array.isArray(bp.cycle_path) ? bp.cycle_path[0] : "human_review")),
-      to_node: String(bp.to_node ?? bp.target ?? (Array.isArray(bp.cycle_path) ? bp.cycle_path[bp.cycle_path.length - 1] : "draft")),
-      max_iterations: typeof bp.max_iterations === "number" ? bp.max_iterations : 5,
+      from_node: String(bp.from_node ?? bp.source ?? (Array.isArray(bp.cycle_path) ? bp.cycle_path[0] : "unreported")),
+      to_node: String(bp.to_node ?? bp.target ?? (Array.isArray(bp.cycle_path) ? bp.cycle_path[bp.cycle_path.length - 1] : "unreported")),
+      max_iterations: typeof bp.max_iterations === "number" ? bp.max_iterations : null,
     }));
     const cyclesDetected = typeof d.cycles_detected === "number" ? d.cycles_detected : policies.length;
-    if (cyclesDetected > 0 && policies.length === 0) policies.push({ from_node: "human_review", to_node: "draft", max_iterations: 5 });
     const edges: MigratedKflowEdge[] = (Array.isArray(d.edges) ? d.edges.filter(isRecord) : []).map((e) => ({
-      source: String(e.source ?? e.from ?? "START"), target: String(e.target ?? e.to ?? "END"),
+      source: String(e.source ?? e.from ?? "unreported"), target: String(e.target ?? e.to ?? "unreported"),
       condition: typeof e.condition === "string" ? e.condition : typeof e.label === "string" ? e.label : null,
       is_back_edge: Boolean(e.is_back_edge ?? e.cyclic ?? false),
     }));
@@ -628,6 +640,7 @@ export async function migrateLanggraphSource(
       legacy_warnings: Array.isArray(d.legacy_warnings) ? d.legacy_warnings.map(String) : [],
       kflow_sdk_code: String(d.kflow_sdk_code ?? d.generated_sdk_code ?? d.generated_code ?? d.sdk_code ?? d.kflow_code ?? ""),
       migration_sha256: typeof d.migration_sha256 === "string" || typeof d.blueprint_sha256 === "string" || typeof d.sha256 === "string" ? toSha(String(d.migration_sha256 ?? d.blueprint_sha256 ?? d.sha256)) : computeDigest64(`${workspaceId}:${workflowName}`),
+      source: "server",
     };
   }
   if (!canRbacMutateDevx(role)) {

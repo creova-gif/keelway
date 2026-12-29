@@ -35,7 +35,7 @@ describe("Phase 19C — Semantic Prompt Cache, Shadow Dual-Run & QLoRA Distillat
 
     const panel = screen.getByRole("region", { name: "Semantic Prompt Cache, Shadow Dual-Run & QLoRA Distillation" });
     expect(within(panel).getByRole("heading", { name: "Semantic Prompt Cache, Shadow Dual-Run & QLoRA Distillation" })).toBeInTheDocument();
-    expect(within(panel).getByTestId("kpi-cache-hit-rate")).toHaveTextContent("0.0%");
+    expect(within(panel).getByTestId("kpi-cache-hit-rate")).toHaveTextContent("unreported");
 
     // 1. First evaluation captures shadow pair & populates semantic prompt cache
     await user.click(within(panel).getByRole("button", { name: "Evaluate shadow prompt" }));

@@ -30,6 +30,7 @@ import {
   decodeNoCodeBlueprint,
   fetchPlatformHydration,
   patchPlatformIssue,
+  patchPlatformPrdCriterion,
   postMarketplaceInstall,
   postMarketplacePublish,
   postMarketplaceUninstall,
@@ -383,18 +384,36 @@ export function useUnifiedPlatformState(options: {
   }, []);
 
   const handleToggleCriterion = useCallback((prdId: string, criterionId: string) => {
+    let criterionIndex = -1;
+    let nextMet: boolean | null = null;
     setPrds((prev) =>
-      prev.map((prd) =>
-        prd.id === prdId
-          ? {
-              ...prd,
-              acceptanceCriteria: prd.acceptanceCriteria.map((ac) =>
-                ac.id === criterionId ? { ...ac, met: !ac.met } : ac,
-              ),
-            }
-          : prd,
-      ),
+      prev.map((prd) => {
+        if (prd.id !== prdId) return prd;
+        criterionIndex = prd.acceptanceCriteria.findIndex((ac) => ac.id === criterionId);
+        if (criterionIndex >= 0) nextMet = !prd.acceptanceCriteria[criterionIndex]!.met;
+        return {
+          ...prd,
+          acceptanceCriteria: prd.acceptanceCriteria.map((ac) =>
+            ac.id === criterionId ? { ...ac, met: !ac.met } : ac,
+          ),
+        };
+      }),
     );
+    if (criterionIndex < 0 || nextMet === null) return;
+    const idx = criterionIndex;
+    const met = nextMet;
+    void patchPlatformPrdCriterion(prdId, idx, met).then((res) => {
+      if (res) return;
+      recordDiagnostic("api-failure", "platform", "prd criterion toggle rejected");
+      setPrds((prev) =>
+        prev.map((prd) =>
+          prd.id === prdId
+            ? { ...prd, acceptanceCriteria: prd.acceptanceCriteria.map((ac, i) => (i === idx ? { ...ac, met: !met } : ac)) }
+            : prd,
+        ),
+      );
+      setConnectivityNonce((n) => n + 1);
+    });
   }, []);
 
   const handleCreatePrd = useCallback((prd: ProductPrdItem) => {
@@ -526,9 +545,10 @@ export function useUnifiedPlatformState(options: {
         });
         return;
       }
+      const firstNodeId = `nw-${Date.now()}-1`;
       const nodes = [
-        { id: `nw-${Date.now()}-1`, label: "Execute primary agent step", agentId: "workflow-automator", dependsOn: [], status: "ready" as const },
-        { id: `nw-${Date.now()}-2`, label: "Verify output & log Record receipt", agentId: "qa-ci-runner", dependsOn: ["step-1"], status: "ready" as const },
+        { id: firstNodeId, label: "Execute primary agent step", agentId: "workflow-automator", dependsOn: [], status: "ready" as const },
+        { id: `nw-${Date.now()}-2`, label: "Verify output & log Record receipt", agentId: "qa-ci-runner", dependsOn: [firstNodeId], status: "ready" as const },
       ];
       setWorkflows((prev) => [
         {

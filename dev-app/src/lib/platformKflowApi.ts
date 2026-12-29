@@ -1,7 +1,7 @@
 import { getStudioToken } from "@/lib/api";
 import { buildRuntimeUrl, computeLocalFingerprintHex, type RbacRoleId } from "@/lib/platformRuntimeApi";
 
-export type KflowRunStatus = "completed" | "awaiting_p10" | "failed";
+export type KflowRunStatus = "completed" | "awaiting_p10" | "failed" | "unreported";
 export type CrdtOpKind = "set" | "remove";
 
 export interface KflowNodeInput { id: string; label: string; agent_id: string; depends_on: string[]; requires_p10: boolean; }
@@ -74,11 +74,11 @@ const localCrdtStore = new Map<string, { clock: Record<string, number>; entries:
 export function resetLocalKflowCrdtState(): void { localRunsStore.clear(); localCrdtStore.clear(); }
 
 function decodeDagRun(raw: Record<string, unknown>, ws: string, wfId: string, budget?: number): KflowDagRunResult {
-  const status: KflowRunStatus = raw.status === "awaiting_p10" || raw.status === "failed" ? raw.status : "completed";
+  const status: KflowRunStatus = raw.status === "completed" || raw.status === "awaiting_p10" || raw.status === "failed" ? raw.status : "unreported";
   const nodes = (Array.isArray(raw.nodes) ? raw.nodes.filter(isRecord) : []).map((n, idx): KflowExecutedNode => ({
-    id: String(n.id ?? `n-${idx + 1}`), label: String(n.label ?? `Step ${idx + 1}`), agent_id: String(n.agent_id ?? n.agentId ?? "workflow-automator"),
+    id: String(n.id ?? `n-${idx + 1}`), label: String(n.label ?? n.name ?? `n-${idx + 1}`), agent_id: String(n.agent_id ?? n.agentId ?? "unreported"),
     depends_on: Array.isArray(n.depends_on) ? n.depends_on.map(String) : [], requires_p10: Boolean(n.requires_p10),
-    status: String(n.status ?? status), wave: typeof n.wave === "number" ? n.wave : idx,
+    status: String(n.status ?? "unreported"), wave: typeof n.wave === "number" ? n.wave : idx,
     output_digest: typeof n.output_digest === "string" && n.output_digest.length > 0 ? toSha(n.output_digest) : null,
   }));
   const topo = Array.isArray(raw.topological_order) ? raw.topological_order.map(String) : nodes.map((n) => n.id);

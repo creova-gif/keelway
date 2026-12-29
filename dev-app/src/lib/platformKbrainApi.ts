@@ -24,10 +24,10 @@ export interface KbrainMemoryFact {
   statement: string;
   status: KbrainFactStatus;
   revision: number;
-  provenance_uri: string;
-  provenance_reason: string;
+  provenance_uri: string | null;
+  provenance_reason: string | null;
   fact_sha256: string;
-  hybrid_score: number;
+  hybrid_score: number | null;
   conflict_with_ids: string[];
   approved_by: string | null;
   simulated?: boolean;
@@ -41,6 +41,7 @@ export interface KbrainSearchResponse {
   include_conflicts: boolean;
   count: number;
   results: KbrainMemoryFact[];
+  source: "live" | "local_fallback";
 }
 
 export interface KhubSkillCatalogEntry {
@@ -252,7 +253,7 @@ function getOrSeedWorkspaceFacts(ws: string): KbrainMemoryFact[] {
     provenance_uri: "studio://seed/governance",
     provenance_reason: "Canonical sovereign baseline",
     fact_sha256: computeDigest64(`${ws}:${spec.scope}:${spec.key}:${spec.statement}:1`),
-    hybrid_score: 1,
+    hybrid_score: null,
     conflict_with_ids: [],
     approved_by: null,
     simulated: true,
@@ -262,7 +263,7 @@ function getOrSeedWorkspaceFacts(ws: string): KbrainMemoryFact[] {
   return seeded;
 }
 
-function decodeFact(raw: Record<string, unknown>, ws: string, defaultScore = 1): KbrainMemoryFact {
+function decodeFact(raw: Record<string, unknown>, ws: string, defaultScore: number | null = null): KbrainMemoryFact {
   const key = String(raw.key ?? "arch.storage_engine");
   const scope = normalizeScope(raw.scope, "project");
   const statement = String(raw.statement ?? "");
@@ -286,15 +287,15 @@ function decodeFact(raw: Record<string, unknown>, ws: string, defaultScore = 1):
     statement,
     status,
     revision,
-    provenance_uri: String(raw.provenance_uri ?? "studio://docs/kbrain"),
-    provenance_reason: String(raw.provenance_reason ?? "Operator memory assertion"),
+    provenance_uri: typeof raw.provenance_uri === "string" ? raw.provenance_uri : null,
+    provenance_reason: typeof raw.provenance_reason === "string" ? raw.provenance_reason : null,
     fact_sha256: typeof (raw.fact_sha256 ?? raw.sha256) === "string" && (raw.fact_sha256 ?? raw.sha256) !== ""
       ? toSha(String(raw.fact_sha256 ?? raw.sha256))
       : computeDigest64(`${ws}:${scope}:${key}:${statement}:${revision}`),
-    hybrid_score: Number(rawScore.toFixed(4)),
+    hybrid_score: rawScore != null ? Number(rawScore.toFixed(4)) : null,
     conflict_with_ids: rawConflicts.map((c) => String(c)).filter(Boolean),
     approved_by: resolvedApprover,
-    updated_at: String(raw.updated_at ?? raw.resolved_at ?? raw.created_at ?? new Date().toISOString()),
+    updated_at: typeof raw.updated_at === "string" ? raw.updated_at : typeof raw.resolved_at === "string" ? raw.resolved_at : typeof raw.created_at === "string" ? raw.created_at : "unreported",
   };
 }
 
@@ -320,7 +321,7 @@ function computeHybridBm25AndTrigramScores(
 ): Array<{ fact: KbrainMemoryFact; score: number }> {
   const qClean = rawQuery.trim().toLowerCase();
   if (!qClean) {
-    return docs.map((fact) => ({ fact: { ...fact, hybrid_score: 1 }, score: 1 }));
+    return docs.map((fact) => ({ fact: { ...fact, hybrid_score: null }, score: 0 }));
   }
   const qTokens = tokenizeTerms(qClean);
   const qTrigrams = extractCharTrigrams(qClean);
@@ -439,6 +440,9 @@ export async function recordKbrainFact(
   if (dlpViolation) {
     throw new PlatformKbrainHttpError(400, dlpViolation);
   }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformKbrainHttpError(503, "KBrain runtime unreachable — fact was not recorded locally.");
+  }
 
   const list = getOrSeedWorkspaceFacts(ws);
   const conflicting = list.filter(
@@ -460,7 +464,7 @@ export async function recordKbrainFact(
     provenance_uri: payload.provenance_uri ?? "studio://docs/kbrain",
     provenance_reason: payload.provenance_reason ?? "Operator memory assertion",
     fact_sha256: computeDigest64(`${ws}:${scope}:${cleanKey}:${cleanStatement}:${localFactCounter}`),
-    hybrid_score: 1,
+    hybrid_score: null,
     conflict_with_ids: conflicting.map((c) => c.id),
     approved_by: conflicting.length > 0 || payload.auto_approve === false ? null : `${role}@keelway.local`,
     simulated: true,
@@ -506,9 +510,13 @@ export async function searchKbrainFacts(
       include_conflicts: includeConflicts,
       count: decoded.length,
       results: decoded,
+      source: "live",
     };
   }
 
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformKbrainHttpError(503, "KBrain runtime unreachable — local memory search is unavailable.");
+  }
   const maxLevel = SCOPE_LEVEL[maxScope];
   const eligible = getOrSeedWorkspaceFacts(workspaceId).filter((f) => {
     if (SCOPE_LEVEL[f.scope] > maxLevel) return false;
@@ -524,6 +532,7 @@ export async function searchKbrainFacts(
     include_conflicts: includeConflicts,
     count: ranked.length,
     results: ranked,
+    source: "local_fallback",
   };
 }
 
@@ -566,6 +575,9 @@ export async function resolveKbrainFact(
       `RBAC Denied (${role}): Only owner or operator can sign P-10 KBrain conflict resolutions.`,
     );
   }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformKbrainHttpError(503, "KBrain runtime unreachable — conflict resolution was not applied locally.");
+  }
   const list = getOrSeedWorkspaceFacts(workspaceId);
   const target = list.find((f) => f.id === factId);
   if (!target) {
@@ -578,6 +590,7 @@ export async function resolveKbrainFact(
     revision: target.revision + 1,
     approved_by: action === "approve" ? `${role}@keelway.local` : target.approved_by,
     conflict_with_ids: [],
+    simulated: true,
     updated_at: new Date().toISOString(),
   };
 

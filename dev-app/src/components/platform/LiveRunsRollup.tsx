@@ -161,7 +161,7 @@ export function LiveRunsRollup({ fetchRuns = fetchKflowDags, pollMs = POLL_MS }:
                             <td className="py-1 pr-2">
                               <SemanticBadge kind={statusBadgeKind(node.status)} detail={node.status} />
                             </td>
-                            <td className="py-1 text-fg-muted">{formatEpoch(node.startedAtEpoch ?? 0)}</td>
+                            <td className="py-1 text-fg-muted">{node.startedAtEpoch != null ? formatEpoch(node.startedAtEpoch) : "unreported"}</td>
                           </tr>
                         ))}
                       </tbody>

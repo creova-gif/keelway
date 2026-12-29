@@ -141,6 +141,12 @@ class PrdCreateRequest(BaseModel):
     acceptance_criteria: Optional[List[str]] = None
 
 
+class PrdCriterionPatchRequest(BaseModel):
+    workspace_id: str = Field(default="default", min_length=1, max_length=128)
+    criterion_index: int = Field(..., ge=0)
+    met: bool
+
+
 class WorkflowCreateRequest(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     trigger: str = Field(default="manual", min_length=1, max_length=128)
@@ -479,6 +485,26 @@ async def create_product_prd(
         workspace_id=req.workspace_id,
         acceptance_criteria=req.acceptance_criteria,
     )
+
+
+@router.patch("/product/prds/{prd_id}")
+async def patch_product_prd_criterion(
+    prd_id: str,
+    req: PrdCriterionPatchRequest,
+    _: Principal = Depends(current_principal),
+    hub: UnifiedWorkspaceHub = Depends(get_platform_hub),
+) -> Dict[str, Any]:
+    try:
+        return hub.update_prd_criterion(
+            workspace_id=req.workspace_id,
+            prd_id=prd_id,
+            criterion_index=req.criterion_index,
+            met=req.met,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @router.get("/product/feedback")

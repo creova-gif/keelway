@@ -14,7 +14,7 @@ export interface McpToolItem {
 }
 export interface McpToolCallResult {
   ok: boolean; tool_name: string; protocol_version: string; redacted: boolean;
-  duration_ms: number; result: Record<string, unknown>; receipt_sha256: string; simulated?: boolean; error?: string;
+  duration_ms: number | null; result: Record<string, unknown>; receipt_sha256: string; simulated?: boolean; error?: string;
 }
 export interface GoldenEvalCaseItem {
   id: string; category: GoldenEvalCaseCategory; title: string; passed: boolean; duration_ms: number | null; evidence: string;
@@ -190,7 +190,7 @@ export async function postCallMcpTool(payload: {
     return {
       ok: res.data.ok !== false, tool_name: String(res.data.tool_name ?? payload.toolName),
       protocol_version: String(res.data.protocol_version ?? MCP_PROTOCOL_VERSION), redacted: Boolean(res.data.redacted),
-      duration_ms: typeof res.data.duration_ms === "number" ? res.data.duration_ms : 4,
+      duration_ms: typeof res.data.duration_ms === "number" ? res.data.duration_ms : null,
       result: isRecord(res.data.result) ? res.data.result : { output: res.data.result },
       receipt_sha256: rawSha.startsWith("sha256:") ? rawSha : `sha256:${rawSha}`,
     };

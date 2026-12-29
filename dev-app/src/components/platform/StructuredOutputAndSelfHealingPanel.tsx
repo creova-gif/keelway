@@ -248,7 +248,9 @@ function SelfHealingRootCauserColumn({
             <div role="status" className="space-y-1 rounded-xs border border-ok/40 bg-ok-subtle px-2.5 py-1.5 text-[11px] text-fg">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-ok">VERIFIED_HEALED · Counterfactual Replay Verified</span>
-                <span>{`$${(applyReceipt?.replay_cost_usd ?? 0).toFixed(2)} cached replay (${applyReceipt?.cached_steps_reused ?? 2} steps reused)`}</span>
+                <span>{applyReceipt
+                  ? `${applyReceipt.replay_cost_usd != null ? `$${applyReceipt.replay_cost_usd.toFixed(2)}` : "cost unmeasured"} cached replay (${applyReceipt.cached_steps_reused != null ? `${applyReceipt.cached_steps_reused} steps reused` : "steps unmeasured"})`
+                  : "replay receipt not attached"}</span>
               </div>
               {promotedCaseId ? (
                 <div className="flex items-center justify-between gap-2">

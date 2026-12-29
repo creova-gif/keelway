@@ -123,7 +123,7 @@ export function McpInspectorPanel({
         <div>
           <h2 className="text-sm font-semibold text-fg">Model Context Protocol (MCP) Server &amp; Tool Inspector</h2>
           <p className="text-xs text-fg-muted">
-            {`Scoped SSE & stdio MCP registry (protocol: ${protocolVersion}) with cloud-metadata SSRF guard, DLP redaction, and SHA-256 call receipts.`}
+            {`Scoped SSE & stdio MCP registry (protocol: ${protocolVersion}) with cloud-metadata SSRF guard, DLP redaction, and recorded call receipt digests.`}
           </p>
         </div>
         <SemanticBadge kind="opencore" labelOverride={`protocol: ${protocolVersion}`} />
@@ -209,7 +209,7 @@ export function McpInspectorPanel({
               <input type="text" aria-label="MCP tool JSON arguments" value={rawJsonArgs} onChange={(e) => setRawJsonArgs(e.target.value)} disabled={!canInvokeTools} className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2.5 py-1 font-mono text-xs text-fg" />
             </label>
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] text-fg-muted">Seatbelt confined · Record SHA-256 receipt logged</span>
+              <span className="font-mono text-[11px] text-fg-muted">Seatbelt confined · Record receipt digest logged</span>
               <Button size="sm" variant="primary" loading={invoking} disabled={!canInvokeTools} onClick={() => { void handleInvokeTool(); }}>Invoke MCP Tool</Button>
             </div>
           </div>
@@ -217,8 +217,9 @@ export function McpInspectorPanel({
           {callResult ? (
             <div role="region" aria-label="MCP tool execution result" className="space-y-2 rounded-sm border border-ok/40 bg-canvas p-3 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
-                <span className="font-semibold text-ok">{`${callResult.tool_name} · ${callResult.duration_ms}ms`}</span>
+                <span className="font-semibold text-ok">{`${callResult.tool_name} · ${callResult.duration_ms != null ? `${callResult.duration_ms}ms` : "duration unmeasured"}`}</span>
                 <div className="flex flex-wrap items-center gap-1.5">
+                  {callResult.simulated ? <SemanticBadge kind="simulated" labelOverride="simulated" /> : null}
                   {callResult.redacted ? <SemanticBadge kind="reconfirm" labelOverride="DLP Redacted" /> : null}
                   <code title={callResult.receipt_sha256} className="max-w-[260px] truncate rounded-xs border border-border bg-chrome px-1.5 py-0.5 text-fg">{callResult.receipt_sha256}</code>
                 </div>
@@ -236,7 +237,7 @@ export function McpInspectorPanel({
           <h3 className="text-xs font-semibold text-fg">{`Tool grants (${tools.length})`}</h3>
           <span className="font-mono text-[11px] text-fg-dim">
             {canInvokeTools
-              ? "invoke gated by RBAC role · mutating calls emit SHA-256 receipts"
+              ? "invoke gated by RBAC role · mutating calls emit receipt digests"
               : `invoke disabled for ${activeRbacRole} role`}
           </span>
         </div>

@@ -39,7 +39,7 @@ export function LangGraphMigratorPanel({
     }
   };
 
-  const maxIter = result?.bounded_loop_policies[0]?.max_iterations ?? 5;
+  const maxIter = result?.bounded_loop_policies[0]?.max_iterations;
 
   return (
     <section aria-label="LangGraph to KFlow static AST migrator" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
@@ -107,9 +107,14 @@ export function LangGraphMigratorPanel({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-semibold text-fg">KFlow Blueprint &amp; Static AST Diagnostics</h3>
             {result ? (
-              <code title={result.migration_sha256} className="max-w-[240px] truncate rounded-xs border border-border bg-canvas px-2 py-0.5 font-mono text-[11px] text-accent">
-                {result.migration_sha256}
-              </code>
+              <div className="flex items-center gap-1.5">
+                {result.source === "client_static_parse" ? (
+                  <SemanticBadge kind="simulated" labelOverride="Client Static Parse" />
+                ) : null}
+                <code title={result.migration_sha256} className="max-w-[240px] truncate rounded-xs border border-border bg-canvas px-2 py-0.5 font-mono text-[11px] text-accent">
+                  {result.migration_sha256}
+                </code>
+              </div>
             ) : null}
           </div>
 
@@ -121,7 +126,7 @@ export function LangGraphMigratorPanel({
                   <SemanticBadge kind="needs-approval" labelOverride={`p10_human_gate · ${result.p10_gates_injected.join(", ")}`} />
                 ) : null}
                 {result.cycles_detected > 0 ? (
-                  <SemanticBadge kind="opencore" labelOverride={`Bounded Cycle · max_iterations: ${maxIter}`} />
+                  <SemanticBadge kind="opencore" labelOverride={`Bounded Cycle · max_iterations: ${maxIter ?? "unreported"}`} />
                 ) : null}
               </div>
 

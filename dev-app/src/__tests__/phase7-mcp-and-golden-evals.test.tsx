@@ -22,7 +22,10 @@ afterEach(() => {
 });
 
 describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () => {
-  it("registers loopback SSE MCP server, blocks SSRF & unsafe stdio, invokes workspace.list_files with SHA-256 receipt, enforces RBAC, and passes axe WCAG 2.2 AA", async () => {
+  it(
+    "registers loopback SSE MCP server, blocks SSRF & unsafe stdio, invokes workspace.list_files with SHA-256 receipt, enforces RBAC, and passes axe WCAG 2.2 AA",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });

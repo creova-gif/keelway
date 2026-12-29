@@ -153,6 +153,7 @@ function decodeServerIssue(raw: unknown): PmIssueItem | null {
 function decodeServerPrd(raw: unknown): ProductPrdItem | null {
   if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.title !== "string") return null;
   const rawCriteria = Array.isArray(raw.acceptanceCriteria) ? raw.acceptanceCriteria : Array.isArray(raw.acceptance_criteria) ? raw.acceptance_criteria : [];
+  const criteriaMet = isRecord(raw.criteria_met) ? raw.criteria_met : isRecord(raw.criteriaMet) ? raw.criteriaMet : {};
   return {
     id: raw.id,
     title: raw.title,
@@ -162,8 +163,8 @@ function decodeServerPrd(raw: unknown): ProductPrdItem | null {
     linkedIssueIds: Array.isArray(raw.linkedIssueIds) ? raw.linkedIssueIds.filter((i): i is string => typeof i === "string") : [],
     acceptanceCriteria: rawCriteria.map((ac, i) =>
       isRecord(ac) && typeof ac.text === "string"
-        ? { id: String(ac.id ?? `${raw.id}-ac-${i}`), text: ac.text, met: Boolean(ac.met) }
-        : { id: `${raw.id}-ac-${i}`, text: String(ac), met: false },
+        ? { id: String(ac.id ?? `${raw.id}-ac-${i}`), text: ac.text, met: Boolean(ac.met ?? criteriaMet[String(i)]) }
+        : { id: `${raw.id}-ac-${i}`, text: String(ac), met: Boolean(criteriaMet[String(i)]) },
     ),
     seeded: raw.seeded === true || undefined,
   };
@@ -460,6 +461,14 @@ export async function postPlatformPrd(payload: {
   title: string; summary: string; acceptance_criteria: string[]; workspace_id?: string;
 }): Promise<Record<string, unknown> | null> {
   return safeMutateRecord("/v1/platform/product/prds", "POST", { workspace_id: "default", ...payload });
+}
+
+export async function patchPlatformPrdCriterion(
+  prdId: string, criterionIndex: number, met: boolean,
+): Promise<Record<string, unknown> | null> {
+  return safeMutateRecord(`/v1/platform/product/prds/${encodeURIComponent(prdId)}`, "PATCH", {
+    workspace_id: "default", criterion_index: criterionIndex, met,
+  });
 }
 
 export async function patchPlatformIssue(issueId: string, patch: Record<string, unknown>): Promise<Record<string, unknown> | null> {

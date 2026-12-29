@@ -300,12 +300,12 @@ export function StepDebuggerAndBridgePanel({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-semibold text-fg">In-Place Variable Mutator (DLP-Guarded)</h3>
             <span className="rounded-xs border border-border-strong bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-accent">
-              {`Mutations: ${session?.mutation_count ?? 0}`}
+              {`Mutations: ${session ? session.mutation_count : "—"}`}
             </span>
           </div>
 
           <pre className="max-h-28 overflow-auto rounded-xs border border-border bg-code p-2 font-mono text-[11px] text-fg">
-            <code>{JSON.stringify(session?.variables ?? { route_mode: "hybrid_4d", claim_amount_usd: 1420 }, null, 2)}</code>
+            <code>{session ? JSON.stringify(session.variables, null, 2) : "no active debug session — start one to inspect live variables"}</code>
           </pre>
 
           <div className="grid gap-2 sm:grid-cols-2">

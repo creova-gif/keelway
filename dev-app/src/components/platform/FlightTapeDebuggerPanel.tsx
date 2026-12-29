@@ -139,9 +139,19 @@ export function FlightTapeDebuggerPanel({
         <div className="flex flex-wrap items-center gap-1.5">
           <SemanticBadge kind="opencore" labelOverride="$0 Local SQLite WAL Traces" />
           <SemanticBadge kind={totalDlpRedactions > 0 ? "reconfirm" : "passed"} labelOverride={totalDlpRedactions > 0 ? `DLP Scrubbed · ${totalDlpRedactions}` : "DLP Verified Clean"} />
-          <SemanticBadge kind="live" labelOverride={`${tapes.length} Tapes · ${evalCases.length} Eval Cases`} />
+          {listSource === "live" ? (
+            <SemanticBadge kind="live" labelOverride={`${tapes.length} Tapes · ${evalCases.length} Eval Cases`} />
+          ) : (
+            <SemanticBadge kind="simulated" labelOverride={`Local Fallback · ${tapes.length} Tapes · ${evalCases.length} Eval Cases`} />
+          )}
         </div>
       </div>
+
+      {listSource === "local_fallback" ? (
+        <div className="rounded-xs border border-warning/45 bg-warning-subtle px-3 py-1.5 font-mono text-xs text-fg">
+          DevX runtime unreachable — showing locally recorded tapes only (simulated).
+        </div>
+      ) : null}
 
       {!canMutate ? (
         <div className="rounded-xs border border-warning/45 bg-warning-subtle px-3 py-1.5 font-mono text-xs text-fg">
@@ -165,7 +175,7 @@ export function FlightTapeDebuggerPanel({
               <span>Active Flight-Tape</span>
               <select aria-label="Active flight-tape trace" value={activeTape?.trace_id ?? ""} onChange={(e) => setSelectedTraceId(e.target.value)} className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2 py-1 font-mono text-xs text-fg">
                 {tapes.map((t) => (
-                  <option key={t.trace_id} value={t.trace_id}>{`${t.trace_id} · ${t.title} (${t.total_cost_usd != null ? `$${t.total_cost_usd.toFixed(4)}` : "cost unmeasured"})`}</option>
+                  <option key={t.trace_id} value={t.trace_id}>{`${t.trace_id} · ${t.title} (${t.total_cost_usd != null ? `$${t.total_cost_usd.toFixed(4)}` : "cost unmeasured"})${t.simulated ? " · simulated" : ""}`}</option>
                 ))}
               </select>
             </label>
@@ -196,13 +206,13 @@ export function FlightTapeDebuggerPanel({
         <div role="status" className="space-y-1.5 rounded-sm border border-ok/40 bg-ok-subtle px-3 py-2 font-mono text-xs text-fg">
           {replayReceipt ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>{`Counterfactual Fork Ready: ${forkBadgeId} · cached_steps_reused: ${replayReceipt.cached_steps_reused} · cost_delta_usd: ${replayReceipt.cost_delta_usd != null ? `${replayReceipt.cost_delta_usd >= 0 ? "+" : ""}${replayReceipt.cost_delta_usd.toFixed(4)}` : "unmeasured"}`}</span>
+              <span>{`Counterfactual Fork Ready: ${forkBadgeId} · cached_steps_reused: ${replayReceipt.cached_steps_reused} · cost_delta_usd: ${replayReceipt.cost_delta_usd != null ? `${replayReceipt.cost_delta_usd >= 0 ? "+" : ""}${replayReceipt.cost_delta_usd.toFixed(4)}` : "unmeasured"}${replayReceipt.tape.simulated ? " · simulated" : ""}`}</span>
               <code className="max-w-[240px] truncate text-[11px] text-accent">{replayReceipt.tape_sha256}</code>
             </div>
           ) : null}
           {promotedCase ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>{`Promoted Golden Eval Case: ${evalBadgeId} · source: ${promotedCase.trace_id} (${promotedCase.step_count} steps)`}</span>
+              <span>{`Promoted Golden Eval Case: ${evalBadgeId} · source: ${promotedCase.trace_id ?? "unreported"} (${promotedCase.step_count != null ? `${promotedCase.step_count} steps` : "steps unreported"})${promotedCase.simulated ? " · simulated" : ""}`}</span>
               <code className="max-w-[240px] truncate text-[11px] text-accent">{promotedCase.case_sha256}</code>
             </div>
           ) : null}

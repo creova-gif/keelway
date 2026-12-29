@@ -42,6 +42,7 @@ export function KBrainMemoryGraphPanel({
   const [resolveBusyId, setResolveBusyId] = useState<string | null>(null);
 
   const [facts, setFacts] = useState<KbrainMemoryFact[]>([]);
+  const [searchSource, setSearchSource] = useState<"live" | "local_fallback" | null>(null);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -51,7 +52,10 @@ export function KBrainMemoryGraphPanel({
     setStatusMessage(null);
     void searchKbrainFacts(workspaceId, "", maxScope, true, activeRbacRole)
       .then((res) => {
-        if (!cancelled) setFacts(res.results);
+        if (!cancelled) {
+          setFacts(res.results);
+          setSearchSource(res.source);
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled) {
@@ -111,6 +115,7 @@ export function KBrainMemoryGraphPanel({
     try {
       const res = await searchKbrainFacts(workspaceId, searchQuery.trim(), maxScope, true, activeRbacRole);
       setFacts(res.results);
+      setSearchSource(res.source);
     } catch (err) {
       setAlertMessage(err instanceof Error ? err.message : "Failed to query KBrain hybrid search.");
     } finally {
@@ -257,7 +262,10 @@ export function KBrainMemoryGraphPanel({
                 Lexical BM25 + character 3-gram similarity gated by max scope ACL
               </p>
             </div>
-            <SemanticBadge kind="live" labelOverride={`Max Scope · ${maxScope}`} />
+            <SemanticBadge
+              kind={searchSource === "local_fallback" ? "simulated" : "live"}
+              labelOverride={searchSource === "local_fallback" ? `Local Seed · ${maxScope}` : `Max Scope · ${maxScope}`}
+            />
           </div>
 
           <form onSubmit={(e) => { void handleSearch(e); }} className="grid gap-2 sm:grid-cols-12">
@@ -318,9 +326,10 @@ export function KBrainMemoryGraphPanel({
                           kind={isConflict ? "needs-approval" : fact.status === "approved" ? "passed" : "ready"}
                           labelOverride={fact.status}
                         />
+                        {fact.simulated ? <SemanticBadge kind="simulated" labelOverride="simulated" /> : null}
                       </div>
                       <span className="font-mono text-[11px] text-fg-muted">
-                        {`score: ${fact.hybrid_score.toFixed(2)}`}
+                        {fact.hybrid_score != null ? `score: ${fact.hybrid_score.toFixed(2)}` : "score: unreported"}
                       </span>
                     </div>
 

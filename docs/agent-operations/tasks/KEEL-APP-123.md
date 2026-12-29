@@ -108,3 +108,22 @@ T4 — Runs and execution inspection (founder order: T4 Runs, T5 Overview, T6 Ap
 - `npx tsc --noEmit` → clean; `npx vite build` → clean
 - phase9/10/11/12 green; phase16 4/4; marketplace-account+tokens-and-badges+schedules-panel 30/30; unified-10view green; full suite 62 files / 501 tests green (serial)
 - Test updates: `fnv1a:` digest pins (local digests honest label); phase9/10 RBAC elevations click Apply confirm (existing elevation gate); phase12 journey test 60s budget; unified-10view mock models /v1/platform/supply-chain/* GETs (strict contract: mocked fetch requires modeled endpoints)
+
+## R14 (feat/p4-ux-grammar, draft PR #470)
+
+- 8 critique findings + self-audit, same epistemic class as R13 — surfaces missed by the status-0 sweep: mutations minting local records on *any* non-ok response in production, and decoder/render fabrications not behind `skipTestFetch`.
+- F1 (P0) `platformDevxApi`: `ingestOtelTrace`/`replayFlightTape`/`promoteTraceToEval` now throw 503 outside test env; `buildTapeFromSpans` no longer fabricates `input_tokens ?? 250`/`output_tokens ?? 100`/`cost_usd ?? 0.004`/`duration_ms ?? 120` (nullable fields, honest aggregates); local records carry `simulated`; `decodeEvalCase` drops invented defaults; `migrateLanggraphSource` stamps `source: "client_static_parse"` provenance; migrator decode drops fabricated `human_review`/`draft`/`5` policy defaults + `START`/`END` edge endpoints; fixed latent `requires_p10` decode (unreachable `p10_human_gate` branch).
+- F2: `FlightTapeDebuggerPanel` — unconditional `live` badge now reflects list source (`simulated`/`local_fallback` badge + banner); per-tape simulated markers; nullable promoted-case/fork renders.
+- F3 (P0) `platformKbrainApi`: record/resolve/search gated 503 in prod; no more fabricated `status:"approved"`/`approved_by:"owner@keelway.local"` or locally "approved" P-10 conflicts; `hybrid_score: number | null`; `KbrainSearchResponse.source: "live" | "local_fallback"`; decoder drops invented `provenance_uri`/`provenance_reason`/`updated_at`; `KBrainMemoryGraphPanel` renders honest live/local-fallback badge, `simulated` badges, nullable scores.
+- F4: `decodeDagRun` unknown status → `unreported` (was `completed`); panel badge maps it to `unmeasured` kind (was `failed`).
+- F5/F6: MCP `duration_ms ?? 4` → nullable + "duration unmeasured"; stale "SHA-256 receipt" copy → "receipt digest" (values can be `fnv1a:`); `simulated` badge on call results.
+- F7: PRD criterion toggle was local-only — implemented real persistence: `PATCH /v1/platform/product/prds/{id}` + `hub.update_prd_criterion` (criteria_met map, 404/422), `patchPlatformPrdCriterion` client, `decodeServerPrd` reads `criteria_met`, optimistic toggle + revert + diagnostic on failure.
+- F8 + self-audit: `LiveRunsRollup` epoch-0 timestamp → "unreported"; `StructuredOutputAndSelfHealingPanel` `?? 2`/`?? 0` replay fabrications → `ApplySelfHealingResponse` nullable + honest live decode + "unmeasured" renders (local apply no longer claims 2 steps/$0 it never measured); `ShadowCacheAndDistillationPanel` `hit_rate ?? 0` → "unreported"; `StepDebuggerAndBridgePanel` `session ??` fabricated vars (`route_mode/claim_amount_usd`) + `Mutations: 0` → honest empty state; `useUnifiedPlatformState` dangling `dependsOn: ["step-1"]` → real node id (latent functional bug).
+
+## Verification (R14)
+
+- `npx tsc --noEmit` → clean; `npx vite build` → clean (dist rebuilt)
+- `pytest tests/test_unified_platform.py` 26/26 (new PATCH coverage: 200 + 404 + 422); `test_platform_persistence_and_enterprise.py` 6/6
+- Touched suites green in ≤3-file batches: phase10/11 (6/6), phase7 (new 60s budget, 3/3), phase8 (3/3), phase14 (4/4), phase16 (4/4), phase19 (4/4), live-runs-rollup, unified-10view+phase15+api-fallback-provenance (17/17), phase5+phase12 (6/6), phase9+p10+settings (26/26), p4-evidence+files-record+agent-wizard (31/31)
+- Full 62-file parallel run flakes under host load (20s default timeouts on `<App/>` journey suites) — all 12 affected files re-verified green serially; 0 real regressions
+- Test updates: honest-render pins (`cost unmeasured`/`unreported` replaces `$0.00 cached replay`/`0.0%`); phase7 test 1 → 60s budget (journey suite)

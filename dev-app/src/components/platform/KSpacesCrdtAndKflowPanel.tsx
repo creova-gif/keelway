@@ -128,7 +128,7 @@ export function KSpacesCrdtAndKflowPanel({
             </div>
             {dagRun ? (
               <SemanticBadge
-                kind={dagRun.status === "completed" ? "passed" : dagRun.status === "awaiting_p10" ? "needs-approval" : "failed"}
+                kind={dagRun.status === "completed" ? "passed" : dagRun.status === "awaiting_p10" ? "needs-approval" : dagRun.status === "failed" ? "failed" : "unmeasured"}
                 labelOverride={dagRun.simulated ? `${dagRun.status} · simulated` : dagRun.status}
               />
             ) : null}
