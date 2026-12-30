@@ -76,7 +76,7 @@ function bundledCatalog(): KstackSkillsSnapshot {
     skills: KSTACK_SKILLS_FIXTURE.map((s) => ({
       ...s,
       digestSha256: null,
-      pinned: true,
+      pinned: null,
       revoked: false,
       source: "bundled" as const,
     })),

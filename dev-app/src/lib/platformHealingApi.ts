@@ -107,7 +107,7 @@ function assertMutateRbac(role: HealingRbacRole): void {
 export async function normalizeContentBlocks(req: NormalizeContentBlocksRequest, role: HealingRbacRole = "owner"): Promise<NormalizedContentEnvelope> {
   const ws = req.workspace_id ?? "default"; const fmt = req.provider_format;
   const model = req.model_id ?? PROVIDER_WIRE_FIXTURES[fmt]?.model_id ?? "keelway-core:7b";
-  const res = await apiRequest("/v1/platform/healing/content-blocks/normalize", { method: "POST", body: JSON.stringify({ workspace_id: ws, provider_format: fmt, model_id: model, raw_payload: req.raw_payload }) }, undefined, role);
+  const res = await apiRequest("/v1/platform/healing/content-blocks/normalize", { method: "POST", body: JSON.stringify({ workspace_id: ws, provider_format: fmt, ...(req.model_id ? { model_id: req.model_id } : {}), raw_payload: req.raw_payload }) }, undefined, role);
   if (res.ok && isRecord(res.data) && Array.isArray(res.data.content_blocks)) return res.data as unknown as NormalizedContentEnvelope;
   if (!skipTestFetch()) throw new PlatformHealingHttpError(503, "Healing runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   if (!VALID_PROVIDERS.has(fmt)) throw new PlatformHealingHttpError(422, `Unsupported provider_format '${String(fmt)}'.`);
@@ -166,7 +166,7 @@ export async function enforceStructuredOutput(req: EnforceStructuredOutputReques
   const ws = req.workspace_id ?? "default"; const schemaName = req.schema_name ?? "AgentDecisionContract";
   const fmt = req.provider_format ?? "deepseek_opencore"; const model = req.model_id ?? "keelway-core:7b";
   const strict = req.strict_mode ?? false; const failClosed = req.fail_closed ?? true;
-  const res = await apiRequest("/v1/platform/healing/structured/enforce", { method: "POST", body: JSON.stringify({ workspace_id: ws, schema_name: schemaName, provider_format: fmt, model_id: model, json_schema: req.json_schema, raw_output: req.raw_output, strict_mode: strict, fail_closed: failClosed }) }, undefined, role);
+  const res = await apiRequest("/v1/platform/healing/structured/enforce", { method: "POST", body: JSON.stringify({ workspace_id: ws, ...(req.schema_name ? { schema_name: req.schema_name } : {}), ...(req.provider_format ? { provider_format: req.provider_format } : {}), ...(req.model_id ? { model_id: req.model_id } : {}), json_schema: req.json_schema, raw_output: req.raw_output, ...(req.strict_mode !== undefined ? { strict_mode: req.strict_mode } : {}), ...(req.fail_closed !== undefined ? { fail_closed: req.fail_closed } : {}) }) }, undefined, role);
   if (res.ok && isRecord(res.data) && typeof res.data.run_id === "string") return res.data as unknown as StructuredOutputRunRecord;
   if (!skipTestFetch()) throw new PlatformHealingHttpError(503, "Healing runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
@@ -225,7 +225,7 @@ function classifyScenario(step?: FailedStepInput | null): FailureScenarioKey {
 
 export async function diagnoseFailureRootCause(req: DiagnoseFailureRootCauseRequest = {}, role: HealingRbacRole = "owner"): Promise<SelfHealingDiagnosisRecord> {
   const ws = req.workspace_id ?? "default";
-  const res = await apiRequest("/v1/platform/healing/root-cause/diagnose", { method: "POST", body: JSON.stringify({ workspace_id: ws, trace_id: req.trace_id ?? null, workflow_name: req.workflow_name ?? "invoice-triage-agent", failed_step: req.failed_step ?? null }) }, undefined, role);
+  const res = await apiRequest("/v1/platform/healing/root-cause/diagnose", { method: "POST", body: JSON.stringify({ workspace_id: ws, trace_id: req.trace_id ?? null, ...(req.workflow_name ? { workflow_name: req.workflow_name } : {}), failed_step: req.failed_step ?? null }) }, undefined, role);
   if (res.ok && isRecord(res.data) && typeof res.data.diagnosis_id === "string") return res.data as unknown as SelfHealingDiagnosisRecord;
   if (!skipTestFetch()) throw new PlatformHealingHttpError(503, "Healing runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);

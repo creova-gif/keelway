@@ -1282,8 +1282,8 @@ export function App({
                 setReviewStatus("reverted");
               }}
               onAskForChanges={(hunk) => {
-                const endLine = Math.max(hunk.newStart, hunk.newStart + Math.max(hunk.additions - 1, 0));
-                setComposerValue(`Please revise ${hunk.path}:${hunk.newStart}-${endLine} — `);
+                const endLine = hunk.newStart != null && hunk.additions != null ? Math.max(hunk.newStart, hunk.newStart + Math.max(hunk.additions - 1, 0)) : null;
+                setComposerValue(`Please revise ${hunk.path}${endLine != null ? `:${hunk.newStart}-${endLine}` : ""} — `);
                 openTaskDetail();
                 setTimeout(() => composerTextareaRef.current?.focus(), 0);
               }}

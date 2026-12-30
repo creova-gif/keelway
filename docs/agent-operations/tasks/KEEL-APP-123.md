@@ -323,3 +323,48 @@ Benchmarked the frozen 5-destination IA against Devin/Conductor/Antigravity-styl
 - Full 66-file `vitest run src/` sweep: 500/501 green; one flake (`settings-health` "probing…" race) passes in isolation; node_modules phantom type-test files excluded as before
 - All seq-nullable consumers audited (InboxPopover sort, RecordAuditLedger keys/refs, EvidenceWorkspace deep-link + inspector, LiveExecutionDrawer dedup, TasksDrawers)
 - Zero Python changed; wire contracts verified against `platform_enterprise_routes.py`, `enterprise_identity_siem.py` (self-approval check), `platform_studio_routes.py` (`PromptGateEvaluateRequest` defaults), `rbac_webhooks.py`, `auth_routes.py`
+
+---
+
+# Round 21 — Adversarial Audit + Self-Audit (20 findings + 12 self-audit items)
+
+## Self-audit batch (committed `a97ce9cc` + `600a85e6`, pushed)
+
+- `fetchSbom` test-gated fallback claimed `zeroCdnVerified: true` + `spdxVersion: "SPDX-2.3"` + 38 fabricated components → `spdxVersion: "unreported"`, counts `undefined`, `zeroCdnVerified: false`.
+- `fetchPlatformOverviewStatus` deleted — dead code claiming `available: true` on unreachable backend.
+- Request-shape mints removed where server defaults verified identical: `postPlatformIssue` (`workspace_id`/`status`/`assignee_agent` conditional, `platform_routes.py:127-132`), `postClusterSchedule` (`region_residency`/`privacy_level` conditional, `cluster_routes.py:74-75`), cyclic kflow validate/execute/autopilot-simulate send `req` verbatim (`platform_cyclic_routes.py:52-77`).
+- Decode mints: `platformDevxApi` `span_kind` no longer defaults `"llm"`; `platformDebuggerApi` call-stack `tool_name` → "unreported".
+- Request-body omissions across harness (`tool_name`/"Bash", `command`/"git push origin main", `diff_summary` — `platform_harness_routes.py:63-65` defaults verified), healing (`platform_healing_routes.py:66-85`), kbrain (`scope`/`provenance_uri` — `platform_kbrain_routes.py:68,77`), kflow (`trigger ?? "manual"`), distill (fabricated code sample + costs/latencies — server defaults identical).
+- `decodeDagRun` `workflow_id ?? "WF-01"` → "unreported"; kbrain resolve `reason` mint removed (field dead on wire — `KBrainResolveFactRequest` has no reason/action); CRDT `peer_id`/`lamport_ts` mints → honest decode.
+
+## R21 audit findings (committed below)
+
+### P1
+
+- P-10 decision flow: terminal-status mint on optimistic workspace create (`P10DecisionRecord`/`WorkspaceCreateResult` paths) — decode reports wire truth.
+- `exportAuditBundle` — fixture timestamp + stub verifier marked honest (no fabricated bundle digest presented as wire verification).
+- `ManifestInspectResult.riskLevel` → `"low" | "medium" | "high" | "unreported"` (3 literal `"high"` sites in api/apiFallbacks updated).
+- kbrain `kb_local_` id mints → honest decode.
+
+### P2
+
+- `decodeGoldenEvalResult` — unknown category → "unreported" (was coerced `"security_redteam"`); minted `eval_run_id`/`receipt_sha256` (`eval_local_*`, `fnv1a:`) now honest (`null`/unreported).
+- `decodeSseEvent`/`decodeAirGapAudit` — `cloudCallsCount` → `number | null` (was derived from endpoint count).
+- `decodeTape`/`decodeStep` — `tape_sha256`/`step_sha256` → `string | null` (no more `computeDigest64` fabrications as wire shas); `dlp_redactions` → `number | null`; local tape builders keep `?? computeDigest64` for locally-built tapes only.
+- `decodeAuditVerification` — `verifiedAt` → "unreported"; `postTestWebhook` `event_id` mint marked; fabricated ids (`ac-`/`n-`/`check-`) → unreported-suffixed.
+
+### P3
+
+- `FileDiffHunk.oldStart/newStart/additions/deletions` → `number | null`; consumers null-tolerant ("Ask for changes" omits line range when unreported; aggregates skip nulls; DiffView renders honest counts).
+- `postCreateWebhook` — wire fields used when present; test-env rows carry user-submitted URL marked `seeded` (Seed badge = non-wire provenance), local id `wh-local-*`.
+- `bundledCatalog` kstack `pinned: true` → honest (`boolean | null`).
+- `active_keys_count`/`applied_count` mints → honest decode.
+- Simulated-marker consumers: `VERIFIED_SAFE`/`VERIFIED_HEALED`/`LOCK_VERIFIED`/`PASS_CERTIFIED` banners now render "· simulated" when the record carries `simulated: true`.
+- `AutomationAndOpsViews` DAG-step agent dropdown — fixture-only `INITIAL_LIFECYCLE_AGENTS` → `initialAgentPool()` (matches roster: custom ∪ fixture ∪ model overrides).
+
+## Verification (R21)
+
+- `npx tsc --noEmit` → clean; `npm run build` → clean (`core/dev_app_dist` rebuilt)
+- Full 62-file `vitest run src/__tests__` sweep: **501/501 green**
+- Stale pins updated: `phase14-step-debugger-bridge` (call-stack `tool_name` → "unreported"), `settings-and-app` (SBOM SPDX → "unreported"), `phase7` (`fnv1a:` receipt → absent, `unreported` → findAllByText)
+- Zero Python changed; server defaults re-verified per endpoint

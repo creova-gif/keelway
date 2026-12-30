@@ -120,7 +120,7 @@ export function StatusBarEgress({
       {display.showCloudDetails ? (
         <>
           <span aria-hidden="true" className="text-fg-muted">·</span>
-          <span className="font-medium text-warning">{`Cloud used (${egress.cloudCallsCount})`}</span>
+          <span className="font-medium text-warning">{`Cloud used (${egress.cloudCallsCount ?? "unreported"})`}</span>
         </>
       ) : null}
       <span aria-hidden="true" className="text-fg-muted">·</span>

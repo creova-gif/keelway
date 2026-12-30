@@ -115,7 +115,7 @@ const INITIAL_LABS_CARDS: LabsCardRecord[] = [
 
 const INITIAL_UNVERIFIED_AUDIT: EgressTelemetryState = {
   mode: "unmeasured",
-  cloudCallsCount: 0,
+  cloudCallsCount: null,
   bytesSent: null,
   airGapLocked: false,
   endpoints: [],
@@ -661,7 +661,7 @@ export function SettingsGeneralPanel({
     : chain === null
       ? "checking…"
       : chain.status === "verified"
-        ? `tape chain verified · ${chain.totalEntries} entries`
+        ? `tape chain verified · ${chain.totalEntries ?? "unreported"} entries`
         : chain.status === "broken"
           ? `tape chain broken at seq ${chain.brokenAtSeq ?? "?"}`
           : `tape chain ${chain.status}`;

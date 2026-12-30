@@ -14,9 +14,9 @@ export interface KflowDagRunResult {
   simulated?: boolean;
 }
 export interface KspacesCrdtOperation { op: CrdtOpKind; namespace?: string; key: string; value?: string | number | boolean | null; lamport_ts?: number; }
-export interface KspacesCrdtEntry { namespace: string; key: string; value: unknown; lamport_ts: number; peer_id: string; tombstone: boolean; }
+export interface KspacesCrdtEntry { namespace: string; key: string; value: unknown; lamport_ts: number | null; peer_id: string; tombstone: boolean; }
 export interface KspacesCrdtState {
-  workspace_id: string; peer_id: string; applied_count: number; active_keys_count: number;
+  workspace_id: string; peer_id: string; applied_count: number | null; active_keys_count: number | null;
   vector_clock: Record<string, number>; state_digest_sha256: string | null; entries: KspacesCrdtEntry[];
   /** True when the snapshot was built locally — never presented as server state. */
   simulated?: boolean;
@@ -73,7 +73,7 @@ const localRunsStore = new Map<string, KflowDagRunResult[]>();
 const localCrdtStore = new Map<string, { clock: Record<string, number>; entries: Map<string, KspacesCrdtEntry> }>();
 export function resetLocalKflowCrdtState(): void { localRunsStore.clear(); localCrdtStore.clear(); }
 
-function decodeDagRun(raw: Record<string, unknown>, ws: string, wfId: string, budget?: number): KflowDagRunResult {
+function decodeDagRun(raw: Record<string, unknown>, ws: string, wfId?: string, budget?: number): KflowDagRunResult {
   const status: KflowRunStatus = raw.status === "completed" || raw.status === "awaiting_p10" || raw.status === "failed" ? raw.status : "unreported";
   const nodes = (Array.isArray(raw.nodes) ? raw.nodes.filter(isRecord) : []).map((n, idx): KflowExecutedNode => ({
     id: typeof n.id === "string" && n.id ? n.id : `unreported-${idx + 1}`, label: String(n.label ?? n.name ?? "unreported"), agent_id: String(n.agent_id ?? n.agentId ?? "unreported"),
@@ -85,7 +85,7 @@ function decodeDagRun(raw: Record<string, unknown>, ws: string, wfId: string, bu
   const waves = Array.isArray(raw.waves) ? raw.waves.map((w) => (Array.isArray(w) ? w.map(String) : [])) : (topo.length ? [topo] : []);
   return {
     run_id: String(raw.run_id ?? "unreported"),
-    workspace_id: String(raw.workspace_id ?? ws), workflow_id: String(raw.workflow_id ?? wfId),
+    workspace_id: String(raw.workspace_id ?? ws), workflow_id: String(raw.workflow_id ?? wfId ?? "unreported"),
     status, held_node_id: typeof raw.held_node_id === "string" ? raw.held_node_id : null,
     topological_order: topo, waves, tokens_used: typeof raw.tokens_used === "number" ? raw.tokens_used : null,
     token_budget: typeof raw.token_budget === "number" ? raw.token_budget : budget ?? null, nodes,
@@ -100,7 +100,7 @@ export async function postExecuteKflowDag(params: {
 }): Promise<KflowDagRunResult> {
   const ws = params.workspaceId ?? "default", role = params.role ?? "owner", budget = params.tokenBudget, approved = params.approvedNodeIds ?? [];
   const res = await requestKflowJson("/v1/platform/automation/workflows/execute", {
-    method: "POST", body: JSON.stringify({ workspace_id: ws, workflow_id: params.workflowId, nodes: params.nodes, trigger: params.trigger ?? "manual", ...(budget != null ? { token_budget: budget } : {}), approved_node_ids: approved }),
+    method: "POST", body: JSON.stringify({ workspace_id: ws, workflow_id: params.workflowId, nodes: params.nodes, ...(budget != null ? { token_budget: budget } : {}), approved_node_ids: approved }),
   }, undefined, role);
   if (res.ok && isRecord(res.data)) return decodeDagRun(res.data, ws, params.workflowId, budget);
   if (!canRbacRunKflowOrCrdt(role)) throw new PlatformKflowHttpError(403, `Role "${role}" cannot execute KFlow DAGs.`);
@@ -153,7 +153,7 @@ export async function postExecuteKflowDag(params: {
 export async function fetchKflowRuns(workspaceId = "default", workflowId?: string, role?: RbacRoleId): Promise<KflowDagRunResult[]> {
   const res = await requestKflowJson("/v1/platform/automation/runs", { method: "GET" }, { workspace_id: workspaceId, workflow_id: workflowId }, role);
   const rawList = isRecord(res.data) && Array.isArray(res.data.runs) ? res.data.runs : Array.isArray(res.data) ? res.data : null;
-  if (res.ok && rawList) return rawList.filter(isRecord).map((r) => decodeDagRun(r, workspaceId, workflowId ?? "WF-01"));
+  if (res.ok && rawList) return rawList.filter(isRecord).map((r) => decodeDagRun(r, workspaceId, workflowId));
   if (!shouldSkipUnmockedTestFetch()) {
     throw new PlatformKflowHttpError(res.status || 503, "KFlow runs registry unreachable — no local run list is permitted outside the test environment. Start the Keelway runtime and retry.");
   }
@@ -163,15 +163,15 @@ export async function fetchKflowRuns(workspaceId = "default", workflowId?: strin
 
 function decodeCrdtState(raw: Record<string, unknown>, ws: string, fallbackPeer = "peer-local-ide"): KspacesCrdtState {
   const entries = (Array.isArray(raw.entries) ? raw.entries.filter(isRecord) : []).map((e): KspacesCrdtEntry => ({
-    namespace: String(e.namespace ?? "workspace"), key: String(e.key ?? ""), value: e.value ?? null,
-    lamport_ts: typeof e.lamport_ts === "number" ? e.lamport_ts : 1, peer_id: String(e.peer_id ?? fallbackPeer), tombstone: Boolean(e.tombstone),
+    namespace: String(e.namespace ?? "unreported"), key: String(e.key ?? ""), value: e.value ?? null,
+    lamport_ts: typeof e.lamport_ts === "number" ? e.lamport_ts : null, peer_id: String(e.peer_id ?? "unreported"), tombstone: Boolean(e.tombstone),
   }));
   const vcRaw = isRecord(raw.vector_clock) ? raw.vector_clock : {}, vector_clock: Record<string, number> = {};
   for (const [k, v] of Object.entries(vcRaw)) if (typeof v === "number") vector_clock[k] = v;
   return {
     workspace_id: String(raw.workspace_id ?? ws), peer_id: String(raw.peer_id ?? fallbackPeer),
-    applied_count: typeof raw.applied_count === "number" ? raw.applied_count : entries.length,
-    active_keys_count: typeof raw.active_keys_count === "number" ? raw.active_keys_count : entries.filter((e) => !e.tombstone).length,
+    applied_count: typeof raw.applied_count === "number" ? raw.applied_count : null,
+    active_keys_count: typeof raw.active_keys_count === "number" ? raw.active_keys_count : null,
     vector_clock, state_digest_sha256: typeof raw.state_digest_sha256 === "string" && raw.state_digest_sha256.length > 0 ? toSha(raw.state_digest_sha256) : null, entries,
   };
 }
@@ -190,7 +190,7 @@ export async function postSyncKspacesCrdt(params: {
   workspaceId?: string; peerId: string; operations: KspacesCrdtOperation[]; role?: RbacRoleId;
 }): Promise<KspacesCrdtState> {
   const ws = params.workspaceId ?? "default", role = params.role ?? "owner", peer = params.peerId.trim() || "peer-local-ide";
-  const ops = params.operations.map((o) => ({ op: o.op, namespace: o.namespace ?? "workspace", key: o.key, value: o.value ?? null, ...(o.lamport_ts !== undefined ? { lamport_ts: o.lamport_ts } : {}) }));
+  const ops = params.operations.map((o) => ({ op: o.op, ...(o.namespace ? { namespace: o.namespace } : {}), key: o.key, value: o.value ?? null, ...(o.lamport_ts !== undefined ? { lamport_ts: o.lamport_ts } : {}) }));
   const res = await requestKflowJson("/v1/platform/kspaces/sync", { method: "POST", body: JSON.stringify({ workspace_id: ws, peer_id: peer, operations: ops }) }, undefined, role);
   if (res.ok && isRecord(res.data)) return decodeCrdtState(res.data, ws, peer);
   if (!canRbacRunKflowOrCrdt(role)) throw new PlatformKflowHttpError(403, `Role "${role}" cannot mutate KSpaces CRDT state.`);
@@ -204,8 +204,8 @@ export async function postSyncKspacesCrdt(params: {
     maxTs = Math.max(maxTs + 1, op.lamport_ts ?? 0);
     bucket.clock[peer] = maxTs;
     const composite = `${op.namespace}:${op.key}`, cur = bucket.entries.get(composite);
-    if (!cur || maxTs > cur.lamport_ts || (maxTs === cur.lamport_ts && peer >= cur.peer_id)) {
-      bucket.entries.set(composite, { namespace: op.namespace, key: op.key, value: op.op === "remove" ? null : op.value, lamport_ts: maxTs, peer_id: peer, tombstone: op.op === "remove" });
+    if (!cur || cur.lamport_ts == null || maxTs > cur.lamport_ts || (maxTs === cur.lamport_ts && peer >= cur.peer_id)) {
+      bucket.entries.set(composite, { namespace: op.namespace ?? "unreported", key: op.key, value: op.op === "remove" ? null : op.value, lamport_ts: maxTs, peer_id: peer, tombstone: op.op === "remove" });
     }
   }
   return buildLocalCrdtSnapshot(ws, peer, ops.length);

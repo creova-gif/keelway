@@ -268,7 +268,7 @@ function decodeFact(raw: Record<string, unknown>, ws: string, defaultScore: numb
   const scope = normalizeScope(raw.scope, "project");
   const statement = String(raw.statement ?? "");
   const revision = typeof raw.revision === "number" ? raw.revision : null;
-  const id = String(raw.id ?? raw.fact_id ?? `kb_local_${computeLocalFingerprintHex(`${ws}:${key}:${statement}`).slice(0, 10)}`);
+  const id = String(raw.id ?? raw.fact_id ?? "unreported");
   const rawConflicts = Array.isArray(raw.conflict_with_ids)
     ? raw.conflict_with_ids
     : Array.isArray(raw.conflicting_fact_ids)
@@ -411,10 +411,10 @@ export async function recordKbrainFact(
         workspace_id: ws,
         key: cleanKey,
         statement: cleanStatement,
-        scope,
+        ...(payload.scope ? { scope } : {}),
         ...(payload.provenance_uri ? { provenance_uri: payload.provenance_uri } : {}),
         ...(payload.provenance_reason ? { provenance_reason: payload.provenance_reason } : {}),
-        auto_approve: payload.auto_approve ?? true,
+        ...(payload.auto_approve !== undefined ? { auto_approve: payload.auto_approve } : {}),
       }),
     },
     undefined,
@@ -544,11 +544,6 @@ export async function resolveKbrainFact(
 ): Promise<KbrainMemoryFact> {
   const action: KbrainResolutionAction =
     typeof resolution === "string" ? resolution : resolution.resolution ?? resolution.action ?? "approve";
-  const reason =
-    typeof resolution === "object" && resolution.reason
-      ? resolution.reason
-      : "P-10 human conflict resolution sign-off";
-
   const backendResolution = action === "withdraw" ? "reject" : action;
   const res = await requestKbrainEndpoint(
     `/v1/platform/kbrain/facts/${encodeURIComponent(factId)}/resolve`,
@@ -557,8 +552,6 @@ export async function resolveKbrainFact(
       body: JSON.stringify({
         workspace_id: workspaceId,
         resolution: backendResolution,
-        action,
-        reason,
       }),
     },
     undefined,

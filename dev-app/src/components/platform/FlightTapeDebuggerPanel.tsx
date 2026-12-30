@@ -54,7 +54,7 @@ export function FlightTapeDebuggerPanel({
     () => tapes.find((t) => t.trace_id === selectedTraceId) ?? tapes[0] ?? null,
     [tapes, selectedTraceId],
   );
-  const totalDlpRedactions = useMemo(() => tapes.reduce((acc, t) => acc + t.dlp_redactions, 0), [tapes]);
+  const totalDlpRedactions = useMemo(() => tapes.reduce((acc, t) => acc + (t.dlp_redactions ?? 0), 0), [tapes]);
   const stepOptions = useMemo(() => {
     const count = Math.max(3, activeTape?.steps.length ?? 3);
     return Array.from({ length: count }, (_, idx) => {
@@ -183,8 +183,8 @@ export function FlightTapeDebuggerPanel({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {activeTape ? (
-            <code title={activeTape.tape_sha256} className="max-w-[240px] truncate rounded-xs border border-border bg-canvas px-2 py-0.5 font-mono text-[11px] text-accent">
-              {activeTape.tape_sha256}
+            <code title={activeTape.tape_sha256 ?? "unreported"} className="max-w-[240px] truncate rounded-xs border border-border bg-canvas px-2 py-0.5 font-mono text-[11px] text-accent">
+              {activeTape.tape_sha256 ?? "unreported"}
             </code>
           ) : null}
           <Button size="sm" variant="secondary" loading={busyAction === "promote"} disabled={!canMutate} onClick={() => { void handlePromoteEval(); }}>
@@ -251,7 +251,7 @@ export function FlightTapeDebuggerPanel({
                 <p className="truncate font-mono text-[11px] text-fg-muted">{st.prompt}</p>
                 <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-fg-muted">
                   <span>{st.duration_ms != null ? `${st.duration_ms}ms` : "duration unmeasured"}{st.input_tokens != null || st.output_tokens != null ? ` · ${(st.input_tokens ?? 0) + (st.output_tokens ?? 0)} tok` : " · tokens unmeasured"}</span>
-                  <code title={st.step_sha256} className="max-w-[240px] truncate text-accent">{st.step_sha256}</code>
+                  <code title={st.step_sha256 ?? "unreported"} className="max-w-[240px] truncate text-accent">{st.step_sha256 ?? "unreported"}</code>
                 </div>
               </li>
             ))}

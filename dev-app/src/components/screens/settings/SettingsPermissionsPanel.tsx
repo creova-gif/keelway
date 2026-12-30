@@ -419,7 +419,7 @@ export function SettingsPermissionsPanel({
         setInspectResult({
           valid: false,
           schemaVersion: "keelway.agent/v1",
-          riskLevel: "high",
+          clientRiskHint: "high",
           requiresHumanP10: true,
           capabilities: [],
           warnings: [],
@@ -965,7 +965,7 @@ export function SettingsPermissionsPanel({
                   <SemanticBadge kind="failed" labelOverride="Invalid" />
                 )}
                 <span className="font-mono text-fg-muted">
-                  Risk: <strong className="uppercase text-fg">{inspectResult.riskLevel}</strong>
+                  Risk hint (client): <strong className="uppercase text-fg">{inspectResult.clientRiskHint}</strong>
                 </span>
                 <span className="font-mono text-fg-muted">
                   {inspectResult.requiresHumanP10

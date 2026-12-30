@@ -427,8 +427,8 @@ export function SessionContextPanel({
     const byPath = new Map<string, { path: string; adds: number; dels: number }>();
     for (const hunk of hunks) {
       const row = byPath.get(hunk.path) ?? { path: hunk.path, adds: 0, dels: 0 };
-      row.adds += hunk.additions;
-      row.dels += hunk.deletions;
+      row.adds += hunk.additions ?? 0;
+      row.dels += hunk.deletions ?? 0;
       byPath.set(hunk.path, row);
     }
     return [...byPath.values()];

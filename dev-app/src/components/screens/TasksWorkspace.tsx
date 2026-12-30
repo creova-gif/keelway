@@ -1504,11 +1504,11 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
                 setReviewStatus("reverted");
               }}
               onAskForChanges={(hunk) => {
-                const endLine = Math.max(
+                const endLine = hunk.newStart != null && hunk.additions != null ? Math.max(
                   hunk.newStart,
                   hunk.newStart + Math.max(hunk.additions - 1, 0),
-                );
-                updateComposerValue(`Please revise ${hunk.path}:${hunk.newStart}-${endLine} — `);
+                ) : null;
+                updateComposerValue(`Please revise ${hunk.path}${endLine != null ? `:${hunk.newStart}-${endLine}` : ""} — `);
                 activeComposerRef.current?.focus();
               }}
             />

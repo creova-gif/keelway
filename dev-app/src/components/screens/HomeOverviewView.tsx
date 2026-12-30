@@ -164,7 +164,7 @@ function egressPostureLabel(egress: EgressTelemetryState): string {
     case "air_gapped_unverified":
       return "air-gap enabled · unverified";
     case "measured_offline":
-      return `${egress.cloudCallsCount} cloud calls`;
+      return `${egress.cloudCallsCount ?? "unreported"} cloud calls`;
     default:
       return "unmeasured";
   }

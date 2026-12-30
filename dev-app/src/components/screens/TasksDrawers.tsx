@@ -34,8 +34,8 @@ export function ReviewChangesContent({
   onRevertAll,
   onAskForChanges,
 }: ReviewChangesContentProps): React.JSX.Element {
-  const totalAdded = hunks.reduce((sum, h) => sum + h.additions, 0);
-  const totalDeleted = hunks.reduce((sum, h) => sum + h.deletions, 0);
+  const totalAdded = hunks.reduce((sum, h) => sum + (h.additions ?? 0), 0);
+  const totalDeleted = hunks.reduce((sum, h) => sum + (h.deletions ?? 0), 0);
   const agentWrote = hunks.some((h) => typeof h.aiRecordSeq === "number");
   const [openDiffs, setOpenDiffs] = useState<Record<string, boolean>>({});
   const fileCount = `${hunks.length} ${hunks.length === 1 ? "file" : "files"}`;

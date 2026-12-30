@@ -163,8 +163,8 @@ function decodeServerPrd(raw: unknown): ProductPrdItem | null {
     linkedIssueIds: Array.isArray(raw.linkedIssueIds) ? raw.linkedIssueIds.filter((i): i is string => typeof i === "string") : [],
     acceptanceCriteria: rawCriteria.map((ac, i) =>
       isRecord(ac) && typeof ac.text === "string"
-        ? { id: String(ac.id ?? `${raw.id}-ac-${i}`), text: ac.text, met: Boolean(ac.met ?? criteriaMet[String(i)]) }
-        : { id: `${raw.id}-ac-${i}`, text: String(ac), met: Boolean(criteriaMet[String(i)]) },
+        ? { id: String(ac.id ?? `unreported-${i}`), text: ac.text, met: Boolean(ac.met ?? criteriaMet[String(i)]) }
+        : { id: `unreported-${i}`, text: String(ac), met: Boolean(criteriaMet[String(i)]) },
     ),
     seeded: raw.seeded === true || undefined,
   };
@@ -183,7 +183,7 @@ function decodeServerWorkflow(raw: unknown): AutomationWorkflowItem | null {
     lastRunStatus: raw.status === "failed" || raw.status === "passed" || raw.status === "running" || raw.status === "ready" ? raw.status : "unreported",
     tokenBudget: typeof raw.tokenBudget === "number" ? raw.tokenBudget : typeof raw.token_budget === "number" ? raw.token_budget : undefined,
     nodes: (Array.isArray(raw.nodes) ? raw.nodes : []).filter(isRecord).map((n, i) => ({
-      id: String(n.id ?? `n-${i}`),
+      id: String(n.id ?? `unreported-${i}`),
       label: String(n.label ?? "unreported"),
       agentId: String(n.agentId ?? n.agent ?? "unreported"),
       dependsOn: Array.isArray(n.dependsOn) ? n.dependsOn.filter((d): d is string => typeof d === "string") : [],

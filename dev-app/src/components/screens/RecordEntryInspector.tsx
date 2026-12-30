@@ -21,7 +21,7 @@ export interface ExportBundleReceipt {
     headHash: string;
     signature: string;
     anchoredAt: string;
-    entriesCount: number;
+    entriesCount: number | null;
   } | null;
 }
 
@@ -130,7 +130,7 @@ export function RecordChainCallouts({
                 <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                   <span>signed head anchor · head</span>
                   <HashCode value={exportReceipt.anchor.headHash} className="max-w-[220px] text-fg" />
-                  <span>{`· ${exportReceipt.anchor.entriesCount} entries · sig`}</span>
+                  <span>{`· ${exportReceipt.anchor.entriesCount ?? "unreported"} entries · sig`}</span>
                   <HashCode value={exportReceipt.anchor.signature} className="max-w-[220px] text-fg" />
                 </span>
               ) : (

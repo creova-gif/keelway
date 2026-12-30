@@ -243,14 +243,13 @@ function decodeGoldenEvalResult(raw: Record<string, unknown>, ws: string, fallba
     const cPassed = isRecord(rc) && typeof rc.passed === "number" ? rc.passed : simulated ? null : matching.filter((c) => c.passed).length;
     categories[meta.id] = { total: cTotal, passed: cPassed, pass_rate: cTotal != null && cPassed != null && cTotal > 0 ? Math.round((cPassed / cTotal) * 100) : null };
   }
-  const localSha = computeLocalFingerprintHex(`golden:${ws}:${fallbackCat}:${total}:${passed}`);
   return {
-    eval_run_id: typeof raw.eval_run_id === "string" && raw.eval_run_id.length > 0 ? raw.eval_run_id : `eval_local_${computeLocalFingerprintHex(`${ws}:${fallbackCat}`).slice(0, 10)}`,
+    eval_run_id: typeof raw.eval_run_id === "string" && raw.eval_run_id.length > 0 ? raw.eval_run_id : "unreported",
     workspace_id: String(raw.workspace_id ?? ws), category: (raw.category as GoldenEvalCategory) ?? fallbackCat,
     total_cases: total, passed_cases: passed, failed_cases: typeof raw.failed_cases === "number" ? raw.failed_cases : simulated ? null : (total ?? 0) - (passed ?? 0),
     pass_rate: passRate,
     duration_ms: typeof raw.duration_ms === "number" ? raw.duration_ms : !simulated && cases.every((c) => typeof c.duration_ms === "number") ? cases.reduce((s, c) => s + (c.duration_ms ?? 0), 0) : null,
-    categories, cases, receipt_sha256: typeof raw.receipt_sha256 === "string" && raw.receipt_sha256.length > 0 ? toShaStr(raw.receipt_sha256) : `fnv1a:${localSha}`,
+    categories, cases, receipt_sha256: typeof raw.receipt_sha256 === "string" && raw.receipt_sha256.length > 0 ? toShaStr(raw.receipt_sha256) : "unreported",
     simulated,
     created_at: typeof raw.created_at === "string" ? raw.created_at : null,
   };

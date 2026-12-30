@@ -147,7 +147,7 @@ function LockfileFirewallTabContent(props: LockfileFirewallTabProps): React.JSX.
       <div className="space-y-3 rounded-sm border border-border bg-chrome p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-semibold text-fg">Post-Install Rug-Pull &amp; Poisoning Firewall Receipt</h3>
-          {verifyBadge ? <SemanticBadge data-testid="verify-verdict-badge" kind={verifyBadge.kind} labelOverride={verifyBadge.labelOverride} /> : <SemanticBadge kind="ready" labelOverride="FIREWALL_READY" />}
+          {verifyBadge ? <SemanticBadge data-testid="verify-verdict-badge" kind={verifyBadge.kind} labelOverride={verifyBadge.labelOverride + (latestVerification?.simulated ? " · simulated" : "")} /> : <SemanticBadge kind="ready" labelOverride="FIREWALL_READY" />}
         </div>
         {latestVerification ? (
           <div className="space-y-2 rounded-xs border border-border bg-canvas p-2.5 font-mono text-[11px]">
@@ -231,7 +231,7 @@ function ConformanceBenchTabContent(props: ConformanceBenchTabProps): React.JSX.
       <div className="space-y-3 rounded-sm border border-border bg-chrome p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-semibold text-fg">Conformance Certificate &amp; Recent Runs</h3>
-          {benchBadge ? <SemanticBadge data-testid="bench-verdict-badge" kind={benchBadge.kind} labelOverride={benchBadge.labelOverride} /> : <SemanticBadge kind="ready" labelOverride="BENCH_READY" />}
+          {benchBadge ? <SemanticBadge data-testid="bench-verdict-badge" kind={benchBadge.kind} labelOverride={benchBadge.labelOverride + (latestBench?.simulated ? " · simulated" : "")} /> : <SemanticBadge kind="ready" labelOverride="BENCH_READY" />}
         </div>
         {latestBench ? (
           <div className="space-y-1.5 rounded-xs border border-border bg-canvas p-2.5 font-mono text-[11px]">

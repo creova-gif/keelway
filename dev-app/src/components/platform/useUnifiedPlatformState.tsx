@@ -233,14 +233,18 @@ export function useUnifiedPlatformState(options: {
         id: ws.id,
         name: ws.name,
         branch: ws.branch,
-        path: `/workspace/${ws.id}`,
-        isolationMode: "sqlite_wal_local",
+        isolationMode: "unreported",
       };
       setWorkspaces((prev) => [entry, ...prev.filter((w) => w.id !== ws.id)]);
       persistWorkspace(entry);
       setActiveWorkspaceId(ws.id);
-      const { ok } = await postCreateWorkspace(ws);
-      if (ok) return true;
+      const { ok, workspace } = await postCreateWorkspace(ws);
+      if (ok) {
+        // Replace the optimistic entry with the decoded server record.
+        setWorkspaces((prev) => prev.map((w) => (w.id === ws.id ? workspace : w)));
+        persistWorkspace(workspace);
+        return true;
+      }
       // The runtime rejected the create — roll the optimistic entry back so
       // the directory never claims a workspace the backend doesn't hold.
       setWorkspaces((prev) => prev.filter((w) => w.id !== ws.id));

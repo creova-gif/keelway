@@ -82,7 +82,7 @@ export interface EgressEndpointSummary {
 
 export interface EgressTelemetryState {
   mode: EgressBarMode;
-  cloudCallsCount: number;
+  cloudCallsCount: number | null;
   bytesSent: number | null;
   airGapLocked: boolean;
   endpoints: EgressEndpointSummary[];
@@ -260,10 +260,10 @@ export interface CodeSymbolItem {
 
 export interface FileDiffHunk {
   path: string;
-  oldStart: number;
-  newStart: number;
-  additions: number;
-  deletions: number;
+  oldStart: number | null;
+  newStart: number | null;
+  additions: number | null;
+  deletions: number | null;
   aiRecordSeq?: number;
   lines: P10DiffLine[];
 }
@@ -340,7 +340,7 @@ export interface RecordLedgerEntry {
 
 export interface ChainVerificationState {
   status: "verified" | "broken" | "checking" | "unverified";
-  totalEntries: number;
+  totalEntries: number | null;
   brokenAtSeq?: number;
   expectedPrevHash?: string;
   actualPrevHash?: string;
@@ -351,7 +351,7 @@ export interface ChainVerificationState {
 export interface AuditHeadAnchor {
   schema: string;
   anchoredAt: string;
-  entriesCount: number;
+  entriesCount: number | null;
   headHash: string;
   signature: string;
   gitNoteAnchored?: boolean;
@@ -477,7 +477,7 @@ export interface ManifestInspectResult {
   schemaVersion: string;
   name?: string;
   version?: string;
-  riskLevel: "low" | "medium" | "high";
+  clientRiskHint: "low" | "medium" | "high";
   requiresHumanP10: boolean;
   errors: string[];
   warnings: string[];
@@ -517,7 +517,7 @@ export interface RoutingExplainResult {
   license?: string;
   hosting?: string;
   dataBoundary: "local_loopback" | "sovereign_vpc" | "external_vendor_api" | "unreported";
-  privacyClassification: "private" | "standard" | "internal" | "public";
+  privacyClassification: "private" | "standard" | "internal" | "public" | "unreported";
   estimatedCostUsd: number | null;
   estimatedLatencyMs: number | null;
   rationale: string;

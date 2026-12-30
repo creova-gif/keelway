@@ -146,7 +146,7 @@ function SafetyVerifierSubCard({
             </div>
           ) : (
             <div role="status" className="rounded-xs border border-ok/40 bg-ok-subtle px-2.5 py-1.5 text-[11px] text-fg">
-              <div className="font-semibold text-ok">VERIFIED_SAFE · Bounded Reachability Proof Complete</div>
+              <div className="font-semibold text-ok">VERIFIED_SAFE · Bounded Reachability Proof Complete{verification.simulated ? " · simulated preview — not a real proof" : ""}</div>
               {verification.p10_guards_injected.length > 0 ? (
                 <div className="text-fg">{`p10_guards_injected: ${verification.p10_guards_injected.join(", ")}`}</div>
               ) : null}

@@ -837,7 +837,7 @@ function decodeAuditHeadAnchor(raw: unknown): AuditHeadAnchor | null {
   return {
     schema: asString(raw.schema, "keelway.head_anchor/v1"),
     anchoredAt: asString(raw.anchored_at, ""),
-    entriesCount: asNumber(raw.entries_count, 0),
+    entriesCount: typeof raw.entries_count === "number" && Number.isFinite(raw.entries_count) ? raw.entries_count : null,
     headHash,
     signature,
     gitNoteAnchored: raw.git_note_anchored === true ? true : undefined,
@@ -1080,7 +1080,7 @@ export async function exportAuditBundle(): Promise<{
             csv: parsed.csv,
             verifierScript: asString(
               parsed.verifierScript,
-              "#!/usr/bin/env python3\n# Standalone SHA-256 chain verifier\n",
+              "#!/usr/bin/env python3\n# No verifier script was provided by the runtime for this bundle.\n",
             ),
             chainStatus: parsed.chainStatus === "verified" ? "verified" : parsed.chainStatus === "broken" ? "broken" : "unverified",
           };
@@ -1177,7 +1177,7 @@ export async function inspectAgentManifest(jsonText: string): Promise<ManifestIn
       return {
         valid: false,
         schemaVersion: "invalid-json",
-        riskLevel: "high",
+        clientRiskHint: "high",
         requiresHumanP10: true,
         errors: ["Manifest root must be a JSON object"],
         warnings: [],
@@ -1189,7 +1189,7 @@ export async function inspectAgentManifest(jsonText: string): Promise<ManifestIn
     return {
       valid: false,
       schemaVersion: "invalid-json",
-      riskLevel: "high",
+      clientRiskHint: "high",
       requiresHumanP10: true,
       errors: [err instanceof Error ? `Invalid JSON: ${err.message}` : "Invalid JSON syntax"],
       warnings: [],

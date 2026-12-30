@@ -500,16 +500,16 @@ export function buildAuditBundleFromEntries(entries: RecordLedgerEntry[]): {
 } {
   return {
     format: "keelway-record-bundle/v1",
-    generatedAt: "2026-11-14T02:15:00Z",
+    generatedAt: new Date().toISOString(),
     jsonl: entries.map((e) => JSON.stringify(e)).join("\n"),
     csv: [
       "seq,timestamp_et,actor,action,model,prompt_version,approval,outcome,hash,prev_hash",
       ...entries.map(
         (e) =>
-          `${e.seq},"${e.timestampEt}","${e.actorLabel}","${e.action}","${e.modelId}@${e.modelVersion}",${e.promptVersion},"${e.approvalLabel}",${e.outcome},${e.hash},${e.prevHash}`,
+          `${e.seq ?? ""},"${e.timestampEt}","${e.actorLabel}","${e.action}","${e.modelId}@${e.modelVersion}",${e.promptVersion},"${e.approvalLabel}",${e.outcome},${e.hash},${e.prevHash}`,
       ),
     ].join("\n"),
-    verifierScript: "#!/usr/bin/env python3\n# Standalone SHA-256 chain verifier\n",
+    verifierScript: "#!/usr/bin/env python3\n# No verifier script was provided by the runtime for this bundle.\n",
     chainStatus: "unverified",
   };
 }
@@ -564,7 +564,7 @@ export function inspectManifestLocally(parsed: Record<string, unknown>): Manifes
     schemaVersion: schemaVersion || "unknown",
     name: typeof parsed.name === "string" ? parsed.name : undefined,
     version: typeof parsed.version === "string" ? parsed.version : undefined,
-    riskLevel: networkAllowed ? "high" : tools.length > 3 ? "medium" : "low",
+    clientRiskHint: networkAllowed ? "high" : tools.length > 3 ? "medium" : "low",
     requiresHumanP10: true,
     errors,
     warnings,

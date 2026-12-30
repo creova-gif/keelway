@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { AgentCoharnessAndCiGatePanel } from "@/components/platform/AgentCoharnessAndCiGatePanel";
+import { initialAgentPool } from "@/lib/customAgents";
 import { BidirectionalKflowStudioPanel } from "@/components/platform/BidirectionalKflowStudioPanel";
 import { CostEconomicsPanel } from "@/components/platform/CostEconomicsPanel";
 import { CyclicKflowAndAutopilotPanel } from "@/components/platform/CyclicKflowAndAutopilotPanel";
@@ -200,7 +201,7 @@ export function AutomationWorkspaceView({
         <label className="flex flex-col gap-1 text-xs text-fg-muted">
           <span>Lifecycle agent</span>
           <select aria-label="Lifecycle agent" value={stepAgentId} onChange={(e) => setStepAgentId(e.target.value)} className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2 py-1 font-mono text-xs text-fg">
-            {INITIAL_LIFECYCLE_AGENTS.map((ag) => <option key={ag.id} value={ag.id}>{ag.id}</option>)}
+            {initialAgentPool().map((ag) => <option key={ag.id} value={ag.id}>{ag.id}</option>)}
           </select>
         </label>
         <label className="inline-flex min-h-ctrl-sm items-center gap-1.5 rounded-sm border border-border-control bg-canvas px-2.5 py-1 text-xs text-fg">

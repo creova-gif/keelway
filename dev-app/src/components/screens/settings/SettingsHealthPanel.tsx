@@ -131,7 +131,7 @@ export function SettingsHealthPanel({
     : chain === null
       ? "checking…"
       : chain.status === "verified"
-        ? `verified · ${chain.totalEntries} entries`
+        ? `verified · ${chain.totalEntries ?? "unreported"} entries`
         : chain.status === "broken"
           ? `broken at seq ${chain.brokenAtSeq ?? "?"}`
           : chain.status;

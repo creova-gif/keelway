@@ -144,8 +144,7 @@ export async function evaluateShadowPrompt(req: EvaluateShadowPromptRequest = {}
   const frontierResp = req.frontier_response ?? DEFAULT_CODE_SAMPLE; const localResp = req.local_response ?? DEFAULT_CODE_SAMPLE;
   const frontierCost = req.frontier_cost_usd ?? 0.018; const frontierLat = req.frontier_latency_ms ?? 840; const localLat = req.local_latency_ms ?? 95;
   const threshold = req.similarity_threshold ?? 0.82; const bypass = req.bypass_cache ?? false;
-  const body = { workspace_id: ws, task_tag: taskTag, prompt, frontier_model: frontierModel, local_model: localModel, frontier_response: frontierResp, local_response: localResp, frontier_cost_usd: frontierCost, frontier_latency_ms: frontierLat, local_latency_ms: localLat, similarity_threshold: threshold, bypass_cache: bypass };
-  const res = await apiRequest("/v1/platform/distill/shadow/evaluate", { method: "POST", body: JSON.stringify(body) }, undefined, role, actor);
+  const res = await apiRequest("/v1/platform/distill/shadow/evaluate", { method: "POST", body: JSON.stringify(req) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && typeof res.data.evaluation_id === "string") return res.data as unknown as ShadowEvaluationRecord;
   if (!skipTestFetch()) throw new PlatformDistillHttpError(503, "Distillation runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
@@ -211,7 +210,7 @@ function renderDatasetLine(fmt: ExportFormat, p: ShadowDistillPairRecord): strin
 export async function compileDistillationDataset(req: CompileDistillationDatasetRequest = {}, role: DistillRbacRole = "owner", actor?: string): Promise<DistillationDatasetRecord> {
   const ws = req.workspace_id ?? "default"; const taskTag = req.task_tag ?? ""; const fmt: ExportFormat = req.export_format ?? "dpo_preference";
   const baseModel = req.target_base_model ?? "keelway-core:7b"; const minParity = req.min_parity_score ?? 0;
-  const res = await apiRequest("/v1/platform/distill/datasets/compile", { method: "POST", body: JSON.stringify({ workspace_id: ws, task_tag: taskTag, export_format: fmt, target_base_model: baseModel, min_parity_score: minParity }) }, undefined, role, actor);
+  const res = await apiRequest("/v1/platform/distill/datasets/compile", { method: "POST", body: JSON.stringify(req) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && typeof res.data.dataset_id === "string") return res.data as unknown as DistillationDatasetRecord;
   if (!skipTestFetch()) throw new PlatformDistillHttpError(503, "Distillation runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);

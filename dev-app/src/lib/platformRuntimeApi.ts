@@ -268,9 +268,11 @@ export async function postCreateWebhook(payload: { workspaceId?: string; url: st
     return { ok: false, error: `SSRF / Insecure Transport Blocked: ${detail}` };
   }
   const raw = isRecord(res.data) && isRecord(res.data.webhook) ? res.data.webhook : isRecord(res.data) ? res.data : {};
-  const id = typeof (raw.id ?? raw.webhook_id) === "string" ? String(raw.id ?? raw.webhook_id) : "unreported";
+  const wireId = typeof (raw.id ?? raw.webhook_id) === "string" ? String(raw.id ?? raw.webhook_id) : null;
+  const wireUrl = typeof raw.url === "string" && raw.url ? raw.url : null;
   const createdAt = typeof (raw.created_at ?? raw.createdAt) === "string" ? String(raw.created_at ?? raw.createdAt) : undefined;
-  return { ok: true, webhook: { id, url: payload.url.trim(), events: payload.events, description: typeof raw.description === "string" && raw.description ? raw.description : (payload.description ?? "unreported"), active: typeof raw.active === "boolean" ? raw.active : null, createdAt } };
+  const localOnly = wireId === null || wireUrl === null;
+  return { ok: true, webhook: { id: wireId ?? `wh-local-${computeLocalFingerprintHex(`${payload.workspaceId ?? "default"}:${payload.url}`).slice(0, 10)}`, url: wireUrl ?? payload.url.trim(), events: Array.isArray(raw.events) ? raw.events.filter((e): e is string => typeof e === "string") : payload.events, description: typeof raw.description === "string" && raw.description ? raw.description : "unreported", active: typeof raw.active === "boolean" ? raw.active : null, createdAt, seeded: localOnly } };
 }
 
 export async function deleteWebhook(webhookId: string, workspaceId = "default", role?: RbacRoleId): Promise<{ ok: boolean }> {
@@ -290,7 +292,7 @@ export async function postTestWebhook(webhookId: string, workspaceId = "default"
   const unreachable = res.status === 0 && !shouldSkipUnmockedTestFetch();
   const rawSig = typeof serverSig === "string" ? serverSig : localSig;
   return {
-    webhookId, eventId: String(raw.event_id ?? `evt_${computeLocalFingerprintHex(webhookId).slice(0, 10)}`),
+    webhookId, eventId: String(raw.event_id ?? "unreported"),
     eventType: String(raw.event_type ?? "unreported"),
     signatureHeader: unreachable ? "" : typeof serverSig === "string" ? (rawSig.startsWith("sha256=") ? rawSig : `sha256=${rawSig}`) : `${rawSig} (locally computed — not delivered)`,
     timestamp: String(raw.timestamp ?? "unreported"),
@@ -306,7 +308,9 @@ export async function postTestWebhook(webhookId: string, workspaceId = "default"
 
 function decodeSseEvent(raw: unknown, fallbackRunId: string, seq: number, fallbackType?: string): LiveExecutionEvent | null {
   if (!isRecord(raw)) return null;
-  const rawType = String(raw.type ?? raw.event ?? fallbackType ?? "unreported") as LiveExecutionEvent["type"];
+  const KNOWN_SSE_TYPES = new Set(["run.started", "step.tool_call", "step.completed", "p10.held", "p10.approved", "p10.denied", "run.completed", "run.aborted", "runtime.unreachable"]);
+  const rawTypeStr = String(raw.type ?? raw.event ?? fallbackType ?? "unreported");
+  const rawType = (KNOWN_SSE_TYPES.has(rawTypeStr) ? rawTypeStr : "unreported") as LiveExecutionEvent["type"];
   const sha = typeof (raw.receipt_sha256 ?? raw.receiptSha256 ?? raw.sha256) === "string" ? String(raw.receipt_sha256 ?? raw.receiptSha256 ?? raw.sha256) : undefined;
   return {
     seq: typeof raw.seq === "number" ? raw.seq : seq, runId: String(raw.run_id ?? raw.runId ?? fallbackRunId), type: rawType,
@@ -400,13 +404,18 @@ export async function postExecutionP10Decision(params: { runId: string; decision
   const rawEvents = isRecord(res.data) && Array.isArray(res.data.events) ? res.data.events : null;
   if (res.ok && rawEvents?.length) {
     const decoded = rawEvents.map((r, i) => decodeSseEvent(r, params.runId, 10 + i)).filter((e): e is LiveExecutionEvent => e !== null);
-    if (decoded.length) return { ok: true, status: params.decision === "approve" ? "completed" : "aborted", events: decoded };
+    if (decoded.length) {
+      const terminal = decoded.find((e) => e.type === "run.completed" || e.type === "run.aborted");
+      const stillHeld = !terminal && decoded.some((e) => e.type === "p10.held");
+      const status: LiveExecutionStatus = terminal ? (terminal.type === "run.completed" ? "completed" : "aborted") : stillHeld ? "awaiting_p10_approval" : "incomplete";
+      return { ok: true, status, events: decoded };
+    }
   }
   const ts = `${new Date().toISOString().slice(11, 19)} UTC`, role = params.role ?? "owner";
   if (res.ok) {
     // Decision committed; runtime returned no event payload — report only what is known.
-    return { ok: true, status: params.decision === "approve" ? "completed" : "aborted", events: [
-      { seq: 5, runId: params.runId, type: params.decision === "approve" ? "p10.approved" : "p10.denied", label: `Human P-10 Checkpoint ${params.decision === "approve" ? "Approved" : "Denied"}`, detail: `Decision committed by the runtime as ${role} (no event payload returned).`, timestamp: ts },
+    return { ok: true, status: "incomplete", events: [
+      { seq: 5, runId: params.runId, type: params.decision === "approve" ? "p10.approved" : "p10.denied", label: `Human P-10 Checkpoint ${params.decision === "approve" ? "Approved" : "Denied"}`, detail: `Decision committed by the runtime as ${role} (no event payload returned — run state unreported).`, timestamp: ts, simulated: true },
     ] };
   }
   if (!okOrTestEnv(res)) {

@@ -59,7 +59,7 @@ export function decodeDoctorChecks(raw: unknown): DoctorCheckItem[] | null {
         .join(" · ");
     }
     return {
-      id: id || `check-${idx}`,
+      id: id || `unreported-${idx}`,
       label,
       status:
         item.status === "ok" || item.status === "warning" || item.status === "failed"
@@ -159,10 +159,10 @@ function decodeDiffHunk(raw: unknown): FileDiffHunk | null {
 
   return {
     path: raw.path,
-    oldStart: asNumber(raw.oldStart ?? raw.old_start, 1),
-    newStart: asNumber(raw.newStart ?? raw.new_start, 1),
-    additions: asNumber(raw.additions, 0),
-    deletions: asNumber(raw.deletions, 0),
+    oldStart: (() => { const v = raw.oldStart ?? raw.old_start; return typeof v === "number" && Number.isFinite(v) ? v : null; })(),
+    newStart: (() => { const v = raw.newStart ?? raw.new_start; return typeof v === "number" && Number.isFinite(v) ? v : null; })(),
+    additions: typeof raw.additions === "number" && Number.isFinite(raw.additions) ? raw.additions : null,
+    deletions: typeof raw.deletions === "number" && Number.isFinite(raw.deletions) ? raw.deletions : null,
     aiRecordSeq:
       typeof raw.aiRecordSeq === "number"
         ? raw.aiRecordSeq
@@ -374,7 +374,7 @@ export function decodeManifestInspectResult(
   const netAllowed =
     typeof gov.network === "string" ? gov.network !== "none" : Boolean(gov.network);
   const rawRisk = asString(raw.riskLevel || gov.risk_level);
-  const riskLevel: ManifestInspectResult["riskLevel"] =
+  const clientRiskHint: ManifestInspectResult["clientRiskHint"] =
     rawRisk === "low" || rawRisk === "medium" || rawRisk === "high"
       ? rawRisk
       : !raw.valid || netAllowed
@@ -392,7 +392,7 @@ export function decodeManifestInspectResult(
     name: typeof raw.name === "string" ? raw.name : asString(parsedManifest.name) || undefined,
     version:
       typeof raw.version === "string" ? raw.version : asString(parsedManifest.version) || undefined,
-    riskLevel,
+    clientRiskHint,
     requiresHumanP10: typeof raw.requiresHumanP10 === "boolean" ? raw.requiresHumanP10 : true,
     errors,
     warnings: warningsSource.filter((w): w is string => typeof w === "string"),
@@ -475,7 +475,7 @@ export function decodeChainVerification(raw: unknown): ChainVerificationState | 
   const rawBroken = raw.brokenAtSeq ?? raw.broken_at_seq ?? raw.broken_at;
   return {
     status,
-    totalEntries: asNumber(raw.totalEntries ?? raw.total_entries ?? raw.entries ?? raw.count, 0),
+    totalEntries: (() => { const v = raw.totalEntries ?? raw.total_entries ?? raw.entries ?? raw.count; return typeof v === "number" && Number.isFinite(v) ? v : null; })(),
     brokenAtSeq: typeof rawBroken === "number" ? rawBroken : undefined,
     expectedPrevHash: asString(raw.expectedPrevHash || raw.expected_prev_hash) || undefined,
     actualPrevHash: asString(raw.actualPrevHash || raw.actual_prev_hash) || undefined,
@@ -493,8 +493,8 @@ export function decodeMerkleProof(raw: unknown, fallbackSeq: number): AuditMerkl
     merkleRoot: asString(raw.merkleRoot || raw.merkle_root),
     siblings: rawSiblings.filter(isRecord).map((s) => {
       const pos = s.position ?? s.direction;
-      return { position: pos === "left" ? ("left" as const) : ("right" as const), hash: asString(s.hash) };
-    }),
+      return pos === "left" || pos === "right" ? { position: pos as "left" | "right", hash: asString(s.hash) } : null;
+    }).filter((s): s is { position: "left" | "right"; hash: string } => s !== null),
     verified: typeof raw.verified === "boolean" ? raw.verified : null,
   };
 }
@@ -543,13 +543,14 @@ export function decodeAirGapAudit(raw: unknown): EgressTelemetryState | null {
     : [];
   const rawBytes = raw.bytes_sent ?? raw.bytesSent ?? raw.egress_bytes ?? raw.egressBytes;
   const bytesSent = typeof rawBytes === "number" && Number.isFinite(rawBytes) ? rawBytes : null;
-  const cloudCallsCount = asNumber(raw.cloud_calls_count ?? raw.cloudCallsCount, endpoints.length);
+  const rawCloudCalls = raw.cloud_calls_count ?? raw.cloudCallsCount;
+  const cloudCallsCount = typeof rawCloudCalls === "number" && Number.isFinite(rawCloudCalls) ? rawCloudCalls : null;
   const airGapLocked = Boolean(raw.air_gap_enabled ?? raw.airGapLocked ?? raw.air_gapped ?? false);
   const mode: EgressTelemetryState["mode"] = isEgressBarMode(raw.mode)
     ? raw.mode
     : raw.mode === "air_gap_locked" || airGapLocked
       ? "air_gapped_unverified"
-      : cloudCallsCount > 0 || raw.offline === false
+      : (cloudCallsCount ?? 0) > 0 || raw.offline === false
         ? "connected_warning"
         : bytesSent !== null
           ? "measured_offline"
@@ -632,14 +633,14 @@ export function decodeRoutingExplanation(
     const fallbackChain = Array.isArray(raw.fallback_chain)
       ? raw.fallback_chain.filter((p): p is string => typeof p === "string")
       : [];
-    const rawPrivacy = asString(raw.privacy_level, req.privacy);
+    const rawPrivacy = asString(raw.privacy_level);
     const privacyClassification: RoutingExplainResult["privacyClassification"] =
       rawPrivacy === "private" ||
       rawPrivacy === "standard" ||
       rawPrivacy === "internal" ||
       rawPrivacy === "public"
         ? rawPrivacy
-        : req.privacy;
+        : "unreported";
 
     const evaluatedCandidates = fallbackChain.map((candidate) => ({
       model: candidate,

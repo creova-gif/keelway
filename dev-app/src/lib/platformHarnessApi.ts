@@ -117,7 +117,7 @@ export async function renderAgentHookConfig(req: RenderAgentHookConfigRequest = 
 export async function interceptAgentToolCall(req: InterceptAgentToolCallRequest = {}, role: HarnessRbacRole = "owner", actor?: string): Promise<HarnessInterceptionRecord> {
   const ws = req.workspace_id ?? "default"; const host: AgentHostId = req.agent_host ?? "claude_code";
   const tool = req.tool_name ?? "Bash"; const rawCmd = req.command ?? "git push origin main"; const ticketId = req.ticket_id ?? null;
-  const res = await apiRequest("/v1/platform/harness/intercept", { method: "POST", body: JSON.stringify({ workspace_id: ws, agent_host: host, tool_name: tool, command: rawCmd, ticket_id: ticketId }) }, undefined, role, actor);
+  const res = await apiRequest("/v1/platform/harness/intercept", { method: "POST", body: JSON.stringify(req) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && typeof res.data.interception_id === "string") return res.data as unknown as HarnessInterceptionRecord;
   if (!skipTestFetch()) throw new PlatformHarnessHttpError(503, "Harness runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);

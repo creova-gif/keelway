@@ -228,7 +228,7 @@ export function KSpacesCrdtAndKflowPanel({
                 {crdtState.entries.map((entry) => (
                   <li key={`${entry.namespace}:${entry.key}`} className="flex items-center justify-between gap-2 text-fg">
                     <span className="truncate">{`${entry.key} = ${entry.tombstone ? "[TOMBSTONE]" : String(entry.value ?? "")}`}</span>
-                    <span className="shrink-0 text-[11px] text-fg-muted">{`${entry.peer_id}@L${entry.lamport_ts}`}</span>
+                    <span className="shrink-0 text-[11px] text-fg-muted">{entry.lamport_ts != null ? `${entry.peer_id}@L${entry.lamport_ts}` : `${entry.peer_id} · ts unreported`}</span>
                   </li>
                 ))}
               </ul>

@@ -80,7 +80,7 @@ export interface DevAppShellProps {
 }
 
 const DEFAULT_EGRESS: EgressTelemetryState = {
-  mode: "unmeasured", cloudCallsCount: 0, bytesSent: null, airGapLocked: false, endpoints: [],
+  mode: "unmeasured", cloudCallsCount: null, bytesSent: null, airGapLocked: false, endpoints: [],
 };
 
 export type RuntimeHealthState = "checking" | "ok" | "degraded" | "unreachable";

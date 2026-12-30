@@ -115,9 +115,9 @@ describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () 
     await user.click(runBtn);
 
     // KPI strip: a simulated run reports no verdict — "unreported", never invented counts
-    expect(await within(evalSection).findByText("unreported")).toBeInTheDocument();
+    expect((await within(evalSection).findAllByText("unreported")).length).toBeGreaterThanOrEqual(1);
     expect(within(evalSection).getAllByText(/unmeasured/i).length).toBeGreaterThan(0);
-    expect(within(evalSection).getByText(/^fnv1a:/i)).toBeInTheDocument();
+    expect(within(evalSection).queryByText(/^fnv1a:/i)).not.toBeInTheDocument();
 
     // All 4 category scores present, honestly unmeasured under simulation
     for (const catId of ["workspace_ast", "governance_p10", "security_redteam", "routing_pricing"]) {

@@ -21,14 +21,14 @@ export interface IngestOtelTraceRequest {
 export interface FlightTapeStep {
   step_index: number; span_id: string; node_name: string; span_kind: string; model_id: string;
   prompt: string; output: string; input_tokens: number | null; output_tokens: number | null;
-  cost_usd: number | null; duration_ms: number | null; cached_reuse: boolean; dlp_redacted: boolean | null; step_sha256: string;
+  cost_usd: number | null; duration_ms: number | null; cached_reuse: boolean; dlp_redacted: boolean | null; step_sha256: string | null;
 }
 
 export interface FlightTapeRecord {
   trace_id: string; workspace_id: string; parent_trace_id: string | null; title: string;
-  service_name: string; status: string; step_count: number; total_tokens: number | null;
+  service_name: string; status: string; step_count: number | null; total_tokens: number | null;
   total_cost_usd: number | null; cached_steps_reused: number | null; cost_delta_usd: number | null;
-  dlp_redactions: number; tape_sha256: string; created_at: string; steps: FlightTapeStep[];
+  dlp_redactions: number | null; tape_sha256: string | null; created_at: string; steps: FlightTapeStep[];
   simulated?: boolean;
 }
 
@@ -44,7 +44,7 @@ export interface ReplayFlightTapeResponse {
   workspace_id: string; fork_trace_id: string; parent_trace_id: string; from_step_index: number;
   override_model: string; override_prompt: string; cached_steps_reused: number | null;
   original_cost_usd: number | null; fork_cost_usd: number | null; cost_delta_usd: number | null;
-  tape_sha256: string; tape: FlightTapeRecord;
+  tape_sha256: string | null; tape: FlightTapeRecord;
 }
 
 export interface EvalDatasetCaseRecord {
@@ -294,7 +294,7 @@ function decodeStep(raw: Record<string, unknown>, traceId: string, idx: number):
     duration_ms: typeof raw.duration_ms === "number" ? raw.duration_ms : null,
     cached_reuse: cachedReuse,
     dlp_redacted: typeof raw.dlp_redacted === "boolean" ? raw.dlp_redacted : null,
-    step_sha256: typeof raw.step_sha256 === "string" || typeof raw.sha256 === "string" ? toSha(String(raw.step_sha256 ?? raw.sha256)) : computeDigest64(`${traceId}:${stepIndex}:${nodeName}`),
+    step_sha256: typeof raw.step_sha256 === "string" || typeof raw.sha256 === "string" ? toSha(String(raw.step_sha256 ?? raw.sha256)) : null,
   };
 }
 
@@ -321,13 +321,13 @@ function decodeTape(raw: Record<string, unknown>, ws: string, allowCachedSteps =
     title: String(raw.title ?? raw.workflow_name ?? raw.trace_name ?? raw.service_name ?? traceId),
     service_name: String(raw.service_name ?? raw.source_framework ?? "unreported"),
     status: String(raw.status ?? "unreported"),
-    step_count: typeof raw.step_count === "number" ? raw.step_count : typeof raw.total_steps === "number" ? raw.total_steps : steps.length,
+    step_count: typeof raw.step_count === "number" ? raw.step_count : typeof raw.total_steps === "number" ? raw.total_steps : null,
     total_tokens: totalTokens,
     total_cost_usd: totalCost,
     cached_steps_reused: typeof raw.cached_steps_reused === "number" ? raw.cached_steps_reused : null,
     cost_delta_usd: typeof raw.cost_delta_usd === "number" ? Number(raw.cost_delta_usd.toFixed(6)) : null,
-    dlp_redactions: typeof raw.dlp_redactions === "number" ? raw.dlp_redactions : typeof raw.redacted_secrets_count === "number" ? raw.redacted_secrets_count : steps.filter((s) => s.dlp_redacted).length,
-    tape_sha256: typeof raw.tape_sha256 === "string" || typeof raw.trace_sha256 === "string" || typeof raw.sha256 === "string" ? toSha(String(raw.tape_sha256 ?? raw.trace_sha256 ?? raw.sha256)) : computeDigest64(`${ws}:${traceId}`),
+    dlp_redactions: typeof raw.dlp_redactions === "number" ? raw.dlp_redactions : typeof raw.redacted_secrets_count === "number" ? raw.redacted_secrets_count : null,
+    tape_sha256: typeof raw.tape_sha256 === "string" || typeof raw.trace_sha256 === "string" || typeof raw.sha256 === "string" ? toSha(String(raw.tape_sha256 ?? raw.trace_sha256 ?? raw.sha256)) : null,
     created_at: typeof raw.created_at === "string" ? raw.created_at : "unreported",
     steps,
   };
@@ -360,7 +360,7 @@ export async function ingestOtelTrace(
     const decoded = decodeTape(isRecord(res.data) ? { ...res.data, ...rawTape } : rawTape, ws);
     if (decoded.steps.length === 0 && usedSpans.length > 0) {
       const synth = buildTapeFromSpans(ws, decoded.trace_id, decoded.title, decoded.service_name, usedSpans);
-      return { ...decoded, steps: synth.steps, step_count: decoded.step_count || synth.steps.length, simulated: true };
+      return { ...decoded, steps: synth.steps, step_count: decoded.step_count ?? synth.steps.length, tape_sha256: null, simulated: true };
     }
     return decoded;
   }
@@ -434,7 +434,7 @@ export async function replayFlightTape(
       from_step_index: fromStep, override_model: overrideModel, override_prompt: overridePrompt,
       cached_steps_reused: cachedReused, original_cost_usd: origCost, fork_cost_usd: decodedTape.total_cost_usd,
       cost_delta_usd: costDelta, tape_sha256: decodedTape.tape_sha256,
-      tape: { ...decodedTape, steps: ensuredSteps, step_count: decodedTape.step_count || ensuredSteps.length, cached_steps_reused: cachedReused, cost_delta_usd: costDelta, simulated: decodedTape.simulated || graftedSteps },
+      tape: { ...decodedTape, steps: ensuredSteps, step_count: decodedTape.step_count ?? ensuredSteps.length, cached_steps_reused: cachedReused, cost_delta_usd: costDelta, simulated: decodedTape.simulated || graftedSteps },
     };
   }
   if (!canRbacMutateDevx(role)) {

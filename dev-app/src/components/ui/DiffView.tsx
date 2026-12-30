@@ -47,8 +47,8 @@ export function DiffView({
               {hunk.path}
             </code>
             <span className="shrink-0 font-mono tabular-nums text-fg-muted">
-              <span className="text-ok">{`+${hunk.additions}`}</span>{" "}
-              <span className="text-danger">{`-${hunk.deletions}`}</span>
+              <span className="text-ok">{`+${hunk.additions ?? "unreported"}`}</span>{" "}
+              <span className="text-danger">{`-${hunk.deletions ?? "unreported"}`}</span>
             </span>
           </div>
           <div
