@@ -3,7 +3,7 @@
 **Status:** Approved  
 **Date:** 2026-10-30  
 **Deciders:** Keelway Core Engineering & Research Team  
-**Consulted:** Y Combinator Winter RFS ("AI for the Air-Gapped Economy", "LLMs That Write Well")
+**Consulted:** Sovereign-deployment requirements research and LLM output-quality analysis
 
 ---
 

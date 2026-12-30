@@ -2,7 +2,7 @@
 
 **Mode:** SCOPE EXPANSION (Dream Big — The 10-Star Product)  
 **Date:** October 30, 2026  
-**Audience:** Founders, Executive Team, Y Combinator Partners, Lead Enterprise Investors  
+**Audience:** Founders, Executive Team  
 
 ---
 

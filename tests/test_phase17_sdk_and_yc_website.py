@@ -1,7 +1,7 @@
 """
 Phase 17B/17D & Integration Verification Suite — Tri-Language SDK Parity (`Python`, `TypeScript`, `Go`)
 for Formal Safety State-Machine Verifier + Federated Edge-to-Cluster Agent Mesh, Module-Size Ratchets,
-`298`-Route OpenAPI Sync, and Minimalist YC / Investor Public Website Curation (`KEEL-SAFETY-024`).
+`298`-Route OpenAPI Sync, and Minimalist Public Website Curation (`KEEL-SAFETY-024`).
 """
 
 from __future__ import annotations
@@ -315,7 +315,7 @@ def test_tri_sdk_caps_298_routes_and_yc_minimal_website_curation() -> None:
     ):
         assert route in openapi_doc["paths"], f"Missing OpenAPI route {route}"
 
-    # Verify YC / Investor Minimalist Public Website Curation (Workstream 17D)
+    # Verify Minimalist Public Website Curation (Workstream 17D)
     # KEEL-WEB-038: the v3 "Maritime Instrument" rebuild pruned the public route
     # surface to /, /about, /product, /pricing, /changelog, /contact, /docs,
     # /sign-in. Retired pages (DocsHub, /governance, /models, /api-reference,
@@ -333,10 +333,10 @@ def test_tri_sdk_caps_298_routes_and_yc_minimal_website_curation() -> None:
         SITE_DIR / "src" / "app" / "sign-in" / "page.tsx",
     )
 
-    assert len(home_src.splitlines()) < 220, "Homepage should remain concise and YC-focused (< 220 lines)"
+    assert len(home_src.splitlines()) < 220, "Homepage should remain concise (< 220 lines)"
     assert "RecordedDemosShowcase" not in home_src, "Redundant RecordedDemosShowcase should be removed from homepage"
-    for yc_signal in ("InstallCommand", "TerminalDemo", "P-10", '"/docs"'):
-        assert yc_signal in home_src, f"Missing investor signal {yc_signal} on homepage"
+    for site_signal in ("InstallCommand", "TerminalDemo", "P-10", '"/docs"'):
+        assert site_signal in home_src, f"Missing site signal {site_signal} on homepage"
 
     docs_src = (SITE_DIR / "src" / "app" / "docs" / "page.tsx").read_text(encoding="utf-8")
     assert len(docs_src.splitlines()) < 350, "docs index must stay concise (< 350 lines)"

@@ -56,8 +56,8 @@ same release window.
 
 ### Done
 - **GitHub repo renamed** `creova-gif/kora` → `creova-gif/keelway`; old URL
-  redirects indefinitely so existing clones and the owner's YC application
-  link keep working (owner notified to update at convenience).
+  redirects indefinitely so existing clones and external references keep
+  working (owner notified to update at convenience).
 - All `creova-gif/kora` references → `creova-gif/keelway` across 30+ files:
   `bin/install.sh`, `website/{install.sh,public/install.sh}`,
   `Formula/keelway.rb`, `packaging/homebrew/keelway.rb`,
@@ -103,8 +103,8 @@ same release window.
 - `.kora` entries in `PROTECTED_PREFIXES`/`PROTECTED_DIRS`, `legacy_aware()`
   shims, `kora-ai.nosync` fallback probe, `kora.db` legacy filename fallback:
   they protect and serve pre-rename installs — correct by design.
-- `kora-sable.vercel.app`: still the live deployment domain and referenced
-  in the owner's YC application — kept working; cutover is owner-timed.
+- `kora-sable.vercel.app`: still the live deployment domain referenced by
+  external consumers — kept working; cutover is owner-timed.
 - `Kora Technologies` entity attribution in NOTICE and the "Kora" trademark
   lines: legal facts, altered only by owner counsel.
 - Historical docs (task logs, audits, `docs/archive/`,
@@ -114,7 +114,7 @@ same release window.
 ### Queued external steps
 - **Vercel project rename** `kora` → `keelway`: **PAUSED by owner**
   (2026-11-18). The `kora` project and `kora-sable.vercel.app` remain
-  untouched; a domain cutover is owner-timed against the YC application.
+  untouched; a domain cutover is owner-timed.
   When unpaused: `authorize_team_access` (MCP) → `update_project` rename →
   verify `kora-sable` domain stays attached → optionally add a `keelway`
   alias.

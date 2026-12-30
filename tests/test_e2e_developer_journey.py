@@ -30,7 +30,7 @@ from core.agents.sandbox import verified_command_runner, CommandExecutionUnavail
 
 
 @pytest.mark.asyncio
-async def test_complete_investor_demo_journey(tmp_path):
+async def test_complete_developer_journey(tmp_path):
     repo_root = Path(__file__).resolve().parent.parent
 
     # =========================================================================
@@ -103,7 +103,7 @@ async def test_complete_investor_demo_journey(tmp_path):
     assert tree["name"] == repo_dir.name
     assert "tree" in tree
 
-    task_id = "investor_demo_task_01"
+    task_id = "e2e_journey_task_01"
     flight_db = tmp_path / "demo_flight.db"
     recorder = FlightRecorder(task_id=task_id, db_path=flight_db)
     agent = AutonomousAgentLoop(
@@ -259,7 +259,7 @@ async def test_complete_investor_demo_journey(tmp_path):
     final_git_status = fs.get_git_status()
     assert final_git_status["clean"] is True
 
-    # 12c: Historical time-travel fork verification (preserves investor demo capability)
+    # 12c: Historical time-travel fork verification
     fork_dest = tmp_path / "historical_fork"
     fork_res = recorder.fork_checkpoint(event_index=0, destination_path=fork_dest)
     assert fork_res["status"] == "success"
