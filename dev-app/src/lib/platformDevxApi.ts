@@ -247,7 +247,7 @@ function buildTapeFromSpans(
     const stepIndex = typeof sp.step_index === "number" ? sp.step_index : idx;
     return {
       step_index: stepIndex, span_id: String(sp.span_id ?? `span-${stepIndex}`), node_name: nodeName,
-      span_kind: String(sp.span_kind ?? "llm"), model_id: modelId, prompt: pScrub.text, output: oScrub.text,
+      span_kind: String(sp.span_kind ?? "unreported"), model_id: modelId, prompt: pScrub.text, output: oScrub.text,
       input_tokens: typeof sp.input_tokens === "number" ? sp.input_tokens : null,
       output_tokens: typeof sp.output_tokens === "number" ? sp.output_tokens : null,
       cost_usd: typeof sp.cost_usd === "number" ? Number(sp.cost_usd.toFixed(6)) : null,
@@ -285,7 +285,7 @@ function decodeStep(raw: Record<string, unknown>, traceId: string, idx: number):
   const cachedReuse = Boolean(raw.cached_reuse ?? raw.reused_from_cache ?? raw.is_cached ?? false);
   return {
     step_index: stepIndex, span_id: String(raw.span_id ?? `span-${stepIndex}`), node_name: nodeName,
-    span_kind: String(raw.span_kind ?? raw.kind ?? "llm"), model_id: modelId,
+    span_kind: String(raw.span_kind ?? raw.kind ?? "unreported"), model_id: modelId,
     prompt: String(raw.prompt ?? raw.input_text ?? raw.input ?? ""),
     output: String(raw.output ?? raw.output_text ?? raw.completion ?? ""),
     input_tokens: typeof raw.input_tokens === "number" ? raw.input_tokens : null,

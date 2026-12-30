@@ -309,10 +309,10 @@ export async function postPlatformIssue(payload: {
     method: "POST",
     body: JSON.stringify({
       title: payload.title,
-      workspace_id: payload.workspaceId ?? "default",
+      ...(payload.workspaceId ? { workspace_id: payload.workspaceId } : {}),
       priority: payload.priority,
-      status: payload.status ?? "todo",
-      assignee_agent: payload.assignedAgentId ?? "feature-coder",
+      ...(payload.status ? { status: payload.status } : {}),
+      ...(payload.assignedAgentId ? { assignee_agent: payload.assignedAgentId } : {}),
       ...(payload.prdId ? { prd_id: payload.prdId } : {}),
       ...(payload.sprintId ? { sprint_id: payload.sprintId } : {}),
     }),
@@ -512,13 +512,12 @@ export async function postEnterpriseComplianceCheck(payload: {
 export async function postClusterSchedule(payload: {
   model_id: string; required_vram_gb: number; region?: string; privacy_tier?: string;
 }): Promise<Record<string, unknown> | null> {
-  const regionResidency = payload.region ?? "global";
-  const rawPrivacy = payload.privacy_tier ?? (regionResidency === "airgap_local" ? "air_gap" : "standard");
+  const rawPrivacy = payload.privacy_tier ?? (payload.region === "airgap_local" ? "air_gap" : undefined);
   return safeMutateRecord("/v1/cluster/schedule", "POST", {
     model_id: payload.model_id,
     required_vram_gb: payload.required_vram_gb,
-    region_residency: regionResidency,
-    privacy_level: rawPrivacy === "airgap_local" ? "air_gap" : rawPrivacy,
+    ...(payload.region ? { region_residency: payload.region } : {}),
+    ...(rawPrivacy ? { privacy_level: rawPrivacy === "airgap_local" ? "air_gap" : rawPrivacy } : {}),
   });
 }
 

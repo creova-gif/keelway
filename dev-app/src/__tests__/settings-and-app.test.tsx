@@ -282,7 +282,7 @@ describe("Screen 10 — SettingsGovernancePanel (Governance, Tenant Keys & Spend
     await waitFor(() => expect(fallbackCheckbox).not.toBeChecked());
 
     await user.click(screen.getByRole("button", { name: /Inspect SBOM/i }));
-    expect(await screen.findByText(/SPDX-2\.3/i)).toBeInTheDocument();
+    expect(await screen.findByText(/package count unreported · Unverified/i)).toBeInTheDocument();
 
     // Mint scoped kw_live_* key -> One-time reveal modal with soft-locked Done button
     await user.click(screen.getByRole("button", { name: /\+ Mint scoped key/i }));
@@ -504,7 +504,7 @@ describe("Screen 11 — SettingsSystemPanels (Network, Appearance, Labs, General
     expect(within(about).getByText(/dev channel/i)).toBeInTheDocument();
     expect(within(about).getByText(/none configured — dev app/i)).toBeInTheDocument();
     expect(await within(about).findByText(/tape chain verified/i)).toBeInTheDocument();
-    expect(await within(about).findByText(/components/i)).toBeInTheDocument();
+    expect(await within(about).findByText(/component count unreported/i)).toBeInTheDocument();
 
     await user.click(within(nav).getByRole("button", { name: /Keyboard Shortcuts/i }));
     expect(screen.getByRole("table", { name: /Keyboard shortcuts reference/i })).toBeInTheDocument();

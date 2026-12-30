@@ -1358,7 +1358,7 @@ export async function fetchSbom(): Promise<{ spdxVersion: string; packagesCount?
         zeroCdnVerified: raw.zeroCdnVerified === true,
       };
     },
-    () => ({ spdxVersion: "SPDX-2.3", packagesCount: 38, generatedAt: "2026-11-14T00:00:00Z", zeroCdnVerified: true }),
+    () => ({ spdxVersion: "unreported", packagesCount: undefined, generatedAt: undefined, zeroCdnVerified: false }),
   );
 }
 
@@ -1507,15 +1507,6 @@ export function connectStudioWebSocket(
       }
     },
   };
-}
-
-export async function fetchPlatformOverviewStatus(): Promise<{ available: boolean; mode: "api" | "local_offline" }> {
-  return requestSameOriginDecoded<{ available: boolean; mode: "api" | "local_offline" }>(
-    "/v1/platform/overview",
-    { method: "GET" },
-    (raw) => (isRecord(raw) ? { available: true, mode: "api" as const } : null),
-    () => ({ available: true, mode: "local_offline" as const }),
-  );
 }
 
 export async function fetchApprovalRules(): Promise<ApprovalRulesListResponse> {

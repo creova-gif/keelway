@@ -130,7 +130,7 @@ export function normalizeDebuggerSession(raw: Record<string, unknown>, fallbackW
   };
   const rawStack = Array.isArray(raw.call_stack) ? raw.call_stack.filter(isRecord) : [];
   const callStack: DebuggerCallStackEntry[] = rawStack.length > 0
-    ? rawStack.map((e) => ({ frame_index: typeof e.frame_index === "number" ? e.frame_index : idx, node_id: String(e.node_id ?? activeFrame.node_id), agent_id: String(e.agent_id ?? activeFrame.agent_id), tool_name: String(e.tool_name ?? activeFrame.tool_name ?? "step"), depth: typeof e.depth === "number" ? e.depth : 0 }))
+    ? rawStack.map((e) => ({ frame_index: typeof e.frame_index === "number" ? e.frame_index : idx, node_id: String(e.node_id ?? "unreported"), agent_id: String(e.agent_id ?? "unreported"), tool_name: String(e.tool_name ?? "unreported"), depth: typeof e.depth === "number" ? e.depth : 0 }))
     : buildCallStack([activeFrame], 0, depth);
   const status: DebuggerSessionStatus = raw.status === "COMPLETED" ? "COMPLETED" : raw.status === "READY" ? "READY" : raw.status === "PAUSED" ? "PAUSED" : "unreported";
   const sid = String(raw.session_id ?? `dbg-${fallbackWs}`);
@@ -154,11 +154,11 @@ export function normalizeCodeLensResponse(raw: Record<string, unknown>, fallback
   return {
     workspace_id: ws, cursor_attach_uri: cursorUri || null, vscode_attach_uri: vscodeUri || null,
     lenses: rawLenses.map((l) => {
-      const sym = String(l.symbol ?? "step");
+      const sym = String(l.symbol ?? "unreported");
       return {
         symbol: sym, file_path: String(l.file_path ?? rootFile), line: typeof l.line === "number" ? l.line : typeof l.line_start === "number" ? l.line_start : 1,
         model_checkpoint: String(l.model_checkpoint ?? "unreported"), p50_latency_ms: typeof l.p50_latency_ms === "number" ? l.p50_latency_ms : typeof l.p50_ms === "number" ? l.p50_ms : null,
-        avg_cost_usd: typeof l.avg_cost_usd === "number" ? l.avg_cost_usd : null, provenance_4d: String(l.provenance_4d ?? ""),
+        avg_cost_usd: typeof l.avg_cost_usd === "number" ? l.avg_cost_usd : null, provenance_4d: String(l.provenance_4d ?? "unreported"),
         cursor_attach_uri: typeof l.cursor_attach_uri === "string" ? l.cursor_attach_uri : cursorUri ? `${cursorUri}&symbol=${encodeURIComponent(sym)}` : null,
         vscode_attach_uri: typeof l.vscode_attach_uri === "string" ? l.vscode_attach_uri : vscodeUri ? `${vscodeUri}&symbol=${encodeURIComponent(sym)}` : null,
       };

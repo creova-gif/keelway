@@ -110,7 +110,7 @@ function resolvePolicyRewriteReason(policy: AutopilotPrivacyPolicy): string | nu
 export async function validateCyclicKflow(req: ValidateCyclicKflowRequest = {}, role: WorkspaceRbacRole = "owner"): Promise<CyclicValidationResult> {
   const ws = req.workspace_id ?? "default";
   const wf = req.workflow_id ?? "WF-CYCLIC-01";
-  const res = await apiRequest("/v1/platform/kflow/cyclic/validate", { method: "POST", body: JSON.stringify({ ...req, workspace_id: ws, workflow_id: wf }) }, undefined, role);
+  const res = await apiRequest("/v1/platform/kflow/cyclic/validate", { method: "POST", body: JSON.stringify(req) }, undefined, role);
   if (res.ok && isRecord(res.data) && typeof res.data.spec_sha256 === "string") return res.data as unknown as CyclicValidationResult;
   if (!skipTestFetch()) throw new PlatformCyclicHttpError(503, "Cyclic KFlow runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const nodes = req.nodes ?? DEFAULT_CYCLIC_NODES.map((n) => ({ ...n, depends_on: [...n.depends_on] }));
@@ -128,7 +128,7 @@ export async function validateCyclicKflow(req: ValidateCyclicKflowRequest = {}, 
 export async function executeCyclicKflow(req: ExecuteCyclicKflowRequest = {}, role: WorkspaceRbacRole = "owner"): Promise<CyclicKflowRunRecord> {
   const ws = req.workspace_id ?? "default";
   const wf = req.workflow_id ?? "WF-CYCLIC-01";
-  const res = await apiRequest("/v1/platform/kflow/cyclic/execute", { method: "POST", body: JSON.stringify({ ...req, workspace_id: ws, workflow_id: wf }) }, undefined, role);
+  const res = await apiRequest("/v1/platform/kflow/cyclic/execute", { method: "POST", body: JSON.stringify(req) }, undefined, role);
   if (res.ok && isRecord(res.data) && typeof res.data.run_id === "string") return res.data as unknown as CyclicKflowRunRecord;
   if (!skipTestFetch()) throw new PlatformCyclicHttpError(503, "Cyclic KFlow runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertRunRbac(role);
@@ -207,7 +207,7 @@ export async function simulateKflowAutopilot(req: SimulateKflowAutopilotRequest 
   const wf = req.workflow_id ?? "WF-CYCLIC-01";
   const policy: AutopilotPrivacyPolicy = req.privacy_policy ?? "hybrid_balanced";
   const cap = req.budget_cap_usd ?? 0.15;
-  const res = await apiRequest("/v1/platform/kflow/autopilot/simulate", { method: "POST", body: JSON.stringify({ ...req, workspace_id: ws, workflow_id: wf, privacy_policy: policy, budget_cap_usd: cap }) }, undefined, role);
+  const res = await apiRequest("/v1/platform/kflow/autopilot/simulate", { method: "POST", body: JSON.stringify(req) }, undefined, role);
   if (res.ok && isRecord(res.data) && typeof res.data.simulation_id === "string") return res.data as unknown as AutopilotSimulationRecord;
   if (!skipTestFetch()) throw new PlatformCyclicHttpError(503, "Cyclic KFlow runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertRunRbac(role);

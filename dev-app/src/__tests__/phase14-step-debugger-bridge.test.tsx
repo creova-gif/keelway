@@ -273,12 +273,12 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
       "vscode://keelway.vscode-keelway/attach?port=7420&workspace=default&workflow=WF-STUDIO-01",
     );
 
-    // Start session -> normalizes live backend active_step & call_stack (defaulting tool_name + frame_index)
+    // Start session -> normalizes live backend active_step & call_stack (missing tool_name renders unreported)
     await user.click(within(panel).getByRole("button", { name: "Start Debug Session" }));
     expect(await within(panel).findByText("PAUSED")).toBeInTheDocument();
     expect(cursorLink.getAttribute("href")).toContain("session=dbg-live-backend-01");
     const stackList = within(panel).getByRole("list", { name: "Debugger call stack" });
-    expect(within(stackList).getByText(/\[depth 0\] verify_ledger \(shell_exec\)/)).toBeInTheDocument();
+    expect(within(stackList).getByText(/\[depth 0\] verify_ledger \(unreported\)/)).toBeInTheDocument();
     expect(within(stackList).getByText("shell-auditor")).toBeInTheDocument();
     expect(within(panel).getByTestId("debugger-frame-sha256").textContent).toBe("b".repeat(64));
 
