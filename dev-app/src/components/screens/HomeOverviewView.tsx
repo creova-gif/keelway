@@ -66,7 +66,7 @@ const IN_FLIGHT_STATUSES = new Set<SidebarTaskItem["status"]>([
   "queued",
 ]);
 
-type LedgerState = "checking" | "verified" | "unverified";
+type LedgerState = "checking" | "verified" | "unverified" | "unreported";
 
 /** Honest capability probe — "checking" and "unreachable" are deliberately
  *  indistinguishable from a verdict: the console never claims a verifier
@@ -92,6 +92,8 @@ function auditTapeHealth(ledgerState: LedgerState, recordSeqLatest: number): Hea
       return recordSeqLatest <= 0
         ? { verdict: "missing", label: "No tape entries" }
         : { verdict: "failed", label: "Unverified", detail: `seq ${recordSeqLatest}` };
+    case "unreported":
+      return { verdict: "unverified", label: "Verification unavailable", detail: `seq ${recordSeqLatest}` };
     default: {
       const _exhaustive: never = ledgerState;
       return _exhaustive;
@@ -159,6 +161,8 @@ function egressPostureLabel(egress: EgressTelemetryState): string {
       return "probe failed";
     case "air_gapped_verified":
       return "air-gap locked";
+    case "air_gapped_unverified":
+      return "air-gap enabled · unverified";
     case "measured_offline":
       return `${egress.cloudCallsCount} cloud calls`;
     default:
@@ -196,10 +200,12 @@ export function HomeOverviewView({
     setLedgerState("checking");
     fetchAuditMerkleProof(recordSeqLatest)
       .then((proof) => {
-        if (!cancelled) setLedgerState(proof.verified ? "verified" : "unverified");
+        if (!cancelled) {
+          setLedgerState(proof.verified === null ? "unreported" : proof.verified ? "verified" : "unverified");
+        }
       })
       .catch(() => {
-        if (!cancelled) setLedgerState("unverified");
+        if (!cancelled) setLedgerState("unreported");
       });
     return () => {
       cancelled = true;

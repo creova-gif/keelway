@@ -853,7 +853,7 @@ export function App({
       setTasks((prev) =>
         prev.map((t) =>
           t.id === payload.taskId
-            ? { ...t, status: nextStatus ?? "ready", updatedAt: "just now" }
+            ? { ...t, status: nextStatus ?? t.status, updatedAt: "just now" }
             : t,
         ),
       );

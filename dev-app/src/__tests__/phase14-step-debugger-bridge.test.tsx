@@ -26,7 +26,7 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
       name: "Live Step-Through Debugger and VS Code Cursor Bridge",
     });
     expect(panel).toHaveAttribute("id", "step-debugger-bridge-panel");
-    expect(within(panel).getByText("READY")).toBeInTheDocument();
+    expect(within(panel).getByText("unreported")).toBeInTheDocument();
 
     // Seeded default breakpoint is listed
     expect(await within(panel).findByText("Pause when step spend > $0.25")).toBeInTheDocument();

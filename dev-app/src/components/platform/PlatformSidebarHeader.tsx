@@ -51,6 +51,7 @@ const RBAC_PRIVILEGE_RANK: Record<RbacRoleId, number> = {
 
 const EGRESS_POSTURE_CHIP: Record<string, { label: string; classes: string }> = {
   air_gapped_verified: { label: "Restricted", classes: "border-accent/40 bg-accent-subtle text-accent" },
+  air_gapped_unverified: { label: "Restricted · unverified", classes: "border-warning/40 bg-warning-subtle text-warning" },
   measured_offline: { label: "Local verification", classes: "border-ok/40 bg-ok-subtle text-ok" },
   connected_warning: { label: "Connected", classes: "border-border bg-surface text-fg-muted" },
 };

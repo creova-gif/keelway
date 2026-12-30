@@ -184,7 +184,7 @@ export async function setDebuggerBreakpoint(req: SetDebuggerBreakpointRequest, r
   if (!skipTestFetch()) throw new PlatformDebuggerHttpError(503, "Debugger runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   fallbackSeq += 1;
-  const bp: DebuggerBreakpoint = { breakpoint_id: `bp-${computeLocalFingerprintHex(`${ws}:${req.condition_type}:${fallbackSeq}`).slice(0, 8)}`, workspace_id: ws, condition_type: req.condition_type, threshold, line_pattern: req.line_pattern, label, enabled: req.enabled ?? true, created_at: new Date().toISOString() };
+  const bp: DebuggerBreakpoint = { breakpoint_id: `bp-${computeLocalFingerprintHex(`${ws}:${req.condition_type}:${fallbackSeq}`).slice(0, 8)}`, workspace_id: ws, condition_type: req.condition_type, threshold, line_pattern: req.line_pattern, label, enabled: req.enabled ?? true, created_at: new Date().toISOString(), simulated: true };
   breakpointsByWs.set(ws, [...getOrSeedBreakpoints(ws), bp]);
   return bp;
 }

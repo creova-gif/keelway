@@ -469,7 +469,9 @@ export function RecordEntryInspector({
               Merkle Inclusion Proof
             </h3>
             {effectiveProofStatus === "ready" && effectiveProof ? (
-              effectiveProof.verified ? (
+              effectiveProof.verified === null ? (
+                <SemanticBadge kind="unmeasured" labelOverride="Verification unavailable" />
+              ) : effectiveProof.verified ? (
                 <SemanticBadge kind="passed" labelOverride="Verified" />
               ) : (
                 <SemanticBadge kind="failed" labelOverride="Unverified" />

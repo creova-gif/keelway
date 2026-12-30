@@ -237,11 +237,13 @@ export function buildLogsDrawerTabPanels(
             <span>
               {egressMode === "air_gapped_verified"
                 ? "Air-gapped · verified"
-                : "Network · unmeasured"}
+                : egressMode === "air_gapped_unverified"
+                  ? "Air-gap enabled · unverified"
+                  : "Network · unmeasured"}
             </span>
             <span aria-hidden="true" className="text-fg-muted">·</span>
             <span className="font-mono text-fg-muted">sent: unmeasured</span>
-            <SemanticBadge kind={egressMode === "air_gapped_verified" ? "locked" : "unmeasured"} />
+            <SemanticBadge kind={egressMode === "air_gapped_verified" || egressMode === "air_gapped_unverified" ? "locked" : "unmeasured"} />
           </div>
           <p className="text-[11px] text-fg-muted">
             Loopback byte counter is not active yet. Enable Air-Gap to block all outbound sockets at the runtime gate.

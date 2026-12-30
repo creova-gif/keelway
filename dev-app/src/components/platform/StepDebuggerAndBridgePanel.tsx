@@ -152,7 +152,7 @@ export function StepDebuggerAndBridgePanel({
     await handleStepAction("mutate_state", { [varKey.trim() || "override_route"]: sampleSecret });
   };
 
-  const sessionStatus: DebuggerSessionStatus = session?.status ?? "READY";
+  const sessionStatus: DebuggerSessionStatus = session?.status ?? "unreported";
   const badgeSpec = resolveSessionBadge(sessionStatus);
   const isPaused = sessionStatus === "PAUSED";
   const activeFrame = session?.active_frame ?? null;

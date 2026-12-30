@@ -625,7 +625,7 @@ export function updateFallbackGovernancePolicy(patch: Partial<TenantGovernancePo
   return structuredClone(governancePolicyState);
 }
 
-export function mintFallbackScopedKey(label: string, scopes: string[], capUsd: number): MintedScopedApiKeyResult {
+export function mintFallbackScopedKey(label: string, scopes: string[]): MintedScopedApiKeyResult {
   const hexSeq = (keySeqCounter++).toString(16).padStart(6, "0");
   const plaintextSecret = `kw_live_${hexSeq}_94c8e21b7d03f6a51122334455667788`;
   const created: ScopedApiKeyItem = {
@@ -633,7 +633,7 @@ export function mintFallbackScopedKey(label: string, scopes: string[], capUsd: n
     label: label.trim() || "scoped-agent-key",
     prefix: `kw_live_${hexSeq.slice(0, 4)}…`,
     scopes: [...scopes],
-    spendCapUsd: capUsd,
+    spendCapUsd: null,
     spentUsd: 0,
     createdAt: new Date().toISOString(),
     revokedAt: null,

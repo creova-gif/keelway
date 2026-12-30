@@ -92,9 +92,13 @@ export function VaultAndWebhooksPanel({
   const handleRotateSecret = (target: VaultSecretMetaItem) => {
     if (!canMutate) return;
     const typedReplacement = secretInputRef.current?.value.trim() ?? "";
+    if (!typedReplacement) {
+      setVaultFeedback({ tone: "error", text: `Type a new secret value for ${target.name} before rotating — rotation replaces the stored credential.` });
+      return;
+    }
     if (secretInputRef.current) secretInputRef.current.value = "";
     const nextVersion = (target.version ?? 1) + 1;
-    const nextMask = typedReplacement ? maskSecretValue(typedReplacement) : target.maskedPreview;
+    const nextMask = maskSecretValue(typedReplacement);
     const nextFp = `fnv1a:${computeLocalFingerprintHex(`${target.name}:v${nextVersion}:${nextMask}`)}`;
     setSecrets((prev) => prev.map((s) => s.name === target.name ? { ...s, version: nextVersion, maskedPreview: nextMask, fingerprintSha256: nextFp, updatedAt: "Rotated just now" } : s));
     void postRotateVaultSecret({

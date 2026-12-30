@@ -65,7 +65,7 @@ export function decodeDoctorChecks(raw: unknown): DoctorCheckItem[] | null {
         item.status === "ok" || item.status === "warning" || item.status === "failed"
           ? item.status
           : normalizeDoctorStatus(item.status),
-      detail: detail || "Verified",
+      detail: detail || "no detail reported",
       remediation: typeof item.remediation === "string" ? item.remediation : undefined,
     };
   });
@@ -221,7 +221,7 @@ export function decodeGitProposal(raw: unknown): GitCommitProposal | null {
     : [];
   const proposedMessage = asString(raw.proposedMessage || raw.proposed_message || raw.message);
   return {
-    clean: Boolean(raw.clean),
+    clean: typeof raw.clean === "boolean" ? raw.clean : null,
     branch: asString(raw.branch, "unreported"),
     filesCount: asNumber(raw.filesCount ?? raw.files_count, files.length),
     files,
@@ -248,14 +248,14 @@ export function decodeGitCommitResult(raw: unknown, fallbackMsg: string): GitCom
     branch: asString(raw.branch, "unreported"),
     message: asString(raw.message, fallbackMsg),
     author: asString(raw.author, "unreported"),
-    clean: typeof raw.clean === "boolean" ? raw.clean : true,
+    clean: typeof raw.clean === "boolean" ? raw.clean : null,
   };
 }
 
 export function decodeManifestItem(raw: unknown): AgentManifestItem | null {
   if (!isRecord(raw)) return null;
   const name = asString(raw.name);
-  const version = asString(raw.version, "1.0.0");
+  const version = asString(raw.version, "unreported");
   const id = asString(raw.id) || (name ? `${name}@${version}` : "");
   if (!id) return null;
 
@@ -487,18 +487,18 @@ export function decodeMerkleProof(raw: unknown, fallbackSeq: number): AuditMerkl
   const rawSiblings = Array.isArray(raw.siblings) ? raw.siblings : Array.isArray(raw.proof) ? raw.proof : [];
   return {
     seq: asNumber(raw.seq, fallbackSeq),
-    leafHash: asString(raw.leafHash || raw.leaf_hash),
+    leafHash: asString(raw.leafHash || raw.leaf_hash || raw.entry_hash),
     merkleRoot: asString(raw.merkleRoot || raw.merkle_root),
-    siblings: rawSiblings.filter(isRecord).map((s) => ({
-      position: s.position === "left" ? "left" : "right",
-      hash: asString(s.hash),
-    })),
-    verified: typeof raw.verified === "boolean" ? raw.verified : true,
+    siblings: rawSiblings.filter(isRecord).map((s) => {
+      const pos = s.position ?? s.direction;
+      return { position: pos === "left" ? ("left" as const) : ("right" as const), hash: asString(s.hash) };
+    }),
+    verified: typeof raw.verified === "boolean" ? raw.verified : null,
   };
 }
 
 function isEgressBarMode(v: unknown): v is EgressTelemetryState["mode"] {
-  return v === "unmeasured" || v === "measured_offline" || v === "air_gapped_verified" || v === "unknown_probe_failed" || v === "connected_warning";
+  return v === "unmeasured" || v === "measured_offline" || v === "air_gapped_verified" || v === "air_gapped_unverified" || v === "unknown_probe_failed" || v === "connected_warning";
 }
 
 export function decodeAirGapAudit(raw: unknown): EgressTelemetryState | null {
@@ -546,7 +546,7 @@ export function decodeAirGapAudit(raw: unknown): EgressTelemetryState | null {
   const mode: EgressTelemetryState["mode"] = isEgressBarMode(raw.mode)
     ? raw.mode
     : raw.mode === "air_gap_locked" || airGapLocked
-      ? "air_gapped_verified"
+      ? "air_gapped_unverified"
       : cloudCallsCount > 0 || raw.offline === false
         ? "connected_warning"
         : bytesSent !== null
@@ -639,23 +639,12 @@ export function decodeRoutingExplanation(
         ? rawPrivacy
         : req.privacy;
 
-    const evaluatedCandidates =
-      fallbackChain.length > 0
-        ? fallbackChain.map((candidate) => ({
-            model: asString(raw.requested_model) || candidate,
-            boundary: dataBoundary,
-            passed: privacyCompliant,
-            reason: rationale,
-          }))
-        : [
-            {
-              model:
-                asString(raw.requested_model) || req.candidateEndpoint || "candidate-endpoint",
-              boundary: dataBoundary,
-              passed: privacyCompliant,
-              reason: rationale,
-            },
-          ];
+    const evaluatedCandidates = fallbackChain.map((candidate) => ({
+      model: candidate,
+      boundary: dataBoundary,
+      passed: null,
+      reason: "fallback-chain entry — not evaluated",
+    }));
 
     return {
       allowed: privacyCompliant,
@@ -757,7 +746,7 @@ export function decodeGovernanceSpend(raw: unknown): GovernanceSpendSnapshot | n
   };
 }
 
-export function decodeScopedKey(raw: unknown, defaultCapUsd = 10): ScopedApiKeyItem | null {
+export function decodeScopedKey(raw: unknown): ScopedApiKeyItem | null {
   if (!isRecord(raw)) return null;
   const id = asString(raw.id || raw.key_id);
   if (!id) return null;
@@ -768,7 +757,10 @@ export function decodeScopedKey(raw: unknown, defaultCapUsd = 10): ScopedApiKeyI
     scopes: Array.isArray(raw.scopes)
       ? raw.scopes.filter((s): s is string => typeof s === "string")
       : [],
-    spendCapUsd: asNumber(raw.spendCapUsd ?? raw.spend_cap_usd, defaultCapUsd),
+    spendCapUsd:
+      typeof raw.spendCapUsd === "number" ? raw.spendCapUsd
+      : typeof raw.spend_cap_usd === "number" ? raw.spend_cap_usd
+      : null,
     spentUsd: typeof (raw.spentUsd ?? raw.spent_usd) === "number" ? Number(raw.spentUsd ?? raw.spent_usd) : null,
     createdAt: asString(raw.createdAt || raw.created_at, "unreported"),
     revokedAt:
@@ -782,11 +774,10 @@ export function decodeScopedKey(raw: unknown, defaultCapUsd = 10): ScopedApiKeyI
 
 export function decodeMintedScopedKey(
   raw: unknown,
-  capUsd: number,
 ): MintedScopedApiKeyResult | null {
   if (!isRecord(raw)) return null;
   if (isRecord(raw.key) && typeof raw.plaintextSecret === "string") {
-    const key = decodeScopedKey(raw.key, capUsd);
+    const key = decodeScopedKey(raw.key);
     return key
       ? {
           key,
@@ -799,7 +790,7 @@ export function decodeMintedScopedKey(
       : null;
   }
   const plaintextSecret = asString(raw.api_key || raw.plaintextSecret);
-  const key = decodeScopedKey(raw, capUsd);
+  const key = decodeScopedKey(raw);
   if (!key || !plaintextSecret) return null;
   return {
     key,

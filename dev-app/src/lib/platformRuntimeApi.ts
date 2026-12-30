@@ -196,11 +196,13 @@ export async function postVaultSecret(payload: { workspaceId?: string; name: str
 }
 
 export async function postRotateVaultSecret(payload: { workspaceId?: string; name: string; namespace?: string; secretValue: string; currentVersion?: number; currentMask?: string; role?: RbacRoleId }): Promise<{ ok: boolean; item: VaultSecretMetaItem | null }> {
+  const trimmed = payload.secretValue.trim();
+  if (!trimmed) return { ok: false, item: null };
   const nextVer = (payload.currentVersion ?? 1) + 1;
-  const masked = payload.secretValue.trim() ? maskSecretValue(payload.secretValue) : (payload.currentMask ?? "secr****rot2");
+  const masked = maskSecretValue(payload.secretValue);
   const fp = `fnv1a:${computeLocalFingerprintHex(`${payload.name}:v${nextVer}:${masked}`)}`;
   const res = await requestRuntimeJson(`/v1/platform/vault/secrets/${encodeURIComponent(payload.name)}/rotate`, {
-    method: "POST", body: JSON.stringify({ workspace_id: payload.workspaceId ?? "default", secret_value: payload.secretValue.trim() || `rotated-v${nextVer}-nonce` }),
+    method: "POST", body: JSON.stringify({ workspace_id: payload.workspaceId ?? "default", secret_value: trimmed }),
   }, undefined, payload.role);
   const decoded = res.ok ? decodeVaultItem(isRecord(res.data) && isRecord(res.data.secret) ? res.data.secret : res.data) : null;
   const ok = okOrTestEnv(res) && (decoded != null || !res.ok);

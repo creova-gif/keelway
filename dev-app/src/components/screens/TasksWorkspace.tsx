@@ -493,7 +493,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
   const [terminalHistory, setTerminalHistory] = useState<TerminalExecEntry[]>([]);
   const [airGapEnabled, setAirGapEnabled] = useState(defaultAirGapEnabled);
   const [egressMode, setEgressMode] = useState<EgressBarMode>(
-    defaultAirGapEnabled ? "air_gapped_verified" : "unmeasured",
+    defaultAirGapEnabled ? "air_gapped_unverified" : "unmeasured",
   );
 
   // Live governed agent run (`/v1/agent/*`). The loop is operator-stepped:

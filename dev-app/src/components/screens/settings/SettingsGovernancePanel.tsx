@@ -89,7 +89,6 @@ export function SettingsGovernancePanel({
   const [mintOpen, setMintOpen] = useState(false);
   const [keyLabel, setKeyLabel] = useState("ci-scoped-verifier");
   const [selectedScopes, setSelectedScopes] = useState<string[]>(["audit:read", "models:read"]);
-  const [keySpendCap, setKeySpendCap] = useState(25);
   const [minting, setMinting] = useState(false);
   const [mintedResult, setMintedResult] = useState<MintedScopedApiKeyResult | null>(null);
   const [savedKeyChecked, setSavedKeyChecked] = useState(false);
@@ -255,7 +254,6 @@ export function SettingsGovernancePanel({
   const openMintDialog = () => {
     setKeyLabel("ci-scoped-verifier");
     setSelectedScopes(["audit:read", "models:read"]);
-    setKeySpendCap(25);
     setMintedResult(null);
     setSavedKeyChecked(false);
     setCopiedSecret(false);
@@ -279,7 +277,7 @@ export function SettingsGovernancePanel({
     setMinting(true);
     try {
       const scopes = selectedScopes.length > 0 ? selectedScopes : ["audit:read"];
-      const res = await mintKeyFn(keyLabel.trim() || "scoped-key", scopes, keySpendCap);
+      const res = await mintKeyFn(keyLabel.trim() || "scoped-key", scopes);
       if (!mountedRef.current) return;
       setMintedResult(res);
       setSavedKeyChecked(false);
@@ -640,7 +638,7 @@ export function SettingsGovernancePanel({
                       ))}
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-end font-mono text-fg">{`$${item.spendCapUsd.toFixed(2)}`}</td>
+                  <td className="px-3 py-2 text-end font-mono text-fg">{item.spendCapUsd === null ? "unreported" : `$${item.spendCapUsd.toFixed(2)}`}</td>
                   <td className="px-3 py-2 text-end font-mono text-fg-muted">{item.spentUsd != null ? `$${item.spentUsd.toFixed(2)}` : "unmeasured"}</td>
                 </tr>
               ))}
@@ -700,8 +698,6 @@ export function SettingsGovernancePanel({
         onKeyLabelChange={setKeyLabel}
         selectedScopes={selectedScopes}
         onSelectedScopesChange={setSelectedScopes}
-        keySpendCap={keySpendCap}
-        onKeySpendCapChange={setKeySpendCap}
         minting={minting}
         mintedResult={mintedResult}
         savedKeyChecked={savedKeyChecked}

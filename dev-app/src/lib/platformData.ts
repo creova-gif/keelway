@@ -105,7 +105,7 @@ export interface WorkflowNodeItem {
 export interface AutomationWorkflowItem {
   id: string;
   name: string;
-  triggerKind: "cron" | "webhook" | "event" | "manual";
+  triggerKind: "cron" | "webhook" | "event" | "manual" | "unreported";
   triggerSpec: string;
   lastRunStatus: "passed" | "failed" | "running" | "ready" | "unreported";
   tokenBudget?: number;

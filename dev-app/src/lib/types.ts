@@ -68,6 +68,7 @@ export type EgressBarMode =
   | "unmeasured"
   | "measured_offline"
   | "air_gapped_verified"
+  | "air_gapped_unverified"
   | "unknown_probe_failed"
   | "connected_warning";
 
@@ -268,7 +269,7 @@ export interface FileDiffHunk {
 }
 
 export interface GitCommitProposal {
-  clean: boolean;
+  clean: boolean | null;
   branch: string;
   filesCount: number;
   files: Array<{ path: string; status: string }>;
@@ -284,7 +285,7 @@ export interface GitCommitResult {
   branch: string;
   message: string;
   author: string;
-  clean: boolean;
+  clean: boolean | null;
 }
 
 /* ==========================================================================
@@ -359,7 +360,7 @@ export interface AuditMerkleProof {
   leafHash: string;
   merkleRoot: string;
   siblings: Array<{ position: "left" | "right"; hash: string }>;
-  verified: boolean;
+  verified: boolean | null;
 }
 
 /* ==========================================================================
@@ -522,7 +523,7 @@ export interface RoutingExplainResult {
   evaluatedCandidates: Array<{
     model: string;
     boundary: string;
-    passed: boolean;
+    passed: boolean | null;
     reason: string;
   }>;
 }
@@ -587,7 +588,7 @@ export interface ScopedApiKeyItem {
   label: string;
   prefix: string;
   scopes: string[];
-  spendCapUsd: number;
+  spendCapUsd: number | null;
   spentUsd: number | null;
   createdAt: string;
   revokedAt?: string | null;

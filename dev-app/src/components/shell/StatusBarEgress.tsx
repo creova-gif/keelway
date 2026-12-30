@@ -49,6 +49,15 @@ export function resolveEgressDisplay(
       showCloudDetails: false,
     };
   }
+  if (egress.mode === "air_gapped_unverified") {
+    return {
+      primaryLabel: `Air-gap enabled · unverified${suffix}`,
+      primaryToneClass: "text-warning",
+      bytesLabel: measuredBytesLabel,
+      badgeKind: "locked",
+      showCloudDetails: false,
+    };
+  }
   if (egress.mode === "unknown_probe_failed") {
     return {
       primaryLabel: "Network: unknown (probe failed)",

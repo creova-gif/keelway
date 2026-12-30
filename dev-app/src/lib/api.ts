@@ -567,13 +567,13 @@ export async function toggleAirGap(
       if (airGapEnabled === null) return null;
       return {
         airGapEnabled,
-        mode: airGapEnabled ? "air_gapped_verified" : "unmeasured",
+        mode: airGapEnabled ? "air_gapped_unverified" : "unmeasured",
         verifiedAt: asString(raw.verifiedAt ?? raw.verified_at ?? raw.timestamp, "unreported"),
       };
     },
     () => ({
       airGapEnabled: enabled,
-      mode: enabled ? "air_gapped_verified" : "unmeasured",
+      mode: enabled ? "air_gapped_unverified" : "unmeasured",
       verifiedAt: new Date().toISOString(),
     }),
   );
@@ -1009,12 +1009,33 @@ export async function createAuditHeadAnchor(): Promise<AuditHeadAnchor | null> {
 }
 
 export async function fetchAuditMerkleProof(seq: number): Promise<AuditMerkleProof> {
-  return requestSameOriginDecoded(
+  const proof = await requestSameOriginDecoded(
     `/v1/audit/merkle/proof/${encodeURIComponent(String(seq))}`,
     { method: "GET" },
     (raw) => decodeMerkleProof(raw, seq),
     () => getFallbackMerkleProof(seq),
   );
+  // The proof payload never carries a verdict — when absent, ask the
+  // dedicated verifier so a "Verified" badge only renders on a real check.
+  if (proof.verified !== null || !proof.leafHash || !proof.merkleRoot) return proof;
+  try {
+    const valid = await requestSameOriginDecoded(
+      "/v1/audit/merkle/verify",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          leaf_hash: proof.leafHash,
+          proof: proof.siblings.map((s) => ({ direction: s.position, hash: s.hash })),
+          root_hash: proof.merkleRoot,
+        }),
+      },
+      (raw) => (isRecord(raw) && typeof raw.valid === "boolean" ? raw.valid : null),
+      () => null,
+    );
+    return { ...proof, verified: valid };
+  } catch {
+    return { ...proof, verified: null };
+  }
 }
 
 export async function exportAuditBundle(): Promise<{
@@ -1282,7 +1303,7 @@ export async function verifyScopedKey(apiKey: string): Promise<ScopedKeyVerifyRe
         valid: raw.valid,
         keyId: asString(raw.keyId || raw.key_id) || undefined,
         scopes: Array.isArray(raw.scopes) ? raw.scopes.filter((s): s is string => typeof s === "string") : [],
-        reason: asString(raw.reason, raw.valid ? "Verified" : "Invalid key"),
+        reason: asString(raw.reason, raw.valid ? "Key accepted — no reason reported" : "Key rejected — no reason reported"),
       };
     }
     return {
@@ -1308,12 +1329,12 @@ export async function fetchScopedKeys(): Promise<ScopedApiKeyItem[]> {
   );
 }
 
-export async function mintScopedKey(label: string, scopes: string[], capUsd: number): Promise<MintedScopedApiKeyResult> {
+export async function mintScopedKey(label: string, scopes: string[]): Promise<MintedScopedApiKeyResult> {
   return requestSameOriginDecoded(
     "/v1/governance/keys",
-    { method: "POST", body: JSON.stringify({ tenant_id: "default", name: label, scopes, spend_cap_usd: capUsd }) },
-    (raw) => decodeMintedScopedKey(raw, capUsd),
-    () => mintFallbackScopedKey(label, scopes, capUsd),
+    { method: "POST", body: JSON.stringify({ tenant_id: "default", name: label, scopes }) },
+    (raw) => decodeMintedScopedKey(raw),
+    () => mintFallbackScopedKey(label, scopes),
   );
 }
 

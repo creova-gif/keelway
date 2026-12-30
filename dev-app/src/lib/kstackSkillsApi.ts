@@ -5,7 +5,7 @@ export type KstackSkillSource = "registry" | "bundled" | "unreachable";
 
 export interface KstackSkillItem extends KstackSkillFixture {
   digestSha256: string | null;
-  pinned: boolean;
+  pinned: boolean | null;
   revoked: boolean;
   source: KstackSkillSource;
 }
@@ -57,14 +57,14 @@ function decodeRegistrySkill(raw: unknown): KstackSkillItem | null {
   return {
     id: name.includes("/") ? name.split("/").pop()! : name,
     name,
-    version: String(raw.version ?? "0.0.0"),
-    role: String(raw.role ?? "general"),
+    version: String(raw.version ?? "unreported"),
+    role: String(raw.role ?? "unreported"),
     description: String(raw.description ?? ""),
     permissions: Array.isArray(raw.permissions) ? raw.permissions.map(String) : [],
     inputs: toStringMap(contract.inputs),
     outputs: toStringMap(contract.outputs),
     digestSha256: typeof raw.digest_sha256 === "string" ? raw.digest_sha256 : null,
-    pinned: raw.pinned !== false,
+    pinned: typeof raw.pinned === "boolean" ? raw.pinned : null,
     revoked: raw.revoked === true,
     source: "registry",
   };

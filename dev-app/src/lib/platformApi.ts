@@ -24,14 +24,14 @@ export interface MarketplacePublishPayload {
 }
 
 export interface ClusterNodeItem {
-  nodeId: string; runtime: "ollama_metal" | "vllm" | "ray_serve"; runtimeLabel: string;
+  nodeId: string; runtime: "ollama_metal" | "vllm" | "ray_serve" | "unreported"; runtimeLabel: string;
   region?: "airgap_local" | "us" | "eu" | "africa"; gpuModel: string;
   totalVramGb?: number; freeVramGb?: number;
   status: "healthy" | "drained" | "unhealthy" | "unreported"; loadedModels: string[];
 }
 
 export interface ModelCanaryItem {
-  modelId: string; stage: "stable" | "canary" | "deprecated" | "retired" | "shadow"; trafficWeightPct?: number;
+  modelId: string; stage: "stable" | "canary" | "deprecated" | "retired" | "shadow" | "unreported"; trafficWeightPct?: number;
 }
 
 export interface MarketplaceSettlementSummary {
@@ -174,7 +174,7 @@ function decodeServerWorkflow(raw: unknown): AutomationWorkflowItem | null {
   if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.name !== "string") return null;
   const trig = String(raw.triggerSpec ?? raw.trigger ?? "");
   const triggerKind: AutomationWorkflowItem["triggerKind"] =
-    trig.includes("cron") || trig.includes("*") ? "cron" : trig.includes("webhook") ? "webhook" : trig.includes("manual") ? "manual" : trig ? "event" : "manual";
+    trig.includes("cron") || trig.includes("*") ? "cron" : trig.includes("webhook") ? "webhook" : trig.includes("manual") ? "manual" : trig ? "event" : "unreported";
   return {
     id: raw.id,
     name: raw.name,
@@ -363,9 +363,9 @@ export async function postNoCodeBlueprint(
 
 function decodeClusterNode(raw: unknown): ClusterNodeItem | null {
   if (!isRecord(raw) || typeof (raw.node_id ?? raw.nodeId) !== "string") return null;
-  const rtRaw = String(raw.runtime ?? "vllm");
-  const runtime: ClusterNodeItem["runtime"] = rtRaw === "ollama_metal" || rtRaw === "ray_serve" ? rtRaw : "vllm";
-  const runtimeLabel = runtime === "ollama_metal" ? "Apple Metal" : runtime === "ray_serve" ? "Ray Serve" : "vLLM";
+  const runtime: ClusterNodeItem["runtime"] =
+    raw.runtime === "ollama_metal" || raw.runtime === "vllm" || raw.runtime === "ray_serve" ? raw.runtime : "unreported";
+  const runtimeLabel = runtime === "ollama_metal" ? "Apple Metal" : runtime === "ray_serve" ? "Ray Serve" : runtime === "vllm" ? "vLLM" : "Runtime unreported";
   const regRaw = typeof raw.region === "string" ? raw.region : "";
   const region: ClusterNodeItem["region"] =
     regRaw === "airgap_local" || regRaw === "eu" || regRaw === "africa" || regRaw === "us" ? regRaw : undefined;
@@ -390,14 +390,16 @@ export async function fetchClusterAndSettlementSnapshot(): Promise<ClusterAndSet
   const rawNodes = Array.isArray(nodesRes.data) ? nodesRes.data : isRecord(nodesRes.data) && Array.isArray(nodesRes.data.nodes) ? nodesRes.data.nodes : [];
   const lcObj = isRecord(lcRes.data) ? lcRes.data : {};
   const rawLc = Array.isArray(lcRes.data) ? lcRes.data : Array.isArray(lcObj.entries) ? lcObj.entries : Array.isArray(lcObj.models) ? lcObj.models : Array.isArray(lcObj.canaries) ? lcObj.canaries : [];
-  const canaries: ModelCanaryItem[] = rawLc.filter(isRecord).map((m) => {
+  const canaries: ModelCanaryItem[] = rawLc.filter(isRecord).flatMap((m) => {
     const weightRaw = m.traffic_weight_pct ?? m.trafficWeightPct ?? m.canary_weight_pct ?? m.weight_pct;
     const weight = Number(weightRaw);
-    return {
-      modelId: String(m.model_id ?? m.modelId ?? m.id ?? "keelway-core:7b"),
-      stage: m.stage === "canary" || m.stage === "deprecated" || m.stage === "retired" || m.stage === "shadow" ? m.stage : "stable",
+    const modelId = String(m.model_id ?? m.modelId ?? m.id ?? "");
+    if (!modelId) return [];
+    return [{
+      modelId,
+      stage: m.stage === "stable" || m.stage === "canary" || m.stage === "deprecated" || m.stage === "retired" || m.stage === "shadow" ? m.stage : "unreported",
       trafficWeightPct: weightRaw === undefined || weightRaw === null || !Number.isFinite(weight) ? undefined : weight,
-    };
+    }];
   });
   const stRoot = isRecord(setRes.data) ? setRes.data : {};
   const stTotals = isRecord(stRoot.totals) ? stRoot.totals : stRoot;

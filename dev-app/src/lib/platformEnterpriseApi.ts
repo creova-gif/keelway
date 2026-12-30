@@ -221,7 +221,7 @@ function getOrSeedScimUsers(ws: string): ScimUserResource[] {
 }
 
 function decodeOidcConfig(raw: Record<string, unknown>, ws: string): EnterpriseOidcConfig {
-  const issuer = String(raw.issuer ?? raw.issuer_url ?? "https://idp.enterprise.example");
+  const issuer = String(raw.issuer ?? raw.issuer_url ?? "unreported");
   const rawMap = isRecord(raw.group_role_mapping) ? raw.group_role_mapping : {};
   const mapping: Record<string, RbacRoleId> = { ...DEFAULT_GROUP_ROLE_MAP };
   for (const [k, v] of Object.entries(rawMap)) mapping[k] = normalizeRole(v);
@@ -230,7 +230,7 @@ function decodeOidcConfig(raw: Record<string, unknown>, ws: string): EnterpriseO
     issuer,
     client_id: String(raw.client_id ?? "unreported"),
     audience: String(raw.audience ?? "unreported"),
-    jwks_uri: String(raw.jwks_uri ?? `${issuer.replace(/\/$/, "")}/.well-known/jwks.json`),
+    jwks_uri: String(raw.jwks_uri ?? "unreported"),
     enabled: raw.enabled === true,
     enforce_pkce: raw.enforce_pkce === true,
     group_role_mapping: mapping,

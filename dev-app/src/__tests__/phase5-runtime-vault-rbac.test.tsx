@@ -57,7 +57,10 @@ describe("Phase 5 — Live SSE Execution, Encrypted Secret Vault, Multi-Workspac
     expect(within(vaultSec).getByText("sk-l****8877")).toBeInTheDocument();
     expect(container.textContent).not.toContain(superSecret);
 
-    // Rotate secret increments version to v2
+    // Rotate requires a typed replacement — never rotates a server-side placeholder
+    await user.click(within(vaultSec).getByRole("button", { name: /Rotate Secret ANTHROPIC_BYOM_TOKEN/i }));
+    expect(within(vaultSec).getByText(/Type a new secret value/i)).toBeInTheDocument();
+    await user.type(secretValInput, "rotated-replacement-secret-9988");
     await user.click(within(vaultSec).getByRole("button", { name: /Rotate Secret ANTHROPIC_BYOM_TOKEN/i }));
     expect(within(vaultSec).getByText(/Rotated ANTHROPIC_BYOM_TOKEN to v2/i)).toBeInTheDocument();
 

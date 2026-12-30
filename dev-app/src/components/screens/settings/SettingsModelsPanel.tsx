@@ -560,7 +560,9 @@ export function SettingsModelsPanel({
                           <code dir="ltr" className="unicode-bidi-isolate">{cand.boundary}</code>
                         </td>
                         <td className="px-2.5 py-1.5">
-                          {cand.passed ? (
+                          {cand.passed === null ? (
+                            <SemanticBadge kind="unmeasured" labelOverride="Not evaluated" bare />
+                          ) : cand.passed ? (
                             <SemanticBadge kind="passed" labelOverride="Eligible" bare />
                           ) : (
                             <SemanticBadge kind="failed" labelOverride="Rejected" bare />
