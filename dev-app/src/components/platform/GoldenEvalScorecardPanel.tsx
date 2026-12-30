@@ -138,7 +138,7 @@ export function GoldenEvalScorecardPanel({
             <div className="rounded-sm border border-ok/40 bg-ok-subtle px-3 py-2">
               <div className="font-mono text-[11px] uppercase text-fg-muted">Pass Rate{evalRun.simulated ? " · simulated" : ""}</div>
               <div className="font-mono text-sm font-semibold text-ok">
-                {`${evalRun.pass_rate}% (${evalRun.passed_cases}/${evalRun.total_cases})`}
+                {evalRun.pass_rate != null && evalRun.passed_cases != null && evalRun.total_cases != null ? `${evalRun.pass_rate}% (${evalRun.passed_cases}/${evalRun.total_cases})` : "unreported"}
               </div>
             </div>
             <div className="rounded-sm border border-border bg-chrome px-3 py-2">
@@ -189,12 +189,14 @@ export function GoldenEvalScorecardPanel({
                   </div>
                   <span
                     className={`rounded-xs border px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase ${
-                      probe.passed
-                        ? "border-ok/40 bg-ok-subtle text-ok"
-                        : "border-danger/45 bg-danger-subtle text-danger"
+                      probe.simulated
+                        ? "border-border bg-chrome text-fg-muted"
+                        : probe.passed
+                          ? "border-ok/40 bg-ok-subtle text-ok"
+                          : "border-danger/45 bg-danger-subtle text-danger"
                     }`}
                   >
-                    {probe.passed ? "PASSED" : "FAILED"}
+                    {probe.simulated ? "SIMULATED" : probe.passed ? "PASSED" : "FAILED"}
                   </span>
                 </div>
                 <div className="font-medium text-fg">{probe.title}</div>

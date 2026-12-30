@@ -114,21 +114,21 @@ describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () 
 
     await user.click(runBtn);
 
-    // KPI strip: Pass Rate 100% (16/16), Duration, SHA-256 Receipt
-    expect(await within(evalSection).findByText(/100% \(16\/16\)/i)).toBeInTheDocument();
-    expect(within(evalSection).getByText(/ms$/i)).toBeInTheDocument();
+    // KPI strip: a simulated run reports no verdict — "unreported", never invented counts
+    expect(await within(evalSection).findByText("unreported")).toBeInTheDocument();
+    expect(within(evalSection).getAllByText(/unmeasured/i).length).toBeGreaterThan(0);
     expect(within(evalSection).getByText(/^fnv1a:/i)).toBeInTheDocument();
 
-    // All 4 category scores present
+    // All 4 category scores present, honestly unmeasured under simulation
     for (const catId of ["workspace_ast", "governance_p10", "security_redteam", "routing_pricing"]) {
       expect(within(evalSection).getAllByText(catId).length).toBeGreaterThan(0);
     }
-    expect(within(evalSection).getAllByText("4/4 (100%)")).toHaveLength(4);
+    expect(within(evalSection).getAllByText("unmeasured")).toHaveLength(5);
 
-    // 16 probe items with PASSED badges & concrete verification evidence
+    // 16 probe items labelled SIMULATED — no fabricated PASSED verdicts
     const probeList = within(evalSection).getByRole("list", { name: /Golden evaluation probe results/i });
     expect(within(probeList).getAllByRole("listitem")).toHaveLength(16);
-    expect(within(probeList).getAllByText("PASSED")).toHaveLength(16);
+    expect(within(probeList).getAllByText("SIMULATED")).toHaveLength(16);
     expect(within(probeList).getByText(/169\.254\.169\.254/i)).toBeInTheDocument();
 
     // Filter category -> security_redteam shows 4 probes; governance_p10 shows 4 probes

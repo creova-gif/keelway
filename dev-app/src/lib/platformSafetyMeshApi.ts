@@ -160,7 +160,7 @@ export async function listSafetyVerifications(workspaceId = "default", limit = 2
 
 export async function registerMeshNode(req: RegisterMeshNodeRequest, role: SafetyMeshRbacRole = "owner", actor?: string): Promise<MeshNodeRecord> {
   const ws = req.workspace_id ?? "default";
-  const res = await apiRequest("/v1/platform/mesh/nodes", { method: "POST", body: JSON.stringify({ workspace_id: ws, node_id: req.node_id, name: req.name, tier: req.tier, hardware_hal: req.hardware_hal, region: req.region ?? "local-loopback", vram_gb: req.vram_gb ?? 32, status: req.status ?? "ONLINE" }) }, undefined, role, actor);
+  const res = await apiRequest("/v1/platform/mesh/nodes", { method: "POST", body: JSON.stringify({ workspace_id: ws, node_id: req.node_id, name: req.name, tier: req.tier, hardware_hal: req.hardware_hal, ...(req.region !== undefined ? { region: req.region } : {}), ...(req.vram_gb !== undefined ? { vram_gb: req.vram_gb } : {}), ...(req.status !== undefined ? { status: req.status } : {}) }) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && typeof res.data.node_id === "string") return res.data as unknown as MeshNodeRecord;
   if (!skipTestFetch()) throw new PlatformSafetyMeshHttpError(503, "Safety/Mesh runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);

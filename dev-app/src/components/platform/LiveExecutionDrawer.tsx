@@ -78,7 +78,7 @@ export function LiveExecutionDrawer({
   }, [launchStream, runNonce]);
 
   const handleP10Decision = async (decision: "approve" | "deny") => {
-    if (!canApprove || !runId || status !== "awaiting_p10_approval") return;
+    if (!canApprove || !runId || !held) return;
     setResolvingP10(true);
     try {
       const outcome = await postExecutionP10Decision({
@@ -98,6 +98,12 @@ export function LiveExecutionDrawer({
     }
   };
 
+  // A hold is real to the operator whenever the stream emitted p10.held and no
+  // later event closed it — independent of the aggregate status, which reports
+  // "unreachable" for a fully-simulated preview.
+  const held = events.some((ev) => ev.type === "p10.held")
+    && !events.some((ev) => ev.type === "p10.approved" || ev.type === "p10.denied" || ev.type === "run.completed" || ev.type === "run.aborted");
+
   const hasSimulated = events.some((ev) => ev.simulated);
 
   const badgeKind =
@@ -109,7 +115,9 @@ export function LiveExecutionDrawer({
           ? "failed"
           : status === "unreachable"
             ? "simulated"
-            : "running";
+            : status === "incomplete"
+              ? "needs-approval"
+              : "running";
 
   const badgeLabel =
     status === "awaiting_p10_approval"
@@ -120,7 +128,9 @@ export function LiveExecutionDrawer({
           ? hasSimulated ? "Aborted · simulated" : "Aborted by Operator"
           : status === "unreachable"
             ? "Runtime unreachable · simulated"
-            : "Streaming SSE";
+            : status === "incomplete"
+              ? "Stream ended — no terminal event reported"
+              : "Streaming SSE";
 
   return (
     <section
@@ -152,7 +162,7 @@ export function LiveExecutionDrawer({
         </div>
       </div>
 
-      {status === "awaiting_p10_approval" ? (
+      {held ? (
         <div className="sticky top-0 z-sticky space-y-2 rounded-sm border border-ochre/45 bg-ochre-subtle p-3">
           <div className="text-xs font-semibold text-fg">
             P-10 Human-Only Checkpoint Active — Explicit pointer/touch confirmation required to mutate workspace or resume DAG.

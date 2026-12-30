@@ -169,8 +169,8 @@ export async function listHarnessTickets(workspaceId = "default", status?: Harne
 }
 
 export async function decideHarnessTicket(ticketId: string, req: DecideHarnessTicketRequest, role: HarnessRbacRole = "owner", actor?: string): Promise<ApprovalTicketRecord> {
-  const ws = req.workspace_id ?? "default"; const reviewer = req.reviewer ?? "lead-engineer"; const reason = req.reason ?? "Verified safe workspace scope";
-  const res = await apiRequest(`/v1/platform/harness/tickets/${encodeURIComponent(ticketId)}/decide`, { method: "POST", body: JSON.stringify({ workspace_id: ws, decision: req.decision, reviewer, reason }) }, undefined, role, actor);
+  const ws = req.workspace_id ?? "default"; const reviewer = req.reviewer ?? "lead-engineer";
+  const res = await apiRequest(`/v1/platform/harness/tickets/${encodeURIComponent(ticketId)}/decide`, { method: "POST", body: JSON.stringify({ workspace_id: ws, decision: req.decision, reviewer, ...(req.reason ? { reason: req.reason } : {}) }) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && typeof res.data.ticket_id === "string") return res.data as unknown as ApprovalTicketRecord;
   if (!skipTestFetch()) throw new PlatformHarnessHttpError(503, "Harness runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
@@ -179,7 +179,7 @@ export async function decideHarnessTicket(ticketId: string, req: DecideHarnessTi
   if (!target) throw new PlatformHarnessHttpError(404, `Harness ticket '${ticketId}' not found in workspace '${ws}'.`, "ticket_not_found");
   if (target.status === "CONSUMED") throw new PlatformHarnessHttpError(409, `Harness ticket '${ticketId}' is already CONSUMED.`, "ticket_already_consumed");
   const now = new Date().toISOString();
-  const decided: ApprovalTicketRecord = { ...target, status: req.decision, reviewer, decision_reason: reason, decided_at: now, ticket_sha256: shaDigest(`${ticketId}:${req.decision}:${now}`) };
+  const decided: ApprovalTicketRecord = { ...target, status: req.decision, reviewer, decision_reason: req.reason ?? "unreported", decided_at: now, ticket_sha256: shaDigest(`${ticketId}:${req.decision}:${now}`) };
   ticketsByWs.set(ws, wsTickets.map((t) => (t.ticket_id === ticketId ? decided : t)));
   return decided;
 }

@@ -30,6 +30,8 @@ function statusBadgeKind(status: KflowNodeStatus): SemanticBadgeKind {
       return "reconfirm";
     case "pending":
       return "queued";
+    case "unreported":
+      return "unmeasured";
   }
 }
 

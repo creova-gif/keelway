@@ -92,8 +92,8 @@ export function validateByomCredentialClient(
   }
   return {
     valid: true,
-    code: "AUTHORIZED_BYOM_CREDENTIAL",
-    message: `Verified ${provider} ${credentialKind === "self_hosted_endpoint" ? "self-hosted endpoint" : "API credential"} · $0.00 Keelway token markup.`,
+    code: "FORMAT_CHECK_PASSED_NOT_PROVIDER_VERIFIED",
+    message: `Format check passed for ${provider} ${credentialKind === "self_hosted_endpoint" ? "self-hosted endpoint" : "API credential"} — not verified against the provider. $0.00 Keelway token markup.`,
   };
 }
 

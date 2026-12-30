@@ -104,7 +104,7 @@ describe("FilesWorkspace (Screen 05)", () => {
     expect(await screen.findByText(/Ln 14/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Open in VS Code/i }));
-    expect(openInEditorFn).toHaveBeenCalledWith("core/security/policy.py", 14);
+    expect(openInEditorFn).toHaveBeenCalledWith("core/security/policy.py");
 
     // Dirty edit in policy.py must survive external selectedPath/selectedLine navigation
     const policyEditor = await screen.findByRole("textbox", { name: /Code editor for core\/security\/policy\.py/i });

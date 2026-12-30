@@ -144,7 +144,7 @@ export interface StepReceiptItem {
   durationMs?: number;
   linesAdded?: number;
   linesRemoved?: number;
-  exitCode?: number;
+  exitCode?: number | null;
   timestamp?: string;
 }
 

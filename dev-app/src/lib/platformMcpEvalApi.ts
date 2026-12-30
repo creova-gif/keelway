@@ -18,11 +18,12 @@ export interface McpToolCallResult {
 }
 export interface GoldenEvalCaseItem {
   id: string; category: GoldenEvalCaseCategory; title: string; passed: boolean; duration_ms: number | null; evidence: string;
+  simulated?: boolean;
 }
 export interface GoldenEvalCategoryScore { total: number; passed: number; pass_rate: number | null; }
 export interface GoldenEvalRunResult {
   eval_run_id: string; workspace_id: string; category: GoldenEvalCategory;
-  total_cases: number; passed_cases: number; failed_cases: number; pass_rate: number; duration_ms: number | null;
+  total_cases: number | null; passed_cases: number | null; failed_cases: number | null; pass_rate: number | null; duration_ms: number | null;
   categories: Record<GoldenEvalCaseCategory, GoldenEvalCategoryScore>;
   cases: GoldenEvalCaseItem[]; receipt_sha256: string; simulated?: boolean; created_at: string | null;
 }
@@ -133,7 +134,7 @@ export async function fetchMcpServers(workspaceId = "default", role?: RbacRoleId
     name: String(s.name ?? s.id ?? `mcp-${i + 1}`), transport: s.transport === "sse" ? "sse" : "stdio",
     endpoint: String(s.endpoint ?? ""), tools_count: typeof s.tools_count === "number" ? s.tools_count : null,
     status: String(s.status ?? "unreported"), builtin: Boolean(s.builtin),
-    protocol_version: String(s.protocol_version ?? MCP_PROTOCOL_VERSION), created_at: String(s.created_at ?? "unreported"),
+    protocol_version: String(s.protocol_version ?? "unreported"), created_at: String(s.created_at ?? "unreported"),
   }));
 }
 
@@ -160,7 +161,7 @@ export async function postRegisterMcpServer(payload: {
   return { ok: true, server: {
     id: typeof raw.id === "string" ? raw.id : id, workspace_id: ws, name: typeof raw.name === "string" ? raw.name : cleanName,
     transport: payload.transport, endpoint: payload.endpoint.trim(), tools_count: typeof raw.tools_count === "number" ? raw.tools_count : null,
-    status: String(raw.status ?? "registered"), builtin: false, protocol_version: MCP_PROTOCOL_VERSION, created_at: String(raw.created_at ?? "unreported"),
+    status: String(raw.status ?? "unreported"), builtin: false, protocol_version: typeof raw.protocol_version === "string" ? raw.protocol_version : "unreported", created_at: String(raw.created_at ?? "unreported"),
   } };
 }
 
@@ -178,7 +179,7 @@ export async function fetchMcpTools(workspaceId = "default", role?: RbacRoleId):
     name: t.name, server_id: String(t.server_id ?? "keelway-core-mcp"), description: String(t.description ?? "Scoped MCP tool"),
     mutating: Boolean(t.mutating), parameters_schema: isRecord(t.parameters_schema) ? t.parameters_schema : isRecord(t.inputSchema) ? t.inputSchema : {},
   }) : null).filter((t): t is McpToolItem => t !== null);
-  return tools.length > 0 ? { protocolVersion: String(isRecord(res.data) && res.data.protocol_version ? res.data.protocol_version : MCP_PROTOCOL_VERSION), tools } : null;
+  return tools.length > 0 ? { protocolVersion: String(isRecord(res.data) && res.data.protocol_version ? res.data.protocol_version : "unreported"), tools } : null;
 }
 
 export async function postCallMcpTool(payload: {
@@ -223,29 +224,30 @@ function decodeGoldenEvalResult(raw: Record<string, unknown>, ws: string, fallba
     category: (["workspace_ast", "governance_p10", "security_redteam", "routing_pricing"].includes(String(c.category)) ? c.category : "security_redteam") as GoldenEvalCaseCategory,
     title: String(c.title ?? c.name ?? `Probe ${idx + 1}`), passed: c.passed === true,
     duration_ms: typeof c.duration_ms === "number" ? c.duration_ms : null, evidence: String(c.evidence ?? c.detail ?? "evidence unreported"),
-  })) : (fallbackCat === "all" ? FALLBACK_GOLDEN_PROBES : FALLBACK_GOLDEN_PROBES.filter((p) => p.category === fallbackCat));
-  const total = typeof raw.total_cases === "number" ? raw.total_cases : cases.length;
-  const passed = typeof raw.passed_cases === "number" ? raw.passed_cases : cases.filter((c) => c.passed).length;
-  const rawRate = typeof raw.pass_rate === "number" ? raw.pass_rate : (total > 0 ? (passed / total) * 100 : 100);
-  const passRate = rawRate <= 1 && passed > 0 ? Math.round(rawRate * 1000) / 10 : Math.round(rawRate * 10) / 10;
+  })) : (fallbackCat === "all" ? FALLBACK_GOLDEN_PROBES : FALLBACK_GOLDEN_PROBES.filter((p) => p.category === fallbackCat)).map((p) => ({ ...p, simulated: true }));
+  const simulated = rawCases.length === 0;
+  const total = typeof raw.total_cases === "number" ? raw.total_cases : simulated ? null : cases.length;
+  const passed = typeof raw.passed_cases === "number" ? raw.passed_cases : simulated ? null : cases.filter((c) => c.passed).length;
+  const rawRate = typeof raw.pass_rate === "number" ? raw.pass_rate : simulated ? null : (total && passed != null && total > 0 ? (passed / total) * 100 : 100);
+  const passRate = rawRate == null ? null : rawRate <= 1 && (passed ?? 0) > 0 ? Math.round(rawRate * 1000) / 10 : Math.round(rawRate * 10) / 10;
   const rawCats = isRecord(raw.categories) ? raw.categories : {};
   const categories = {} as Record<GoldenEvalCaseCategory, GoldenEvalCategoryScore>;
   for (const meta of GOLDEN_EVAL_CATEGORY_META) {
     const rc = rawCats[meta.id];
     const matching = cases.filter((c) => c.category === meta.id);
-    const cTotal = isRecord(rc) && typeof rc.total === "number" ? rc.total : matching.length;
-    const cPassed = isRecord(rc) && typeof rc.passed === "number" ? rc.passed : matching.filter((c) => c.passed).length;
+    const cTotal = isRecord(rc) && typeof rc.total === "number" ? rc.total : simulated ? 0 : matching.length;
+    const cPassed = isRecord(rc) && typeof rc.passed === "number" ? rc.passed : simulated ? 0 : matching.filter((c) => c.passed).length;
     categories[meta.id] = { total: cTotal, passed: cPassed, pass_rate: cTotal > 0 ? Math.round((cPassed / cTotal) * 100) : null };
   }
   const localSha = computeLocalFingerprintHex(`golden:${ws}:${fallbackCat}:${total}:${passed}`);
   return {
     eval_run_id: typeof raw.eval_run_id === "string" && raw.eval_run_id.length > 0 ? raw.eval_run_id : `eval_local_${computeLocalFingerprintHex(`${ws}:${fallbackCat}`).slice(0, 10)}`,
     workspace_id: String(raw.workspace_id ?? ws), category: (raw.category as GoldenEvalCategory) ?? fallbackCat,
-    total_cases: total, passed_cases: passed, failed_cases: typeof raw.failed_cases === "number" ? raw.failed_cases : total - passed,
+    total_cases: total, passed_cases: passed, failed_cases: typeof raw.failed_cases === "number" ? raw.failed_cases : simulated ? null : (total ?? 0) - (passed ?? 0),
     pass_rate: passRate,
-    duration_ms: typeof raw.duration_ms === "number" ? raw.duration_ms : cases.every((c) => typeof c.duration_ms === "number") ? cases.reduce((s, c) => s + (c.duration_ms ?? 0), 0) : null,
+    duration_ms: typeof raw.duration_ms === "number" ? raw.duration_ms : !simulated && cases.every((c) => typeof c.duration_ms === "number") ? cases.reduce((s, c) => s + (c.duration_ms ?? 0), 0) : null,
     categories, cases, receipt_sha256: typeof raw.receipt_sha256 === "string" && raw.receipt_sha256.length > 0 ? toShaStr(raw.receipt_sha256) : `fnv1a:${localSha}`,
-    simulated: rawCases.length === 0,
+    simulated,
     created_at: typeof raw.created_at === "string" ? raw.created_at : null,
   };
 }

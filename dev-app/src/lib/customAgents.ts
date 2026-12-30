@@ -53,9 +53,39 @@ export function persistCustomAgent(agent: LifecycleAgentItem): void {
   }
 }
 
-/** Initial agent pool: persisted customs first, then the static seed list. */
+const MODEL_OVERRIDES_KEY = "keelway.agent-model-overrides.v1";
+
+/** Read persisted per-agent default-model overrides (empty on corrupt/missing storage). */
+export function readAgentModelOverrides(): Record<string, string> {
+  try {
+    const raw = window.localStorage.getItem(MODEL_OVERRIDES_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) if (typeof v === "string") out[k] = v;
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/** Persist a per-agent default-model override (best-effort). */
+export function persistAgentModelOverride(agentId: string, modelId: string): void {
+  try {
+    const next = { ...readAgentModelOverrides(), [agentId]: modelId };
+    window.localStorage.setItem(MODEL_OVERRIDES_KEY, JSON.stringify(next));
+  } catch {
+    /* storage full / private mode — persistence is best-effort */
+  }
+}
+
+/** Initial agent pool: persisted customs first, then the static seed list, with persisted model overrides applied. */
 export function initialAgentPool(): LifecycleAgentItem[] {
-  return [...readPersistedCustomAgents(), ...INITIAL_LIFECYCLE_AGENTS];
+  const overrides = readAgentModelOverrides();
+  return [...readPersistedCustomAgents(), ...INITIAL_LIFECYCLE_AGENTS].map((a) =>
+    overrides[a.id] ? { ...a, defaultModel: overrides[a.id] } : a,
+  );
 }
 
 /** Does an `?agent=` id resolve in the boot-time pool (static ∪ persisted)? */

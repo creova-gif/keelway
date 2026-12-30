@@ -963,7 +963,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
             durationMs: res.durationMs,
           },
         ]);
-        setLogLines((prev) => [...prev, `[sandbox] $ ${cmd} -> exit ${res.exitCode}`]);
+        setLogLines((prev) => [...prev, `[sandbox] $ ${cmd} -> exit ${res.exitCode ?? "unreported"}`]);
         setTerminalCommand("");
         setTerminalRunning(false);
       })

@@ -227,3 +227,51 @@ T4 — Runs and execution inspection (founder order: T4 Runs, T5 Overview, T6 Ap
 - Stale pins updated (all assertions now match the honest contract): `tokens-and-badges` — `evaluatedCandidates.length` 0 on empty `fallback_chain`, `air_gapped_unverified` mode, `mintScopedKey` signature; `phase5-runtime-vault-rbac` — rotate flow now types a replacement secret and asserts the refuse-without-value feedback; `phase14-step-debugger-bridge` — session badge `unreported` (was fabricated `READY`)
 - Full 60-file vitest sweep green in 4-file batches — zero failures
 - Zero Python files changed this round; backend merkle verify/proof endpoints confirmed live on the verify stack (`/v1/audit/merkle/verify` → `{"valid":false}` on fabricated input)
+
+## R19 (feat/p4-ux-grammar, draft PR #470)
+
+20 critique findings + 2 self-audit findings — headlined by two P0s (an ungated production fallback in the KFlow studio sync and an optimistic "verified" air-gap claim) plus a real request-shape bug where "Open in external editor" always opened the workspace root.
+
+### Self-audit (mutation-response decoders)
+
+- `openInExternalEditor` — POSTed `{path, line}` but server `OpenInEditorRequest` (`core/api/sync_routes.py`) reads `{editor, relative_path}`; the file was silently ignored and the editor opened the workspace root. Now sends `relative_path`; `ok` decodes `status === "launched"`; `editor`/`target` no longer minted (dropped the unsupported `line` param + call site + test pin).
+- `postCreateWorkspace` — returned the request payload echoed back as `workspace` (plus `path: ""` mint) instead of the server's normalized `{id, name, branch, isolation_mode, created_at}`; now decodes `res.data`.
+
+### P0
+
+- F1 `syncKflowStudio` (`platformStudioApi.ts`) — the only studio function missing the production guard: on any failure it computed a local sync returning fabricated `persisted`/`sync_sha256` with no `simulated` marker, reachable in production. Now throws `PlatformStudioHttpError(503)` when `!shouldSkipUnmockedTestFetch()` (same contract as `recordBlastRadius`/`evaluatePromptGate`); `SyncKflowStudioResponse.simulated?: boolean` added and set on the local test-env paths.
+- F2 `handleToggleAirGap` — optimistic set and failure rollback both minted `air_gapped_verified` while the `toggleAirGap` decoder honestly reports `air_gapped_unverified`. Optimistic mode is now `air_gapped_unverified`, and rollback restores the real prior mode via `airGapModeRef` (same render-synced ref pattern as `airGapLockedRef`).
+
+### P1
+
+- F3 `postTestWebhook` — claimed `status: "delivered"` on any 2xx while the server only records the event (`deliver_http=False`, emits `status: "recorded_local"`). Now decodes `raw.status` verbatim (`delivered`/`recorded_local`/`verified_local`/`failed`, else `unreported`); the panel annotates `recorded_local` as "not delivered to endpoint".
+- F4 `openWorkspace` — minted `branch: "feat/unified-dev-app"` and `filesCount: 42`; the emitter returns neither. Both now `null` → "unreported" in `OnboardingModal`.
+- F5 `execSandboxTerminal` — `exitCode ?? 0` and `sandboxed ?? true` minted exit-0 + confinement on partial bodies. Both now `| null` ("exit unreported" in the log line; inspector already null-guards).
+- F6 `startExecutionRunStream` — aggregate claimed `awaiting_p10_approval` for a fully-simulated preview and `completed` for a live stream that ended with no terminal event. Now: all-simulated → `unreachable`, live-without-terminal → new `incomplete` status ("Stream ended — no terminal event reported"). `LiveExecutionDrawer` derives the P-10 gate from the event stream (`p10.held` not closed by a decision/terminal event) so the labeled simulated rehearsal still works.
+
+### P2
+
+- F7 `validateByomCredentialClient` — "Verified {provider} API credential" after only a format/type check → code `FORMAT_CHECK_PASSED_NOT_PROVIDER_VERIFIED`, message states "not verified against the provider".
+- F8 `toggleAgentManifest` — minted `version: "1.0.0"` into the real POST URL `/v1/agents/registry/{name}/1.0.0/toggle` when the version was unresolvable → now refuses outside the test environment.
+- F9 `decodeGoldenEvalResult` — substituted 16 hardcoded `FALLBACK_GOLDEN_PROBES` (all `passed:true`, canned "Verified…" evidence) into a live-shaped result and derived counts/rates from them. Now `total_cases`/`passed_cases`/`failed_cases`/`pass_rate`/`duration_ms` → `null` ("unreported"/"unmeasured") when `raw.cases` is absent, categories score 0 → "unmeasured", and each substituted probe carries `simulated` → renders a "SIMULATED" badge instead of PASSED.
+- F10 `decodeVaultItem` — hardcoded `cipher: "AES-256-GCM"` per secret; the wire carries no per-secret cipher (only `/vault/status` emits `encryption`). `cipher` → `string | undefined` → "cipher unreported".
+- F11 `registerMeshNode` — POST body minted `region:"local-loopback"`, `vram_gb:32`, `status:"ONLINE"` → omits unset fields, server defaults/report.
+- F12 `decideHarnessTicket` — POST body minted `reason:"Verified safe workspace scope"` → omitted when unset (local test path records "unreported").
+- F13 `decodeSseEvent` — unlabeled SSE frame minted `type: "step.completed"` → new `"unreported"` event type.
+- F14 `handleUpdateAgentModel` — dead mutation (no server call, no diagnostic). Now persists honestly via `persistAgentModelOverride` (new `keelway.agent-model-overrides.v1` localStorage map applied in `initialAgentPool`) — durable local preference, no fabricated backend.
+
+### P3
+
+- F15 `decodeKflowRun` — node/run `status` minted `"pending"` → `"unreported"` (KflowNodeStatus union + KFLOW_STATUSES + LiveRunsRollup badge `unmeasured`).
+- F16 `fetchSbom` — `spdxVersion:"SPDX-2.3"` / `specVersion:"1.5"` mints → "unreported".
+- F17 `fetchWorkspacesList` — `branch ?? "main"` backup mint → `?? "unreported"`.
+- F18 `recordBlastRadius` — POSTed `syscalls_audited`, a field absent from `BlastRadiusRecordRequest` (server computes it) → dropped.
+- F19 DevX `dlp_redacted` — minted via `[REDACTED_SECRET]` prompt-scan heuristic → `boolean | null`.
+- F20 MCP eval — `protocol_version: "2025-06-18"` minted on servers/tools that don't report it → "unreported"; register `status: "registered"` on empty body → "unreported".
+
+## Verification (R19)
+
+- `npx tsc --noEmit` → clean; `npx vite build` → clean (`core/dev_app_dist` rebuilt)
+- Stale pins updated to the honest contract: `phase7-mcp-and-golden-evals` (simulated run → "unreported" pass rate, "unmeasured" categories, "SIMULATED" probe badges); `files-record-settings` (`openInEditorFn` called with path only)
+- Full 62-file vitest sweep green — 501 tests, zero failures
+- Zero Python changed; `OpenInEditorRequest`/`BlastRadiusRecordRequest`/webhook `recorded_local` verified against `core/api/sync_routes.py`, `platform_studio_routes.py`, `rbac_webhooks.py`

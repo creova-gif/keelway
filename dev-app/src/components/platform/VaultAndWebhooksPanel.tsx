@@ -222,7 +222,7 @@ export function VaultAndWebhooksPanel({
                     <span className="font-semibold text-fg">{item.name}</span>
                     {item.seeded ? <SemanticBadge kind="seeded" /> : null}
                     <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 text-[11px] text-accent">{item.maskedPreview ?? "no preview"}</span>
-                    <span className="text-[11px] text-fg-muted">{`v${item.version ?? "?"} · ${item.cipher}`}</span>
+                    <span className="text-[11px] text-fg-muted">{`v${item.version ?? "?"} · ${item.cipher ?? "cipher unreported"}`}</span>
                   </div>
                   <div className="font-mono text-[11px] text-fg-muted">{`ns:${item.namespace} · ${item.fingerprintSha256 ?? "fingerprint unreported"}${item.updatedAt ? ` · ${item.updatedAt}` : ""}`}</div>
                 </div>
@@ -295,7 +295,7 @@ export function VaultAndWebhooksPanel({
                       </div>
                     ) : (
                       <div role="status" className={`rounded-xs border px-2.5 py-1 font-mono text-[11px] ${receipt.status === "delivered" ? "border-ok/40 bg-ok-subtle text-fg" : "border-warning/45 bg-warning-subtle text-fg"}`}>
-                        {`X-Keelway-Signature-256: ${receipt.signatureHeader} · event:${receipt.eventId}${receipt.status === "verified_local" ? " · verified locally only — not delivered to endpoint" : ""}`}
+                        {`X-Keelway-Signature-256: ${receipt.signatureHeader} · event:${receipt.eventId}${receipt.status === "verified_local" || receipt.status === "recorded_local" ? " · recorded locally only — not delivered to endpoint" : ""}`}
                       </div>
                     )
                   ) : null}

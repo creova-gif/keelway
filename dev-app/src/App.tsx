@@ -304,6 +304,8 @@ export function App({
   const navNonceRef = useRef(0);
   const airGapLockedRef = useRef(egress.airGapLocked);
   airGapLockedRef.current = egress.airGapLocked;
+  const airGapModeRef = useRef(egress.mode);
+  airGapModeRef.current = egress.mode;
   const airGapReqSeqRef = useRef(0);
 
   // Server-authoritative task list: `/v1/agent/runs` merges live loops with
@@ -753,10 +755,11 @@ export function App({
     const desired = explicitNext ?? !previous;
     airGapLockedRef.current = desired;
     const reqSeq = ++airGapReqSeqRef.current;
+    const previousMode = airGapModeRef.current;
     setEgress((prev) => ({
       ...prev,
       airGapLocked: desired,
-      mode: desired ? "air_gapped_verified" : "unmeasured",
+      mode: desired ? "air_gapped_unverified" : "unmeasured",
     }));
     try {
       const res = await toggleAirGap(desired);
@@ -767,7 +770,7 @@ export function App({
     } catch {
       if (!mountedRef.current || reqSeq !== airGapReqSeqRef.current) return;
       airGapLockedRef.current = previous;
-      setEgress((curr) => ({ ...curr, airGapLocked: previous, mode: previous ? "air_gapped_verified" : "unmeasured" }));
+      setEgress((curr) => ({ ...curr, airGapLocked: previous, mode: previousMode }));
     }
   }, []);
 

@@ -1,7 +1,7 @@
 import { getStudioToken } from "@/lib/api";
 
 export type RbacRoleId = "owner" | "admin" | "builder" | "operator" | "viewer";
-export type LiveExecutionStatus = "idle" | "streaming" | "awaiting_p10_approval" | "completed" | "aborted" | "unreachable";
+export type LiveExecutionStatus = "idle" | "streaming" | "awaiting_p10_approval" | "completed" | "aborted" | "unreachable" | "incomplete";
 
 export interface WorkspaceDirectoryItem {
   id: string; name: string; branch: string; path?: string;
@@ -9,7 +9,7 @@ export interface WorkspaceDirectoryItem {
 }
 export interface VaultSecretMetaItem {
   name: string; namespace: string; maskedPreview?: string; fingerprintSha256?: string;
-  version?: number; cipher: "AES-256-GCM"; updatedAt?: string; seeded?: boolean;
+  version?: number; cipher?: string; updatedAt?: string; seeded?: boolean;
 }
 export interface WebhookEndpointItem {
   id: string; url: string; events: string[]; description: string;
@@ -17,11 +17,11 @@ export interface WebhookEndpointItem {
 }
 export interface WebhookDeliveryReceipt {
   webhookId: string; eventId: string; eventType: string;
-  signatureHeader: string; timestamp: string; status: "delivered" | "verified_local" | "unreachable" | "failed";
+  signatureHeader: string; timestamp: string; status: "delivered" | "recorded_local" | "verified_local" | "unreachable" | "unreported" | "failed";
 }
 export interface LiveExecutionEvent {
   seq: number; runId: string;
-  type: "run.started" | "step.tool_call" | "step.completed" | "p10.held" | "p10.approved" | "p10.denied" | "run.completed" | "run.aborted" | "runtime.unreachable";
+  type: "run.started" | "step.tool_call" | "step.completed" | "p10.held" | "p10.approved" | "p10.denied" | "run.completed" | "run.aborted" | "runtime.unreachable" | "unreported";
   label: string; detail: string; timestamp: string; receiptSha256?: string; status?: LiveExecutionStatus;
   /** True when the event was scripted locally — never presented as ledger truth. */
   simulated?: boolean;
@@ -141,7 +141,7 @@ export async function fetchWorkspacesList(): Promise<WorkspaceDirectoryItem[] | 
   if (!res.ok || !isRecord(res.data) || !Array.isArray(res.data.workspaces)) return null;
   const items = res.data.workspaces.filter(isRecord).map((w): WorkspaceDirectoryItem | null =>
     typeof w.id === "string" && typeof w.name === "string"
-      ? { id: w.id, name: w.name, branch: typeof w.branch === "string" ? w.branch : "main", path: typeof w.path === "string" ? w.path : "" }
+      ? { id: w.id, name: w.name, branch: typeof w.branch === "string" ? w.branch : "unreported", path: typeof w.path === "string" ? w.path : "" }
       : null,
   ).filter((w): w is WorkspaceDirectoryItem => w !== null);
   return items.length > 0 ? items : null;
@@ -151,7 +151,17 @@ export async function postCreateWorkspace(payload: { id: string; name: string; b
   const res = await requestRuntimeJson("/v1/platform/workspaces", {
     method: "POST", body: JSON.stringify({ id: payload.id, name: payload.name, branch: payload.branch, isolation_mode: payload.isolationMode ?? "sqlite_wal_local" }),
   });
-  return { ok: res.ok, workspace: { id: payload.id, name: payload.name, branch: payload.branch, path: "" } };
+  if (!res.ok) return { ok: false, workspace: { id: payload.id, name: payload.name, branch: payload.branch } };
+  const w = isRecord(res.data) ? res.data : {};
+  return {
+    ok: true,
+    workspace: {
+      id: typeof w.id === "string" ? w.id : payload.id,
+      name: typeof w.name === "string" ? w.name : payload.name,
+      branch: typeof w.branch === "string" ? w.branch : payload.branch,
+      isolationMode: w.isolation_mode === "airgap_seatbelt" || w.isolation_mode === "vpc_tenant" ? w.isolation_mode : "sqlite_wal_local",
+    },
+  };
 }
 
 export async function postRbacCheck(payload: { workspaceId: string; actorId?: string; role: RbacRoleId; permission: string }): Promise<{ allowed: boolean; role: RbacRoleId; permission: string; reason: string; evaluatedLocally: boolean }> {
@@ -173,7 +183,8 @@ function decodeVaultItem(raw: unknown): VaultSecretMetaItem | null {
     name: raw.name, namespace: typeof raw.namespace === "string" ? raw.namespace : "byom",
     maskedPreview: typeof (raw.masked_preview ?? raw.maskedPreview) === "string" ? String(raw.masked_preview ?? raw.maskedPreview) : undefined,
     fingerprintSha256: fp ? (fp.startsWith("sha256:") ? fp : `sha256:${fp}`) : undefined,
-    version: typeof raw.version === "number" ? raw.version : undefined, cipher: "AES-256-GCM",
+    version: typeof raw.version === "number" ? raw.version : undefined,
+    cipher: typeof raw.cipher === "string" ? raw.cipher : undefined,
     updatedAt: typeof (raw.updated_at ?? raw.updatedAt) === "string" ? String(raw.updated_at ?? raw.updatedAt) : undefined,
   };
 }
@@ -264,13 +275,19 @@ export async function postTestWebhook(webhookId: string, workspaceId = "default"
     eventType: String(raw.event_type ?? "webhook.ping"),
     signatureHeader: unreachable ? "" : typeof serverSig === "string" ? (rawSig.startsWith("sha256=") ? rawSig : `sha256=${rawSig}`) : `${rawSig} (locally computed — not delivered)`,
     timestamp: String(raw.timestamp ?? "unreported"),
-    status: unreachable ? "unreachable" : res.ok ? "delivered" : "failed",
+    status: unreachable
+      ? "unreachable"
+      : res.ok
+        ? raw.status === "delivered" || raw.status === "recorded_local" || raw.status === "verified_local" || raw.status === "failed"
+          ? raw.status
+          : "unreported"
+        : "failed",
   };
 }
 
 function decodeSseEvent(raw: unknown, fallbackRunId: string, seq: number, fallbackType?: string): LiveExecutionEvent | null {
   if (!isRecord(raw)) return null;
-  const rawType = String(raw.type ?? raw.event ?? fallbackType ?? "step.completed") as LiveExecutionEvent["type"];
+  const rawType = String(raw.type ?? raw.event ?? fallbackType ?? "unreported") as LiveExecutionEvent["type"];
   const sha = typeof (raw.receipt_sha256 ?? raw.receiptSha256 ?? raw.sha256) === "string" ? String(raw.receipt_sha256 ?? raw.receiptSha256 ?? raw.sha256) : undefined;
   return {
     seq: typeof raw.seq === "number" ? raw.seq : seq, runId: String(raw.run_id ?? raw.runId ?? fallbackRunId), type: rawType,
@@ -350,9 +367,11 @@ export async function startExecutionRunStream(params: {
     fallbackEvents.forEach((ev) => { collected.push(ev); params.onEvent(ev); });
   }
   const finalRunId = collected[0]?.runId ?? fallbackRunId;
-  const held = collected.some((e) => e.type === "p10.held") && !collected.some((e) => e.type === "run.completed" || e.type === "run.aborted");
-  const unreachable = collected.some((e) => e.type === "runtime.unreachable");
-  return { runId: finalRunId, status: held ? "awaiting_p10_approval" : unreachable ? "unreachable" : "completed", events: collected };
+  const terminal = collected.some((e) => e.type === "run.completed" || e.type === "run.aborted");
+  const held = collected.some((e) => e.type === "p10.held") && !terminal;
+  const unreachable = collected.some((e) => e.type === "runtime.unreachable") || (collected.length > 0 && collected.every((e) => e.simulated));
+  const status: LiveExecutionStatus = unreachable ? "unreachable" : held ? "awaiting_p10_approval" : terminal ? "completed" : "incomplete";
+  return { runId: finalRunId, status, events: collected };
 }
 
 export async function postExecutionP10Decision(params: { runId: string; decision: "approve" | "deny"; workspaceId?: string; role?: RbacRoleId }): Promise<{ ok: boolean; status: LiveExecutionStatus; events: LiveExecutionEvent[] }> {

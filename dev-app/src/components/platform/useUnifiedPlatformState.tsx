@@ -47,7 +47,7 @@ import {
 } from "@/lib/platformApi";
 import { isRecord } from "@/lib/apiDecoders";
 import { fetchAgentRegistry, postAgentRegistryToggle } from "@/lib/api";
-import { initialAgentPool, persistCustomAgent } from "@/lib/customAgents";
+import { initialAgentPool, persistAgentModelOverride, persistCustomAgent } from "@/lib/customAgents";
 import { initialWorkspacePool, isKnownWorkspaceId, persistWorkspace, unpersistWorkspace } from "@/lib/workspaceLinks";
 import { recordDiagnostic } from "@/lib/diagnostics";
 import type { AgentRegistryRecord } from "@/lib/types";
@@ -297,6 +297,7 @@ export function useUnifiedPlatformState(options: {
 
   const handleUpdateAgentModel = useCallback((agentId: string, modelId: string) => {
     setAgents((prev) => prev.map((a) => (a.id === agentId ? { ...a, defaultModel: modelId } : a)));
+    persistAgentModelOverride(agentId, modelId);
   }, []);
 
   const handleCreateIssue = useCallback(

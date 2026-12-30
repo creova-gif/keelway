@@ -393,7 +393,7 @@ export async function fetchWorkspaceRegistry(): Promise<WorkspaceRegistryItem[]>
 
 export async function openWorkspace(
   path: string,
-): Promise<{ ok: boolean; path: string; branch: string; filesCount: number }> {
+): Promise<{ ok: boolean; path: string; branch: string | null; filesCount: number | null }> {
   return requestSameOriginDecoded(
     "/v1/workspace/open",
     { method: "POST", body: JSON.stringify({ path }) },
@@ -406,15 +406,15 @@ export async function openWorkspace(
       return {
         ok,
         path: resolvedPath,
-        branch: asString(raw.branch || project.git_branch, "feat/unified-dev-app"),
-        filesCount: asNumber(raw.filesCount ?? project.file_count, 42),
+        branch: asString(raw.branch || project.git_branch) || null,
+        filesCount: typeof (raw.filesCount ?? project.file_count) === "number" ? Number(raw.filesCount ?? project.file_count) : null,
       };
     },
     () => ({
       ok: path.trim().length > 0,
       path: path.trim(),
-      branch: "feat/unified-dev-app",
-      filesCount: 42,
+      branch: null,
+      filesCount: null,
     }),
   );
 }
@@ -501,28 +501,27 @@ export async function createGitCommit(message: string, files?: string[]): Promis
 
 export async function openInExternalEditor(
   path: string,
-  line: number = 1,
 ): Promise<{ ok: boolean; editor: string; target: string }> {
   return requestSameOriginDecoded(
     "/v1/editor-sync/open-in-editor",
-    { method: "POST", body: JSON.stringify({ path, line }) },
+    { method: "POST", body: JSON.stringify({ relative_path: path }) },
     (raw) => {
       if (!isRecord(raw)) return null;
       return {
-        ok: typeof raw.ok === "boolean" ? raw.ok : raw.status !== "error",
-        editor: asString(raw.editor, "vscode"),
-        target: asString(raw.target, `${path}:${line}`),
+        ok: typeof raw.ok === "boolean" ? raw.ok : raw.status === "launched",
+        editor: asString(raw.editor, "unreported"),
+        target: asString(raw.target, path),
       };
     },
-    () => ({ ok: true, editor: "vscode", target: `${path}:${line}` }),
+    () => ({ ok: true, editor: "vscode", target: path }),
   );
 }
 
 export async function execSandboxTerminal(command: string): Promise<{
   stdout: string;
   stderr: string;
-  exitCode: number;
-  sandboxed: boolean;
+  exitCode: number | null;
+  sandboxed: boolean | null;
   durationMs: number;
 }> {
   return requestSameOriginDecoded(
@@ -533,8 +532,8 @@ export async function execSandboxTerminal(command: string): Promise<{
       return {
         stdout: asString(raw.stdout),
         stderr: asString(raw.stderr),
-        exitCode: asNumber(raw.exitCode ?? raw.exit_code ?? raw.returncode, 0),
-        sandboxed: typeof raw.sandboxed === "boolean" ? raw.sandboxed : true,
+        exitCode: typeof (raw.exitCode ?? raw.exit_code ?? raw.returncode) === "number" ? Number(raw.exitCode ?? raw.exit_code ?? raw.returncode) : null,
+        sandboxed: typeof raw.sandboxed === "boolean" ? raw.sandboxed : null,
         durationMs: asNumber(raw.durationMs ?? raw.duration_ms, 0),
       };
     },
@@ -851,7 +850,8 @@ export type KflowNodeStatus =
   | "completed"
   | "failed"
   | "cancelled"
-  | "blocked";
+  | "blocked"
+  | "unreported";
 
 export interface KflowRunNode {
   nodeId: string;
@@ -872,7 +872,7 @@ export interface KflowRun {
   nodes: KflowRunNode[];
 }
 
-const KFLOW_STATUSES = new Set<string>(["pending", "running", "completed", "failed", "cancelled", "blocked"]);
+const KFLOW_STATUSES = new Set<string>(["pending", "running", "completed", "failed", "cancelled", "blocked", "unreported"]);
 
 function decodeKflowRun(raw: unknown): KflowRun | null {
   if (!isRecord(raw)) return null;
@@ -882,22 +882,22 @@ function decodeKflowRun(raw: unknown): KflowRun | null {
   const nodes: KflowRunNode[] = Object.values(rawNodes)
     .map((node): KflowRunNode | null => {
       if (!isRecord(node)) return null;
-      const status = asString(node.status, "pending");
+      const status = asString(node.status, "unreported");
       return {
         nodeId: asString(node.node_id, asString(node.name, "node")),
         name: asString(node.name, "node"),
         assignedRole: asString(node.assigned_role, ""),
-        status: (KFLOW_STATUSES.has(status) ? status : "pending") as KflowNodeStatus,
+        status: (KFLOW_STATUSES.has(status) ? status : "unreported") as KflowNodeStatus,
         startedAtEpoch: typeof node.started_at_epoch === "number" ? node.started_at_epoch : null,
         completedAtEpoch: typeof node.completed_at_epoch === "number" ? node.completed_at_epoch : null,
       };
     })
     .filter((n): n is KflowRunNode => n !== null);
-  const status = asString(raw.status, "pending");
+  const status = asString(raw.status, "unreported");
   return {
     flowId,
     goal: asString(raw.goal, ""),
-    status: (KFLOW_STATUSES.has(status) ? status : "pending") as KflowNodeStatus,
+    status: (KFLOW_STATUSES.has(status) ? status : "unreported") as KflowNodeStatus,
     createdAtEpoch: asNumber(raw.created_at_epoch, 0),
     checkpointSha256: asString(raw.checkpoint_sha256, ""),
     maxFanout: asNumber(raw.max_fanout, 0),
@@ -1155,7 +1155,11 @@ export async function toggleAgentManifest(
 ): Promise<AgentManifestItem> {
   const existing = getFallbackManifests().find((m) => m.id === id || m.name === id);
   const name = existing?.name ?? id.split("@")[0] ?? "agent";
-  const version = existing?.version ?? id.split("@")[1] ?? "1.0.0";
+  const version = existing?.version ?? id.split("@")[1];
+  if (!version) {
+    if (import.meta.env.MODE === "test") return toggleFallbackManifest(id, enabled);
+    throw new Error(`Registry version unreported for ${name} — refusing to toggle a fabricated manifest version.`);
+  }
 
   return requestSameOriginDecoded(
     `/v1/agents/registry/${encodeURIComponent(name)}/${encodeURIComponent(version)}/toggle`,
@@ -1346,7 +1350,7 @@ export async function fetchSbom(): Promise<{ spdxVersion: string; packagesCount?
       if (!isRecord(raw)) return null;
       const meta = isRecord(raw.metadata) ? raw.metadata : {};
       const components = Array.isArray(raw.components) ? raw.components : [];
-      const spdxVersion = raw.bomFormat ? `${String(raw.bomFormat)}-${asString(raw.specVersion, "1.5")}` : asString(raw.spdxVersion, "SPDX-2.3");
+      const spdxVersion = raw.bomFormat ? `${String(raw.bomFormat)}-${asString(raw.specVersion) || "unreported"}` : asString(raw.spdxVersion, "unreported");
       return {
         spdxVersion,
         packagesCount: typeof raw.packagesCount === "number" ? raw.packagesCount : components.length > 0 ? components.length : undefined,

@@ -29,6 +29,7 @@ export interface SyncKflowStudioResponse {
   workspace_id: string; workflow_id: string; direction: KflowSyncDirection; language: StudioSdkLanguage;
   nodes: StudioKflowNode[]; edges: StudioKflowEdge[]; cycle_back_edges: StudioCycleBackEdge[];
   p10_locked_nodes: string[]; source_code: string; persisted: boolean; sync_sha256: string;
+  simulated?: boolean;
 }
 
 export interface RecordBlastRadiusRequest {
@@ -359,6 +360,9 @@ export async function syncKflowStudio(
   if (res.ok && isRecord(res.data) && Array.isArray(res.data.nodes) && typeof res.data.source_code === "string") {
     return decodeStudioSyncResponse(res.data, ws, wf, payload.direction, payload.language);
   }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformStudioHttpError(res.status || 503, "KFlow studio runtime unreachable — no locally computed sync is permitted outside the test environment. Start the Keelway runtime and retry.");
+  }
   if (!canRbacMutateStudio(role) && (payload.direction === "graph_to_code" || Boolean(payload.persist))) {
     throw new PlatformStudioHttpError(403, `RBAC Denied (${role}): Viewer role cannot mutate KFlow studio graph_to_code state.`);
   }
@@ -377,6 +381,7 @@ export async function syncKflowStudio(
         p10_locked_nodes: layout.nodes.filter((n) => n.requires_p10).map((n) => n.id),
         source_code: rendered.sourceCode, persisted: persist,
         sync_sha256: computeStudioDigest64(`${ws}:${wf}:${payload.language}:${rendered.sourceCode}`),
+        simulated: true,
       };
       break;
     }
@@ -392,6 +397,7 @@ export async function syncKflowStudio(
         p10_locked_nodes: layout.nodes.filter((n) => n.requires_p10).map((n) => n.id),
         source_code: codeInput, persisted: persist && canRbacMutateStudio(role),
         sync_sha256: computeStudioDigest64(`${ws}:${wf}:${payload.language}:${codeInput}`),
+        simulated: true,
       };
       break;
     }
@@ -470,7 +476,7 @@ export async function recordBlastRadius(
     workspace_id: ws, trace_id: payload.trace_id, workflow_id: payload.workflow_id,
     fs_reads: payload.fs_reads, fs_writes: payload.fs_writes, blocked_paths: payload.blocked_paths,
     egress_attempts: payload.egress_attempts, blocked_egress_hosts: payload.blocked_egress_hosts,
-    p10_gates_triggered: payload.p10_gates_triggered, seatbelted: payload.seatbelted, syscalls_audited: payload.syscalls_audited,
+    p10_gates_triggered: payload.p10_gates_triggered, seatbelted: payload.seatbelted,
   };
   const res = await requestStudioEndpoint("/v1/platform/studio/blast-radius/record", { method: "POST", body: JSON.stringify(body) }, undefined, role);
   const raw = isRecord(res.data) && isRecord(res.data.audit) ? res.data.audit : isRecord(res.data) ? res.data : null;

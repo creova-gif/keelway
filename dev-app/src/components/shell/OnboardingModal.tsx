@@ -65,8 +65,8 @@ export function OnboardingModal({
   const [workspacePath, setWorkspacePath] = useState(defaultWorkspacePath);
   const [openedWorkspaceInfo, setOpenedWorkspaceInfo] = useState<{
     path: string;
-    branch: string;
-    filesCount: number;
+    branch: string | null;
+    filesCount: number | null;
   } | null>(null);
   const [doctorChecks, setDoctorChecks] = useState<DoctorCheckItem[]>([]);
   const [doctorLoading, setDoctorLoading] = useState(false);
@@ -196,7 +196,7 @@ export function OnboardingModal({
     const chosenWeight = weights?.find((w) => w.id === defaultModel);
     onComplete({
       workspacePath: workspacePath.trim() || defaultWorkspacePath,
-      branch: openedWorkspaceInfo?.branch,
+      branch: openedWorkspaceInfo?.branch ?? undefined,
       doctorChecks,
       routingPolicy,
       defaultModel,
@@ -551,9 +551,9 @@ export function OnboardingModal({
                     </code>{" "}
                     on branch{" "}
                     <code dir="ltr" className="unicode-bidi-isolate font-mono text-fg">
-                      {openedWorkspaceInfo.branch}
+                      {openedWorkspaceInfo.branch ?? "unreported"}
                     </code>{" "}
-                    ({openedWorkspaceInfo.filesCount} files)
+                    ({openedWorkspaceInfo.filesCount ?? "unreported"} files)
                   </p>
                 ) : null}
                 {workspaceError ? (

@@ -701,7 +701,7 @@ export function FilesWorkspace({
               variant="secondary"
               disabled={!activePath}
               onClick={() =>
-                void openInEditorFn(activePath, activeLine)
+                void openInEditorFn(activePath)
                   .then((res) => setStatusMessage(res.ok ? `Opened ${res.target} in ${res.editor}` : `External editor ${res.editor} did not confirm the open request.`))
                   .catch((err) => setStatusMessage(`Could not open in external editor: ${failureSentence(err)}`))
               }

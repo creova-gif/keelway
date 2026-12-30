@@ -21,7 +21,7 @@ export interface IngestOtelTraceRequest {
 export interface FlightTapeStep {
   step_index: number; span_id: string; node_name: string; span_kind: string; model_id: string;
   prompt: string; output: string; input_tokens: number | null; output_tokens: number | null;
-  cost_usd: number | null; duration_ms: number | null; cached_reuse: boolean; dlp_redacted: boolean; step_sha256: string;
+  cost_usd: number | null; duration_ms: number | null; cached_reuse: boolean; dlp_redacted: boolean | null; step_sha256: string;
 }
 
 export interface FlightTapeRecord {
@@ -293,7 +293,7 @@ function decodeStep(raw: Record<string, unknown>, traceId: string, idx: number):
     cost_usd: typeof raw.cost_usd === "number" ? Number(raw.cost_usd.toFixed(6)) : cachedReuse ? 0 : null,
     duration_ms: typeof raw.duration_ms === "number" ? raw.duration_ms : null,
     cached_reuse: cachedReuse,
-    dlp_redacted: Boolean(raw.dlp_redacted ?? String(raw.prompt ?? raw.prompt_text ?? "").includes("[REDACTED_SECRET]")),
+    dlp_redacted: typeof raw.dlp_redacted === "boolean" ? raw.dlp_redacted : null,
     step_sha256: typeof raw.step_sha256 === "string" || typeof raw.sha256 === "string" ? toSha(String(raw.step_sha256 ?? raw.sha256)) : computeDigest64(`${traceId}:${stepIndex}:${nodeName}`),
   };
 }

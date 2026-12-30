@@ -11,7 +11,7 @@ export interface TerminalExecEntry {
   command: string;
   stdout: string;
   stderr: string;
-  exitCode: number;
+  exitCode: number | null;
   durationMs: number;
 }
 
