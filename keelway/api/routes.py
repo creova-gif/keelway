@@ -37,7 +37,7 @@ ACTIVE_RUNS: Dict[str, GovernedRunCoordinator] = {}
 SHARED_POLICY_ENGINE = PolicyEngine()
 SHARED_WEBHOOK_HANDLER = handler_from_environment()
 SHARED_AUDIT_EXPORTER = AuditExporter()
-SHARED_AUDIT_STORE = SQLiteAuditStore("keelway_audit.db")
+SHARED_AUDIT_STORE = SQLiteAuditStore()
 
 
 

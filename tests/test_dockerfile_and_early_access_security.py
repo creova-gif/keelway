@@ -117,3 +117,37 @@ def test_governance_files_and_readme_technical_precision() -> None:
     assert "HTTP-level" in readme and "KV-cache" in readme
     assert "bubblewrap" in readme and "Seatbelt" in readme
     assert "2-Human Quorum" in readme
+
+
+def test_container_health_probes_target_real_endpoints() -> None:
+    """KEEL-REL-074: healthchecks must hit real probe endpoints, not HTML pages."""
+    dockerfile_text = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+    logical = re.sub(r"\\\n\s*", " ", dockerfile_text)
+    hc_directives = [
+        line.strip()
+        for line in logical.splitlines()
+        if line.strip().upper().startswith("HEALTHCHECK")
+    ]
+    assert hc_directives, "Dockerfile must declare a HEALTHCHECK"
+    hc = hc_directives[-1]
+    assert "/healthz" in hc, (
+        "Dockerfile HEALTHCHECK must probe /healthz (audit-store-backed), "
+        "not a UI route that stays up when the DB is down"
+    )
+    assert "http://127.0.0.1:8000" in hc or "http://localhost:8000" in hc
+
+    compose_text = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    # control-plane inherits the image HEALTHCHECK (/healthz on :8000) and must
+    # not override it with a UI-route probe.
+    cp_block = compose_text.split("keelway-control-plane:")[1].split("keelway-platform:")[0]
+    assert "healthcheck" not in cp_block, (
+        "control-plane should inherit the image HEALTHCHECK (/healthz); "
+        "an override risks re-introducing a UI-route probe"
+    )
+    assert ":7420/health" in compose_text, (
+        "keelway-platform compose service must probe core app's /health on :7420"
+    )
+    assert "disable: true" in compose_text, (
+        "keelway-runner is a daemon with no HTTP listener; it must disable the "
+        "inherited image HEALTHCHECK or it reports permanently unhealthy"
+    )
