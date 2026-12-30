@@ -379,11 +379,11 @@ export function SettingsPermissionsPanel({
   };
 
   const handleToggleManifest = async (item: AgentManifestItem) => {
-    if (togglingSetRef.current.has(item.id)) return;
+    if (item.enabled === null || togglingSetRef.current.has(item.id)) return;
     togglingSetRef.current.add(item.id);
     setTogglingIds((prev) => ({ ...prev, [item.id]: true }));
     try {
-      const updated = await toggleManifestFn(item.id, !item.enabled);
+      const updated = await toggleManifestFn(item.id, item.enabled === null ? true : !item.enabled);
       if (!mountedRef.current) return;
       setManifests((prev) =>
         prev.map((m) => (m.id === item.id ? { ...m, enabled: updated.enabled } : m)),
@@ -438,7 +438,9 @@ export function SettingsPermissionsPanel({
         ? { dot: "bg-ok", text: "text-fg-muted", label: "Verified" }
         : status === "unsigned"
           ? { dot: "bg-warning", text: "text-warning", label: "Unsigned" }
-          : { dot: "bg-danger", text: "text-danger", label: "Invalid" };
+          : status === "invalid"
+            ? { dot: "bg-danger", text: "text-danger", label: "Invalid" }
+            : { dot: "bg-fg-dim", text: "text-fg-muted", label: "Unreported" };
     return (
       <span className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${spec.text}`}>
         <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${spec.dot}`} />
@@ -867,7 +869,7 @@ export function SettingsPermissionsPanel({
                       </div>
                       <div className="text-[11px] text-fg-muted">{item.description}</div>
                       <div className="mt-0.5 font-mono text-[11px] text-fg-muted">
-                        <code dir="ltr" className="unicode-bidi-isolate">{item.schemaVersion}</code>
+                        <code dir="ltr" className="unicode-bidi-isolate">{item.schemaVersion ?? "unreported"}</code>
                       </div>
                       {item.securityWarnings && item.securityWarnings.length > 0 ? (
                         <details className="mt-1 text-[11px]">
@@ -905,12 +907,13 @@ export function SettingsPermissionsPanel({
                       <Button
                         size="sm"
                         variant={item.enabled ? "secondary" : "danger-ghost"}
-                        aria-pressed={item.enabled}
-                        aria-label={`Kill-switch for ${item.name}@${item.version}: ${item.enabled ? "Enabled" : "Disabled"}`}
+                        aria-pressed={item.enabled === true}
+                        aria-label={`Kill-switch for ${item.name}@${item.version}: ${item.enabled === null ? "state unreported" : item.enabled ? "Enabled" : "Disabled"}`}
+                        disabled={item.enabled === null}
                         loading={Boolean(togglingIds[item.id])}
                         onClick={() => void handleToggleManifest(item)}
                       >
-                        {item.enabled ? "Enabled" : "Disabled"}
+                        {item.enabled === null ? "Unreported" : item.enabled ? "Enabled" : "Disabled"}
                       </Button>
                     </td>
                   </tr>

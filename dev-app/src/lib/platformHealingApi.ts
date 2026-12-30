@@ -16,7 +16,7 @@ export interface StructuredOutputRunRecord { run_id: string; workspace_id: strin
 export interface ProposedHealingPatch { target_surface: HealingTargetSurface; recommended_model: string; unified_diff: string; patched_prompt: string; }
 export interface SelfHealingDiagnosisRecord { diagnosis_id: string; workspace_id: string; trace_id: string | null; workflow_name: string; failure_class: FailureRootCauseClass; status: SelfHealingStatus; confidence: number; failed_node: string; diagnostic_model: string; summary: string; root_cause_evidence: string[]; proposed_patch: ProposedHealingPatch; verification_replay_trace_id: string | null; promoted_eval_case_id: string | null; dlp_redactions: number; diagnosis_sha256: string; created_at: string; simulated?: boolean; }
 export interface PromotedHealingEvalCase { case_id: string; title: string; case_sha256: string; }
-export interface ApplySelfHealingResponse { diagnosis: SelfHealingDiagnosisRecord; verified_healed: boolean; cached_steps_reused: number | null; replay_cost_usd: number | null; promoted_eval_case: PromotedHealingEvalCase | null; }
+export interface ApplySelfHealingResponse { diagnosis: SelfHealingDiagnosisRecord; verified_healed: boolean; cached_steps_reused: number | null; replay_cost_usd: number | null; promoted_eval_case: PromotedHealingEvalCase | null; simulated?: boolean; }
 export interface NormalizeContentBlocksRequest { workspace_id?: string; provider_format: ProviderWireFormat; model_id?: string; raw_payload: Record<string, unknown> | string; }
 export interface EnforceStructuredOutputRequest { workspace_id?: string; schema_name?: string; provider_format?: string; model_id?: string; json_schema: Record<string, unknown>; raw_output: string | Record<string, unknown>; strict_mode?: boolean; fail_closed?: boolean; }
 export interface FailedStepInput { step_index?: number; node_name?: string; model_id?: string; prompt_text?: string; output_text?: string; error_message?: string; expected_schema?: Record<string, unknown> | null; }
@@ -259,7 +259,7 @@ export async function applySelfHealingPatch(diagnosisId: string, req: ApplySelfH
   const evalCase: PromotedHealingEvalCase | null = promote ? { case_id: `evalcase-heal-${computeLocalFingerprintHex(`${ws}:${diagnosisId}`).slice(0, 10)}`, title: req.eval_title ?? `Self-Healed Regression · ${target.failure_class}`, case_sha256: shaHex(`${ws}:${diagnosisId}:eval`) } : null;
   const updated: SelfHealingDiagnosisRecord = { ...target, status: "VERIFIED_HEALED", verification_replay_trace_id: replayId, promoted_eval_case_id: evalCase?.case_id ?? null, diagnosis_sha256: shaHex(`${target.diagnosis_id}:VERIFIED_HEALED:${replayId}:${evalCase?.case_id ?? "none"}`) };
   diagsByWs.set(ws, list.map((d) => (d.diagnosis_id === diagnosisId ? updated : d)));
-  return { diagnosis: updated, verified_healed: true, cached_steps_reused: null, replay_cost_usd: null, promoted_eval_case: evalCase };
+  return { diagnosis: updated, verified_healed: true, cached_steps_reused: null, replay_cost_usd: null, promoted_eval_case: evalCase, simulated: true };
 }
 
 export async function fetchSelfHealingDiagnoses(workspaceId = "default", limit = 25, role: HealingRbacRole = "owner"): Promise<SelfHealingDiagnosisRecord[]> {

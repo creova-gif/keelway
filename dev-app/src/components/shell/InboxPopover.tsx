@@ -49,7 +49,7 @@ export function InboxPopover({
         setDenials(
           entries
             .filter(isDenialEntry)
-            .sort((a, b) => b.seq - a.seq)
+            .sort((a, b) => (b.seq ?? -1) - (a.seq ?? -1))
             .slice(0, DENIAL_ROW_LIMIT),
         );
       })
@@ -191,21 +191,21 @@ export function InboxPopover({
               </div>
               <ul className="divide-y divide-border">
                 {denials.map((entry) => (
-                  <li key={`denial-${entry.seq}`} className="flex items-center justify-between gap-2 px-3 py-2.5">
+                  <li key={`denial-${entry.seq ?? entry.hash}`} className="flex items-center justify-between gap-2 px-3 py-2.5">
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-danger" />
                         <span className="truncate font-semibold text-fg">{`${entry.action} — ${entry.target}`}</span>
                       </div>
                       <p className="mt-0.5 truncate font-mono text-[11px] text-fg-muted">
-                        {`Record #${entry.seq} · ${entry.actorLabel} · ${entry.timestampEt}`}
+                        {`Record ${entry.seq !== null ? `#${entry.seq}` : "unreported"} · ${entry.actorLabel} · ${entry.timestampEt}`}
                       </p>
                     </div>
                     {onOpenRecord ? (
                       <button
                         type="button"
                         onClick={() => {
-                          onOpenRecord(entry.seq);
+                          onOpenRecord(entry.seq ?? undefined);
                           setOpen(false);
                         }}
                         className="shrink-0 rounded-xs px-1.5 py-0.5 font-mono text-[11px] font-semibold text-fg-muted hover:bg-canvas hover:text-fg"

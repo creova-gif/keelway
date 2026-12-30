@@ -99,7 +99,7 @@ const RAIL_ITEMS: Array<{ section: RailSection; label: string; glyph: string }> 
   { section: "tasks", label: "Runs", glyph: "◈" },
   { section: "files", label: "Files", glyph: "▤" },
   { section: "record", label: "Evidence", glyph: "⛓" },
-  { section: "settings", label: "Environment", glyph: "⚙" },
+  { section: "settings", label: "Settings", glyph: "⚙" },
 ];
 
 function isTabMap(v: DevAppShellProps["logsDrawerContent"]): v is Partial<Record<LogsDrawerTab, React.ReactNode>> {
@@ -597,7 +597,7 @@ export function DevAppShell(props: DevAppShellProps): React.JSX.Element {
 
   const resolvedSidebarLabel =
     contextSidebarLabel ??
-    (activeSection === "tasks" ? "Runs" : activeSection === "files" ? "Files" : activeSection === "record" ? "Evidence" : "Environment");
+    (activeSection === "tasks" ? "Runs" : activeSection === "files" ? "Files" : activeSection === "record" ? "Evidence" : "Settings");
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {

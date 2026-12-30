@@ -299,7 +299,7 @@ export function EvidenceWorkspace({
     const bundleRows = bundles.map<EvidenceRecord>((b) => b);
     const tapeRows = tapeEntries.map<EvidenceRecord>((entry) => ({
       kind: "tape",
-      id: `tape-${entry.seq}`,
+      id: entry.seq !== null ? `tape-${entry.seq}` : `tape-noseq-${entry.hash || tapeEntries.indexOf(entry)}`,
       entry,
     }));
     return [...bundleRows, ...tapeRows];
@@ -593,7 +593,7 @@ export function EvidenceWorkspace({
                           <div className="min-w-0">
                             <div className="flex items-center justify-between gap-2">
                               <span className="truncate font-mono text-xs text-fg">
-                                #{record.entry.seq} · {record.entry.action}
+                                {record.entry.seq !== null ? `#${record.entry.seq}` : "unreported"} · {record.entry.action}
                               </span>
                             </div>
                             <div className="mt-1 flex items-center justify-between gap-2">
@@ -782,8 +782,12 @@ export function EvidenceWorkspace({
                 variant="secondary"
                 className="w-full"
                 onClick={() =>
-                  onOpenDiffInReview(selectedRecord.entry.diffPath!, selectedRecord.entry.seq)
+                  onOpenDiffInReview(
+                    selectedRecord.entry.diffPath!,
+                    selectedRecord.entry.seq ?? -1,
+                  )
                 }
+                disabled={selectedRecord.entry.seq === null}
               >
                 Open diff in Review
               </Button>
@@ -995,7 +999,7 @@ function TapeDetail({
   return (
     <div className="space-y-5 p-4">
       <div>
-        <h2 className="text-sm font-semibold text-fg">Platform tape · seq {entry.seq}</h2>
+        <h2 className="text-sm font-semibold text-fg">Platform tape · seq {entry.seq ?? "unreported"}</h2>
         <p className="mt-0.5 font-mono text-[11px] text-fg-muted">internal audit chain record</p>
       </div>
 
@@ -1009,7 +1013,7 @@ function TapeDetail({
       <section aria-label="Meta">
         <SectionHeading>Meta</SectionHeading>
         <div className="mt-1.5 divide-y divide-border">
-          <MetaRow label="seq" value={entry.seq} />
+          <MetaRow label="seq" value={entry.seq ?? "unreported"} />
           <MetaRow label="event" value={entry.action} />
           <MetaRow label="actor" value={`${entry.actorLabel} · ${entry.actorKind}`} />
           <MetaRow label="target" value={entry.target} />

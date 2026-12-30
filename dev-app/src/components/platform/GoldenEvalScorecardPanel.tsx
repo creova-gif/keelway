@@ -155,7 +155,7 @@ export function GoldenEvalScorecardPanel({
 
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {GOLDEN_EVAL_CATEGORY_META.map((cat) => {
-              const stat = evalRun.categories[cat.id] ?? { total: 0, passed: 0, pass_rate: null };
+              const stat = evalRun.categories[cat.id] ?? { total: null, passed: null, pass_rate: null };
               return (
                 <div
                   key={cat.id}
@@ -166,8 +166,8 @@ export function GoldenEvalScorecardPanel({
                     <code className="font-mono text-[11px] text-fg-muted">{cat.id}</code>
                   </div>
                   <SemanticBadge
-                    kind={stat.total === 0 ? "unmeasured" : stat.passed === stat.total ? "passed" : "failed"}
-                    labelOverride={stat.total === 0 ? "unmeasured" : `${stat.passed}/${stat.total} (${stat.pass_rate}%)`}
+                    kind={stat.total == null || stat.total === 0 ? "unmeasured" : stat.passed === stat.total ? "passed" : "failed"}
+                    labelOverride={stat.total == null || stat.passed == null ? "unmeasured" : stat.total === 0 ? "unmeasured" : `${stat.passed}/${stat.total} (${stat.pass_rate}%)`}
                   />
                 </div>
               );

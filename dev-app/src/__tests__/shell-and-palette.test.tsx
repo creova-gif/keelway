@@ -64,7 +64,7 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
     const tasksRailBtn = within(primaryNav).getByRole("button", { name: /^Runs/i });
     const filesRailBtn = within(primaryNav).getByRole("button", { name: "Files" });
     const recordRailBtn = within(primaryNav).getByRole("button", { name: "Evidence" });
-    const settingsRailBtn = within(primaryNav).getByRole("button", { name: "Environment" });
+    const settingsRailBtn = within(primaryNav).getByRole("button", { name: "Settings" });
 
     expect(tasksRailBtn).toHaveAttribute("aria-current", "page");
     expect(filesRailBtn).not.toHaveAttribute("aria-current");

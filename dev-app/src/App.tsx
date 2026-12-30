@@ -1049,7 +1049,7 @@ export function App({
         onSelectFile: (path: string) =>
           setFilesNavTarget({ path, line: 1, nonce: ++navNonceRef.current }),
         onSelectSymbol: (sym: CodeSymbolItem) =>
-          setFilesNavTarget({ path: sym.path, line: sym.line, nonce: ++navNonceRef.current }),
+          setFilesNavTarget({ path: sym.path, line: sym.line ?? undefined, nonce: ++navNonceRef.current }),
       };
       return <FilesExplorerSidebar {...effectiveProps} />;
     }
@@ -1514,7 +1514,7 @@ export function App({
           handleSelectSection("files");
         }}
         onSelectSymbol={(sym) => {
-          setFilesNavTarget({ path: sym.path, line: sym.line, nonce: ++navNonceRef.current });
+          setFilesNavTarget({ path: sym.path, line: sym.line ?? undefined, nonce: ++navNonceRef.current });
           handleSelectSection("files");
         }}
         onSelectSettingOrModel={handleSelectSettingOrModel}

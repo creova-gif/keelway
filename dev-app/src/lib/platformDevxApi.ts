@@ -337,19 +337,23 @@ export async function ingestOtelTrace(
   payload: IngestOtelTraceRequest = {}, role: WorkspaceRbacRole = "owner",
 ): Promise<FlightTapeRecord> {
   const ws = payload.workspace_id ?? "default";
-  const sample = buildSampleOtelTracePayload(ws);
   const body: Record<string, unknown> = {
     workspace_id: ws,
-    title: payload.title ?? sample.title,
-    workflow_name: payload.title ?? sample.title,
-    service_name: payload.service_name ?? sample.service_name,
     source_framework: "opentelemetry_genai",
   };
+  // Never synthesize trace content into the live POST — a fabricated span list
+  // would be persisted server-side as a real flight tape. Callers that want a
+  // sample opt in explicitly via buildSampleOtelTracePayload.
+  if (payload.title !== undefined) {
+    body.title = payload.title;
+    body.workflow_name = payload.title;
+  }
+  if (payload.service_name !== undefined) body.service_name = payload.service_name;
   if (payload.trace_id) body.trace_id = payload.trace_id;
   if (payload.resourceSpans && !payload.spans) body.resourceSpans = payload.resourceSpans;
-  else body.spans = payload.spans ?? sample.spans;
+  else if (payload.spans) body.spans = payload.spans;
 
-  const usedSpans = payload.spans ?? sample.spans ?? [];
+  const usedSpans = payload.spans ?? [];
   const res = await requestDevxEndpoint("/v1/platform/traces/ingest", { method: "POST", body: JSON.stringify(body) }, undefined, role);
   const rawTape = isRecord(res.data) && isRecord(res.data.tape) ? res.data.tape : isRecord(res.data) ? res.data : null;
   if (res.ok && rawTape && (typeof rawTape.trace_id === "string" || Array.isArray(rawTape.steps))) {
@@ -368,7 +372,7 @@ export async function ingestOtelTrace(
   }
   localDevxSeq += 1;
   const traceId = payload.trace_id ?? `trace-otel-${ws}-${localDevxSeq}`;
-  const created = buildTapeFromSpans(ws, traceId, String(body.title), String(body.service_name), payload.spans ?? sample.spans ?? []);
+  const created = buildTapeFromSpans(ws, traceId, payload.title ?? "unreported", payload.service_name ?? "unreported", payload.spans ?? []);
   localTapesByWs.set(ws, [created, ...getOrSeedLocalTapes(ws).filter((t) => t.trace_id !== created.trace_id)]);
   return created;
 }
@@ -657,5 +661,8 @@ export async function migrateLanggraphSource(
     throw new PlatformDevxHttpError(403, `RBAC Denied (${role}): Viewer role cannot run LangGraph static AST migrations.`);
   }
   if (!cleanCode) throw new PlatformDevxHttpError(400, "LangGraph source code must be non-empty.");
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformDevxHttpError(503, "DevX runtime unreachable — no migration plan was produced.");
+  }
   return parseLanggraphStatically(workspaceId, cleanCode, sourceLanguage, workflowName);
 }

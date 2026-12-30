@@ -275,3 +275,51 @@ T4 — Runs and execution inspection (founder order: T4 Runs, T5 Overview, T6 Ap
 - Stale pins updated to the honest contract: `phase7-mcp-and-golden-evals` (simulated run → "unreported" pass rate, "unmeasured" categories, "SIMULATED" probe badges); `files-record-settings` (`openInEditorFn` called with path only)
 - Full 62-file vitest sweep green — 501 tests, zero failures
 - Zero Python changed; `OpenInEditorRequest`/`BlastRadiusRecordRequest`/webhook `recorded_local` verified against `core/api/sync_routes.py`, `platform_studio_routes.py`, `rbac_webhooks.py`
+
+## R20 (feat/p4-ux-grammar, draft PR #470)
+
+Adversarial audit round 20 — 24 findings (2 P0, 5 P1, 9 P2, 8 P3) plus a peer-console IA pass. All implemented.
+
+### IA pass (peer-consoles comparison)
+
+Benchmarked the frozen 5-destination IA against Devin/Conductor/Antigravity-style agent consoles (all use ≤5 top-level destinations, plain nouns). Keelway's structure was already aligned — fixes were copy-level: "Environment" destination → "Settings" (rail, section-title fallback, CommandPalette, OnboardingModal, doc title, test pins); frozen-nav header "Workspace" → "Console"; the 12 legacy `PLATFORM_VIEWS` capability strings and `DESTINATION_META` capabilities de-jargoned.
+
+### P0
+
+- `listWorktreeCiGateRuns` — the only harness function missing the production gate; an unreachable runtime returned fabricated CI gate runs. Now throws `PlatformHarnessHttpError(503)` outside the test env.
+- `postRbacCheck` — on unreachable runtime it evaluated RBAC locally and returned `allowed:true` for owner `p10:approve` (latent fail-open, no current callers). Now throws outside test env.
+
+### P1
+
+- `RecordLedgerEntry.seq` widened `number` → `number | null`; `decodeAuditEntry` no longer mints `idx+1` (fabricated seqs produce false Merkle proofs). All consumers updated: ledger rows without wire seq render "unreported" and stay non-selectable; inspector Merkle path skips the proof fetch; `EvidenceWorkspace` row id `tape-{seq}` preserved when seq exists (deep-link effect kept working), `tape-noseq-{hash}` otherwise; InboxPopover sort and LiveExecutionDrawer dedup null-guarded; `onOpenDiffInReview` disabled at seq null.
+- `postCreateWorkspace` — `isolation_mode` omitted when unset (was minting `"sqlite_wal_local"`, overriding the server's `"seatbelt_local"` default); unknown wire isolation values decode to unreported instead of coerced.
+- `registerMcpServer` — `allowed_tools ?? ["*"]` wildcard mint removed; field omitted when caller doesn't supply (server default is None, not wildcard).
+- `ingestOtelTrace`/`migrateLanggraphSource` — ungated local fallbacks (sample-span substitution / local migration synthesis) now throw outside the test env.
+
+### P2
+
+- `P10DiffLine["type"]` widened (+`unreported`; `DiffView` LINE_ROW_STYLES `?`/dim); `CodeSymbolItem.kind` widened (was coerced to `"function"`; SYMBOL_KIND_SHORT `?` fallback); `AgentManifestItem.schemaVersion`/`enabled`/`signatureStatus` widened (`enabled:null` disables the kill-switch, renders "Unreported"; schemaVersion/signatureStatus → "unreported"/"Unreported"); `OpenCoreWeightItem.status` widened (+`unreported` badge); `GitCommitProposal` file `status:"M"` mint → honest decode.
+- `decodeChainVerification` — dropped the non-emitted `ok` key (server emits `{"valid"}` only; `auth_routes.py`/`core/security/auth.py` confirmed).
+- MCP `transport` coercion to `"stdio"` → `"unreported"` variant on `McpTransport`.
+- `fetchWebhooks` — `wh-${idx}` fabricated ids dropped (id-less entries filtered out), `description ?? "subscriber"` → "unreported"; `postCreateWebhook` body omits unset description, response `wh-${fingerprint}` mint → "unreported"; `postTestWebhook` `eventType ?? "webhook.ping"` → "unreported".
+- `runLabsBenchmark` — POSTed `{mode:"mock"}` then refused to decode anything not `epistemicStatus:"live"` (a real response could never upgrade the card); now decodes wire `mode` honestly (mock → simulated).
+
+### P3
+
+- `postRbacCheck` — `reason ?? "Evaluated by workspace RBAC policy."` literal → "unreported".
+- `postApproveP10Quorum` — `initiator_id ?? "ci-initiator@keelway.local"` mint removed: it falsified the signed quorum receipt AND could mask the server's self-approval block (`approver == initiator` is forbidden server-side). `reason` mint similarly dropped — both omitted when unset.
+- `decodeDagRun` — node `id ?? n-${idx}` → `unreported-${idx}`, `label` mint → "unreported", `wave ?? idx` → `number | null`.
+- `fetchPlatformSbom` — `bom_format ?? "CycloneDX"` / `spec_version ?? "1.5"` → `string | null` ("format unreported" in `CycloneDxSbomPanel`).
+- `fetchKflowDags` — `id` cascade ending in `""` kept but now falls to "unreported" when all id fields absent.
+- kbrain `approved_by` mints — `${role}@keelway.local` fabricated a real-looking approver identity in local simulated records → `simulated-{role}`.
+- `evaluatePromptGate` local path — `baseline_cost_usd ?? 0.0179` mint → `cost_delta_usd` now `undefined` ("unreported") when caller supplies no baseline.
+- `applySelfHealingPatch` — `ApplySelfHealingResponse` gained `simulated` flag; the local `verified_healed:true` fallback now marks it.
+- `decodeGoldenEvalResult` — simulated categories now carry `total:null`/`passed:null` ("unmeasured") instead of synthesized zeros.
+- `FlowScheduleItem.interval_seconds`/`runs_completed` — `asNum(→0)` mints → `number | null` ("interval unreported"/"runs unreported").
+
+## Verification (R20)
+
+- `npx tsc --noEmit` → clean; `npm run build` → clean (`core/dev_app_dist` rebuilt)
+- Full 66-file `vitest run src/` sweep: 500/501 green; one flake (`settings-health` "probing…" race) passes in isolation; node_modules phantom type-test files excluded as before
+- All seq-nullable consumers audited (InboxPopover sort, RecordAuditLedger keys/refs, EvidenceWorkspace deep-link + inspector, LiveExecutionDrawer dedup, TasksDrawers)
+- Zero Python changed; wire contracts verified against `platform_enterprise_routes.py`, `enterprise_identity_siem.py` (self-approval check), `platform_studio_routes.py` (`PromptGateEvaluateRequest` defaults), `rbac_webhooks.py`, `auth_routes.py`

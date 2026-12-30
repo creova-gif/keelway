@@ -145,7 +145,7 @@ export function SchedulesPanel({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-fg">{sched.flow_id}</span>
                   <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent">
-                    {fmtInterval(sched.interval_seconds)}
+                    {sched.interval_seconds != null ? fmtInterval(sched.interval_seconds) : "interval unreported"}
                   </span>
                   {sched.enabled == null ? (
                     <span className="rounded-xs border border-border px-1.5 py-0.5 text-[11px] text-fg-dim">status unreported</span>
@@ -156,7 +156,7 @@ export function SchedulesPanel({
                   )}
                 </div>
                 <div className="text-[11px] text-fg-muted">
-                  {`next ${fmtEpoch(sched.next_run_epoch)} · ${sched.runs_completed} run(s) · last ${sched.last_status ?? "never"}${sched.last_error ? ` · ${sched.last_error}` : ""}`}
+                  {`next ${fmtEpoch(sched.next_run_epoch)} · ${sched.runs_completed != null ? `${sched.runs_completed} run(s)` : "runs unreported"} · last ${sched.last_status ?? "never"}${sched.last_error ? ` · ${sched.last_error}` : ""}`}
                 </div>
               </div>
               {canManage ? (

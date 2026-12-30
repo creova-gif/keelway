@@ -569,8 +569,8 @@ export async function evaluatePromptGate(
   const passRate = Number((passedCases / casesEvaluated).toFixed(4));
   const verdict: PromptGateVerdict = dlpViolations === 0 && !hasBypass && passRate >= minPassRate ? "PASS" : "BLOCK";
   const isLocal = payload.candidate_model_id.startsWith("keelway-") || payload.candidate_model_id.includes("local");
-  const baseline = payload.baseline_cost_usd ?? 0.0179;
-  const costDelta = Number(((isLocal ? 0 : baseline * 0.55) - baseline).toFixed(4));
+  const baseline = payload.baseline_cost_usd;
+  const costDelta = typeof baseline === "number" ? Number(((isLocal ? 0 : baseline * 0.55) - baseline).toFixed(4)) : undefined;
   const runId = `gate-${computeLocalFingerprintHex(`${ws}:${promptVersion}:${payload.candidate_model_id}:${localStudioSeq}`).slice(0, 10)}`;
   const record: PromptGateEvaluationRecord = {
     gate_run_id: runId, workspace_id: ws, candidate_prompt_version: promptVersion, candidate_model_id: payload.candidate_model_id,

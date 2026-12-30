@@ -59,7 +59,7 @@ export function CycloneDxSbomPanel({
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-sm border border-border bg-chrome px-3 py-2">
               <div className="font-mono text-[11px] uppercase text-fg-muted">Format &amp; Spec</div>
-              <div className="mt-0.5 font-mono text-xs font-semibold text-fg">{`${sbom.bom_format} · v${sbom.spec_version}`}</div>
+              <div className="mt-0.5 font-mono text-xs font-semibold text-fg">{sbom.bom_format != null ? `${sbom.bom_format} · v${sbom.spec_version ?? "?"}` : "format unreported"}</div>
             </div>
             <div className="rounded-sm border border-border bg-chrome px-3 py-2">
               <div className="font-mono text-[11px] uppercase text-fg-muted">Provenance Status</div>

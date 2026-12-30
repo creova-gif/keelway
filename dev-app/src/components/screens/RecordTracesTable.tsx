@@ -186,14 +186,17 @@ export function RecordTracesTable({
                     ) : (
                       <span className="flex items-center gap-2">
                         {receipts.slice(0, 2).map((receipt) => (
-                          <span key={receipt.seq} className="inline-flex min-w-0 items-baseline gap-1.5">
+                          <span key={receipt.seq ?? receipt.hash} className="inline-flex min-w-0 items-baseline gap-1.5">
                             <button
                               type="button"
-                              onClick={() => onOpenReceipt?.(receipt.seq)}
-                              aria-label={`Receipt for ${tape.taskId}, entry ${receipt.seq}, sealed`}
-                              className="font-mono text-accent underline decoration-dotted underline-offset-2 hover:text-fg"
+                              disabled={receipt.seq === null}
+                              onClick={() => {
+                                if (receipt.seq !== null) onOpenReceipt?.(receipt.seq);
+                              }}
+                              aria-label={`Receipt for ${tape.taskId}, entry ${receipt.seq ?? "unreported"}, sealed`}
+                              className="font-mono text-accent underline decoration-dotted underline-offset-2 hover:text-fg disabled:text-fg-muted disabled:no-underline"
                             >
-                              #{receipt.seq}
+                              {receipt.seq !== null ? `#${receipt.seq}` : "unreported"}
                             </button>
                             <HashCode
                               value={receipt.hash}

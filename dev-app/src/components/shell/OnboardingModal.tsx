@@ -38,7 +38,7 @@ const STEP_TITLES: Record<number, { title: string; desc: string }> = {
   },
   2: {
     title: "Model Provider & Routing",
-    desc: "Choose the default model and how requests route — adjustable later under Environment.",
+    desc: "Choose the default model and how requests route — adjustable later under Settings.",
   },
   3: {
     title: "Bind a Workspace",
@@ -306,7 +306,7 @@ export function OnboardingModal({
                       ? weights.every((w) => w.simulated)
                         ? "Simulated weight list — the runtime did not report real weights"
                         : `Runs on this machine via OpenCore · ${weights.length} weight${weights.length === 1 ? "" : "s"}`
-                      : "Pull a weight or add a provider under Environment"}
+                      : "Pull a weight or add a provider under Settings"}
                 </p>
               </div>
 

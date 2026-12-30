@@ -15,6 +15,7 @@ const LINE_ROW_STYLES: Record<P10DiffLine["type"], { prefix: string; classes: st
   del: { prefix: "-", classes: "text-fg", bg: "var(--diff-del-bg)" },
   hunk: { prefix: "", classes: "text-fg-muted" },
   context: { prefix: " ", classes: "text-fg-muted" },
+  unreported: { prefix: "?", classes: "text-fg-dim" },
 };
 
 /**

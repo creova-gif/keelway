@@ -515,7 +515,7 @@ export function HomeOverviewView({
             <button
               type="button"
               onClick={() => onOpenDestination("environment")}
-              aria-label={`Egress posture: ${egressLabel} — open Environment`}
+              aria-label={`Egress posture: ${egressLabel} — open Settings`}
               className="text-lg font-semibold text-fg transition-colors duration-fast ease-state hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
             >
               {egressLabel}
@@ -530,7 +530,7 @@ export function HomeOverviewView({
             <button
               type="button"
               onClick={() => onOpenDestination("environment")}
-              aria-label={`Agents registered: ${agents.length} — open Environment`}
+              aria-label={`Agents registered: ${agents.length} — open Settings`}
               className="text-lg font-semibold text-fg transition-colors duration-fast ease-state hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
             >
               {agents.length}

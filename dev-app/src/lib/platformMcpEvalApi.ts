@@ -1,7 +1,7 @@
 import { getStudioToken } from "@/lib/api";
 import { buildRuntimeUrl, computeLocalFingerprintHex, validateWebhookUrlClient, type RbacRoleId } from "@/lib/platformRuntimeApi";
 
-export type McpTransport = "sse" | "stdio";
+export type McpTransport = "sse" | "stdio" | "unreported";
 export type GoldenEvalCategory = "all" | "workspace_ast" | "governance_p10" | "security_redteam" | "routing_pricing";
 export type GoldenEvalCaseCategory = Exclude<GoldenEvalCategory, "all">;
 
@@ -20,7 +20,7 @@ export interface GoldenEvalCaseItem {
   id: string; category: GoldenEvalCaseCategory; title: string; passed: boolean; duration_ms: number | null; evidence: string;
   simulated?: boolean;
 }
-export interface GoldenEvalCategoryScore { total: number; passed: number; pass_rate: number | null; }
+export interface GoldenEvalCategoryScore { total: number | null; passed: number | null; pass_rate: number | null; }
 export interface GoldenEvalRunResult {
   eval_run_id: string; workspace_id: string; category: GoldenEvalCategory;
   total_cases: number | null; passed_cases: number | null; failed_cases: number | null; pass_rate: number | null; duration_ms: number | null;
@@ -131,7 +131,7 @@ export async function fetchMcpServers(workspaceId = "default", role?: RbacRoleId
   if (!res.ok || !list) return null;
   return list.filter(isRecord).map((s, i): McpServerItem => ({
     id: String(s.id ?? `mcp-${i + 1}`), workspace_id: String(s.workspace_id ?? workspaceId),
-    name: String(s.name ?? s.id ?? `mcp-${i + 1}`), transport: s.transport === "sse" ? "sse" : "stdio",
+    name: String(s.name ?? s.id ?? `mcp-${i + 1}`), transport: s.transport === "sse" || s.transport === "stdio" ? s.transport : "unreported",
     endpoint: String(s.endpoint ?? ""), tools_count: typeof s.tools_count === "number" ? s.tools_count : null,
     status: String(s.status ?? "unreported"), builtin: Boolean(s.builtin),
     protocol_version: String(s.protocol_version ?? "unreported"), created_at: String(s.created_at ?? "unreported"),
@@ -147,8 +147,12 @@ export async function postRegisterMcpServer(payload: {
   if (!check.valid) return { ok: false, error: check.reason };
   const ws = payload.workspaceId ?? "default", cleanName = payload.name.trim() || "custom-mcp-server";
   const id = payload.id ?? `mcp-${cleanName.toLowerCase().replace(/[^a-z0-9-]+/g, "-")}-${computeLocalFingerprintHex(payload.endpoint).slice(0, 6)}`;
+  const body: Record<string, unknown> = { workspace_id: ws, id, name: cleanName, transport: payload.transport, endpoint: payload.endpoint.trim() };
+  // Omit rather than mint a wildcard scope — the server default is no
+  // allowed_tools list, which is stricter than a fabricated ["*"].
+  if (payload.allowedTools !== undefined) body.allowed_tools = payload.allowedTools;
   const res = await requestMcpEvalJson("/v1/platform/mcp/servers", {
-    method: "POST", body: JSON.stringify({ workspace_id: ws, id, name: cleanName, transport: payload.transport, endpoint: payload.endpoint.trim(), allowed_tools: payload.allowedTools ?? ["*"] }),
+    method: "POST", body: JSON.stringify(body),
   }, undefined, role);
   if (!res.ok && res.status >= 400) {
     const detail = isRecord(res.data) && typeof (res.data.detail ?? res.data.error) === "string" ? String(res.data.detail ?? res.data.error) : "Rejected by MCP SSRF / RBAC policy.";
@@ -235,9 +239,9 @@ function decodeGoldenEvalResult(raw: Record<string, unknown>, ws: string, fallba
   for (const meta of GOLDEN_EVAL_CATEGORY_META) {
     const rc = rawCats[meta.id];
     const matching = cases.filter((c) => c.category === meta.id);
-    const cTotal = isRecord(rc) && typeof rc.total === "number" ? rc.total : simulated ? 0 : matching.length;
-    const cPassed = isRecord(rc) && typeof rc.passed === "number" ? rc.passed : simulated ? 0 : matching.filter((c) => c.passed).length;
-    categories[meta.id] = { total: cTotal, passed: cPassed, pass_rate: cTotal > 0 ? Math.round((cPassed / cTotal) * 100) : null };
+    const cTotal = isRecord(rc) && typeof rc.total === "number" ? rc.total : simulated ? null : matching.length;
+    const cPassed = isRecord(rc) && typeof rc.passed === "number" ? rc.passed : simulated ? null : matching.filter((c) => c.passed).length;
+    categories[meta.id] = { total: cTotal, passed: cPassed, pass_rate: cTotal != null && cPassed != null && cTotal > 0 ? Math.round((cPassed / cTotal) * 100) : null };
   }
   const localSha = computeLocalFingerprintHex(`golden:${ws}:${fallbackCat}:${total}:${passed}`);
   return {

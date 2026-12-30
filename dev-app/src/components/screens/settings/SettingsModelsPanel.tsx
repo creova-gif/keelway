@@ -272,7 +272,9 @@ export function SettingsModelsPanel({
                                 ? "Loaded"
                                 : weight.status === "cached"
                                   ? "Cached"
-                                  : "Available"
+                                  : weight.status === "available"
+                                    ? "Available"
+                                    : "Unreported"
                             }
                           />
                         )}

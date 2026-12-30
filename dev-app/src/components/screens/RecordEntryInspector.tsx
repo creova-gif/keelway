@@ -192,10 +192,10 @@ export function RecordEntryInspector({
   fetchMerkleProofFn,
 }: RecordEntryInspectorProps): React.JSX.Element {
   const [proofState, setProofState] = useState<{
-    seq: number;
+    seq: number | null;
     status: "loading" | "ready" | "error";
     proof: AuditMerkleProof | null;
-  }>(() => ({ seq: entry.seq, status: "loading", proof: null }));
+  }>(() => ({ seq: entry.seq, status: entry.seq === null ? "error" : "loading", proof: null }));
 
   const fetchProofRef = useRef(fetchMerkleProofFn);
   fetchProofRef.current = fetchMerkleProofFn;
@@ -203,6 +203,12 @@ export function RecordEntryInspector({
   useEffect(() => {
     let cancelled = false;
     const targetSeq = entry.seq;
+    // No ledger seq reported — there is nothing to verify; show the honest
+    // "verification unavailable" state instead of a fabricated proof lookup.
+    if (targetSeq === null) {
+      setProofState({ seq: null, status: "error", proof: null });
+      return undefined;
+    }
     setProofState({ seq: targetSeq, status: "loading", proof: null });
 
     Promise.resolve()
@@ -232,6 +238,7 @@ export function RecordEntryInspector({
   const isAfterBrokenEntry =
     chainState.status === "broken" &&
     typeof chainState.brokenAtSeq === "number" &&
+    entry.seq !== null &&
     entry.seq > chainState.brokenAtSeq;
 
   const route = entry.fourDRoute;
@@ -526,9 +533,9 @@ export function RecordEntryInspector({
           size="sm"
           variant="secondary"
           className="w-full"
-          disabled={!entry.diffPath}
+          disabled={!entry.diffPath || entry.seq === null}
           onClick={() => {
-            if (entry.diffPath) {
+            if (entry.diffPath && entry.seq !== null) {
               onOpenDiffInReview?.(entry.diffPath, entry.seq);
             }
           }}

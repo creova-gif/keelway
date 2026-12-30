@@ -136,9 +136,9 @@ function decodeDiffHunk(raw: unknown): FileDiffHunk | null {
   if (!isRecord(raw) || typeof raw.path !== "string") return null;
   const rawLines = Array.isArray(raw.lines) ? raw.lines : [];
   const lines: P10DiffLine[] = rawLines.filter(isRecord).map((line) => {
-    const rawType = asString(line.type, "context");
+    const rawType = asString(line.type);
     const type: P10DiffLine["type"] =
-      rawType === "add" || rawType === "del" || rawType === "hunk" ? rawType : "context";
+      rawType === "add" || rawType === "del" || rawType === "hunk" || rawType === "context" ? rawType : "unreported";
     return {
       type,
       oldLine:
@@ -199,12 +199,12 @@ export function decodeSymbols(raw: unknown): CodeSymbolItem[] | null {
       const name = asString(item.name || item.symbol);
       const path = asString(item.path || item.file_path || item.file);
       if (!name || !path) return null;
-      const rawKind = asString(item.kind, "function").toLowerCase();
+      const rawKind = asString(item.kind).toLowerCase();
       return {
         name,
-        kind: (validKinds.has(rawKind) ? rawKind : "function") as CodeSymbolItem["kind"],
+        kind: (validKinds.has(rawKind) ? rawKind : "unreported") as CodeSymbolItem["kind"],
         path,
-        line: asNumber(item.line ?? item.start_line, 1),
+        line: typeof (item.line ?? item.start_line) === "number" ? Number(item.line ?? item.start_line) : null,
         signature: typeof item.signature === "string" ? item.signature : undefined,
       };
     })
@@ -216,7 +216,7 @@ export function decodeGitProposal(raw: unknown): GitCommitProposal | null {
   const files = Array.isArray(raw.files)
     ? raw.files
         .filter(isRecord)
-        .map((f) => ({ path: asString(f.path), status: asString(f.status, "M") }))
+        .map((f) => ({ path: asString(f.path), status: asString(f.status) || "unreported" }))
         .filter((f) => f.path.length > 0)
     : [];
   const proposedMessage = asString(raw.proposedMessage || raw.proposed_message || raw.message);
@@ -273,13 +273,15 @@ export function decodeManifestItem(raw: unknown): AgentManifestItem | null {
         : typeof gov.network === "string"
           ? gov.network !== "none"
           : Boolean(gov.network);
-  const rawSig = asString(raw.signatureStatus || raw.signature_status, "unsigned");
+  const rawSig = asString(raw.signatureStatus || raw.signature_status);
   const signatureStatus: AgentManifestItem["signatureStatus"] =
     rawSig === "verified" || rawSig === "valid"
       ? "verified"
       : rawSig.startsWith("invalid")
         ? "invalid"
-        : "unsigned";
+        : rawSig === "unsigned"
+          ? "unsigned"
+          : "unreported";
   const rawTier = raw.maxTier ?? raw.max_tier ?? gov.max_tier;
   const tierNum = typeof rawTier === "number" && Number.isFinite(rawTier) ? rawTier : null;
   const rawWarnings = Array.isArray(raw.securityWarnings)
@@ -292,9 +294,9 @@ export function decodeManifestItem(raw: unknown): AgentManifestItem | null {
     id,
     name: name || id,
     version,
-    schemaVersion: "keelway.agent/v1",
+    schemaVersion: raw.schemaVersion === "keelway.agent/v1" || raw.schema_version === "keelway.agent/v1" ? "keelway.agent/v1" : null,
     description: asString(raw.description),
-    enabled: typeof raw.enabled === "boolean" ? raw.enabled : true,
+    enabled: typeof raw.enabled === "boolean" ? raw.enabled : null,
     tools: rawTools.filter((t): t is string => typeof t === "string"),
     networkAllowed,
     maxTier: tierNum === null ? null : tierNum <= 1 ? 1 : tierNum >= 3 ? 3 : 2,
@@ -398,9 +400,9 @@ export function decodeManifestInspectResult(
   };
 }
 
-export function decodeAuditEntry(raw: unknown, idx: number): RecordLedgerEntry | null {
+export function decodeAuditEntry(raw: unknown, _idx: number): RecordLedgerEntry | null {
   if (!isRecord(raw)) return null;
-  const seq = typeof raw.seq === "number" ? raw.seq : idx + 1;
+  const seq = typeof raw.seq === "number" ? raw.seq : null;
   const isoTimestamp = asString(raw.isoTimestamp || raw.timestamp, "unreported");
   const rawRole = asString(raw.actorKind || raw.role).toLowerCase();
   const actorKind: RecordLedgerEntry["actorKind"] =
@@ -464,9 +466,9 @@ export function decodeChainVerification(raw: unknown): ChainVerificationState | 
   const status: ChainVerificationState["status"] | null =
     raw.status === "verified" || raw.status === "broken" || raw.status === "checking" || raw.status === "unverified"
       ? raw.status
-      : raw.valid === false || raw.ok === false || raw.chain_valid === false
+      : raw.valid === false || raw.chain_valid === false
         ? "broken"
-        : raw.valid === true || raw.ok === true || raw.chain_valid === true
+        : raw.valid === true || raw.chain_valid === true
           ? "verified"
           : null;
   if (status === null) return null;
@@ -576,7 +578,7 @@ export function decodeOpenCoreWeights(raw: unknown): OpenCoreWeightItem[] | null
           ? w.status
           : w.is_cached === true
             ? "cached"
-            : "available";
+            : "unreported";
       return {
         id,
         name: asString(w.name, id),

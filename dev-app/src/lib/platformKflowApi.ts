@@ -5,7 +5,7 @@ export type KflowRunStatus = "completed" | "awaiting_p10" | "failed" | "unreport
 export type CrdtOpKind = "set" | "remove";
 
 export interface KflowNodeInput { id: string; label: string; agent_id: string; depends_on: string[]; requires_p10: boolean; }
-export interface KflowExecutedNode extends KflowNodeInput { status: string; wave: number; output_digest: string | null; }
+export interface KflowExecutedNode extends KflowNodeInput { status: string; wave: number | null; output_digest: string | null; }
 export interface KflowDagRunResult {
   run_id: string; workspace_id: string; workflow_id: string; status: KflowRunStatus; held_node_id: string | null;
   topological_order: string[]; waves: string[][]; tokens_used: number | null; token_budget: number | null;
@@ -22,7 +22,7 @@ export interface KspacesCrdtState {
   simulated?: boolean;
 }
 export interface PlatformSbomSummary {
-  workspace_id: string; verified: boolean; verification_status: string; bom_format: string; spec_version: string;
+  workspace_id: string; verified: boolean; verification_status: string; bom_format: string | null; spec_version: string | null;
   serial_number: string | null; component_count: number | null; root_digest_sha256: string | null; provenance_signature: string | null;
 }
 
@@ -76,9 +76,9 @@ export function resetLocalKflowCrdtState(): void { localRunsStore.clear(); local
 function decodeDagRun(raw: Record<string, unknown>, ws: string, wfId: string, budget?: number): KflowDagRunResult {
   const status: KflowRunStatus = raw.status === "completed" || raw.status === "awaiting_p10" || raw.status === "failed" ? raw.status : "unreported";
   const nodes = (Array.isArray(raw.nodes) ? raw.nodes.filter(isRecord) : []).map((n, idx): KflowExecutedNode => ({
-    id: String(n.id ?? `n-${idx + 1}`), label: String(n.label ?? n.name ?? `n-${idx + 1}`), agent_id: String(n.agent_id ?? n.agentId ?? "unreported"),
+    id: typeof n.id === "string" && n.id ? n.id : `unreported-${idx + 1}`, label: String(n.label ?? n.name ?? "unreported"), agent_id: String(n.agent_id ?? n.agentId ?? "unreported"),
     depends_on: Array.isArray(n.depends_on) ? n.depends_on.map(String) : [], requires_p10: Boolean(n.requires_p10),
-    status: String(n.status ?? "unreported"), wave: typeof n.wave === "number" ? n.wave : idx,
+    status: String(n.status ?? "unreported"), wave: typeof n.wave === "number" ? n.wave : null,
     output_digest: typeof n.output_digest === "string" && n.output_digest.length > 0 ? toSha(n.output_digest) : null,
   }));
   const topo = Array.isArray(raw.topological_order) ? raw.topological_order.map(String) : nodes.map((n) => n.id);
@@ -226,7 +226,7 @@ export async function fetchPlatformSbom(workspaceId = "default", role?: RbacRole
     return {
       workspace_id: String(d.workspace_id ?? workspaceId), verified,
       verification_status: String(d.verification_status ?? (verified ? "VERIFIED" : "UNVERIFIED")),
-      bom_format: String(d.bom_format ?? "CycloneDX"), spec_version: String(d.spec_version ?? "1.5"),
+      bom_format: typeof d.bom_format === "string" ? d.bom_format : null, spec_version: typeof d.spec_version === "string" ? d.spec_version : null,
       serial_number: typeof d.serial_number === "string" && d.serial_number.length > 0 ? d.serial_number : null,
       component_count: typeof d.component_count === "number" ? d.component_count : (Array.isArray(d.components) ? d.components.length : null),
       root_digest_sha256: typeof d.root_digest_sha256 === "string" && d.root_digest_sha256.length > 0 ? toSha(d.root_digest_sha256) : null,
@@ -236,7 +236,7 @@ export async function fetchPlatformSbom(workspaceId = "default", role?: RbacRole
   if (shouldSkipUnmockedTestFetch()) {
     // Test environment: honest negative attestation — nothing was verified.
     return {
-      workspace_id: workspaceId, verified: false, verification_status: "UNVERIFIED", bom_format: "CycloneDX", spec_version: "1.5",
+      workspace_id: workspaceId, verified: false, verification_status: "UNVERIFIED", bom_format: null, spec_version: null,
       serial_number: null, component_count: null, root_digest_sha256: null, provenance_signature: null,
     };
   }

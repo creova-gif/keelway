@@ -157,7 +157,7 @@ export type P10PreviewStatus = "loading" | "ready" | "failed";
 export type ProvisionalConfidence = "Low" | "Medium";
 
 export interface P10DiffLine {
-  type: "context" | "add" | "del" | "hunk";
+  type: "context" | "add" | "del" | "hunk" | "unreported";
   oldLine?: number;
   newLine?: number;
   content: string;
@@ -252,9 +252,9 @@ export interface WorkspaceFileNode {
 
 export interface CodeSymbolItem {
   name: string;
-  kind: "function" | "class" | "interface" | "variable" | "method" | "type";
+  kind: "function" | "class" | "interface" | "variable" | "method" | "type" | "unreported";
   path: string;
-  line: number;
+  line: number | null;
   signature?: string;
 }
 
@@ -314,7 +314,9 @@ export interface RecordFourDRouteReceipt {
 }
 
 export interface RecordLedgerEntry {
-  seq: number;
+  /** Wire-reported ledger seq; null when the runtime omits it — a fabricated
+   *  seq would produce false Merkle inclusion proofs. */
+  seq: number | null;
   timestampEt: string;
   isoTimestamp: string;
   actorKind: RecordActorKind;
@@ -459,13 +461,13 @@ export interface AgentManifestItem {
   id: string;
   name: string;
   version: string;
-  schemaVersion: "keelway.agent/v1";
+  schemaVersion: "keelway.agent/v1" | null;
   description: string;
-  enabled: boolean;
+  enabled: boolean | null;
   tools: string[];
   networkAllowed: boolean;
   maxTier: 1 | 2 | 3 | null;
-  signatureStatus: "verified" | "unsigned" | "invalid";
+  signatureStatus: "verified" | "unsigned" | "invalid" | "unreported";
   securityWarnings?: string[];
   rawJson?: string;
 }
@@ -489,7 +491,7 @@ export interface OpenCoreWeightItem {
   quantization: string;
   sizeGb: number | null;
   vramGb: number | null;
-  status: "loaded" | "cached" | "available";
+  status: "loaded" | "cached" | "available" | "unreported";
   sha256: string;
   license: string;
   localLoopback: boolean;

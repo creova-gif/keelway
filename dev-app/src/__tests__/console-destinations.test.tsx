@@ -29,13 +29,13 @@ describe("P4 console — five-destination information architecture", () => {
   it("renders exactly five destinations in IA order under WORKSPACE and zero frozen labels", async () => {
     render(<App />);
     const nav = await screen.findByRole("navigation", { name: "Unified platform views" });
-    expect(within(nav).getByText(/^WORKSPACE$/i)).toBeInTheDocument();
+    expect(within(nav).getByText(/^CONSOLE$/i)).toBeInTheDocument();
     expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual([
       "Overview",
       "Runs",
       "Approvals",
       "Evidence",
-      "Environment",
+      "Settings",
     ]);
     for (const frozenLabel of [
       "Chat",
@@ -114,10 +114,10 @@ describe("P4 console — five-destination information architecture", () => {
     expect(viewNav().getByRole("button", { name: "Approvals" })).toHaveAttribute("aria-current", "page");
     expect(document.title).toBe("Keelway — Approvals · 1 gate");
 
-    await user.click(viewNav().getByRole("button", { name: "Environment" }));
+    await user.click(viewNav().getByRole("button", { name: "Settings" }));
     expect(window.location.search).toContain("section=settings");
-    expect(viewNav().getByRole("button", { name: "Environment" })).toHaveAttribute("aria-current", "page");
-    expect(document.title).toBe("Keelway — Environment · 1 gate");
+    expect(viewNav().getByRole("button", { name: "Settings" })).toHaveAttribute("aria-current", "page");
+    expect(document.title).toBe("Keelway — Settings · 1 gate");
   });
 
   it("kw.frozen_views=off restores the legacy grouped 12-view nav and PM content", async () => {

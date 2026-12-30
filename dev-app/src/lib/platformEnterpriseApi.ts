@@ -456,9 +456,9 @@ export async function approveP10Quorum(
   const ws = payload.workspace_id ?? "default";
   const proposalId = payload.proposal_id.trim();
   const approverId = payload.approver_id.trim();
-  const initiatorId = (payload.initiator_id ?? "ci-initiator@keelway.local").trim();
+  const initiatorId = (payload.initiator_id ?? "").trim();
   const required = Math.max(2, payload.required_approvals ?? 2);
-  const reason = (payload.reason ?? "Dual-human P-10 production release sign-off").trim();
+  const reason = (payload.reason ?? "").trim();
 
   const res = await requestEnterpriseEndpoint(
     "/v1/platform/enterprise/p10-quorum/approve",

@@ -1373,15 +1373,16 @@ export async function runLabsBenchmark(kind: "benchmark" | "swarm" | "speculativ
     { method: "POST", body: JSON.stringify({ mode: "mock" }) },
     (raw) => {
       if (!isRecord(raw)) return null;
-      // Only a payload that self-declares live metrics may upgrade the card —
-      // anything else fails decode so the caller's error path keeps the
-      // card's existing honest status rather than rendering invented numbers.
-      if (raw.epistemicStatus !== "live" || typeof raw.metricValue !== "string") return null;
+      // Decode the wire mode verbatim — the request asks for `mock`, so a real
+      // response reports a simulated run, not a live measurement. Only a
+      // self-declared live payload renders "live".
+      const mode = asString(raw.mode ?? raw.epistemicStatus);
+      const epistemicStatus = mode === "live" || raw.epistemicStatus === "live" ? "live" : "simulated";
       return {
         kind: asString(raw.kind, kind),
-        epistemicStatus: "live",
-        metricLabel: asString(raw.metricLabel, "Measured result"),
-        metricValue: raw.metricValue,
+        epistemicStatus,
+        metricLabel: asString(raw.metricLabel, mode === "mock" ? "Mock run — not a live measurement" : "Measured result"),
+        metricValue: typeof raw.metricValue === "string" ? raw.metricValue : "no measured result",
         completedAt: asString(raw.completedAt, "unreported"),
       };
     },

@@ -99,7 +99,7 @@ export function destinationForRoute(route: ConsoleRoutePieces): ConsoleDestinati
 export const DESTINATION_META: Record<ConsoleDestinationId, { label: string; capability: string }> = {
   overview: { label: "Overview", capability: "Attention items, gates, fleet & sovereignty" },
   runs: { label: "Runs", capability: "Task queue, session workspace, files & sandbox" },
-  approvals: { label: "Approvals", capability: "P-10 human-only gate queue" },
+  approvals: { label: "Approvals", capability: "Human approval gate queue" },
   evidence: { label: "Evidence", capability: "SHA-256 Record ledger & audit bundles" },
-  environment: { label: "Environment", capability: "Settings, fleet, agents & sovereign posture" },
+  environment: { label: "Settings", capability: "Fleet, agents, governance & sovereign posture" },
 };

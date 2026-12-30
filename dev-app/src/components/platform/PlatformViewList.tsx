@@ -9,16 +9,16 @@ import type { PlatformViewId } from "@/lib/types";
 
 export const PLATFORM_VIEWS: Array<{ id: PlatformViewId; label: string; capability: string }> = [
   { id: "home", label: "Home", capability: "Attention Items, Gates & Fleet Overview" },
-  { id: "ide", label: "Workspace", capability: "Tasks, Diff Review & Sandbox" },
-  { id: "agents", label: "Agents", capability: "12 Lifecycle Agents & Squads" },
+  { id: "ide", label: "Workspace", capability: "Runs, Diff Review & Sandbox" },
+  { id: "agents", label: "Agents", capability: "Agent Lifecycle & Squads" },
   { id: "chat", label: "Chat", capability: "Agent Thread, Sessions & Approvals" },
   { id: "pm", label: "Project Manager", capability: "Kanban, Sprints & Delegation" },
-  { id: "product", label: "Product", capability: "PRDs, RICE & Feedback" },
-  { id: "automation", label: "Automation", capability: "KFlow DAGs & Triggers" },
+  { id: "product", label: "Product", capability: "PRDs, Scoring & Feedback" },
+  { id: "automation", label: "Automation", capability: "Workflow DAGs & Triggers" },
   { id: "marketplace", label: "Marketplace", capability: "Verified Packages & Scanner" },
   { id: "security", label: "Security", capability: "Compliance, RBAC & Ledger" },
-  { id: "docs", label: "Documentation", capability: "Diataxis Editor & 9-Stage SDLC" },
-  { id: "operations", label: "Operations", capability: "GPU Fleet, Canary & BYOM" },
+  { id: "docs", label: "Documentation", capability: "Docs Editor & SDLC Stages" },
+  { id: "operations", label: "Operations", capability: "GPU Fleet, Canary & Model Registry" },
   { id: "nocode", label: "No-Code Builder", capability: "Plain-English App Blueprint" },
 ];
 
@@ -61,7 +61,7 @@ export function PlatformViewList({
     return (
       <nav aria-label="Unified platform views" className="shrink-0 border-b border-border px-2 py-2">
         <p className="px-1 pb-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
-          Workspace
+          Console
         </p>
         <ul className="space-y-0.5">
           {CONSOLE_DESTINATION_IDS.map((id) => {

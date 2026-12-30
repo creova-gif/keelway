@@ -54,9 +54,9 @@ export const PLATFORM_VIEW_COMMANDS: CommandPaletteActionItem[] = [
 export const CONSOLE_DESTINATION_COMMANDS: CommandPaletteActionItem[] = [
   { id: "dest-overview", label: "Open Overview", category: "workspace", description: "Attention items, gates, fleet & sovereignty at a glance", destination: "overview" },
   { id: "dest-runs", label: "Open Runs", category: "workspace", description: "Task queue, session workspace, files & sandbox", destination: "runs" },
-  { id: "dest-approvals", label: "Open Approvals", category: "workspace", description: "P-10 human-only gate queue — allow, scope or deny", destination: "approvals" },
+  { id: "dest-approvals", label: "Open Approvals", category: "workspace", description: "Human approval gate queue — allow, scope or deny", destination: "approvals" },
   { id: "dest-evidence", label: "Open Evidence", category: "workspace", description: "SHA-256 Record ledger, receipts & audit bundles", destination: "evidence" },
-  { id: "dest-environment", label: "Open Environment", category: "workspace", description: "Settings, fleet, agents & sovereign posture", destination: "environment" },
+  { id: "dest-environment", label: "Open Settings", category: "workspace", description: "Fleet, agents, governance & sovereign posture", destination: "environment" },
 ];
 
 const DEFAULT_COMMANDS: CommandPaletteActionItem[] = [

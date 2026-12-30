@@ -101,7 +101,7 @@ describe("routing — deep links, history and refresh-safe state", () => {
     setUrl("/app/?view=ide&section=settings&settings=models");
     render(<App />);
     await screen.findByRole("main");
-    expect(document.title).toBe("Keelway — Environment · 1 gate");
+    expect(document.title).toBe("Keelway — Settings · 1 gate");
     expect(window.location.search).toContain("settings=models");
   });
 

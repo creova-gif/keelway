@@ -358,7 +358,7 @@ export function FilesWorkspace({
 
   const handleSelectSymbol = useCallback(
     (sym: CodeSymbolItem) => {
-      openFileTab(sym.path, sym.line);
+      openFileTab(sym.path, sym.line ?? undefined);
       setViewMode("code");
     },
     [openFileTab],

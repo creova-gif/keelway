@@ -222,5 +222,6 @@ export async function evaluateWorktreeCiGate(req: EvaluateWorktreeCiGateRequest 
 export async function listWorktreeCiGateRuns(workspaceId = "default", limit = 25, role: HarnessRbacRole = "owner", actor?: string): Promise<WorktreeCiGateRunRecord[]> {
   const res = await apiRequest("/v1/platform/harness/ci-gate/runs", { method: "GET" }, { workspace_id: workspaceId, limit: String(limit) }, role, actor);
   if (res.ok && isRecord(res.data) && Array.isArray(res.data.runs)) return res.data.runs as WorktreeCiGateRunRecord[];
+  if (!skipTestFetch()) throw new PlatformHarnessHttpError(503, "Harness runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   return (ciRunsByWs.get(workspaceId) ?? []).slice(0, limit);
 }

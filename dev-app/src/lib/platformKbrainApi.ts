@@ -466,7 +466,7 @@ export async function recordKbrainFact(
     fact_sha256: computeDigest64(`${ws}:${scope}:${cleanKey}:${cleanStatement}:${localFactCounter}`),
     hybrid_score: null,
     conflict_with_ids: conflicting.map((c) => c.id),
-    approved_by: conflicting.length > 0 || payload.auto_approve === false ? null : `${role}@keelway.local`,
+    approved_by: conflicting.length > 0 || payload.auto_approve === false ? null : `simulated-${role}`,
     simulated: true,
     updated_at: new Date().toISOString(),
   };
@@ -588,7 +588,7 @@ export async function resolveKbrainFact(
     ...target,
     status: action === "withdraw" || action === "reject" ? "withdrawn" : "approved",
     revision: (target.revision ?? 0) + 1,
-    approved_by: action === "approve" ? `${role}@keelway.local` : target.approved_by,
+    approved_by: action === "approve" ? `simulated-${role}` : target.approved_by,
     conflict_with_ids: [],
     simulated: true,
     updated_at: new Date().toISOString(),

@@ -369,8 +369,8 @@ export function RecordAuditLedger({
       if (!q) return true;
 
       const haystack = [
-        `#${entry.seq}`,
-        String(entry.seq),
+        `#${entry.seq ?? "unreported"}`,
+        String(entry.seq ?? ""),
         entry.action,
         entry.target,
         entry.hash,
@@ -381,7 +381,7 @@ export function RecordAuditLedger({
       ]
         .join(" ")
         .toLowerCase();
-      return String(entry.seq).includes(qBareSeq) || haystack.includes(q);
+      return String(entry.seq ?? "").includes(qBareSeq) || haystack.includes(q);
     });
   }, [actionFilter, actorFilter, dateFilter, entries, modelFilter, outcomeFilter, searchQuery, targetFilter]);
 
@@ -398,7 +398,7 @@ export function RecordAuditLedger({
   const selectedEntry = useMemo(
     () =>
       internalSelectedSeq !== null
-        ? entries.find((entry) => entry.seq === internalSelectedSeq) ?? null
+        ? entries.find((entry) => entry.seq !== null && entry.seq === internalSelectedSeq) ?? null
         : null,
     [entries, internalSelectedSeq],
   );
@@ -472,7 +472,7 @@ export function RecordAuditLedger({
     if (delta === 0) return;
     event.preventDefault();
     const neighbor = filteredEntries[rowIndex + delta];
-    if (neighbor) {
+    if (neighbor && neighbor.seq !== null) {
       rowButtonRefs.current[neighbor.seq]?.focus();
       if (inspectorOpen) handleSelectSeq(neighbor.seq);
     }
@@ -630,13 +630,16 @@ export function RecordAuditLedger({
                   const isUntrustedAfterBreak =
                     chainState.status === "broken" &&
                     typeof chainState.brokenAtSeq === "number" &&
+                    entry.seq !== null &&
                     entry.seq > chainState.brokenAtSeq;
 
                   return (
                     <tr
-                      key={entry.seq}
+                      key={entry.seq ?? `noseq-${rowIndex}`}
                       data-selected={isSelected ? "true" : undefined}
-                      onClick={() => handleSelectSeq(entry.seq)}
+                      onClick={() => {
+                        if (entry.seq !== null) handleSelectSeq(entry.seq);
+                      }}
                       className={`h-table-row min-h-table-row cursor-pointer transition-colors duration-fast ease-state ${
                         isSelected
                           ? "border-s-2 border-s-accent bg-accent-subtle"
@@ -691,14 +694,16 @@ export function RecordAuditLedger({
                         <div className="flex items-center gap-1.5">
                         <button
                           ref={(el) => {
-                            rowButtonRefs.current[entry.seq] = el;
+                            if (entry.seq !== null) rowButtonRefs.current[entry.seq] = el;
                           }}
                           type="button"
                           aria-current={isSelected ? "true" : undefined}
                           aria-expanded={isSelected ? "true" : "false"}
+                          disabled={entry.seq === null}
+                          title={entry.seq === null ? "Ledger seq unreported — inspector unavailable" : undefined}
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleSelectSeq(entry.seq);
+                            if (entry.seq !== null) handleSelectSeq(entry.seq);
                           }}
                           onKeyDown={(e) => handleRowButtonKeyDown(e, rowIndex)}
                           className={`inline-flex items-center gap-1.5 rounded-xs border px-2 py-0.5 font-mono text-[11px] transition-colors duration-fast ease-state ${
@@ -722,7 +727,7 @@ export function RecordAuditLedger({
                               <span className="sr-only">Untrusted · </span>
                             </>
                           ) : null}
-                          <span>{`#${entry.seq}`}</span>
+                          <span>{entry.seq !== null ? `#${entry.seq}` : "unreported"}</span>
                         </button>
                         <HashCode
                           value={entry.hash}

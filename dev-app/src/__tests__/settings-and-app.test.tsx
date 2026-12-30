@@ -603,7 +603,7 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
     expect(within(reviewDrawer).getByText("core/main.py")).toBeInTheDocument();
 
     // 5. Switch to Settings -> Governance -> open Mint scoped key modal + run axe in dark, light, and dir="rtl"
-    await user.click(within(rail).getByRole("button", { name: /^Environment$/i }));
+    await user.click(within(rail).getByRole("button", { name: /^Settings$/i }));
     const settingsSidebar = await screen.findByRole("complementary", { name: /Settings navigation/i });
     await user.click(within(settingsSidebar).getByRole("button", { name: /Governance & Keys/i }));
     await user.click(await screen.findByRole("button", { name: /\+ Mint scoped key/i }));

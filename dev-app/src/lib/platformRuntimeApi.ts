@@ -5,8 +5,15 @@ export type LiveExecutionStatus = "idle" | "streaming" | "awaiting_p10_approval"
 
 export interface WorkspaceDirectoryItem {
   id: string; name: string; branch: string; path?: string;
-  isolationMode?: "sqlite_wal_local" | "airgap_seatbelt" | "vpc_tenant";
+  /** Wire isolation mode (server enum) or "unreported" when absent/unknown —
+   *  never coerce unknown values to a real mode. */
+  isolationMode?: "seatbelt_local" | "airgap_strict" | "container_isolated" | "dedicated_vpc"
+    | "sqlite_wal_local" | "airgap_seatbelt" | "vpc_tenant" | "unreported";
 }
+const ISOLATION_MODES = new Set([
+  "seatbelt_local", "airgap_strict", "container_isolated", "dedicated_vpc",
+  "sqlite_wal_local", "airgap_seatbelt", "vpc_tenant",
+]);
 export interface VaultSecretMetaItem {
   name: string; namespace: string; maskedPreview?: string; fingerprintSha256?: string;
   version?: number; cipher?: string; updatedAt?: string; seeded?: boolean;
@@ -148,8 +155,10 @@ export async function fetchWorkspacesList(): Promise<WorkspaceDirectoryItem[] | 
 }
 
 export async function postCreateWorkspace(payload: { id: string; name: string; branch: string; isolationMode?: string }): Promise<{ ok: boolean; workspace: WorkspaceDirectoryItem }> {
+  const body: Record<string, unknown> = { id: payload.id, name: payload.name, branch: payload.branch };
+  if (payload.isolationMode !== undefined) body.isolation_mode = payload.isolationMode;
   const res = await requestRuntimeJson("/v1/platform/workspaces", {
-    method: "POST", body: JSON.stringify({ id: payload.id, name: payload.name, branch: payload.branch, isolation_mode: payload.isolationMode ?? "sqlite_wal_local" }),
+    method: "POST", body: JSON.stringify(body),
   });
   if (!res.ok) return { ok: false, workspace: { id: payload.id, name: payload.name, branch: payload.branch } };
   const w = isRecord(res.data) ? res.data : {};
@@ -159,7 +168,9 @@ export async function postCreateWorkspace(payload: { id: string; name: string; b
       id: typeof w.id === "string" ? w.id : payload.id,
       name: typeof w.name === "string" ? w.name : payload.name,
       branch: typeof w.branch === "string" ? w.branch : payload.branch,
-      isolationMode: w.isolation_mode === "airgap_seatbelt" || w.isolation_mode === "vpc_tenant" ? w.isolation_mode : "sqlite_wal_local",
+      isolationMode: typeof w.isolation_mode === "string" && ISOLATION_MODES.has(w.isolation_mode)
+        ? (w.isolation_mode as WorkspaceDirectoryItem["isolationMode"])
+        : "unreported",
     },
   };
 }
@@ -169,7 +180,10 @@ export async function postRbacCheck(payload: { workspaceId: string; actorId?: st
     method: "POST", body: JSON.stringify({ workspace_id: payload.workspaceId, actor_id: payload.actorId ?? "local-operator", role: payload.role, permission: payload.permission }),
   }, undefined, payload.role);
   if (res.ok && isRecord(res.data) && typeof res.data.allowed === "boolean") {
-    return { allowed: res.data.allowed, role: payload.role, permission: payload.permission, reason: String(res.data.reason ?? "Evaluated by workspace RBAC policy."), evaluatedLocally: false };
+    return { allowed: res.data.allowed, role: payload.role, permission: payload.permission, reason: typeof res.data.reason === "string" && res.data.reason.length > 0 ? res.data.reason : "unreported", evaluatedLocally: false };
+  }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new Error(`RBAC verdict runtime unavailable (HTTP ${res.status || 503}) — no allow/deny decision was produced. Start the Keelway runtime and retry.`);
   }
   const allowed = payload.permission === "p10:approve" ? canRbacApproveP10(payload.role) : canRbacMutateVaultOrWebhooks(payload.role);
   return { allowed, role: payload.role, permission: payload.permission, reason: allowed ? `Role ${payload.role} permitted.` : `Role ${payload.role} denied for ${payload.permission}.`, evaluatedLocally: true };
@@ -229,19 +243,24 @@ export async function fetchWebhooks(workspaceId = "default"): Promise<WebhookEnd
   const res = await requestRuntimeJson("/v1/platform/webhooks", { method: "GET" }, { workspace_id: workspaceId });
   const list = isRecord(res.data) && Array.isArray(res.data.webhooks) ? res.data.webhooks : null;
   if (!res.ok || !list) return null;
-  return list.filter(isRecord).map((w, idx) => ({
-    id: String(w.id ?? w.webhook_id ?? `wh-${idx + 1}`), url: String(w.url ?? ""),
-    events: Array.isArray(w.events) ? w.events.map(String) : [],
-    description: typeof w.description === "string" ? w.description : "subscriber", active: typeof w.active === "boolean" ? w.active : null,
-    createdAt: typeof w.created_at === "string" ? w.created_at : typeof w.createdAt === "string" ? w.createdAt : undefined,
-  })).filter((w) => Boolean(w.url));
+  return list.filter(isRecord).flatMap((w) => {
+    const rawId = w.id ?? w.webhook_id;
+    if (typeof rawId !== "string" || !w.url) return [];
+    return [{
+      id: rawId, url: String(w.url),
+      events: Array.isArray(w.events) ? w.events.map(String) : [],
+      description: typeof w.description === "string" && w.description ? w.description : "unreported",
+      active: typeof w.active === "boolean" ? w.active : null,
+      createdAt: typeof w.created_at === "string" ? w.created_at : typeof w.createdAt === "string" ? w.createdAt : undefined,
+    }];
+  });
 }
 
 export async function postCreateWebhook(payload: { workspaceId?: string; url: string; events: string[]; description?: string; role?: RbacRoleId }): Promise<{ ok: boolean; error?: string; webhook?: WebhookEndpointItem }> {
   const check = validateWebhookUrlClient(payload.url);
   if (!check.valid) return { ok: false, error: check.reason };
   const res = await requestRuntimeJson("/v1/platform/webhooks", {
-    method: "POST", body: JSON.stringify({ workspace_id: payload.workspaceId ?? "default", url: payload.url.trim(), events: payload.events, description: payload.description ?? "Workspace event subscriber" }),
+    method: "POST", body: JSON.stringify({ workspace_id: payload.workspaceId ?? "default", url: payload.url.trim(), events: payload.events, ...(payload.description !== undefined ? { description: payload.description } : {}) }),
   }, undefined, payload.role);
   if (!okOrTestEnv(res)) {
     if (res.status === 0) return { ok: false, error: "Runtime unreachable — webhook registration was not committed. Start the Keelway runtime and retry." };
@@ -249,9 +268,9 @@ export async function postCreateWebhook(payload: { workspaceId?: string; url: st
     return { ok: false, error: `SSRF / Insecure Transport Blocked: ${detail}` };
   }
   const raw = isRecord(res.data) && isRecord(res.data.webhook) ? res.data.webhook : isRecord(res.data) ? res.data : {};
-  const id = typeof (raw.id ?? raw.webhook_id) === "string" ? String(raw.id ?? raw.webhook_id) : `wh-${computeLocalFingerprintHex(payload.url).slice(0, 8)}`;
+  const id = typeof (raw.id ?? raw.webhook_id) === "string" ? String(raw.id ?? raw.webhook_id) : "unreported";
   const createdAt = typeof (raw.created_at ?? raw.createdAt) === "string" ? String(raw.created_at ?? raw.createdAt) : undefined;
-  return { ok: true, webhook: { id, url: payload.url.trim(), events: payload.events, description: payload.description ?? "Workspace event subscriber", active: typeof raw.active === "boolean" ? raw.active : null, createdAt } };
+  return { ok: true, webhook: { id, url: payload.url.trim(), events: payload.events, description: typeof raw.description === "string" && raw.description ? raw.description : (payload.description ?? "unreported"), active: typeof raw.active === "boolean" ? raw.active : null, createdAt } };
 }
 
 export async function deleteWebhook(webhookId: string, workspaceId = "default", role?: RbacRoleId): Promise<{ ok: boolean }> {
@@ -272,7 +291,7 @@ export async function postTestWebhook(webhookId: string, workspaceId = "default"
   const rawSig = typeof serverSig === "string" ? serverSig : localSig;
   return {
     webhookId, eventId: String(raw.event_id ?? `evt_${computeLocalFingerprintHex(webhookId).slice(0, 10)}`),
-    eventType: String(raw.event_type ?? "webhook.ping"),
+    eventType: String(raw.event_type ?? "unreported"),
     signatureHeader: unreachable ? "" : typeof serverSig === "string" ? (rawSig.startsWith("sha256=") ? rawSig : `sha256=${rawSig}`) : `${rawSig} (locally computed — not delivered)`,
     timestamp: String(raw.timestamp ?? "unreported"),
     status: unreachable

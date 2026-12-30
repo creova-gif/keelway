@@ -20,6 +20,7 @@ const SYMBOL_KIND_SHORT: Record<CodeSymbolItem["kind"], string> = {
   variable: "var",
   method: "mtd",
   type: "typ",
+  unreported: "?",
 };
 
 export function flattenFiles(nodes: WorkspaceFileNode[]): WorkspaceFileNode[] {
