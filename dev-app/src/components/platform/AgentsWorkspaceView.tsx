@@ -392,7 +392,7 @@ export function AgentsWorkspaceView({
             const reg = agentRegistry?.get(agent.id) ?? agentRegistry?.get(agent.name) ?? null;
             const manifest = manifests?.get(agent.name) ?? null;
             const grantTools = manifest?.tools?.length ? manifest.tools : agent.tools;
-            const autonomyTier = manifest?.maxTier ?? (agent.requiresP10 ? 3 : 2);
+            const autonomyTier = manifest?.maxTier ?? null;
             const registryVeto = agentRegistry !== null && reg !== null && !reg.enabled;
             const liveDetail = agent.manifestDigest
               ? `digest ${agent.manifestDigest.replace(/^sha256:/, "").slice(0, 8)}`
@@ -455,7 +455,7 @@ export function AgentsWorkspaceView({
                         ? "egress:allowed"
                         : "egress:denied"}
                   </span>
-                  <span>{`tier:T${autonomyTier}`}</span>
+                  <span>{autonomyTier === null ? "tier:unreported" : `tier:T${autonomyTier}`}</span>
                 </p>
               </div>
 

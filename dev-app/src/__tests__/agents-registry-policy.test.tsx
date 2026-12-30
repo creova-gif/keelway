@@ -62,11 +62,11 @@ describe("AgentsWorkspaceView — policy surface chips (25.11)", () => {
     expect(screen.getByText("tier:T3")).toBeInTheDocument();
   });
 
-  it("falls back to lifecycle tools + requiresP10 tier when no manifest matches", async () => {
+  it("falls back to lifecycle tools + unreported tier when no manifest matches", async () => {
     renderAgents({ fetchManifestsFn: vi.fn().mockResolvedValue([]) });
     await waitFor(() => expect(screen.getByText("grants:2 tools")).toBeInTheDocument());
     expect(screen.getByText("egress:undeclared")).toBeInTheDocument();
-    expect(screen.getByText("tier:T2")).toBeInTheDocument();
+    expect(screen.getByText("tier:unreported")).toBeInTheDocument();
   });
 
   it("flags egress:allowed when manifest permits network egress", async () => {

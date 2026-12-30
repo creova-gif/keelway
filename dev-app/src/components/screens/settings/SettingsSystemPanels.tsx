@@ -305,7 +305,7 @@ export function SettingsNetworkPanel({
                   <span className="text-fg-muted">{` · ${ep.purpose}`}</span>
                 </span>
                 <span className="font-mono tabular-nums text-fg-muted">
-                  {`${ep.calls} ${ep.calls === 1 ? "call" : "calls"}`}
+                  {ep.calls === null ? "calls unreported" : `${ep.calls} ${ep.calls === 1 ? "call" : "calls"}`}
                   {ep.bytesSent !== null ? ` · ${ep.bytesSent} B` : " · bytes unmeasured"}
                 </span>
               </li>

@@ -74,7 +74,7 @@ export type EgressBarMode =
 export interface EgressEndpointSummary {
   host: string;
   purpose: string;
-  calls: number;
+  calls: number | null;
   bytesSent: number | null;
   modelId?: string;
 }
@@ -291,7 +291,7 @@ export interface GitCommitResult {
    Record SHA-256 Hash-Chained Audit Ledger (Screen 06)
    ========================================================================== */
 
-export type RecordActorKind = "human" | "agent" | "system" | "policy";
+export type RecordActorKind = "human" | "agent" | "system" | "policy" | "unreported";
 export type RecordOutcomeKind =
   | "passed"
   | "ready"
@@ -418,7 +418,7 @@ export interface WhoamiPrincipal {
 /** `GET /v1/audit/merkle/root` — tape commitment (structural, unsigned). */
 export interface AuditMerkleRoot {
   merkleRoot: string;
-  totalEvents: number;
+  totalEvents: number | null;
   tipHash: string;
 }
 
@@ -432,7 +432,7 @@ export interface ApprovalRuleItem {
   toolName: string;
   scope: string;
   createdBy: string;
-  createdAtEpoch: number;
+  createdAtEpoch: number | null;
   boundModelId: string | null;
   boundPromptVersion: string | null;
   expiresAtEpoch: number | null;
@@ -463,7 +463,7 @@ export interface AgentManifestItem {
   enabled: boolean;
   tools: string[];
   networkAllowed: boolean;
-  maxTier: 1 | 2 | 3;
+  maxTier: 1 | 2 | 3 | null;
   signatureStatus: "verified" | "unsigned" | "invalid";
   securityWarnings?: string[];
   rawJson?: string;
@@ -676,10 +676,10 @@ export interface BackendTierSpec {
   monthlyPriceUsd: number | null;
   annualMonthlyPriceUsd: number | null;
   pricingLabel?: string;
-  dailyOpenWeightTokens: number;
-  rpmLimit: number;
-  maxConcurrentAgents: number;
-  maxActiveWorkflows: number;
+  dailyOpenWeightTokens: number | null;
+  rpmLimit: number | null;
+  maxConcurrentAgents: number | null;
+  maxActiveWorkflows: number | null;
   capabilities: string[];
   streamKind?: string;
   consumerSubscriptionNotice?: string;
@@ -687,9 +687,9 @@ export interface BackendTierSpec {
 
 /** Marketplace settlement ledger summary (`/v1/marketplace/settlements`). */
 export interface SettlementSummary {
-  count: number;
-  grossUsd: number;
-  creatorPayoutUsd: number;
-  platformFeeUsd: number;
+  count: number | null;
+  grossUsd: number | null;
+  creatorPayoutUsd: number | null;
+  platformFeeUsd: number | null;
   receiptSigned: boolean;
 }

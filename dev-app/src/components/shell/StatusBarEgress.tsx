@@ -199,7 +199,7 @@ export function StatusBarEgress({
                           </div>
                         </div>
                         <div className="shrink-0 text-end font-mono text-[11px] tabular-nums text-fg-muted">
-                          <div>{`${ep.calls} ${ep.calls === 1 ? "call" : "calls"}`}</div>
+                          <div>{ep.calls === null ? "calls unreported" : `${ep.calls} ${ep.calls === 1 ? "call" : "calls"}`}</div>
                           <div>{ep.bytesSent !== null ? formatEgressBytes(ep.bytesSent) : "unmeasured"}</div>
                         </div>
                       </li>

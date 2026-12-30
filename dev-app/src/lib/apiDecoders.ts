@@ -27,7 +27,7 @@ export function asNumber(value: unknown, fallback = 0): number {
 }
 
 function normalizeDoctorStatus(rawStatus: unknown): DoctorCheckItem["status"] {
-  const upper = asString(rawStatus, "OK").toUpperCase();
+  const upper = asString(rawStatus, "").toUpperCase();
   if (upper === "OK" || upper === "PASS" || upper === "HEALTHY") return "ok";
   if (upper === "WARN" || upper === "WARNING" || upper === "DEGRADED") return "warning";
   return "failed";
@@ -280,7 +280,8 @@ export function decodeManifestItem(raw: unknown): AgentManifestItem | null {
       : rawSig.startsWith("invalid")
         ? "invalid"
         : "unsigned";
-  const tierNum = asNumber(raw.maxTier ?? raw.max_tier ?? gov.max_tier, 2);
+  const rawTier = raw.maxTier ?? raw.max_tier ?? gov.max_tier;
+  const tierNum = typeof rawTier === "number" && Number.isFinite(rawTier) ? rawTier : null;
   const rawWarnings = Array.isArray(raw.securityWarnings)
     ? raw.securityWarnings
     : Array.isArray(raw.security_warnings)
@@ -296,7 +297,7 @@ export function decodeManifestItem(raw: unknown): AgentManifestItem | null {
     enabled: typeof raw.enabled === "boolean" ? raw.enabled : true,
     tools: rawTools.filter((t): t is string => typeof t === "string"),
     networkAllowed,
-    maxTier: tierNum <= 1 ? 1 : tierNum >= 3 ? 3 : 2,
+    maxTier: tierNum === null ? null : tierNum <= 1 ? 1 : tierNum >= 3 ? 3 : 2,
     signatureStatus,
     securityWarnings: rawWarnings
       ? rawWarnings.filter((w): w is string => typeof w === "string")
@@ -327,7 +328,7 @@ export function decodeAgentRegistry(raw: unknown): AgentRegistryRecord[] | null 
     if (!isRecord(item)) continue;
     const name = asString(item.name);
     if (!name) continue;
-    const version = asString(item.version, "1.0.0");
+    const version = asString(item.version, "unreported");
     out.push({
       id: asString(item.id) || `${name}@${version}`,
       name,
@@ -401,7 +402,7 @@ export function decodeAuditEntry(raw: unknown, idx: number): RecordLedgerEntry |
   if (!isRecord(raw)) return null;
   const seq = typeof raw.seq === "number" ? raw.seq : idx + 1;
   const isoTimestamp = asString(raw.isoTimestamp || raw.timestamp, "unreported");
-  const rawRole = asString(raw.actorKind || raw.role, "agent").toLowerCase();
+  const rawRole = asString(raw.actorKind || raw.role).toLowerCase();
   const actorKind: RecordLedgerEntry["actorKind"] =
     rawRole === "human" || rawRole === "engineer" || rawRole === "admin"
       ? "human"
@@ -409,7 +410,9 @@ export function decodeAuditEntry(raw: unknown, idx: number): RecordLedgerEntry |
         ? "policy"
         : rawRole === "system"
           ? "system"
-          : "agent";
+          : rawRole === "agent"
+            ? "agent"
+            : "unreported";
 
   const allowedBool = typeof raw.allowed === "boolean" ? raw.allowed : null;
   const rawOutcome = asString(raw.outcome, allowedBool === null ? "unreported" : allowedBool ? "allowed" : "denied");
@@ -421,7 +424,7 @@ export function decodeAuditEntry(raw: unknown, idx: number): RecordLedgerEntry |
     isoTimestamp,
     actorKind,
     actorLabel: asString(raw.actorLabel || raw.actor, "unreported"),
-    action: asString(raw.action, "event"),
+    action: asString(raw.action, "unreported"),
     target: asString(raw.target || raw.resource, "-"),
     // Provenance is pass-through only — rows that lack it render "not
     // recorded" rather than fabricated model/approval claims.
@@ -530,7 +533,7 @@ export function decodeAirGapAudit(raw: unknown): EgressTelemetryState | null {
         return {
           host: asString(e.host || e.url, "unknown"),
           purpose: asString(e.purpose, "egress"),
-          calls: asNumber(e.calls, 1),
+          calls: typeof e.calls === "number" && Number.isFinite(e.calls) ? e.calls : null,
           bytesSent: typeof epBytes === "number" && Number.isFinite(epBytes) ? epBytes : null,
           ...(typeof e.modelId === "string" ? { modelId: e.modelId } : {}),
         };
@@ -623,7 +626,7 @@ export function decodeRoutingExplanation(
     const selectedProvider =
       typeof raw.selected_provider === "string" ? raw.selected_provider : null;
     const privacyCompliant = Boolean(raw.privacy_compliant) && selectedProvider !== null;
-    const rationale = asString(raw.reason, "Evaluated by 4D hybrid router.");
+    const rationale = asString(raw.reason, "unreported");
     const fallbackChain = Array.isArray(raw.fallback_chain)
       ? raw.fallback_chain.filter((p): p is string => typeof p === "string")
       : [];
@@ -722,7 +725,7 @@ export function decodeTenantPolicy(raw: unknown): TenantGovernancePolicy | null 
   const rawDailyBudget = raw.dailyBudgetUsd ?? raw.daily_spend_limit_usd;
   return {
     tenantId: asString(raw.tenantId || raw.tenant_id, "default"),
-    name: asString(raw.name, "Local Sovereign Workspace"),
+    name: asString(raw.name, "unreported"),
     residencyZone: validZones.has(rawZone as DataResidencyZone) ? (rawZone as DataResidencyZone) : "unreported",
     dlpEnabled: typeof rawDlp === "boolean" ? rawDlp : undefined,
     dailyBudgetUsd: typeof rawDailyBudget === "number" ? rawDailyBudget : undefined,
@@ -760,7 +763,7 @@ export function decodeScopedKey(raw: unknown, defaultCapUsd = 10): ScopedApiKeyI
   if (!id) return null;
   return {
     id,
-    label: asString(raw.label || raw.name, "scoped-key"),
+    label: asString(raw.label || raw.name, "unreported"),
     prefix: asString(raw.prefix || raw.key_prefix, "unreported"),
     scopes: Array.isArray(raw.scopes)
       ? raw.scopes.filter((s): s is string => typeof s === "string")
@@ -817,7 +820,10 @@ export function decodeApprovalRule(raw: unknown): ApprovalRuleItem | null {
     toolName,
     scope,
     createdBy: asString(raw.created_by || raw.createdBy, "unknown"),
-    createdAtEpoch: asNumber(raw.created_at ?? raw.createdAtEpoch, 0),
+    createdAtEpoch:
+      typeof raw.created_at === "number" ? raw.created_at
+      : typeof raw.createdAtEpoch === "number" ? raw.createdAtEpoch
+      : null,
     boundModelId: asString(raw.bound_model_id || raw.boundModelId) || null,
     boundPromptVersion: asString(raw.bound_prompt_version || raw.boundPromptVersion) || null,
     expiresAtEpoch: raw.expires_at || raw.expiresAtEpoch ? asNumber(raw.expires_at ?? raw.expiresAtEpoch, 0) : null,
@@ -830,7 +836,7 @@ export function decodeApprovalRuleList(raw: unknown): ApprovalRulesListResponse 
   const rules = raw.rules
     .map((item) => decodeApprovalRule(item))
     .filter((item): item is ApprovalRuleItem => item !== null);
-  return { rules, workspace: asString(raw.workspace, "workspace") };
+  return { rules, workspace: asString(raw.workspace, "unreported") };
 }
 
 export function decodeSubscriptionTiers(raw: unknown): BackendTierSpec[] | null {
@@ -839,17 +845,20 @@ export function decodeSubscriptionTiers(raw: unknown): BackendTierSpec[] | null 
   for (const item of raw.tiers) {
     if (!isRecord(item)) continue;
     tiers.push({
-      id: asString(item.id, "community"),
+      id: asString(item.id, "unreported"),
       name: asString(item.name, "Unnamed tier"),
       badgeLabel: asString(item.badge_label, ""),
       monthlyPriceUsd: typeof item.monthly_price_usd === "number" ? item.monthly_price_usd : null,
       annualMonthlyPriceUsd:
         typeof item.annual_monthly_price_usd === "number" ? item.annual_monthly_price_usd : null,
       pricingLabel: typeof item.pricing_label === "string" ? item.pricing_label : undefined,
-      dailyOpenWeightTokens: asNumber(item.daily_open_weight_tokens, 0),
-      rpmLimit: asNumber(item.rpm_limit, 0),
-      maxConcurrentAgents: asNumber(item.max_concurrent_agents, 0),
-      maxActiveWorkflows: asNumber(item.max_active_workflows, 0),
+      dailyOpenWeightTokens:
+        typeof item.daily_open_weight_tokens === "number" ? item.daily_open_weight_tokens : null,
+      rpmLimit: typeof item.rpm_limit === "number" ? item.rpm_limit : null,
+      maxConcurrentAgents:
+        typeof item.max_concurrent_agents === "number" ? item.max_concurrent_agents : null,
+      maxActiveWorkflows:
+        typeof item.max_active_workflows === "number" ? item.max_active_workflows : null,
       capabilities: Array.isArray(item.capabilities)
         ? item.capabilities.filter((c): c is string => typeof c === "string")
         : [],
@@ -867,10 +876,12 @@ export function decodeSettlementSummary(raw: unknown): SettlementSummary | null 
   if (!isRecord(raw)) return null;
   const totals = isRecord(raw.totals) ? raw.totals : {};
   return {
-    count: asNumber(totals.count, 0),
-    grossUsd: asNumber(totals.gross_usd, 0),
-    creatorPayoutUsd: asNumber(totals.creator_payout_usd, 0),
-    platformFeeUsd: asNumber(totals.platform_fee_usd, 0),
+    count: typeof totals.count === "number" ? totals.count : null,
+    grossUsd: typeof totals.gross_usd === "number" ? totals.gross_usd : null,
+    creatorPayoutUsd:
+      typeof totals.creator_payout_usd === "number" ? totals.creator_payout_usd : null,
+    platformFeeUsd:
+      typeof totals.platform_fee_usd === "number" ? totals.platform_fee_usd : null,
     receiptSigned: raw.receipt_signed === true || totals.receipt_signed === true,
   };
 }
@@ -922,7 +933,10 @@ export function decodeAuditMerkleRoot(raw: unknown): AuditMerkleRoot | null {
   if (!root) return null;
   return {
     merkleRoot: root,
-    totalEvents: asNumber(raw.total_events ?? raw.totalEvents, 0),
+    totalEvents:
+      typeof raw.total_events === "number" ? raw.total_events
+      : typeof raw.totalEvents === "number" ? raw.totalEvents
+      : null,
     tipHash: asString(raw.tip_hash || raw.tipHash),
   };
 }

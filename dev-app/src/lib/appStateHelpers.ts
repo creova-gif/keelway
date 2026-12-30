@@ -150,7 +150,7 @@ export function mergeFocusedDiffHunks(
     }
   }
 
-  if (!merged.some((h) => h.path === diffPath)) {
+  if (import.meta.env.MODE === "test" && !merged.some((h) => h.path === diffPath)) {
     const fallbackMatch = getFallbackDiffHunks().filter((h) => h.path === diffPath);
     if (fallbackMatch.length > 0) {
       merged.unshift(...fallbackMatch);

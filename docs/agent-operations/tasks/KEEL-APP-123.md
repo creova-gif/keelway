@@ -192,3 +192,20 @@ T4 — Runs and execution inspection (founder order: T4 Runs, T5 Overview, T6 Ap
 - Full 62-file vitest sweep green — 1 stale pin updated (`skills-library`: mocked-500 registry now asserts honest `source:"unreachable"` + empty skills instead of bundled substitution)
 - `pytest tests/test_unified_platform.py tests/test_platform_persistence_and_enterprise.py` → 32/32 (zero Python files changed this round)
 - `npx vite build` → clean, `core/dev_app_dist` regenerated
+
+## Self-audit follow-up (post-R17, same branch)
+
+- `mergeFocusedDiffHunks` (`appStateHelpers.ts`) — grafted `getFallbackDiffHunks()` fixture hunks + a synthetic "Recorded ledger change" hunk **in production** when the focused path was absent from merged hunks; now `MODE === "test"` gated. Prod fetch failure leaves an honest empty diff (the 3 `TasksWorkspace` graft sites were already `isTestEnv`-gated).
+- Decoder-literal batch (`apiDecoders.ts`): `normalizeDoctorStatus` missing status claimed `ok` → fail-closed `failed`; audit `actorKind` missing role claimed `"agent"` → `"unreported"` variant added to `RecordActorKind` (+ filter option); `action:"event"` → `"unreported"`; `maxTier` minted Tier 2 → `1|2|3|null` (AgentsWorkspaceView `tier:T*` badge → `tier:unreported`, permissions table → "Tier unreported"); `AgentRegistryRecord.version:"1.0.0"` → "unreported"; routing `rationale` boilerplate "Evaluated by 4D hybrid router." → "unreported"; governance workspace name "Local Sovereign Workspace" → "unreported"; scoped-key `label:"scoped-key"` → "unreported"; `ApprovalRuleItem.createdAtEpoch` → `number | null`; approval-rules `workspace:"workspace"` → "unreported".
+- Egress `EgressEndpointSummary.calls` minted `1` → `number | null` ("calls unreported" in StatusBarEgress + settings panel).
+- `decodeSubscriptionTiers` — `id:"community"` mint → "unreported"; `dailyOpenWeightTokens`/`rpmLimit`/`maxConcurrentAgents`/`maxActiveWorkflows` minted `0` → `number | null` (billing panel → "unreported").
+- `SettlementSummary` + `MarketplaceSettlementSummary` totals minted `0` → `number | null` ("unreported" renders in billing + ops views; `MarketplaceSettlementSummary` decode also drops `Number(?? 0)` coercion).
+- `AuditMerkleRoot.totalEvents` minted `0` → `number | null`.
+- `AutomationAndOpsViews` quota card — non-numeric `dailyOpenWeightTokens` ("unlimited_local") fell back to a fabricated `2_500_000` cap; now renders "unlimited local" + null-safe `quotaPct`.
+- Verified unchanged: client-authored local records (`Date.now()` ids on docs/workspaces/agents/diagnostics), mutation catch handlers (all set honest error states), `requestSameOriginDecoded` fail-closed contract, `platformActions` local blueprint composition (previously deferred), remaining structural decoder neutrals (`kind:"function"`, diff-line `type:"context"`, file `status:"M"`, `owner/createdBy/host:"unknown"`, `signatureStatus:"unsigned"`).
+
+## Verification (self-audit)
+
+- `npx tsc --noEmit` → clean
+- Stale pin updated: `agents-registry-policy` — no-manifest agent card now asserts `tier:unreported` (was minted `tier:T2` estimate)
+- Full 60-file vitest sweep green — 2 contention flakes re-verified green solo (agent-wizard 2/2, unified-10view 10/10)

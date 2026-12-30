@@ -53,6 +53,7 @@ const ACTOR_OPTIONS: ReadonlyArray<{ value: "all" | RecordActorKind; label: stri
   { value: "agent", label: "Agent" },
   { value: "policy", label: "Policy" },
   { value: "system", label: "System" },
+  { value: "unreported", label: "Unreported" },
 ];
 
 const OUTCOME_OPTIONS: ReadonlyArray<{ value: "all" | RecordOutcomeKind; label: string }> = [

@@ -35,7 +35,7 @@ export interface ModelCanaryItem {
 }
 
 export interface MarketplaceSettlementSummary {
-  count: number; grossUsd: number; creatorPayoutUsd: number; platformFeeUsd: number;
+  count: number | null; grossUsd: number | null; creatorPayoutUsd: number | null; platformFeeUsd: number | null;
   /** Split label derived from the ledger's publisher tiers — null when no records exist. */
   splitLabel: string | null;
 }
@@ -424,9 +424,13 @@ export async function fetchClusterAndSettlementSnapshot(): Promise<ClusterAndSet
     nodes: rawNodes.map(decodeClusterNode).filter((n): n is ClusterNodeItem => n !== null),
     canaries,
     settlement: hasSettlement ? {
-      count: Number(stTotals.count ?? 0), grossUsd: Number(stTotals.gross_usd ?? stTotals.grossUsd ?? 0),
-      creatorPayoutUsd: Number(stTotals.creator_payout_usd ?? stTotals.creatorPayoutUsd ?? 0),
-      platformFeeUsd: Number(stTotals.platform_fee_usd ?? stTotals.platformFeeUsd ?? 0),
+      count: typeof stTotals.count === "number" ? stTotals.count : null,
+      grossUsd: typeof stTotals.gross_usd === "number" ? stTotals.gross_usd
+        : typeof stTotals.grossUsd === "number" ? stTotals.grossUsd : null,
+      creatorPayoutUsd: typeof stTotals.creator_payout_usd === "number" ? stTotals.creator_payout_usd
+        : typeof stTotals.creatorPayoutUsd === "number" ? stTotals.creatorPayoutUsd : null,
+      platformFeeUsd: typeof stTotals.platform_fee_usd === "number" ? stTotals.platform_fee_usd
+        : typeof stTotals.platformFeeUsd === "number" ? stTotals.platformFeeUsd : null,
       splitLabel,
     } : null,
   };

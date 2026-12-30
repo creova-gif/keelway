@@ -173,21 +173,21 @@ export function SettingsBillingPanel({
                   <div className="flex justify-between gap-1">
                     <dt>Daily tokens</dt>
                     <dd className="font-mono tabular-nums text-fg">
-                      {formatTokens(tier.dailyOpenWeightTokens)}
+                      {tier.dailyOpenWeightTokens === null ? "unreported" : formatTokens(tier.dailyOpenWeightTokens)}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-1">
                     <dt>RPM</dt>
-                    <dd className="font-mono tabular-nums text-fg">{tier.rpmLimit}</dd>
+                    <dd className="font-mono tabular-nums text-fg">{tier.rpmLimit ?? "unreported"}</dd>
                   </div>
                   <div className="flex justify-between gap-1">
                     <dt>Agents</dt>
-                    <dd className="font-mono tabular-nums text-fg">{tier.maxConcurrentAgents}</dd>
+                    <dd className="font-mono tabular-nums text-fg">{tier.maxConcurrentAgents ?? "unreported"}</dd>
                   </div>
                   <div className="flex justify-between gap-1">
                     <dt>Workflows</dt>
                     <dd className="font-mono tabular-nums text-fg">
-                      {formatTokens(tier.maxActiveWorkflows)}
+                      {tier.maxActiveWorkflows === null ? "unreported" : formatTokens(tier.maxActiveWorkflows)}
                     </dd>
                   </div>
                 </dl>
@@ -296,17 +296,17 @@ export function SettingsBillingPanel({
             {settlement?.receiptSigned ? "receipt-signed" : "unsigned"}
           </span>
         </div>
-        {settlement && settlement.count > 0 ? (
+        {settlement && (settlement.count ?? 0) > 0 ? (
           <dl className="grid grid-cols-3 gap-2.5">
             {[
               { label: "Gross", value: settlement.grossUsd },
               { label: "Creator payout", value: settlement.creatorPayoutUsd },
               { label: "Platform fee", value: settlement.platformFeeUsd },
             ].map((row) => (
-              <StatCard key={row.label} label={row.label} value={`$${row.value.toFixed(2)}`} />
+              <StatCard key={row.label} label={row.label} value={row.value === null ? "unreported" : `$${row.value.toFixed(2)}`} />
             ))}
             <p className="col-span-3 text-[11px] leading-4 text-fg-muted">
-              {settlement.count} settlement{settlement.count === 1 ? "" : "s"} — SHA-256
+              {settlement.count ?? "unreported"} settlement{settlement.count === 1 ? "" : "s"} — SHA-256
               receipt-verified, payout + fee reconciles to gross.
             </p>
           </dl>

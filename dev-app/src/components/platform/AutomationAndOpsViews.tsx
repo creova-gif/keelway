@@ -428,8 +428,11 @@ export function OperationsWorkspaceView({
 
   const tier = SUBSCRIPTION_TIERS[subscriptionTier];
   const dailyUsed = isTestEnv ? 42_000 : null;
-  const dailyCap = typeof tier.dailyOpenWeightTokens === "number" ? tier.dailyOpenWeightTokens : 2_500_000;
-  const quotaPct = dailyUsed === null ? null : Math.min(100, Math.round((dailyUsed / dailyCap) * 100));
+  const dailyCap = typeof tier.dailyOpenWeightTokens === "number" ? tier.dailyOpenWeightTokens : null;
+  const quotaPct =
+    dailyUsed === null || dailyCap === null || dailyCap === 0
+      ? null
+      : Math.min(100, Math.round((dailyUsed / dailyCap) * 100));
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
@@ -453,10 +456,10 @@ export function OperationsWorkspaceView({
         <article className="space-y-2 rounded-md border border-border-strong bg-surface p-3.5">
           <h3 className="text-xs font-semibold text-fg">Daily Open-Weight Pool Quota</h3>
           {dailyUsed === null ? (
-            <div className="font-mono text-xs text-fg-muted">{`Cap: ${dailyCap.toLocaleString()} tokens/day (${tier.rpmLimit} RPM) · live usage unavailable — no metering endpoint`}</div>
+            <div className="font-mono text-xs text-fg-muted">{`Cap: ${dailyCap === null ? "unlimited local" : `${dailyCap.toLocaleString()} tokens/day`} (${tier.rpmLimit} RPM) · live usage unavailable — no metering endpoint`}</div>
           ) : (
             <>
-              <div className="font-mono text-xs text-fg">{`${dailyUsed.toLocaleString()} / ${dailyCap.toLocaleString()} tokens (${tier.rpmLimit} RPM cap)`}</div>
+              <div className="font-mono text-xs text-fg">{`${dailyUsed.toLocaleString()} / ${dailyCap === null ? "unlimited local" : `${dailyCap.toLocaleString()} tokens`} (${tier.rpmLimit} RPM cap)`}</div>
               <div role="progressbar" aria-label="Daily open-weight token quota" aria-valuenow={quotaPct ?? 0} aria-valuemin={0} aria-valuemax={100} className="h-2 w-full overflow-hidden rounded-xs bg-chrome">
                 <div className="h-full bg-accent" style={{ width: `${quotaPct ?? 0}%` }} />
               </div>
@@ -656,15 +659,15 @@ export function OperationsWorkspaceView({
         <div className="grid gap-3 md:grid-cols-3">
           <div className="rounded-sm border border-border bg-chrome p-2.5">
             <div className="text-[11px] text-fg-muted">Gross Volume (USD)</div>
-            <div className="mt-0.5 font-mono text-sm font-semibold text-fg">{`$${settlement.grossUsd.toFixed(2)} USD`}</div>
+            <div className="mt-0.5 font-mono text-sm font-semibold text-fg">{settlement.grossUsd === null ? "unreported" : `$${settlement.grossUsd.toFixed(2)} USD`}</div>
           </div>
           <div className="rounded-sm border border-border bg-chrome p-2.5">
             <div className="text-[11px] text-fg-muted">Creator Payout</div>
-            <div className="mt-0.5 font-mono text-sm font-semibold text-accent">{`$${settlement.creatorPayoutUsd.toFixed(2)} USD`}</div>
+            <div className="mt-0.5 font-mono text-sm font-semibold text-accent">{settlement.creatorPayoutUsd === null ? "unreported" : `$${settlement.creatorPayoutUsd.toFixed(2)} USD`}</div>
           </div>
           <div className="rounded-sm border border-border bg-chrome p-2.5">
             <div className="text-[11px] text-fg-muted">Platform Fee</div>
-            <div className="mt-0.5 font-mono text-sm font-semibold text-fg">{`$${settlement.platformFeeUsd.toFixed(2)} USD`}</div>
+            <div className="mt-0.5 font-mono text-sm font-semibold text-fg">{settlement.platformFeeUsd === null ? "unreported" : `$${settlement.platformFeeUsd.toFixed(2)} USD`}</div>
           </div>
         </div>
         )}

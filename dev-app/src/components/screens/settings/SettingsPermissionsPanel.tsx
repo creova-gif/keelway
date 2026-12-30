@@ -87,8 +87,8 @@ export function allowDescriptionForTool(toolName: string): string {
   );
 }
 
-function formatGrantedAt(epoch: number): string {
-  if (!Number.isFinite(epoch) || epoch <= 0) return "unknown date";
+function formatGrantedAt(epoch: number | null): string {
+  if (epoch === null || !Number.isFinite(epoch) || epoch <= 0) return "unreported";
   return new Date(epoch * 1000).toLocaleDateString(undefined, {
     year: "numeric",
     month: "short",
@@ -890,7 +890,7 @@ export function SettingsPermissionsPanel({
                     <td className="px-3 py-2">{renderSignatureStatus(item.signatureStatus)}</td>
                     <td className="px-3 py-2">
                       <div className="flex flex-wrap items-baseline gap-x-1.5 font-mono text-[11px]">
-                        <span className="text-fg">{`Tier ${item.maxTier}`}</span>
+                        <span className="text-fg">{item.maxTier === null ? "Tier unreported" : `Tier ${item.maxTier}`}</span>
                         {item.networkAllowed ? (
                           <span className="inline-flex items-center gap-1 text-warning">
                             <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-warning" />
