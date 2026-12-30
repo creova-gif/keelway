@@ -41,13 +41,13 @@ them to `vs` / `hc-black` / `keelwayDark`.
 | `--ide-fg` | 230 237 243 | Primary text |
 | `--ide-muted` | 139 152 168 | Secondary text (~4.5:1 on all surfaces) |
 | `--ide-faint` | 120 133 149 | Tertiary/de-emphasized text — floor for readable text on `ide-sidebar` |
-| `--accent` | 45 212 191 | Keel teal — agent working / primary action |
-| `--on-accent` | 11 15 20 | Text on accent buttons |
+| `--accent` | 201 164 92 | Binnacle brass — agent working / primary action (Maritime v3, KEEL-DSN-019) |
+| `--on-accent` | 8 9 10 | Text on accent buttons |
 | `--ok` | 74 222 128 | Success / verified |
 | `--warn` | 245 181 71 | Signal amber — a human must decide |
 | `--danger` | 248 113 113 | Errors / destructive |
 
-Brand semantics: teal = agent working, amber = human decision required.
+Brand semantics: brass = agent working, amber = human decision required.
 Status is never conveyed by color alone — pair with text or an icon.
 
 ## Components (in `@layer components`)

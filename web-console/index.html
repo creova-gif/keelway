@@ -8,21 +8,21 @@
   <style>
     :root {
       /* Monochrome zinc palette: zinc scale + teal accent */
-      --bg: #09090B;
-      --bg-deep: #09090B;
-      --card: #121215;
-      --card-hover: #18181B;
-      --border: #27272A;
-      --border-focus: #2DD4BF;
-      --fg: #FAFAFA;
-      --muted: #A1A1AA;
-      --accent: #2DD4BF;      /* Keelway Teal — Open-Weight / Sovereign */
-      --amber: #D4D4D8;       /* Monochrome Zinc Secondary — Closed Frontier */
-      --ok: #2DD4BF;
-      --warn: #D4D4D8;
-      --err: #F87171;
-      --open-weight: #2DD4BF;
-      --closed-prop: #D4D4D8;
+      --bg: #08090A;
+      --bg-deep: #08090A;
+      --card: rgba(255, 255, 255, 0.04);
+      --card-hover: rgba(255, 255, 255, 0.08);
+      --border: rgba(255, 255, 255, 0.06);
+      --border-focus: #C9A45C;
+      --fg: #F4F5F5;
+      --muted: #9BA1A6;
+      --accent: #C9A45C;      /* Binnacle brass — Maritime Instrument v3 */
+      --amber: #9BA1A6;       /* Muted neutral — Closed Frontier */
+      --ok: #6FAE8E;
+      --warn: #C9A45C;
+      --err: #B0564E;
+      --open-weight: #6FAE8E;
+      --closed-prop: #9BA1A6;
       --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
       --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
     }
@@ -104,7 +104,7 @@
       padding-bottom: 12px;
     }
     .nav-tab {
-      background: #121215;
+      background: var(--card);
       border: 1px solid var(--border);
       color: var(--muted);
       padding: 8px 14px;
@@ -553,8 +553,8 @@
         <div style="display: flex; gap: 8px; align-items: center;">
           <select id="catalog-filter" style="width: 200px; padding: 4px 8px; font-size: 11px;">
             <option value="">All Categories</option>
-            <option value="open_weight">Open-Weight Sovereign (#2DD4BF)</option>
-            <option value="closed_proprietary">Closed Frontier (#D4D4D8)</option>
+            <option value="open_weight">Open-Weight Sovereign (#6FAE8E)</option>
+            <option value="closed_proprietary">Closed Frontier (#9BA1A6)</option>
           </select>
         </div>
       </h3>
