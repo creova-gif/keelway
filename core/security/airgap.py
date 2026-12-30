@@ -1,6 +1,5 @@
 """
 Keelway Air-Gapped Zero-Egress Boundary Enforcer.
-Implements Y Combinator RFS 'AI for the Air-Gapped Economy':
 - Locks all outbound requests to loopback/local models.
 - Generates cryptographic verification hashes of zero-egress compliance.
 - Prohibits external network telemetry or API calls.
