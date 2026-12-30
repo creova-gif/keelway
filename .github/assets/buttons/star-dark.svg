@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="92" height="40" viewBox="0 0 92 40">
+  <rect x="0.5" y="0.5" width="91" height="39" rx="19.5" fill="#0E0F10" stroke="#2A2D30"/>
+  <g transform="translate(18,12)" fill="#F4F5F5" stroke="#F4F5F5"><path d="M8 12.17l-2.47 1.5c-.8.49-1.77-.31-1.5-1.19l.65-2a.2.2 0 0 0-.07-.22l-1.95-1.6c-.78-.64-.38-1.86.6-1.9l2.42-.09a.2.2 0 0 0 .19-.14l.87-2.13a1.11 1.11 0 0 1 2.02 0l.87 2.13c.04.1.11.14.19.14l2.42.09c.98.04 1.38 1.26.6 1.9l-1.95 1.6a.2.2 0 0 0-.07.22l.65 2c.27.88-.7 1.68-1.5 1.19L8 12.17z" transform="translate(-1,-1)"/></g>
+  <text x="42" y="25.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" fill="#F4F5F5">Star</text>
+</svg>
