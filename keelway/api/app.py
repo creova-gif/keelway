@@ -3,6 +3,7 @@ Provides local-first REST API and operator web dashboard.
 """
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import re
@@ -14,6 +15,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 
 from keelway.api.governance_auth import dashboard_token, governance_auth_required
+from keelway.api.routes import SHARED_AUDIT_STORE
 from keelway.api.routes import router as api_router
 
 _LOOPBACK_ORIGIN = re.compile(r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$", re.IGNORECASE)
@@ -48,6 +50,23 @@ app = FastAPI(
 )
 
 app.include_router(api_router)
+
+
+@app.get("/healthz")
+def healthz() -> dict:
+    """Liveness/readiness probe: audit store reachable and writable (SELECT 1).
+
+    Mounted outside the /v1 prefix so container HEALTHCHECK and orchestrator
+    probes do not depend on API versioning.
+    """
+    db_ok = SHARED_AUDIT_STORE.check_health()
+    return {
+        "status": "ok" if db_ok else "degraded",
+        "service": "keelway-governance",
+        "audit_db_path": SHARED_AUDIT_STORE.db_path,
+        "audit_store_connected": db_ok,
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+    }
 
 
 @app.middleware("http")

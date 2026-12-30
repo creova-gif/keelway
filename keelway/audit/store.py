@@ -5,6 +5,7 @@ and strict monotonic sequence checks.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from typing import List, Optional, Tuple
 
@@ -23,8 +24,8 @@ class ChainDiscontinuityError(AuditStoreError):
 class SQLiteAuditStore:
     """Crash-resilient append-only SQLite store for Keelway audit chains."""
 
-    def __init__(self, db_path: str = "keelway_audit.db"):
-        self.db_path = db_path
+    def __init__(self, db_path: Optional[str] = None):
+        self.db_path = db_path or os.environ.get("KEELWAY_DB_PATH") or "keelway_audit.db"
         self._init_db()
 
     def _get_connection(self) -> sqlite3.Connection:
@@ -33,6 +34,15 @@ class SQLiteAuditStore:
         conn.execute("PRAGMA synchronous=NORMAL;")
         conn.row_factory = sqlite3.Row
         return conn
+
+    def check_health(self) -> bool:
+        """SELECT 1 probe — True when the store is reachable and queryable."""
+        try:
+            with self._get_connection() as conn:
+                conn.execute("SELECT 1").fetchone()
+            return True
+        except Exception:
+            return False
 
     def _init_db(self) -> None:
         with self._get_connection() as conn:

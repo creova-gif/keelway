@@ -32,6 +32,15 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    # The image HEALTHCHECK targets the control-plane port (8000); this service
+    # serves core.main:app on 7420, so it needs its own probe or it reports
+    # permanently unhealthy.
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:7420/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
   # Outbound customer runner daemon executing in isolated container trust boundary
   keelway-runner:
@@ -51,6 +60,10 @@ services:
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
+    # The runner is a daemon with no HTTP listener; the image HEALTHCHECK would
+    # probe :8000 forever and always report unhealthy.
+    healthcheck:
+      disable: true
 
   # Local LLM service option for air-gapped or on-prem execution
   ollama:
