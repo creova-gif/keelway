@@ -40,7 +40,7 @@ export interface MultiAgentTeamStep {
   id: string;
   agentId: string;
   action: string;
-  status: "done" | "running" | "needs_approval" | "ready";
+  status: "done" | "running" | "needs_approval" | "ready" | "unreported";
 }
 
 export interface MultiAgentTeamItem {
@@ -150,7 +150,7 @@ export interface DocGuideItem {
   quadrant: "Tutorial" | "How-To" | "Reference" | "Explanation" | "unreported";
   title: string;
   summary: string;
-  audience: "all" | "builder" | "non_coder";
+  audience: "all" | "builder" | "non_coder" | "unreported";
   body?: string;
   updatedAt?: string;
   linkedPrdId?: string;

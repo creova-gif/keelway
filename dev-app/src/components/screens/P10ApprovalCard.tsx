@@ -64,8 +64,8 @@ function isPromiseLike<T>(value: unknown): value is PromiseLike<T> {
 }
 
 function defaultScopeForProposal(proposal: P10ApprovalProposal): string {
-  if (proposal.kind === "command") return proposal.command?.trim() || "npm test";
-  if (proposal.kind === "file_edit") return proposal.targetPath?.trim() || "src/**";
+  if (proposal.kind === "command") return proposal.command?.trim() || "";
+  if (proposal.kind === "file_edit") return proposal.targetPath?.trim() || "";
   return "";
 }
 
@@ -142,7 +142,7 @@ function ProposalPreviewBox({
         <div>
           <span className="text-fg-muted">Destination: </span>
           <code dir="ltr" className="unicode-bidi-isolate">
-            {proposal.destinationHost ?? "external-endpoint"}
+            {proposal.destinationHost ?? "host unreported"}
           </code>
         </div>
         {typeof proposal.payloadBytesEstimate === "number" ? (
@@ -787,8 +787,10 @@ export function P10ApprovalCard({
               lockReasonId={lockReasonId}
               onSave={(e) => {
                 if (!guardTrusted(e) || isPreviewLocked || isClickOnlyGate) return;
+                const trimmedScope = scopePattern.trim();
+                if (!trimmedScope) return;
                 const rule: P10ScopedRuleSpec = {
-                  scopePattern: scopePattern.trim() || defaultScopeForProposal(proposal),
+                  scopePattern: trimmedScope,
                   actionKind: proposal.kind,
                   modelId: proposal.modelId,
                   promptVersion: proposal.promptVersion,

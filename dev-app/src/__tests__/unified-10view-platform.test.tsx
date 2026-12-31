@@ -751,7 +751,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     await user.click(within(platformNav).getByRole("button", { name: /^Agents$/i }));
     await user.click(await screen.findByRole("button", { name: /Inspect & Supervise feature-coder/i }));
     await user.click(screen.getByRole("button", { name: /Run Supervised Dry-Run/i }));
-    expect(screen.getByText(/HELD FOR HUMAN P-10/i)).toBeInTheDocument();
+    expect(screen.getByText(/simulated — would hold for human P-10/i)).toBeInTheDocument();
 
     // 3. Automation: Add custom DAG step + Run workflow execution trace
     await user.click(within(platformNav).getByRole("button", { name: /^Automation$/i }));

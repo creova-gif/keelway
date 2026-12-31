@@ -90,7 +90,7 @@ export function KSpacesCrdtAndKflowPanel({
     setErrorBanner(null);
     try {
       const res = await postSyncKspacesCrdt({
-        workspaceId, peerId: peerId.trim() || "peer-local-ide", role: activeRbacRole,
+        workspaceId, peerId: peerId.trim(), role: activeRbacRole,
         operations: [{ op: opKind, namespace: "workspace", key: entryKey.trim(), value: opKind === "remove" ? null : entryValue }],
       });
       setCrdtState(res);

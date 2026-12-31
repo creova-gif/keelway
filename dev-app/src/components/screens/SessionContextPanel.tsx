@@ -204,7 +204,7 @@ function tapeRowFromEvent(ev: AgentLoopEvent, index: number): SessionTapeRow {
       break;
     }
     case "task_cancelled":
-      text = str(data.task_id) ?? "run cancelled";
+      text = str(data.task_id) ?? "task id unreported";
       break;
     case "tool_error":
       text = [tool, str(data.error)].filter(Boolean).join(" — ") || ev.event_type;

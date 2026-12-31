@@ -442,3 +442,58 @@ Audit covered the R22 diff plus remaining unswept surfaces. Zero P0s for the thi
 - `npx tsc --noEmit` → clean; `npm run build` → clean (`core/dev_app_dist` rebuilt)
 - Full vitest sweep: **1757/1757 green** (4 suites updated for honest-render contracts: workflow-canvas supplies explicit node role/tool, task-timeline pins unreported-status receipt, phase9 awaits async issuer + pins unreported quorum label, phase15 mounts view with real workflow item)
 - Zero Python changed; server contracts re-verified (`platform_enterprise_routes.py` OidcConfigureRequest fields, `platform_kflow_routes.py` workflow_id/peer_id defaults, `platform_healing_routes.py` model_id default)
+
+## R24 — Fifth adversarial audit pass (24 findings: 6 P1, 7 P2, 11 P3) + self-audit batch
+
+Audit covered the R23 diff plus remaining unswept surfaces. Zero P0s for the fourth consecutive round.
+
+### Self-audit batch (pre-report)
+
+- `platformApi` `decodeServerDoc` — `quadrant`/`audience` `?? "Reference"`/`?? "all"` mints → "unreported" (union widened).
+- `platformHarnessApi` `renderAgentHookConfig` — `agent_host ?? "claude_code"`/`mode ?? "enforce"` were minted **into the POST body** → omitted when caller didn't supply.
+- `apiFallbacks.getFallbackMerkleProof` — `verified: true` → `null` (missing entry is unverifiable, not verified).
+- `CyclicKflowAndAutopilotPanel` + `AgentCoharnessAndCiGatePanel` — three `?? "IDLE"` sites → direct field pass (wireHas guarantees presence).
+- `P10ApprovalCard` — `destinationHost ?? "external-endpoint"` mint removed.
+
+### P1 — fabricated claims reaching users or the wire
+
+- `AgentsWorkspaceView` manifest JSON — `ed25519Verified: true` hardcoded in the displayed "verified" manifest → field removed; heading now "signature unverified".
+- Dry-run trace — fabricated `1. Inspect AST/Context [PASSED]` / "SHA-256 Record receipt ready" steps → all steps relabeled `[simulated]`, trace `<ol>` carries a "simulated dry-run — no live execution, no receipts committed" marker.
+- `handleLaunchLiveStream` — `objective || "Execute scoped agent verification"` minted into `/v1/platform/execution/runs` → trimmed value only (server default `""`).
+- Scaffold spec — `maxUsdPerRun || 0.5` / `maxSteps || 50` / `testCommand || "pytest -q"` mints → `AgentSpecInput` fields now optional; `buildAgentSpec` omits the wire keys when unset.
+- `defaultScopeForProposal` — minted `"npm test"`/`"src/**"` scope patterns into the **signed** `allow_always_scoped` grant → returns `""` when the wire field is absent; scoped-rule save guards on non-empty pattern.
+- `KSpacesCrdtAndKflowPanel` — `peerId || "peer-local-ide"` re-coerced a cleared field → trimmed pass-through (lib already omits blank).
+
+### P2 — provenance, optimistic state, decode heuristics
+
+- Fixture squads — production init coerced `lastRunStatus`/`executionSteps` to "ready" → "unreported" (step union widened); `AgentProfilePanel` heading "Squad run history" → "Squad memberships" + `seeded` badge per fixture membership.
+- Canary promote/rollback + node drain — optimistic state flips claimed success before wire confirm → confirm-first updates (diagnostic on rejection retained).
+- Pricing simulation decode — `proAnnualUsd: 29`/`byomAnnualUsd: 15` literal mints on the live path → fields now optional, set only by the `simulated` fallback (server emits neither).
+- `totalDlpRedactions` `?? 0` partial sum → "DLP unreported · N (partial)" badge when any tape lacks the field.
+- `platformMcpEvalApi` pass-rate — replaced the fraction-vs-percent scale guess with counts-first derivation (`passed/total` authoritative; raw `pass_rate` only when counts absent).
+- `DocumentationWorkspaceView` — generated doc body injected `- [x] Verified in workspace knowledge base` claim → `- [ ] Verify…` honest template item.
+- `handleDispatchTeam` lastRunStatus mapping verified already honest (unknown → "unreported", R22).
+
+### P3 — render/request mints
+
+- `TasksWorkspace` — `+0 −0` diff mint → "unreported" per side; quorum `required_roles ?? "multi-role"` → "unreported".
+- `agentLoopApi` — `modelId`/`promptVersion ?? "unbound"` → "unreported" (×2).
+- `AgentsWorkspaceView` — new custom agent `promptVersion: "p-14"` → "unreported".
+- `FlightTapeScrubberAndRadar` — waterfall `Math.max(10, duration_ms ?? 0)` fabricated ≥10ms bars and 18% min-width → real proportions (1.5% visibility floor only).
+- `NoCodeBuilderView` — preview `requestor`/`summary`/`extraMeta` mints ("Workspace Operator"/"Standard governed workflow request"/"Standard Scope") → "unreported".
+- `PmAndProductViews` — `persona ?? "Unattributed"` → "unreported".
+- `DocumentationWorkspaceView` — PRD-sync label minted full title → "unreported".
+- `SessionContextPanel` — `task_cancelled` `?? "run cancelled"` in the task-id slot → "task id unreported".
+- `platformRuntimeApi` `wh-local-*` webhook ids — verified clean: `seeded: localOnly` provenance marker (established R22 convention).
+
+## Verification (R24)
+
+- `npx tsc --noEmit` → clean
+- Full vitest sweep: see commit results
+- Zero Python changed; OrchestrationMap exhaustive `never` switches extended for the widened step-status union
+
+## KEELWAY × SORVEX product-reset brief
+
+- Received `KEELWAY_SORVEX_PRODUCT_RESET.md` (proposed scope: canonical IA Work/Code/Review/Settings, Paper board revision map, must-design scenarios, engineering gates, acceptance targets).
+- Filed as `docs/research/keelway-reset/20_KEELWAY_SORVEX_PRODUCT_RESET.md` on `research/product-reset` (commit `292ea866`, pushed to origin) — the reset research series' home.
+- Alignment note: the brief's P0 engineering gates (no decorative/fake controls, honest state coverage, approval identity hardening) are the same class of work this task's R-series honest-decode loop executes on the console; the R-series findings are incremental evidence for the reset's "no unsupported claims" gate.

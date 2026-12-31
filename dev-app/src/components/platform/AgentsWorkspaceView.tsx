@@ -169,7 +169,7 @@ export function AgentsWorkspaceView({
     setLiveStreamSpec((prev) => ({
       targetId: picked.id,
       targetName: picked.name,
-      objective: dryRunObjective.trim() || "Execute scoped agent verification",
+      objective: dryRunObjective.trim(),
       requiresP10: picked.requiresP10,
       nonce: (prev?.nonce ?? 0) + 1,
     }));
@@ -185,7 +185,6 @@ export function AgentsWorkspaceView({
         tools: supervisedAgent.tools,
         requiresP10: supervisedAgent.requiresP10,
         promptVersion: supervisedAgent.promptVersion,
-        ed25519Verified: true,
       },
       null,
       2,
@@ -200,31 +199,31 @@ export function AgentsWorkspaceView({
   const handleRunDryRun = (e: React.FormEvent) => {
     e.preventDefault();
     if (!supervisedAgent) return;
-    const goal = dryRunObjective.trim() || "Execute scoped agent verification";
+    const goal = dryRunObjective.trim();
     setDryRunTrace([
       {
         id: "step-1",
-        label: "1. Inspect AST/Context [PASSED]",
-        detail: `Scoped tools [${supervisedAgent.tools.join(", ")}] bound to Seatbelt root for: "${goal}".`,
+        label: "1. Inspect AST/Context [simulated]",
+        detail: `Scoped tools [${supervisedAgent.tools.join(", ")}] bound to Seatbelt root for: "${goal || "unreported"}".`,
         heldForP10: false,
       },
       {
         id: "step-2",
-        label: "2. Synthesize Plan [PASSED]",
-        detail: `Generated deterministic plan on ${supervisedAgent.defaultModel}.`,
+        label: "2. Synthesize Plan [simulated]",
+        detail: `Deterministic plan would be generated on ${supervisedAgent.defaultModel}.`,
         heldForP10: false,
       },
       supervisedAgent.requiresP10
         ? {
             id: "step-3",
-            label: "3. Mutation Gate [HELD FOR HUMAN P-10]",
-            detail: "Paused prior to workspace mutation — explicit human P-10 sign-off required.",
+            label: "3. Mutation Gate [simulated — would hold for human P-10]",
+            detail: "Would pause prior to workspace mutation — explicit human P-10 sign-off required.",
             heldForP10: true,
           }
         : {
             id: "step-3",
-            label: "3. Read/Plan Scope Gate [PASSED]",
-            detail: "Zero-mutation read/plan envelope verified · SHA-256 Record receipt ready.",
+            label: "3. Read/Plan Scope Gate [simulated]",
+            detail: "Zero-mutation read/plan envelope — no Record receipt committed (simulated).",
             heldForP10: false,
           },
     ]);
@@ -262,9 +261,9 @@ export function AgentsWorkspaceView({
       tools: customTools.split(",").map((t) => t.trim()).filter(Boolean),
       routing: customRouting,
       autonomy: customP10 ? "confirm_mutation" : "autonomous",
-      maxUsdPerRun: Number.parseFloat(customBudgetUsd) || 0.5,
-      maxSteps: Number.parseInt(customMaxSteps, 10) || 50,
-      testCommand: customTestCommand.trim() || "pytest -q",
+      maxUsdPerRun: Number.isFinite(Number.parseFloat(customBudgetUsd)) ? Number.parseFloat(customBudgetUsd) : undefined,
+      maxSteps: Number.isFinite(Number.parseInt(customMaxSteps, 10)) ? Number.parseInt(customMaxSteps, 10) : undefined,
+      testCommand: customTestCommand.trim() || undefined,
       maxLatencyMs: 30000,
       deploymentTarget: customDeployTarget,
     });
@@ -288,7 +287,7 @@ export function AgentsWorkspaceView({
       defaultModel: customModel,
       tools: compiledSpec.tools as string[],
       requiresP10: customP10,
-      promptVersion: "p-14",
+      promptVersion: "unreported",
       status: "ready",
       isCustom: true,
       instructions: customInstructions.trim(),
@@ -547,7 +546,7 @@ export function AgentsWorkspaceView({
 
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="space-y-1">
-              <div className="font-mono text-[11px] text-accent">Canonical keelway.agent/v1 Manifest (Ed25519 Verified)</div>
+              <div className="font-mono text-[11px] text-accent">Canonical keelway.agent/v1 Manifest — signature unverified</div>
               <pre className="overflow-x-auto rounded-xs border border-border bg-code p-3 font-mono text-[11px] text-fg">
                 <code>{manifestJson}</code>
               </pre>
@@ -582,7 +581,8 @@ export function AgentsWorkspaceView({
               </form>
 
               {dryRunTrace ? (
-                <ol aria-label="Supervised dry-run execution trace" className="space-y-1.5 rounded-xs border border-border bg-chrome p-2.5 text-xs">
+                <ol aria-label="Supervised dry-run execution trace (simulated)" className="space-y-1.5 rounded-xs border border-border bg-chrome p-2.5 text-xs">
+                  <li className="font-mono text-[10px] uppercase tracking-wide text-ochre">simulated dry-run — no live execution, no receipts committed</li>
                   {dryRunTrace.map((st) => (
                     <li
                       key={st.id}

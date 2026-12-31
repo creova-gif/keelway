@@ -55,6 +55,7 @@ export function FlightTapeDebuggerPanel({
     [tapes, selectedTraceId],
   );
   const totalDlpRedactions = useMemo(() => tapes.reduce((acc, t) => acc + (t.dlp_redactions ?? 0), 0), [tapes]);
+  const dlpPartial = tapes.some((t) => t.dlp_redactions == null);
   const stepOptions = useMemo(() => {
     const count = Math.max(3, activeTape?.steps.length ?? 3);
     return Array.from({ length: count }, (_, idx) => {
@@ -138,7 +139,7 @@ export function FlightTapeDebuggerPanel({
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <SemanticBadge kind="opencore" labelOverride="$0 Local SQLite WAL Traces" />
-          <SemanticBadge kind={totalDlpRedactions > 0 ? "reconfirm" : "passed"} labelOverride={totalDlpRedactions > 0 ? `DLP Scrubbed · ${totalDlpRedactions}` : "DLP Verified Clean"} />
+          <SemanticBadge kind={dlpPartial ? "unmeasured" : totalDlpRedactions > 0 ? "reconfirm" : "passed"} labelOverride={dlpPartial ? `DLP unreported${totalDlpRedactions > 0 ? ` · ${totalDlpRedactions} (partial)` : ""}` : totalDlpRedactions > 0 ? `DLP Scrubbed · ${totalDlpRedactions}` : "DLP Verified Clean"} />
           {listSource === "live" ? (
             <SemanticBadge kind="live" labelOverride={`${tapes.length} Tapes · ${evalCases.length} Eval Cases`} />
           ) : (

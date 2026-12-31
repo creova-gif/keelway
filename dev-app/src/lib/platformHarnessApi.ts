@@ -112,7 +112,7 @@ function resolveHookConfigSpec(host: AgentHostId, ws: string, mode: HookEnforcem
 
 export async function renderAgentHookConfig(req: RenderAgentHookConfigRequest = {}, role: HarnessRbacRole = "owner", actor?: string): Promise<HookManifestResponse> {
   const ws = req.workspace_id ?? "default"; const host: AgentHostId = req.agent_host ?? "claude_code"; const mode: HookEnforcementMode = req.mode ?? "enforce";
-  const res = await apiRequest("/v1/platform/harness/hooks/render", { method: "POST", body: JSON.stringify({ workspace_id: ws, agent_host: host, mode }) }, undefined, role, actor);
+  const res = await apiRequest("/v1/platform/harness/hooks/render", { method: "POST", body: JSON.stringify({ workspace_id: ws, ...(req.agent_host ? { agent_host: host } : {}), ...(req.mode ? { mode } : {}) }) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_MANIFEST_FIELDS)) return res.data as unknown as HookManifestResponse;
   if (!skipTestFetch()) throw new PlatformHarnessHttpError(503, "Harness runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const spec = resolveHookConfigSpec(host, ws, mode);

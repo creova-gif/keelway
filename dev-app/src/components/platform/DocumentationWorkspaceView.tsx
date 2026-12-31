@@ -31,7 +31,7 @@ const SEED_DOC_BODIES: Record<string, string> = {
 function buildDefaultBody(guide: DocGuideItem): string {
   return (
     SEED_DOC_BODIES[guide.id] ??
-    `# ${guide.title}\n\n${guide.summary}\n\n- [x] Verified in workspace knowledge base\n- [ ] Link acceptance criteria and runbooks\n\n\`\`\`bash\nkeelway docs check --id ${guide.id}\n\`\`\``
+    `# ${guide.title}\n\n${guide.summary}\n\n- [ ] Verify in workspace knowledge base\n- [ ] Link acceptance criteria and runbooks\n\n\`\`\`bash\nkeelway docs check --id ${guide.id}\n\`\`\``
   );
 }
 
@@ -108,7 +108,7 @@ export function DocumentationWorkspaceView({
   };
 
   const handleSyncFromPrd = () => {
-    const prdLabel = activePrdTitle?.trim() || "Security-Validated Marketplace & Unified Studio";
+    const prdLabel = activePrdTitle?.trim() || "unreported";
     const stamp = `${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`;
     const newId = `doc-prd-sync-${Date.now()}`;
     const synced: RichDocItem = {

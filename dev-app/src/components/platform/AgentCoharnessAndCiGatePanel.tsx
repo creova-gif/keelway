@@ -87,7 +87,7 @@ function PreToolUseCoharnessSubCard({
   interception, tickets, activeTicketId, canMutate, busyAction,
   onChangeHost, onChangeCommand, onIntercept, onApproveAndReplay,
 }: PreToolUseCardProps): React.JSX.Element {
-  const verdictSpec = resolveVerdictBadge(interception?.verdict ?? "IDLE");
+  const verdictSpec = resolveVerdictBadge(interception ? interception.verdict : "IDLE");
 
   return (
     <div className="space-y-3 rounded-sm border border-border bg-chrome p-3">
@@ -196,7 +196,7 @@ interface WorktreeCiGateCardProps {
 }
 
 function WorktreeCiGateSubCard({ gateRun, canMutate, busyAction, onEvaluate }: WorktreeCiGateCardProps): React.JSX.Element {
-  const gateBadge = resolveCiGateBadge(gateRun?.status ?? "IDLE");
+  const gateBadge = resolveCiGateBadge(gateRun ? gateRun.status : "IDLE");
 
   return (
     <div className="space-y-3 rounded-sm border border-border bg-chrome p-3">

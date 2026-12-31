@@ -27,6 +27,7 @@ const STEP_STATUS_LABEL: Record<MultiAgentTeamItem["executionSteps"][number]["st
   running: "Running",
   needs_approval: "P-10 held",
   ready: "Queued",
+  unreported: "Unreported",
 };
 
 export function AgentProfilePanel({
@@ -116,9 +117,9 @@ export function AgentProfilePanel({
           ) : null}
         </section>
 
-        <section aria-label={`Run history for ${agent.name}`} className="rounded-sm border border-border bg-canvas p-3">
+        <section aria-label={`Squad memberships for ${agent.name}`} className="rounded-sm border border-border bg-canvas p-3">
           <h3 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-muted">
-            Squad run history
+            Squad memberships
           </h3>
           {memberships.length === 0 ? (
             <p className="mt-2 text-[11px] text-fg-muted" role="status">
@@ -137,6 +138,7 @@ export function AgentProfilePanel({
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1.5">
+                      {team.seeded ? <SemanticBadge kind="seeded" /> : null}
                       {step ? (
                         <span className="rounded-xs border border-border-strong px-1 py-px font-mono text-[11px] uppercase tracking-wide text-fg-muted">
                           {STEP_STATUS_LABEL[step.status]}

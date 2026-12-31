@@ -340,9 +340,9 @@ export function pendingToProposal(
     targetPath: typeof args.path === "string" ? args.path : undefined,
     command: typeof args.command === "string" ? args.command : undefined,
     previewStatus: "ready",
-    modelId: meta.modelId ?? "unbound",
+    modelId: meta.modelId ?? "unreported",
     modelVersion: undefined,
-    promptVersion: meta.promptVersion ?? "unbound",
+    promptVersion: meta.promptVersion ?? "unreported",
     createdAt: "unreported",
   };
 }

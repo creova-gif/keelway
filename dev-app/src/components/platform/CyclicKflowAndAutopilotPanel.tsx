@@ -333,7 +333,7 @@ export function CyclicKflowAndAutopilotPanel({
     }
   };
 
-  const badgeSpec = resolveCyclicStatusBadge(activeRun?.status ?? "IDLE");
+  const badgeSpec = resolveCyclicStatusBadge(activeRun ? activeRun.status : "IDLE");
 
   return (
     <section id="cyclic-kflow-autopilot-panel" aria-label="Bounded Cyclic KFlow and Cost Privacy Autopilot" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">

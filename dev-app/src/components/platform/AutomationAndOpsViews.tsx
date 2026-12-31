@@ -366,13 +366,12 @@ export function OperationsWorkspaceView({
   const handleToggleNodeDrain = (nodeId: string) => {
     const current = clusterNodes.find((n) => n.nodeId === nodeId);
     const action: "drain" | "restore" = current?.status === "drained" ? "restore" : "drain";
-    const previousStatus = current?.status;
-    setClusterNodes((prev) => prev.map((n) => (n.nodeId === nodeId ? { ...n, status: action === "drain" ? "drained" : "healthy" } : n)));
     void postClusterNodeAction(nodeId, action).then((res) => {
       if (!res.ok) {
         recordDiagnostic("api-failure", "platform", "cluster node action rejected");
-        setClusterNodes((prev) => prev.map((n) => (n.nodeId === nodeId && previousStatus ? { ...n, status: previousStatus } : n)));
+        return;
       }
+      setClusterNodes((prev) => prev.map((n) => (n.nodeId === nodeId ? { ...n, status: action === "drain" ? "drained" : "healthy" } : n)));
     });
   };
 
@@ -414,26 +413,24 @@ export function OperationsWorkspaceView({
   const handlePromoteCanary = () => {
     const target = modelCanaries.find((c) => c.stage === "canary") ?? modelCanaries.find((c) => c.modelId !== "keelway-core:7b") ?? modelCanaries[0];
     if (!target) return;
-    const previous = target;
-    setModelCanaries((prev) => prev.map((c) => (c.modelId === target.modelId ? { ...c, stage: "stable", trafficWeightPct: 100 } : c)));
     void postModelLifecycleAction("promote", { model_id: target.modelId, target_stage: "stable", traffic_weight_pct: 100 }).then((res) => {
       if (!res) {
         recordDiagnostic("api-failure", "platform", "canary promote rejected");
-        setModelCanaries((curr) => curr.map((c) => (c.modelId === previous.modelId ? previous : c)));
+        return;
       }
+      setModelCanaries((prev) => prev.map((c) => (c.modelId === target.modelId ? { ...c, stage: "stable", trafficWeightPct: 100 } : c)));
     });
   };
 
   const handleRollbackCanary = () => {
     const target = modelCanaries.find((c) => c.stage === "canary") ?? modelCanaries.find((c) => c.modelId !== "keelway-core:7b") ?? modelCanaries[modelCanaries.length - 1];
     if (!target) return;
-    const previous = target;
-    setModelCanaries((prev) => prev.map((c) => (c.modelId === target.modelId ? { ...c, stage: "deprecated", trafficWeightPct: 0 } : c)));
     void postModelLifecycleAction("rollback", { model_id: target.modelId, reason: "Operator canary rollback from Operations workspace" }).then((res) => {
       if (!res) {
         recordDiagnostic("api-failure", "platform", "canary rollback rejected");
-        setModelCanaries((curr) => curr.map((c) => (c.modelId === previous.modelId ? previous : c)));
+        return;
       }
+      setModelCanaries((prev) => prev.map((c) => (c.modelId === target.modelId ? { ...c, stage: "deprecated", trafficWeightPct: 0 } : c)));
     });
   };
 

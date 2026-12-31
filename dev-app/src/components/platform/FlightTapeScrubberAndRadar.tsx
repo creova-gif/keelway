@@ -98,13 +98,13 @@ export function FlightTapeScrubberAndRadar({
   const waterfallMetrics = useMemo(() => {
     const totalMs = Math.max(
       1,
-      steps.reduce((acc, s) => acc + Math.max(10, s.duration_ms ?? 0), 0),
+      steps.reduce((acc, s) => acc + (s.duration_ms ?? 0), 0),
     );
     let elapsedMs = 0;
     return steps.map((st) => {
-      const dur = Math.max(10, st.duration_ms ?? 0);
+      const dur = st.duration_ms ?? 0;
       const startPct = Math.min(82, Math.round((elapsedMs / totalMs) * 100));
-      const widthPct = Math.max(18, Math.min(100 - startPct, Math.round((dur / totalMs) * 100)));
+      const widthPct = Math.max(1.5, Math.min(100 - startPct, Math.round((dur / totalMs) * 100)));
       elapsedMs += dur;
       return { step: st, startPct, widthPct, totalMs };
     });

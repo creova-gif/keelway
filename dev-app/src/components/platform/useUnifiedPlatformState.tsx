@@ -151,8 +151,8 @@ export function useUnifiedPlatformState(options: {
       ? INITIAL_MULTI_AGENT_TEAMS
       : INITIAL_MULTI_AGENT_TEAMS.map((t) => ({
           ...t,
-          lastRunStatus: "ready" as const,
-          executionSteps: t.executionSteps.map((s) => ({ ...s, status: "ready" as const })),
+          lastRunStatus: "unreported" as const,
+          executionSteps: t.executionSteps.map((s) => ({ ...s, status: "unreported" as const })),
         })),
   );
   const [issues, setIssues] = useState<PmIssueItem[]>(isTestEnv ? INITIAL_PM_ISSUES : []);

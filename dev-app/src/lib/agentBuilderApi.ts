@@ -22,9 +22,9 @@ export interface AgentSpecInput {
   tools: string[];
   routing: "local_first" | "local_only" | "cloud_only";
   autonomy: "confirm_all" | "confirm_mutation" | "autonomous";
-  maxUsdPerRun: number;
-  maxSteps: number;
-  testCommand: string;
+  maxUsdPerRun?: number;
+  maxSteps?: number;
+  testCommand?: string;
   maxLatencyMs: number;
   deploymentTarget: "local" | "worktree" | "container";
 }
@@ -96,16 +96,19 @@ export function buildAgentSpec(input: AgentSpecInput): AgentSpecJson {
       network: "none",
       network_allow: [],
     },
-    budget: { max_usd_per_run: input.maxUsdPerRun, max_steps: input.maxSteps },
+    budget: {
+      ...(input.maxUsdPerRun != null ? { max_usd_per_run: input.maxUsdPerRun } : {}),
+      ...(input.maxSteps != null ? { max_steps: input.maxSteps } : {}),
+    },
     state_contract: {
       initial_state: "CREATED",
       terminal_states: ["COMPLETED", "FAILED", "CANCELLED"],
       allowed_states: ["CREATED", "CONTEXT_LOADING", "PLANNING", "PLAN_READY", "AWAITING_APPROVAL", "EXECUTING", "VERIFYING", "COMPLETED", "PAUSED", "BLOCKED", "FAILED", "CANCELLED"],
     },
     evaluation: {
-      test_command: input.testCommand,
+      ...(input.testCommand ? { test_command: input.testCommand } : {}),
       max_latency_ms: input.maxLatencyMs,
-      max_usd_budget: input.maxUsdPerRun,
+      ...(input.maxUsdPerRun != null ? { max_usd_budget: input.maxUsdPerRun } : {}),
       pass_condition: "exit_code == 0",
     },
     deployment_target: input.deploymentTarget,

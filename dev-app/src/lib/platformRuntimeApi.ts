@@ -37,7 +37,7 @@ export interface PricingPersonaVerdict {
   name: string; role: string; recommendedTier: string; stance: "supportive" | "skeptical" | "unreported"; rationale: string; wtpMonthlyUsd: number | null;
 }
 export interface PricingSimulationResult {
-  scheduleId: string; seats: number; monthlyApiSpendUsd: number; proAnnualUsd: 29; byomAnnualUsd: 15;
+  scheduleId: string; seats: number; monthlyApiSpendUsd: number; proAnnualUsd?: 29; byomAnnualUsd?: 15;
   supportiveRate: number | null; legacySupportiveRate: number | null; hiddenFeeDistrustScore: number | null; pricingHealthScore: number | null;
   proGrossMarginP50Pct: number | null; proGrossMarginP95Pct: number | null; byomGrossMarginPct: number | null; proxyTaxSavingsMonthlyUsd: number | null;
   personas: PricingPersonaVerdict[]; reportSummary: string; simulated?: boolean;
@@ -475,7 +475,7 @@ export async function postSimulatePricing(params: {
   }));
   const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
   return {
-    scheduleId: String(cal.schedule_id ?? cal.scheduleId ?? "unreported"), seats, monthlyApiSpendUsd: spend, proAnnualUsd: 29, byomAnnualUsd: 15,
+    scheduleId: String(cal.schedule_id ?? cal.scheduleId ?? "unreported"), seats, monthlyApiSpendUsd: spend,
     supportiveRate: num(cal.supportive_rate ?? cal.supportiveRate),
     legacySupportiveRate: num((isRecord(root.legacy) ? root.legacy.supportive_rate : undefined) ?? root.legacy_supportive_rate ?? cal.legacySupportiveRate),
     hiddenFeeDistrustScore: num(cal.hidden_fee_distrust_score ?? cal.hiddenFeeDistrustScore),

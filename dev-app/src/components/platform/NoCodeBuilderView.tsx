@@ -90,8 +90,8 @@ export function NoCodeBuilderView({
 
   const handleSubmitPreviewEntry = (e: React.FormEvent) => {
     e.preventDefault();
-    const req = requestorName.trim() || "Workspace Operator";
-    const sum = requestSummary.trim() || "Standard governed workflow request";
+    const req = requestorName.trim() || "unreported";
+    const sum = requestSummary.trim() || "unreported";
     const metaParts: string[] = [];
     if (enableBudgetField && budgetCapValue.trim()) metaParts.push(`Cap: ${budgetCapValue.trim()}`);
     if (enableDeptField && deptValue.trim()) metaParts.push(`Dept: ${deptValue.trim()}`);
@@ -100,7 +100,7 @@ export function NoCodeBuilderView({
         id: `REQ-${901 + prev.length}`,
         requestor: req,
         summary: sum,
-        extraMeta: metaParts.join(" · ") || "Standard Scope",
+        extraMeta: metaParts.join(" · ") || "unreported",
         approved: false,
       },
       ...prev,

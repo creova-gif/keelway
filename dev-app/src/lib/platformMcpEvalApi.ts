@@ -237,8 +237,9 @@ function decodeGoldenEvalResult(raw: Record<string, unknown>, ws: string, fallba
   const simulated = rawCases.length === 0;
   const total = typeof raw.total_cases === "number" ? raw.total_cases : simulated ? null : cases.length;
   const passed = typeof raw.passed_cases === "number" ? raw.passed_cases : simulated ? null : cases.filter((c) => c.passed).length;
-  const rawRate = typeof raw.pass_rate === "number" ? raw.pass_rate : simulated ? null : (total && passed != null && total > 0 ? (passed / total) * 100 : null);
-  const passRate = rawRate == null ? null : rawRate <= 1 && (passed ?? 0) > 0 ? Math.round(rawRate * 1000) / 10 : Math.round(rawRate * 10) / 10;
+  const countsRate = total != null && passed != null && total > 0 ? (passed / total) * 100 : null;
+  const rawRate = countsRate ?? (typeof raw.pass_rate === "number" ? (raw.pass_rate <= 1 ? raw.pass_rate * 100 : raw.pass_rate) : null);
+  const passRate = rawRate == null ? null : Math.round(rawRate * 10) / 10;
   const rawCats = isRecord(raw.categories) ? raw.categories : {};
   const categories = {} as Record<GoldenEvalCaseCategory, GoldenEvalCategoryScore>;
   for (const meta of GOLDEN_EVAL_CATEGORY_META) {

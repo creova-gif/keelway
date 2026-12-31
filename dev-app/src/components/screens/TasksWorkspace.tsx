@@ -286,7 +286,7 @@ function ReceiptInspectorBody({
         ) : null}
         {typeof item.linesAdded === "number" || typeof item.linesRemoved === "number" ? (
           <InspectorField label="Diff">
-            {`+${item.linesAdded ?? 0} −${item.linesRemoved ?? 0}`}
+            {`+${item.linesAdded ?? "unreported"} −${item.linesRemoved ?? "unreported"}`}
           </InspectorField>
         ) : null}
       </>
@@ -1317,7 +1317,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
               </div>
               {liveQuorumPending ? (
                 <p className="mt-2 text-[11px] text-warning" role="note">
-                  {`Pending action requires ${liveQuorumPending.required_roles?.join(" + ") ?? "multi-role"} quorum approval — single-approver card hidden.`}
+                  {`Pending action requires ${liveQuorumPending.required_roles?.join(" + ") ?? "unreported"} quorum approval — single-approver card hidden.`}
                 </p>
               ) : null}
             </div>

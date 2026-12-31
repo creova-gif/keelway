@@ -74,6 +74,7 @@ function stepToCompanionState(status: MultiAgentTeamStep["status"]): CompanionSt
     case "running": return "running";
     case "needs_approval": return "awaiting_approval";
     case "ready": return "planned";
+    case "unreported": return "planned";
     default: {
       const _exhaustive: never = status;
       return _exhaustive;
@@ -99,6 +100,7 @@ function edgeStroke(status: MultiAgentTeamStep["status"]): string {
     case "running": return "var(--status-running)";
     case "needs_approval": return "var(--status-warning)";
     case "ready": return "var(--border-strong)";
+    case "unreported": return "var(--border-strong)";
     default: {
       const _exhaustive: never = status;
       return _exhaustive;

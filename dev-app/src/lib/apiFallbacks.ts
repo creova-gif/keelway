@@ -478,9 +478,13 @@ export function getFallbackChainVerification(): ChainVerificationState {
 
 export function getFallbackMerkleProof(seq: number): AuditMerkleProof {
   const entry = INITIAL_AUDIT_ENTRIES.find((item) => item.seq === seq);
+  if (!entry) {
+    // No ledger entry exists for this seq — an unverifiable proof, not a passing one.
+    return { seq, leafHash: "unreported", merkleRoot: "unreported", siblings: [], verified: null };
+  }
   return {
     seq,
-    leafHash: entry?.hash ?? "8f3d9a12c4e7b0516a98e2d3f4c5b6a7182930415263748596a7b8c9d0e1f2a3",
+    leafHash: entry.hash,
     merkleRoot: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     siblings: [
       { position: "left", hash: "4c1e8b72a9d0f35162738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f" },

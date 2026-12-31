@@ -226,15 +226,15 @@ async function safeGetJson(path: string, query?: Record<string, string | undefin
 
 function decodeServerDoc(raw: unknown): DocGuideItem | null {
   if (!isRecord(raw) || typeof raw.id !== "string" || typeof raw.title !== "string") return null;
-  const kindRaw = String(raw.quadrant ?? raw.diataxis_kind ?? "Reference").toLowerCase();
+  const kindRaw = String(raw.quadrant ?? raw.diataxis_kind ?? "").toLowerCase();
   const quadrant: DocGuideItem["quadrant"] =
     kindRaw === "tutorial" ? "Tutorial" : kindRaw === "how-to" || kindRaw === "how_to" ? "How-To"
       : kindRaw === "explanation" ? "Explanation" : kindRaw === "reference" ? "Reference" : "unreported";
-  const audRaw = String(raw.audience ?? "all");
+  const audRaw = String(raw.audience ?? "");
   return {
     id: raw.id, quadrant, title: raw.title,
     summary: typeof raw.summary === "string" ? raw.summary : "",
-    audience: audRaw === "builder" || audRaw === "non_coder" ? audRaw : "all",
+    audience: audRaw === "builder" || audRaw === "non_coder" ? audRaw : audRaw === "all" ? "all" : "unreported",
     body: typeof raw.body === "string" ? raw.body : undefined,
     updatedAt: typeof raw.updatedAt === "string" ? raw.updatedAt : typeof raw.updated_at === "string" ? raw.updated_at : undefined,
     linkedPrdId: typeof raw.linkedPrdId === "string" ? raw.linkedPrdId : typeof raw.linked_prd_id === "string" ? raw.linked_prd_id : undefined,

@@ -658,7 +658,7 @@ export function ProductWorkspaceView({
             <article key={item.id} className="rounded-md border border-border bg-surface p-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 font-semibold text-fg">
-                  {item.persona ?? "Unattributed"}
+                  {item.persona ?? "unreported"}
                   {item.seeded ? <SemanticBadge kind="seeded" /> : null}
                 </span>
                 <span className="font-mono text-[11px] text-accent">{`${item.impactScore != null ? `Impact ${item.impactScore}/10` : "Impact unreported"}${item.linkedPrdId ? ` · ${item.linkedPrdId}` : ""}`}</span>
