@@ -368,3 +368,39 @@ Benchmarked the frozen 5-destination IA against Devin/Conductor/Antigravity-styl
 - Full 62-file `vitest run src/__tests__` sweep: **501/501 green**
 - Stale pins updated: `phase14-step-debugger-bridge` (call-stack `tool_name` → "unreported"), `settings-and-app` (SBOM SPDX → "unreported"), `phase7` (`fnv1a:` receipt → absent, `unreported` → findAllByText)
 - Zero Python changed; server defaults re-verified per endpoint
+
+## R22 audit findings (committed below)
+
+### P1
+
+- `AutomationAndOpsViews` `handleExecuteWorkflow`/`handleRetryNode` — fabricated `-> PASSED (P-10 gate verified) · Receipt committed to Record` trace lines + `status:"passed"` flips now gated behind the existing `simulationEnabled` prop (wired `isTestEnv` at `useUnifiedPlatformState`); production runs no longer claim gate verification or ledger receipts.
+- Five live-decode sha mints → `string | null`: `platformDevxApi` `migration_sha256`/`case_sha256`, `platformKbrainApi` `fact_sha256`/`catalog_digest_sha256`, `platformEnterpriseApi` `batch_sha256` (SIEM audit-export surface; `fnv1a:` no longer masquerades as wire digest).
+- `replayFlightTape` — `override_model` mint `"keelway-core:7b"` omitted when input empty (server default `None` = no override); `model_id` graft onto cached steps removed.
+- `handleDelegateIssueToAgent` — PATCH body sends `iss.assignedAgentId`, omits `assignee_agent` when undefined (server default `None`; the `"feature-coder"` mint falsified delegation records).
+
+### P2
+
+- `runStatus` coercion — `MultiAgentTeamItem.lastRunStatus` widened `+ "aborted" | "unreported"`; aborted/unreachable/incomplete no longer collapse to "ready" (`AgentProfilePanel` badge + label updated).
+- `recordSeqCandidate` no longer seeds `P10ApprovalReceipt.recordSeq` — only wire `audit_seq`; fallback renders existing "recorded — see tape".
+- `sc7-` prefixed ids/`SC-7 check #N` labels → `unreported-N`/"unreported".
+- `postExecutionP10Decision` — `actor_role` field dropped (server reads `approver`, a principal name validated against the authenticated actor — the role value was dead on the wire); `approver`/`workspace_id` omitted when unset; decision event detail no longer claims an approver role.
+- MCP decoders — `mcp-${i}` ids, `keelway-core-mcp` server_id, `Scoped MCP tool` description, `MCP_PROTOCOL_VERSION` → "unreported"; `registerMcpServer` omits minted slug-id from POST body; non-wire records keep submitted name + `seeded` flag (`mcp-local-*` id, Seed badge).
+- Golden eval — `PROBE-${i}` ids/`Probe ${i}` titles → "unreported"; case+run `category` unions widened `| "unreported"` (unchecked `as GoldenEvalCategory` cast removed); pass-rate `: 100` mint → `null`.
+- `seeded: true` on test-env issue (`KEEL-`), workflow (`WF-0`), and all `generateLocalBlueprint` artifacts (prd/issues/workflow).
+- Pricing `proAnnualUsd: 29`/`byomAnnualUsd: 15` literals — judged compliant (panel labeled simulated).
+
+### P3
+
+- `decodeDoctorChecks` `Diagnostic #N` label → "unreported" (+ `unreported-${i}` id fallback — derived ids no longer collide).
+- devx span/trace ids — `span-${i}`/`trace-${fp}` live-decode mints → `unreported-N`/"unreported" (test-env `trace-otel-*` fixture ids retained on `simulated` tapes).
+- SCIM `displayName` — email-prefix derivation → "unreported"; POST body omits `displayName` when unset.
+- `KSpacesCrdtAndKflowPanel` `active_keys_count ?? 0` → "unreported" (type already `number | null`).
+- `postRbacCheck` `actor_id ?? "local-operator"` and `postSimulatePricing` `workspace_id ?? "default"` → omitted when unset (server resolves authenticated actor / default ws).
+- Vault optimistic row `updatedAt: "Encrypted just now"` → "unreported" until wire item replaces it.
+- `TasksDrawers`/`SessionContextPanel` `?? 0` aggregate sums — now suffix "(partial)" when any hunk's additions/deletions are unreported.
+
+## Verification (R22)
+
+- `npx tsc --noEmit` → clean; `npm run build` → clean (`core/dev_app_dist` rebuilt)
+- Full 62-file `vitest run src/__tests__` sweep: **501/501 green** (phase12 suite is borderline-slow ~23s vs 20s timeout — flakes under parallel load, passes isolated; phase7 stale pin updated to seeded-name contract)
+- Zero Python changed; server contracts re-verified (`platform_runtime_routes.py` approver validation, `platform_mcp_routes.py` name/id defaults, `platform_enterprise_routes.py` Optional displayName)

@@ -115,6 +115,7 @@ export function generateLocalBlueprint(
     riceScore: 89,
     releaseStage: "in_delivery",
     linkedIssueIds: issueIds,
+    seeded: true,
     acceptanceCriteria: [
       { id: `${prdId}-ac1`, text: `Scaffold responsive UI & typed API routes for ${cleanIdea}`, met: true },
       { id: `${prdId}-ac2`, text: "Enforce RBAC permissions & P-10 human approval on destructive actions", met: true },
@@ -123,9 +124,9 @@ export function generateLocalBlueprint(
   };
 
   const issues: PmIssueItem[] = [
-    { id: issueIds[0]!, title: `Design data schema & UI views for ${cleanIdea}`, status: "todo", priority: "high", dependencies: [], assignedAgentId: "nocode-app-builder", linkedPrdId: prdId },
-    { id: issueIds[1]!, title: `Wire KFlow notifications & RBAC rules for ${cleanIdea}`, status: "todo", priority: "high", dependencies: [issueIds[0]!], assignedAgentId: "workflow-automator", linkedPrdId: prdId },
-    { id: issueIds[2]!, title: `Run sandboxed QA & P-10 launch gate for ${cleanIdea}`, status: "backlog", priority: "medium", dependencies: [issueIds[1]!], assignedAgentId: "qa-ci-runner", linkedPrdId: prdId },
+    { id: issueIds[0]!, title: `Design data schema & UI views for ${cleanIdea}`, status: "todo", priority: "high", dependencies: [], assignedAgentId: "nocode-app-builder", linkedPrdId: prdId, seeded: true },
+    { id: issueIds[1]!, title: `Wire KFlow notifications & RBAC rules for ${cleanIdea}`, status: "todo", priority: "high", dependencies: [issueIds[0]!], assignedAgentId: "workflow-automator", linkedPrdId: prdId, seeded: true },
+    { id: issueIds[2]!, title: `Run sandboxed QA & P-10 launch gate for ${cleanIdea}`, status: "backlog", priority: "medium", dependencies: [issueIds[1]!], assignedAgentId: "qa-ci-runner", linkedPrdId: prdId, seeded: true },
   ];
 
   const workflow: AutomationWorkflowItem = {
@@ -135,6 +136,7 @@ export function generateLocalBlueprint(
     triggerSpec: `blueprint.commit (${slug})`,
     lastRunStatus: "ready",
     tokenBudget: 30_000,
+    seeded: true,
     nodes: [
       { id: `${slug}-n1`, label: "Scaffold UI & API schema", agentId: "nocode-app-builder", dependsOn: [], status: "passed" },
       { id: `${slug}-n2`, label: "Automated QA & security scan", agentId: "qa-ci-runner", dependsOn: [`${slug}-n1`], status: "ready" },

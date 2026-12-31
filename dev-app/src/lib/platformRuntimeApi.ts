@@ -177,7 +177,7 @@ export async function postCreateWorkspace(payload: { id: string; name: string; b
 
 export async function postRbacCheck(payload: { workspaceId: string; actorId?: string; role: RbacRoleId; permission: string }): Promise<{ allowed: boolean; role: RbacRoleId; permission: string; reason: string; evaluatedLocally: boolean }> {
   const res = await requestRuntimeJson("/v1/platform/rbac/check", {
-    method: "POST", body: JSON.stringify({ workspace_id: payload.workspaceId, actor_id: payload.actorId ?? "local-operator", role: payload.role, permission: payload.permission }),
+    method: "POST", body: JSON.stringify({ workspace_id: payload.workspaceId, ...(payload.actorId ? { actor_id: payload.actorId } : {}), role: payload.role, permission: payload.permission }),
   }, undefined, payload.role);
   if (res.ok && isRecord(res.data) && typeof res.data.allowed === "boolean") {
     return { allowed: res.data.allowed, role: payload.role, permission: payload.permission, reason: typeof res.data.reason === "string" && res.data.reason.length > 0 ? res.data.reason : "unreported", evaluatedLocally: false };
@@ -399,7 +399,7 @@ export async function startExecutionRunStream(params: {
 
 export async function postExecutionP10Decision(params: { runId: string; decision: "approve" | "deny"; workspaceId?: string; role?: RbacRoleId }): Promise<{ ok: boolean; status: LiveExecutionStatus; events: LiveExecutionEvent[] }> {
   const res = await requestRuntimeJson(`/v1/platform/execution/runs/${encodeURIComponent(params.runId)}/p10`, {
-    method: "POST", body: JSON.stringify({ decision: params.decision, actor_role: params.role ?? "owner", workspace_id: params.workspaceId ?? "default" }),
+    method: "POST", body: JSON.stringify({ decision: params.decision, ...(params.workspaceId ? { workspace_id: params.workspaceId } : {}) }),
   }, undefined, params.role);
   const rawEvents = isRecord(res.data) && Array.isArray(res.data.events) ? res.data.events : null;
   if (res.ok && rawEvents?.length) {
@@ -411,11 +411,11 @@ export async function postExecutionP10Decision(params: { runId: string; decision
       return { ok: true, status, events: decoded };
     }
   }
-  const ts = `${new Date().toISOString().slice(11, 19)} UTC`, role = params.role ?? "owner";
+  const ts = `${new Date().toISOString().slice(11, 19)} UTC`;
   if (res.ok) {
     // Decision committed; runtime returned no event payload — report only what is known.
     return { ok: true, status: "incomplete", events: [
-      { seq: 5, runId: params.runId, type: params.decision === "approve" ? "p10.approved" : "p10.denied", label: `Human P-10 Checkpoint ${params.decision === "approve" ? "Approved" : "Denied"}`, detail: `Decision committed by the runtime as ${role} (no event payload returned — run state unreported).`, timestamp: ts, simulated: true },
+      { seq: 5, runId: params.runId, type: params.decision === "approve" ? "p10.approved" : "p10.denied", label: `Human P-10 Checkpoint ${params.decision === "approve" ? "Approved" : "Denied"}`, detail: "Decision committed by the runtime (approver identity server-resolved; no event payload returned — run state unreported).", timestamp: ts, simulated: true },
     ] };
   }
   if (!okOrTestEnv(res)) {
@@ -426,9 +426,9 @@ export async function postExecutionP10Decision(params: { runId: string; decision
   }
   // Test environment: simulated decision — labeled, never claims a ledger receipt.
   const events: LiveExecutionEvent[] = params.decision === "approve"
-    ? [{ seq: 5, runId: params.runId, type: "p10.approved", label: "Human P-10 Checkpoint Approved", detail: `Simulated ${role} approval gesture · resuming stream (runtime unreachable).`, timestamp: ts, simulated: true },
+    ? [{ seq: 5, runId: params.runId, type: "p10.approved", label: "Human P-10 Checkpoint Approved", detail: `Simulated ${params.role ?? "unreported-role"} approval gesture · resuming stream (runtime unreachable).`, timestamp: ts, simulated: true },
        { seq: 6, runId: params.runId, type: "run.completed", label: "Execution stream completed", detail: "Simulated completion — nothing was executed or committed to the Record ledger.", timestamp: ts, status: "completed", simulated: true }]
-    : [{ seq: 5, runId: params.runId, type: "p10.denied", label: "Human P-10 Checkpoint Denied", detail: `Simulated ${role} denial · sandbox rolled back (runtime unreachable).`, timestamp: ts, simulated: true },
+    : [{ seq: 5, runId: params.runId, type: "p10.denied", label: "Human P-10 Checkpoint Denied", detail: `Simulated ${params.role ?? "unreported-role"} denial · sandbox rolled back (runtime unreachable).`, timestamp: ts, simulated: true },
        { seq: 6, runId: params.runId, type: "run.aborted", label: "Execution stream aborted", detail: "Simulated abort — zero workspace mutations persisted.", timestamp: ts, status: "aborted", simulated: true }];
   return { ok: true, status: params.decision === "approve" ? "completed" : "aborted", events };
 }
@@ -447,7 +447,7 @@ export async function postSimulatePricing(params: {
     { name: "Priya Nair", role: "Marketplace Skill Creator", recommendedTier: "Creator Marketplace (85/15)", stance: "supportive", wtpMonthlyUsd: 29, rationale: "Verified 85% creator / 15% platform payout split with Ed25519 + SHA-256 manifest signing and zero listing fees." },
   ];
   const res = await requestRuntimeJson("/v1/platform/pricing/simulate", {
-    method: "POST", body: JSON.stringify({ schedule: "compare", seats, monthly_api_spend_usd: spend, run_swarm: true, workspace_id: params.workspaceId ?? "default" }),
+    method: "POST", body: JSON.stringify({ schedule: "compare", seats, monthly_api_spend_usd: spend, run_swarm: true, ...(params.workspaceId ? { workspace_id: params.workspaceId } : {}) }),
   }, undefined, params.role);
   if (!res.ok) {
     if (!shouldSkipUnmockedTestFetch()) {

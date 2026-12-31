@@ -150,6 +150,7 @@ export function McpInspectorPanel({
                 <div className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2 font-mono">
                     <span className="font-semibold text-fg">{srv.name}</span>
+                    {srv.seeded ? <SemanticBadge kind="seeded" /> : null}
                     {srv.id !== srv.name ? <code className="text-[11px] text-fg-muted">{srv.id}</code> : null}
                     <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent">
                       {`${srv.transport} · protocol: ${srv.protocol_version ?? protocolVersion}`}

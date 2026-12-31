@@ -72,7 +72,7 @@ export function BidirectionalKflowStudioPanel({
   const [edges, setEdges] = useState<StudioKflowEdge[]>(INITIAL_STUDIO_EDGES);
   const [cycleBackEdges, setCycleBackEdges] = useState<StudioCycleBackEdge[]>(INITIAL_CYCLES);
   const [sourceCode, setSourceCode] = useState<string>(INITIAL_PYTHON_STUDIO_CODE);
-  const [syncSha256, setSyncSha256] = useState<string>(
+  const [syncSha256, setSyncSha256] = useState<string | null>(
     "sha256:8f4e2c19a0b73d56e1c2948573a6b0d14f8c2e90a1b2c3d4e5f60718293a4b5c",
   );
   const [selectedNodeId, setSelectedNodeId] = useState<string>("spec_ingest");
@@ -107,7 +107,7 @@ export function BidirectionalKflowStudioPanel({
 
   useEffect(() => {
     if (inspectorScrollRef.current && selectedNode) {
-      inspectorScrollRef.current.scrollTop = Math.max(0, (selectedNode.line_start - 3) * 20);
+      inspectorScrollRef.current.scrollTop = Math.max(0, ((selectedNode.line_start ?? 1) - 3) * 20);
     }
   }, [selectedNode, sourceCode]);
 
@@ -149,7 +149,7 @@ export function BidirectionalKflowStudioPanel({
     const slug = labelText.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24) || `studio_step_${idx}`;
     const uniqueId = nodes.some((n) => n.id === slug) ? `${slug}_${idx}` : slug;
     const prevId = nodes[nodes.length - 1]?.id;
-    const appended = [...nodes, { id: uniqueId, label: labelText, agent_id: "qa-verifier", depends_on: prevId ? [prevId] : [], requires_p10: false }];
+    const appended = [...nodes, { id: uniqueId, label: labelText, agent_id: "qa-verifier", depends_on: prevId ? [prevId] : [], requires_p10: false, line_start: null, line_end: null }];
     try {
       const res = await syncKflowStudio(
         { workspace_id: workspaceId, workflow_id: workflowId, direction: "graph_to_code", language, nodes: appended, persist: true },
@@ -223,8 +223,8 @@ export function BidirectionalKflowStudioPanel({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <SemanticBadge kind={p10LockedCount > 0 ? "needs-approval" : "passed"} labelOverride={`${p10LockedCount} P-10 Gate${p10LockedCount === 1 ? "" : "s"}`} />
-          <code title={syncSha256} className="max-w-[240px] truncate rounded-xs border border-border bg-canvas px-2 py-0.5 font-mono text-[11px] text-accent">
-            {syncSha256}
+          <code title={syncSha256 ?? "unreported"} className="max-w-[240px] truncate rounded-xs border border-border bg-canvas px-2 py-0.5 font-mono text-[11px] text-accent">
+            {syncSha256 ?? "unreported"}
           </code>
         </div>
       </div>
@@ -308,7 +308,7 @@ export function BidirectionalKflowStudioPanel({
                 return (
                   <g key={`svg-node-${node.id}`} transform={`translate(${node.x}, ${node.y})`}>
                     <rect x="0" y="0" width={NODE_W} height={NODE_H} rx="6" fill={isSelected ? "var(--accent-subtle)" : "var(--bg-chrome)"} stroke={strokeColor} strokeWidth={isSelected ? "2.2" : "1.2"} />
-                    <text x="8" y="16" fill="var(--accent)" fontSize="11" fontFamily="monospace" fontWeight="bold">{`W${node.wave} · L${node.line_start}–L${node.line_end}`}</text>
+                    <text x="8" y="16" fill="var(--accent)" fontSize="11" fontFamily="monospace" fontWeight="bold">{`W${node.wave} · ${node.line_start != null && node.line_end != null ? `L${node.line_start}–L${node.line_end}` : "span unreported"}`}</text>
                     {node.requires_p10 ? <text x={NODE_W - 8} y="16" textAnchor="end" fill="var(--fg-primary)" fontSize="11" fontFamily="monospace">⚿ P-10</text> : null}
                     <text x="8" y="34" fill="var(--fg-primary)" fontSize="11" fontFamily="monospace" fontWeight="600">{node.id.slice(0, 18)}</text>
                     <text x="8" y="50" fill="var(--fg-muted)" fontSize="11" fontFamily="sans-serif">{node.agent_id.slice(0, 20)}</text>
@@ -373,7 +373,7 @@ export function BidirectionalKflowStudioPanel({
           <div role="group" aria-label="Highlighted AST line inspector" className="space-y-1.5 rounded-sm border border-border-strong bg-code p-2.5">
             <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-border pb-1.5 font-mono text-[11px]">
               <span className="font-semibold text-accent">
-                {selectedNode ? `Active AST Span: ${selectedNode.id} (L${selectedNode.line_start}–L${selectedNode.line_end})` : "Active AST Span"}
+                {selectedNode ? `Active AST Span: ${selectedNode.id} (${selectedNode.line_start != null && selectedNode.line_end != null ? `L${selectedNode.line_start}–L${selectedNode.line_end}` : "span unreported"})` : "Active AST Span"}
               </span>
               <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent">
                 Zero-Drift Synced
@@ -382,7 +382,7 @@ export function BidirectionalKflowStudioPanel({
             <div ref={inspectorScrollRef} className="max-h-40 overflow-y-auto font-mono text-[11px] leading-5">
               {codeLines.map((lineText, idx) => {
                 const lineNum = idx + 1;
-                const inSpan = Boolean(selectedNode && lineNum >= selectedNode.line_start && lineNum <= selectedNode.line_end);
+                const inSpan = Boolean(selectedNode && selectedNode.line_start != null && selectedNode.line_end != null && lineNum >= selectedNode.line_start && lineNum <= selectedNode.line_end);
                 const highlightClasses = inSpan
                   ? selectedNode?.requires_p10 ? "border-s-2 border-ochre bg-ochre-subtle text-fg font-medium" : "border-s-2 border-accent bg-accent-subtle text-fg font-medium"
                   : "text-fg-muted";

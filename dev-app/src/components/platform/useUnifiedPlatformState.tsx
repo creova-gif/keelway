@@ -263,7 +263,8 @@ export function useUnifiedPlatformState(options: {
   const handleDispatchTeam = useCallback(
     (teamId: string) => {
       const target = teams.find((t) => t.id === teamId);
-      const goal = target?.description ?? "Execute coordinated lifecycle team workflow";
+      if (!target?.description) return;
+      const goal = target.description;
       if (!isTestEnv) {
         void postTeamDispatch(teamId, goal, true).then((res) => {
           const run = res.data;
@@ -276,7 +277,11 @@ export function useUnifiedPlatformState(options: {
             return;
           }
           const mapped =
-            runStatus === "awaiting_p10_approval" ? "needs_approval" : runStatus === "completed" ? "done" : "ready";
+            runStatus === "awaiting_p10_approval" ? "needs_approval"
+            : runStatus === "completed" ? "done"
+            : runStatus === "aborted" ? "aborted"
+            : runStatus === "streaming" ? "running"
+            : "unreported";
           setTeams((prev) => prev.map((t) => (t.id === teamId ? { ...t, lastRunStatus: mapped } : t)));
         });
         return;
@@ -326,6 +331,7 @@ export function useUnifiedPlatformState(options: {
           priority: spec.priority,
           dependencies: [],
           assignedAgentId: spec.assignedAgentId,
+          seeded: true,
         },
         ...prev,
       ]);
@@ -386,11 +392,11 @@ export function useUnifiedPlatformState(options: {
       prior = prev.find((iss) => iss.id === issueId);
       return prev.map((iss) =>
         iss.id === issueId
-          ? { ...iss, status: "in_progress", assignedAgentId: iss.assignedAgentId ?? "feature-coder" }
+          ? { ...iss, status: "in_progress" }
           : iss,
       );
     });
-    void patchPlatformIssue(issueId, { status: "in_progress", assignee_agent: "feature-coder" }).then((res) => {
+    void patchPlatformIssue(issueId, { status: "in_progress" }).then((res) => {
       if (!res) {
         recordDiagnostic("api-failure", "platform", "issue delegation rejected");
         if (prior) setIssues((prev) => prev.map((iss) => (iss.id === issueId ? prior! : iss)));
@@ -576,6 +582,7 @@ export function useUnifiedPlatformState(options: {
           lastRunStatus: "ready",
           tokenBudget: spec.tokenBudget,
           nodes,
+          seeded: true,
         },
         ...prev,
       ]);

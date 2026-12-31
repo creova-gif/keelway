@@ -111,8 +111,8 @@ export function LangGraphMigratorPanel({
                 {result.source === "client_static_parse" ? (
                   <SemanticBadge kind="simulated" labelOverride="Client Static Parse" />
                 ) : null}
-                <code title={result.migration_sha256} className="max-w-[240px] truncate rounded-xs border border-border bg-canvas px-2 py-0.5 font-mono text-[11px] text-accent">
-                  {result.migration_sha256}
+                <code title={result.migration_sha256 ?? "unreported"} className="max-w-[240px] truncate rounded-xs border border-border bg-canvas px-2 py-0.5 font-mono text-[11px] text-accent">
+                  {result.migration_sha256 ?? "unreported"}
                 </code>
               </div>
             ) : null}

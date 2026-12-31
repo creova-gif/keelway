@@ -144,6 +144,7 @@ export function SchedulesPanel({
               <div className="space-y-0.5 font-mono">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-fg">{sched.flow_id}</span>
+                  {sched.seeded ? <SemanticBadge kind="seeded" /> : null}
                   <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent">
                     {sched.interval_seconds != null ? fmtInterval(sched.interval_seconds) : "interval unreported"}
                   </span>
@@ -160,7 +161,7 @@ export function SchedulesPanel({
                 </div>
               </div>
               {canManage ? (
-                <Button size="sm" variant="ghost" aria-label={`Delete schedule for ${sched.flow_id}`} onClick={() => { void handleDelete(sched); }}>
+                <Button size="sm" variant="ghost" disabled={!sched.schedule_id} aria-label={`Delete schedule for ${sched.flow_id}`} onClick={() => { void handleDelete(sched); }}>
                   Delete
                 </Button>
               ) : null}

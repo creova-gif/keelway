@@ -49,7 +49,7 @@ export interface ReplayFlightTapeResponse {
 
 export interface EvalDatasetCaseRecord {
   case_id: string; workspace_id: string; trace_id: string | null; title: string; step_count: number | null;
-  expected_nodes: string[] | null; baseline_cost_usd: number | null; case_sha256: string; created_at: string;
+  expected_nodes: string[] | null; baseline_cost_usd: number | null; case_sha256: string | null; created_at: string;
   simulated?: boolean;
 }
 
@@ -66,7 +66,7 @@ export interface LangGraphMigrationResult {
   workspace_id: string; workflow_name: string; source_language: LangGraphSourceLanguage;
   nodes: MigratedKflowNode[]; edges: MigratedKflowEdge[]; p10_gates_injected: string[];
   cycles_detected: number; bounded_loop_policies: BoundedLoopPolicy[];
-  legacy_warnings: string[]; kflow_sdk_code: string; migration_sha256: string;
+  legacy_warnings: string[]; kflow_sdk_code: string; migration_sha256: string | null;
   source?: "server" | "client_static_parse";
 }
 
@@ -246,7 +246,7 @@ function buildTapeFromSpans(
     const modelId = String(sp.model_id ?? "unreported");
     const stepIndex = typeof sp.step_index === "number" ? sp.step_index : idx;
     return {
-      step_index: stepIndex, span_id: String(sp.span_id ?? `span-${stepIndex}`), node_name: nodeName,
+      step_index: stepIndex, span_id: String(sp.span_id ?? `unreported-${stepIndex}`), node_name: nodeName,
       span_kind: String(sp.span_kind ?? "unreported"), model_id: modelId, prompt: pScrub.text, output: oScrub.text,
       input_tokens: typeof sp.input_tokens === "number" ? sp.input_tokens : null,
       output_tokens: typeof sp.output_tokens === "number" ? sp.output_tokens : null,
@@ -284,7 +284,7 @@ function decodeStep(raw: Record<string, unknown>, traceId: string, idx: number):
   const modelId = String(raw.model_id ?? raw.model ?? "unreported");
   const cachedReuse = Boolean(raw.cached_reuse ?? raw.reused_from_cache ?? raw.is_cached ?? false);
   return {
-    step_index: stepIndex, span_id: String(raw.span_id ?? `span-${stepIndex}`), node_name: nodeName,
+    step_index: stepIndex, span_id: String(raw.span_id ?? `unreported-${stepIndex}`), node_name: nodeName,
     span_kind: String(raw.span_kind ?? raw.kind ?? "unreported"), model_id: modelId,
     prompt: String(raw.prompt ?? raw.input_text ?? raw.input ?? ""),
     output: String(raw.output ?? raw.output_text ?? raw.completion ?? ""),
@@ -299,7 +299,7 @@ function decodeStep(raw: Record<string, unknown>, traceId: string, idx: number):
 }
 
 function decodeTape(raw: Record<string, unknown>, ws: string, allowCachedSteps = true): FlightTapeRecord {
-  const traceId = String(raw.trace_id ?? raw.id ?? `trace-${computeLocalFingerprintHex(ws).slice(0, 8)}`);
+  const traceId = String(raw.trace_id ?? raw.id ?? "unreported");
   const rawSteps = Array.isArray(raw.steps) ? raw.steps.filter(isRecord) : [];
   const steps = rawSteps.length > 0
     ? rawSteps.map((s, idx) => decodeStep(s, traceId, idx))
@@ -397,7 +397,7 @@ export async function replayFlightTape(
   workspaceId = "default", traceId: string, payload: ReplayFlightTapeRequest, role: WorkspaceRbacRole = "owner",
 ): Promise<ReplayFlightTapeResponse> {
   const fromStep = Math.max(0, Math.floor(payload.from_step_index));
-  const overrideModel = payload.override_model.trim() || "keelway-core:7b";
+  const overrideModel = payload.override_model.trim();
   const overridePrompt = payload.override_prompt.trim();
 
   const res = await requestDevxEndpoint(
@@ -406,8 +406,8 @@ export async function replayFlightTape(
       method: "POST",
       body: JSON.stringify({
         workspace_id: workspaceId, from_step_index: fromStep, fork_step_index: fromStep,
-        override_model: overrideModel, model_override: overrideModel,
-        override_prompt: overridePrompt, prompt_override: overridePrompt,
+        ...(overrideModel ? { override_model: overrideModel, model_override: overrideModel } : {}),
+        ...(overridePrompt ? { override_prompt: overridePrompt, prompt_override: overridePrompt } : {}),
       }),
     },
     undefined, role,
@@ -419,7 +419,7 @@ export async function replayFlightTape(
     const cachedParent = cachedStepsByTraceId.get(traceId);
     const graftedSteps = decodedTape.steps.length === 0 && cachedParent != null;
     const ensuredSteps = decodedTape.steps.length > 0 ? decodedTape.steps : (cachedParent ?? []).map((st, idx) =>
-      st.step_index < fromStep ? { ...st, cost_usd: 0, cached_reuse: true } : { ...st, model_id: overrideModel, prompt: idx === fromStep && overridePrompt ? overridePrompt : st.prompt, cost_usd: 0, cached_reuse: false },
+      st.step_index < fromStep ? { ...st, cost_usd: 0, cached_reuse: true } : { ...st, model_id: overrideModel || "unreported", prompt: idx === fromStep && overridePrompt ? overridePrompt : st.prompt, cost_usd: 0, cached_reuse: false },
     );
     cachedStepsByTraceId.set(decodedTape.trace_id, ensuredSteps);
     const cachedReused = typeof rawEnv.cached_steps_reused === "number" ? rawEnv.cached_steps_reused : decodedTape.cached_steps_reused;
@@ -486,7 +486,7 @@ function decodeEvalCase(raw: Record<string, unknown>, ws: string): EvalDatasetCa
     step_count: typeof raw.step_count === "number" ? raw.step_count : null,
     expected_nodes: Array.isArray(raw.expected_nodes) ? raw.expected_nodes.map(String) : null,
     baseline_cost_usd: typeof raw.baseline_cost_usd === "number" ? Number(raw.baseline_cost_usd.toFixed(6)) : null,
-    case_sha256: typeof raw.case_sha256 === "string" || typeof raw.dataset_sha256 === "string" || typeof raw.sha256 === "string" ? toSha(String(raw.case_sha256 ?? raw.dataset_sha256 ?? raw.sha256)) : computeDigest64(`${ws}:${caseId}`),
+    case_sha256: typeof raw.case_sha256 === "string" || typeof raw.dataset_sha256 === "string" || typeof raw.sha256 === "string" ? toSha(String(raw.case_sha256 ?? raw.dataset_sha256 ?? raw.sha256)) : null,
     created_at: typeof raw.created_at === "string" ? raw.created_at : "unreported",
   };
 }
@@ -653,7 +653,7 @@ export async function migrateLanggraphSource(
       nodes, edges, p10_gates_injected: p10Gates, cycles_detected: cyclesDetected, bounded_loop_policies: policies,
       legacy_warnings: Array.isArray(d.legacy_warnings) ? d.legacy_warnings.map(String) : [],
       kflow_sdk_code: String(d.kflow_sdk_code ?? d.generated_sdk_code ?? d.generated_code ?? d.sdk_code ?? d.kflow_code ?? ""),
-      migration_sha256: typeof d.migration_sha256 === "string" || typeof d.blueprint_sha256 === "string" || typeof d.sha256 === "string" ? toSha(String(d.migration_sha256 ?? d.blueprint_sha256 ?? d.sha256)) : computeDigest64(`${workspaceId}:${workflowName}`),
+      migration_sha256: typeof d.migration_sha256 === "string" || typeof d.blueprint_sha256 === "string" || typeof d.sha256 === "string" ? toSha(String(d.migration_sha256 ?? d.blueprint_sha256 ?? d.sha256)) : null,
       source: "server",
     };
   }

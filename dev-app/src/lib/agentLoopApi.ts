@@ -173,7 +173,8 @@ export async function runAgentTask(input: {
   modelId?: string;
   promptVersion?: string;
 }): Promise<AgentApiResult<AgentRunResponse>> {
-  const body: Record<string, unknown> = { goal: input.goal, policy: input.policy ?? "confirm_mutation" };
+  const body: Record<string, unknown> = { goal: input.goal };
+  if (input.policy) body.policy = input.policy;
   if (input.modelId) body.model_id = input.modelId;
   if (input.promptVersion) body.prompt_version = input.promptVersion;
   const res = await requestAgentJson<AgentRunResponse>("/v1/agent/run", { method: "POST", body: JSON.stringify(body) });

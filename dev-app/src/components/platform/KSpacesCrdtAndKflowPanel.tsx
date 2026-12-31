@@ -180,7 +180,7 @@ export function KSpacesCrdtAndKflowPanel({
         <div role="region" aria-label="KSpaces CRDT state synchronization" className="space-y-3 rounded-sm border border-border bg-chrome p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-semibold text-fg">KSpaces Multi-Peer CRDT State Sync</h3>
-            <span className="font-mono text-[11px] text-accent">{`Active CRDT Keys: ${crdtState?.active_keys_count ?? 0}`}</span>
+            <span className="font-mono text-[11px] text-accent">{`Active CRDT Keys: ${crdtState?.active_keys_count ?? "unreported"}`}</span>
           </div>
 
           <form onSubmit={(e) => { void handleSyncCrdt(e); }} className="grid gap-2 sm:grid-cols-2">

@@ -114,9 +114,13 @@ export function AutomationWorkspaceView({
 
   const handleExecuteWorkflow = (wf: AutomationWorkflowItem) => {
     onRunWorkflow(wf.id);
+    if (!simulationEnabled) {
+      setTraceOpenByWf((prev) => ({ ...prev, [wf.id]: true }));
+      return;
+    }
     const ts = utcStamp();
     const entries = getEffectiveNodes(wf).map(
-      (n) => `[${ts}] [${n.id} · ${n.agentId}] ${n.label} -> PASSED${n.requiresP10 ? " (P-10 gate verified)" : ""} · ${n.lastOutput ?? "Receipt committed to Record."}`,
+      (n) => `[${ts}] [simulated] [${n.id} · ${n.agentId}] ${n.label} -> PASSED${n.requiresP10 ? " (P-10 gate verified)" : ""} · ${n.lastOutput ?? "Receipt committed to Record."}`,
     );
     setLocalStepsByWf((prev) => prev[wf.id] ? { ...prev, [wf.id]: prev[wf.id]!.map((n) => ({ ...n, status: "passed" })) } : prev);
     setTraceByWf((prev) => ({ ...prev, [wf.id]: [...(prev[wf.id] ?? []), ...entries] }));
@@ -125,7 +129,11 @@ export function AutomationWorkspaceView({
 
   const handleRetryNode = (wf: AutomationWorkflowItem, node: WorkflowNodeItem) => {
     onRetryFailedNode(wf.id, node.id);
-    const line = `[${utcStamp()}] [${node.id} · ${node.agentId}] Retried "${node.label}" -> PASSED (allocated clean sandbox port & verified receipt)`;
+    if (!simulationEnabled) {
+      setTraceOpenByWf((prev) => ({ ...prev, [wf.id]: true }));
+      return;
+    }
+    const line = `[${utcStamp()}] [simulated] [${node.id} · ${node.agentId}] Retried "${node.label}" -> PASSED (allocated clean sandbox port & verified receipt)`;
     setTraceByWf((prev) => ({ ...prev, [wf.id]: [...(prev[wf.id] ?? []), line] }));
     setTraceOpenByWf((prev) => ({ ...prev, [wf.id]: true }));
   };

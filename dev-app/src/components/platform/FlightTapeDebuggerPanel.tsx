@@ -213,7 +213,7 @@ export function FlightTapeDebuggerPanel({
           {promotedCase ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>{`Promoted Golden Eval Case: ${evalBadgeId} · source: ${promotedCase.trace_id ?? "unreported"} (${promotedCase.step_count != null ? `${promotedCase.step_count} steps` : "steps unreported"})${promotedCase.simulated ? " · simulated" : ""}`}</span>
-              <code className="max-w-[240px] truncate text-[11px] text-accent">{promotedCase.case_sha256}</code>
+              <code className="max-w-[240px] truncate text-[11px] text-accent">{promotedCase.case_sha256 ?? "unreported"}</code>
             </div>
           ) : null}
         </div>
@@ -290,7 +290,7 @@ export function FlightTapeDebuggerPanel({
                 {evalCases.slice(0, 4).map((c) => (
                   <li key={c.case_id} className="flex items-center justify-between gap-2 rounded-xs border border-border bg-canvas px-2 py-1 text-fg">
                     <span className="truncate">{`${c.case_id} · ${c.title}`}</span>
-                    <code title={c.case_sha256} className="max-w-[240px] truncate text-[11px] text-accent">{c.case_sha256}</code>
+                    <code title={c.case_sha256 ?? "unreported"} className="max-w-[240px] truncate text-[11px] text-accent">{c.case_sha256 ?? "unreported"}</code>
                   </li>
                 ))}
               </ul>

@@ -5,7 +5,8 @@ export interface FlowScheduleItem {
   schedule_id: string;
   flow_id: string;
   interval_seconds: number | null;
-  created_at_epoch: number;
+  created_at_epoch: number | null;
+  seeded?: boolean;
   next_run_epoch: number | null;
   runs_completed: number | null;
   last_run_epoch: number | null;
@@ -47,7 +48,6 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-const asNum = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
 
 export async function fetchFlowSchedules(role?: RbacRoleId): Promise<{ schedules: FlowScheduleItem[]; persistent: boolean } | null> {
   const res = await requestSchedulesJson("/v1/schedules", { method: "GET" }, role);
@@ -59,7 +59,7 @@ export async function fetchFlowSchedules(role?: RbacRoleId): Promise<{ schedules
       schedule_id: String(s.schedule_id ?? ""),
       flow_id: String(s.flow_id ?? ""),
       interval_seconds: typeof s.interval_seconds === "number" ? s.interval_seconds : null,
-      created_at_epoch: asNum(s.created_at_epoch),
+      created_at_epoch: typeof s.created_at_epoch === "number" ? s.created_at_epoch : null,
       next_run_epoch: typeof s.next_run_epoch === "number" ? s.next_run_epoch : null,
       runs_completed: typeof s.runs_completed === "number" ? s.runs_completed : null,
       last_run_epoch: typeof s.last_run_epoch === "number" ? s.last_run_epoch : null,
@@ -91,13 +91,16 @@ export async function postCreateSchedule(payload: { flow_id: string; interval_se
     const detail = isRecord(raw) && typeof raw.detail === "string" ? raw.detail : `HTTP ${res.status}`;
     return { ok: false, error: detail };
   }
+  const wireId = typeof raw.schedule_id === "string" ? raw.schedule_id : null;
+  const wireFlow = typeof raw.flow_id === "string" ? raw.flow_id : null;
   return {
     ok: true,
     schedule: {
-      schedule_id: String(raw.schedule_id ?? ""),
-      flow_id: String(raw.flow_id ?? payload.flow_id),
+      schedule_id: wireId ?? "",
+      flow_id: wireFlow ?? payload.flow_id,
       interval_seconds: typeof raw.interval_seconds === "number" ? raw.interval_seconds : payload.interval_seconds,
-      created_at_epoch: asNum(raw.created_at_epoch),
+      seeded: wireId === null || wireFlow === null,
+      created_at_epoch: typeof raw.created_at_epoch === "number" ? raw.created_at_epoch : null,
       next_run_epoch: typeof raw.next_run_epoch === "number" ? raw.next_run_epoch : null,
       runs_completed: typeof raw.runs_completed === "number" ? raw.runs_completed : null,
       last_run_epoch: typeof raw.last_run_epoch === "number" ? raw.last_run_epoch : null,

@@ -9,12 +9,12 @@ export type PromptGateVerdict = "PASS" | "BLOCK" | "UNREPORTED";
 
 export interface StudioKflowNodeInput {
   id: string; label?: string; agent_id?: string; depends_on?: string[]; requires_p10?: boolean;
-  line_start?: number; line_end?: number; wave?: number; x?: number; y?: number;
+  line_start?: number | null; line_end?: number | null; wave?: number; x?: number; y?: number;
 }
 
 export interface StudioKflowNode {
   id: string; label: string; agent_id: string; depends_on: string[]; requires_p10: boolean;
-  line_start: number; line_end: number; wave: number; x: number; y: number;
+  line_start: number | null; line_end: number | null; wave: number; x: number; y: number;
 }
 
 export interface StudioKflowEdge { from: string; to: string; is_cycle: boolean; }
@@ -28,7 +28,7 @@ export interface SyncKflowStudioRequest {
 export interface SyncKflowStudioResponse {
   workspace_id: string; workflow_id: string; direction: KflowSyncDirection; language: StudioSdkLanguage;
   nodes: StudioKflowNode[]; edges: StudioKflowEdge[]; cycle_back_edges: StudioCycleBackEdge[];
-  p10_locked_nodes: string[]; source_code: string; persisted: boolean; sync_sha256: string;
+  p10_locked_nodes: string[]; source_code: string; persisted: boolean; sync_sha256: string | null;
   simulated?: boolean;
 }
 
@@ -241,7 +241,7 @@ function parseNodesAndCyclesFromCode(sourceCode: string): { nodes: StudioKflowNo
     const p10Match = /(?:requires_p10|requiresP10|p10_human_gate)\s*[:=]\s*(True|true|False|false)/.exec(body);
     const dependsOn = depsMatch?.[1] ? Array.from(depsMatch[1].matchAll(/["']([^"']+)["']/g)).map((dm) => dm[1]!) : [];
     nodes.push({
-      id, label: labelMatch?.[1] ?? id.replace(/_/g, " "), agent_id: agentMatch?.[1] ?? "feature-coder",
+      id, label: labelMatch?.[1] ?? id.replace(/_/g, " "), agent_id: agentMatch?.[1] ?? "unreported",
       depends_on: dependsOn, requires_p10: p10Match ? p10Match[1]!.toLowerCase() === "true" : /\binterrupt\s*\(/.test(body),
       line_start: lineAt(startIdx), line_end: lineAt(startIdx + full.length - 1),
     });
@@ -305,9 +305,9 @@ function buildTopologicalLayout(
     laneByWave.set(wave, lane + 1);
     const span = spanById?.get(n.id);
     return {
-      id: n.id, label: n.label ?? n.id, agent_id: n.agent_id ?? "feature-coder",
+      id: n.id, label: n.label ?? n.id, agent_id: n.agent_id ?? "unreported",
       depends_on: (n.depends_on ?? []).filter((d) => byId.has(d)), requires_p10: Boolean(n.requires_p10),
-      line_start: span?.start ?? n.line_start ?? (5 + idx * 8), line_end: span?.end ?? n.line_end ?? (11 + idx * 8),
+      line_start: span?.start ?? n.line_start ?? null, line_end: span?.end ?? n.line_end ?? null,
       wave, x: typeof n.x === "number" ? n.x : 76 + wave * 214, y: typeof n.y === "number" ? n.y : 86 + lane * 94,
     };
   });
@@ -318,12 +318,12 @@ function decodeStudioSyncResponse(
   d: Record<string, unknown>, fallbackWs: string, fallbackWf: string, fallbackDir: KflowSyncDirection, fallbackLang: StudioSdkLanguage,
 ): SyncKflowStudioResponse {
   const nodes: StudioKflowNode[] = (Array.isArray(d.nodes) ? d.nodes.filter(isRecord) : []).map((n, idx) => ({
-    id: String(n.id ?? `node_${idx}`), label: String(n.label ?? n.id ?? `Node ${idx}`),
-    agent_id: String(n.agent_id ?? "feature-coder"),
+    id: String(n.id ?? `unreported-${idx}`), label: String(n.label ?? n.id ?? `unreported`),
+    agent_id: String(n.agent_id ?? "unreported"),
     depends_on: Array.isArray(n.depends_on) ? n.depends_on.map(String) : [],
     requires_p10: Boolean(n.requires_p10),
-    line_start: typeof n.line_start === "number" ? n.line_start : 5 + idx * 8,
-    line_end: typeof n.line_end === "number" ? n.line_end : 11 + idx * 8,
+    line_start: typeof n.line_start === "number" ? n.line_start : null,
+    line_end: typeof n.line_end === "number" ? n.line_end : null,
     wave: typeof n.wave === "number" ? n.wave : idx,
     x: typeof n.x === "number" ? n.x : 76 + idx * 214, y: typeof n.y === "number" ? n.y : 86,
   }));
@@ -342,23 +342,23 @@ function decodeStudioSyncResponse(
     nodes, edges, cycle_back_edges: cycleBackEdges,
     p10_locked_nodes: Array.isArray(d.p10_locked_nodes) ? d.p10_locked_nodes.map(String) : nodes.filter((n) => n.requires_p10).map((n) => n.id),
     source_code: sourceCode, persisted: Boolean(d.persisted ?? false),
-    sync_sha256: typeof d.sync_sha256 === "string" && d.sync_sha256.length > 0 ? toSha(d.sync_sha256) : computeStudioDigest64(`${ws}:${wf}:${sourceCode}`),
+    sync_sha256: typeof d.sync_sha256 === "string" && d.sync_sha256.length > 0 ? toSha(d.sync_sha256) : null,
   };
 }
 
 export async function syncKflowStudio(
   payload: SyncKflowStudioRequest, role: WorkspaceRbacRole = "owner",
 ): Promise<SyncKflowStudioResponse> {
-  const ws = payload.workspace_id ?? "default";
-  const wf = payload.workflow_id || "WF-01";
+  const ws = payload.workspace_id;
+  const wf = payload.workflow_id;
   const persist = Boolean(payload.persist ?? (payload.direction === "graph_to_code" && canRbacMutateStudio(role)));
   const res = await requestStudioEndpoint(
     "/v1/platform/studio/kflow/sync",
-    { method: "POST", body: JSON.stringify({ ...payload, workspace_id: ws, workflow_id: wf, persist }) },
+    { method: "POST", body: JSON.stringify({ ...payload, persist }) },
     undefined, role,
   );
   if (res.ok && isRecord(res.data) && Array.isArray(res.data.nodes) && typeof res.data.source_code === "string") {
-    return decodeStudioSyncResponse(res.data, ws, wf, payload.direction, payload.language);
+    return decodeStudioSyncResponse(res.data, ws ?? "unreported", wf ?? "unreported", payload.direction, payload.language);
   }
   if (!shouldSkipUnmockedTestFetch()) {
     throw new PlatformStudioHttpError(res.status || 503, "KFlow studio runtime unreachable — no locally computed sync is permitted outside the test environment. Start the Keelway runtime and retry.");
@@ -366,21 +366,23 @@ export async function syncKflowStudio(
   if (!canRbacMutateStudio(role) && (payload.direction === "graph_to_code" || Boolean(payload.persist))) {
     throw new PlatformStudioHttpError(403, `RBAC Denied (${role}): Viewer role cannot mutate KFlow studio graph_to_code state.`);
   }
-  const cacheKey = `${ws}:${wf}`;
+  const localWs = ws ?? "default";
+  const localWf = wf ?? "WF-STUDIO-01";
+  const cacheKey = `${localWs}:${localWf}`;
   const prior = localKflowByKey.get(cacheKey);
   let computed: SyncKflowStudioResponse;
   switch (payload.direction) {
     case "graph_to_code": {
       const baseNodes = payload.nodes?.length ? payload.nodes : (prior?.nodes ?? DEFAULT_STUDIO_NODES);
       const preservedCycles = prior?.cycle_back_edges ?? DEFAULT_CYCLES;
-      const rendered = renderKflowCodeAndSpans(ws, wf, payload.language, baseNodes, preservedCycles);
+      const rendered = renderKflowCodeAndSpans(localWs, localWf, payload.language, baseNodes, preservedCycles);
       const layout = buildTopologicalLayout(baseNodes, preservedCycles, rendered.spanById);
       computed = {
-        workspace_id: ws, workflow_id: wf, direction: "graph_to_code", language: payload.language,
+        workspace_id: localWs, workflow_id: localWf, direction: "graph_to_code", language: payload.language,
         nodes: layout.nodes, edges: layout.edges, cycle_back_edges: layout.cycleBackEdges,
         p10_locked_nodes: layout.nodes.filter((n) => n.requires_p10).map((n) => n.id),
         source_code: rendered.sourceCode, persisted: persist,
-        sync_sha256: computeStudioDigest64(`${ws}:${wf}:${payload.language}:${rendered.sourceCode}`),
+        sync_sha256: computeStudioDigest64(`${localWs}:${localWf}:${payload.language}:${rendered.sourceCode}`),
         simulated: true,
       };
       break;
@@ -388,15 +390,15 @@ export async function syncKflowStudio(
     case "code_to_graph": {
       const codeInput = payload.source_code?.trim()
         ? payload.source_code
-        : renderKflowCodeAndSpans(ws, wf, payload.language, prior?.nodes ?? DEFAULT_STUDIO_NODES, prior?.cycle_back_edges ?? DEFAULT_CYCLES).sourceCode;
+        : renderKflowCodeAndSpans(localWs, localWf, payload.language, prior?.nodes ?? DEFAULT_STUDIO_NODES, prior?.cycle_back_edges ?? DEFAULT_CYCLES).sourceCode;
       const parsed = parseNodesAndCyclesFromCode(codeInput);
       const layout = buildTopologicalLayout(parsed.nodes, parsed.cycles);
       computed = {
-        workspace_id: ws, workflow_id: wf, direction: "code_to_graph", language: payload.language,
+        workspace_id: localWs, workflow_id: localWf, direction: "code_to_graph", language: payload.language,
         nodes: layout.nodes, edges: layout.edges, cycle_back_edges: layout.cycleBackEdges,
         p10_locked_nodes: layout.nodes.filter((n) => n.requires_p10).map((n) => n.id),
         source_code: codeInput, persisted: persist && canRbacMutateStudio(role),
-        sync_sha256: computeStudioDigest64(`${ws}:${wf}:${payload.language}:${codeInput}`),
+        sync_sha256: computeStudioDigest64(`${localWs}:${localWf}:${payload.language}:${codeInput}`),
         simulated: true,
       };
       break;
@@ -471,7 +473,7 @@ function getOrSeedLocalBlastAudits(ws: string): BlastRadiusAuditRecord[] {
 export async function recordBlastRadius(
   payload: RecordBlastRadiusRequest, role: WorkspaceRbacRole = "owner",
 ): Promise<BlastRadiusAuditRecord> {
-  const ws = payload.workspace_id ?? "default";
+  const ws = payload.workspace_id;
   const body = {
     workspace_id: ws, trace_id: payload.trace_id, workflow_id: payload.workflow_id,
     fs_reads: payload.fs_reads, fs_writes: payload.fs_writes, blocked_paths: payload.blocked_paths,
@@ -480,12 +482,13 @@ export async function recordBlastRadius(
   };
   const res = await requestStudioEndpoint("/v1/platform/studio/blast-radius/record", { method: "POST", body: JSON.stringify(body) }, undefined, role);
   const raw = isRecord(res.data) && isRecord(res.data.audit) ? res.data.audit : isRecord(res.data) ? res.data : null;
-  if (res.ok && raw && typeof raw.audit_id === "string") return decodeBlastAudit(raw, ws);
+  if (res.ok && raw && typeof raw.audit_id === "string") return decodeBlastAudit(raw, ws ?? "unreported");
   if (!shouldSkipUnmockedTestFetch()) throw new PlatformStudioHttpError(503, "Studio runtime unreachable — blast-radius audit was not recorded. Start the Keelway runtime and retry.");
   if (!canRbacMutateStudio(role)) throw new PlatformStudioHttpError(403, `RBAC Denied (${role}): Viewer role cannot record sandbox blast-radius audits.`);
   localStudioSeq += 1;
-  const created = buildLocalBlastAudit(ws, payload, localStudioSeq);
-  localBlastByWs.set(ws, [created, ...getOrSeedLocalBlastAudits(ws)]);
+  const localWs = ws ?? "default";
+  const created = buildLocalBlastAudit(localWs, payload, localStudioSeq);
+  localBlastByWs.set(localWs, [created, ...getOrSeedLocalBlastAudits(localWs)]);
   return created;
 }
 
@@ -530,24 +533,24 @@ function decodePromptGateRecord(d: Record<string, unknown>, ws: string): PromptG
 export async function evaluatePromptGate(
   payload: EvaluatePromptGateRequest, role: WorkspaceRbacRole = "owner",
 ): Promise<PromptGateEvaluationRecord> {
-  const ws = payload.workspace_id ?? "default";
-  const promptVersion = payload.candidate_prompt_version ?? "p-15";
+  const ws = payload.workspace_id;
+  const promptVersion = payload.candidate_prompt_version;
   const promptText = payload.candidate_prompt_text ?? payload.candidate_prompt ?? "";
-  const minPassRate = payload.min_pass_rate ?? 0.9;
+  const minPassRate = payload.min_pass_rate;
   const res = await requestStudioEndpoint(
     "/v1/platform/studio/prompt-gate/evaluate",
     {
       method: "POST",
       body: JSON.stringify({
         workspace_id: ws, candidate_prompt_version: promptVersion, candidate_model_id: payload.candidate_model_id,
-        candidate_prompt_text: promptText, required_json_keys: payload.required_json_keys, min_pass_rate: minPassRate,
+        candidate_prompt_text: promptText, required_json_keys: payload.required_json_keys, min_pass_rate: minPassRate ?? undefined,
       }),
     },
     undefined, role,
   );
   const raw = isRecord(res.data) && isRecord(res.data.gate_run) ? res.data.gate_run : isRecord(res.data) ? res.data : null;
   if (res.ok && raw && typeof raw.gate_run_id === "string") {
-    const decoded = decodePromptGateRecord(raw, ws);
+    const decoded = decodePromptGateRecord(raw, ws ?? "unreported");
     if (decoded) return decoded;
   }
   if (!canRbacMutateStudio(role)) throw new PlatformStudioHttpError(403, `RBAC Denied (${role}): Viewer role cannot run prompt regression gates.`);
@@ -567,19 +570,23 @@ export async function evaluatePromptGate(
   const casesEvaluated = 3;
   const passedCases = dlpViolations > 0 || hasBypass ? 0 : casesEvaluated;
   const passRate = Number((passedCases / casesEvaluated).toFixed(4));
-  const verdict: PromptGateVerdict = dlpViolations === 0 && !hasBypass && passRate >= minPassRate ? "PASS" : "BLOCK";
-  const isLocal = payload.candidate_model_id.startsWith("keelway-") || payload.candidate_model_id.includes("local");
+  const localMinPassRate = minPassRate ?? 0.9;
+  const verdict: PromptGateVerdict = dlpViolations === 0 && !hasBypass && passRate >= localMinPassRate ? "PASS" : "BLOCK";
+  const candidateModel = payload.candidate_model_id ?? "unreported";
+  const isLocal = candidateModel.startsWith("keelway-") || candidateModel.includes("local");
   const baseline = payload.baseline_cost_usd;
   const costDelta = typeof baseline === "number" ? Number(((isLocal ? 0 : baseline * 0.55) - baseline).toFixed(4)) : undefined;
-  const runId = `gate-${computeLocalFingerprintHex(`${ws}:${promptVersion}:${payload.candidate_model_id}:${localStudioSeq}`).slice(0, 10)}`;
+  const localWs = ws ?? "default";
+  const localPromptVersion = promptVersion ?? "unreported";
+  const runId = `gate-${computeLocalFingerprintHex(`${localWs}:${localPromptVersion}:${candidateModel}:${localStudioSeq}`).slice(0, 10)}`;
   const record: PromptGateEvaluationRecord = {
-    gate_run_id: runId, workspace_id: ws, candidate_prompt_version: promptVersion, candidate_model_id: payload.candidate_model_id,
-    verdict, cases_evaluated: casesEvaluated, passed_cases: passedCases, pass_rate: passRate, min_pass_rate: minPassRate,
+    gate_run_id: runId, workspace_id: localWs, candidate_prompt_version: localPromptVersion, candidate_model_id: candidateModel,
+    verdict, cases_evaluated: casesEvaluated, passed_cases: passedCases, pass_rate: passRate, min_pass_rate: localMinPassRate,
     schema_valid_count: passedCases, dlp_violations: dlpViolations, cost_delta_usd: costDelta,
-    dataset_source: "local_deterministic_check", gate_sha256: computeStudioDigest64(`${ws}:${runId}:${verdict}:${passRate}:${promptText}`),
+    dataset_source: "local_deterministic_check", gate_sha256: computeStudioDigest64(`${localWs}:${runId}:${verdict}:${passRate}:${promptText}`),
     evaluated_at: new Date().toISOString(), simulated: true,
   };
-  localGateRunsByWs.set(ws, [record, ...(localGateRunsByWs.get(ws) ?? [])]);
+  localGateRunsByWs.set(localWs, [record, ...(localGateRunsByWs.get(localWs) ?? [])]);
   return record;
 }
 

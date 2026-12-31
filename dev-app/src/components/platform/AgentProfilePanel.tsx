@@ -18,6 +18,8 @@ const TEAM_RUN_LABEL: Record<MultiAgentTeamItem["lastRunStatus"], string> = {
   running: "Running",
   needs_approval: "P-10 held",
   done: "Done",
+  aborted: "Aborted",
+  unreported: "Unreported",
 };
 
 const STEP_STATUS_LABEL: Record<MultiAgentTeamItem["executionSteps"][number]["status"], string> = {
@@ -141,7 +143,7 @@ export function AgentProfilePanel({
                         </span>
                       ) : null}
                       <SemanticBadge
-                        kind={team.lastRunStatus === "needs_approval" ? "needs-approval" : team.lastRunStatus === "done" ? "live" : "ready"}
+                        kind={team.lastRunStatus === "needs_approval" ? "needs-approval" : team.lastRunStatus === "done" ? "live" : team.lastRunStatus === "aborted" ? "failed" : team.lastRunStatus === "unreported" ? "unmeasured" : "ready"}
                         labelOverride={TEAM_RUN_LABEL[team.lastRunStatus]}
                       />
                     </div>

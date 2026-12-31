@@ -49,7 +49,7 @@ export interface MultiAgentTeamItem {
   description: string;
   memberAgentIds: string[];
   p10CheckpointLabel: string;
-  lastRunStatus: "ready" | "running" | "needs_approval" | "done";
+  lastRunStatus: "ready" | "running" | "needs_approval" | "done" | "aborted" | "unreported";
   executionSteps: MultiAgentTeamStep[];
   seeded?: boolean;
 }

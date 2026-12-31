@@ -36,6 +36,8 @@ export function ReviewChangesContent({
 }: ReviewChangesContentProps): React.JSX.Element {
   const totalAdded = hunks.reduce((sum, h) => sum + (h.additions ?? 0), 0);
   const totalDeleted = hunks.reduce((sum, h) => sum + (h.deletions ?? 0), 0);
+  const addsPartial = hunks.some((h) => h.additions == null);
+  const delsPartial = hunks.some((h) => h.deletions == null);
   const agentWrote = hunks.some((h) => typeof h.aiRecordSeq === "number");
   const [openDiffs, setOpenDiffs] = useState<Record<string, boolean>>({});
   const fileCount = `${hunks.length} ${hunks.length === 1 ? "file" : "files"}`;
@@ -47,9 +49,9 @@ export function ReviewChangesContent({
           {`${fileCount}${agentWrote ? " · agent wrote" : ""}`}
         </span>
         <span className="font-mono tabular-nums text-fg-muted">
-          <span className="text-ok">{`+${totalAdded}`}</span>
+          <span className="text-ok">{`+${totalAdded}${addsPartial ? " (partial)" : ""}`}</span>
           <span aria-hidden="true" className="mx-1 text-fg-muted">/</span>
-          <span className="text-danger">{`-${totalDeleted}`}</span>
+          <span className="text-danger">{`-${totalDeleted}${delsPartial ? " (partial)" : ""}`}</span>
         </span>
       </div>
 

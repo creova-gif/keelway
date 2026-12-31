@@ -44,13 +44,16 @@ export function decodeDoctorChecks(raw: unknown): DoctorCheckItem[] | null {
   if (!items) return null;
 
   return items.filter(isRecord).map((item, idx): DoctorCheckItem => {
-    const label = asString(item.label) || asString(item.name) || `Diagnostic #${idx + 1}`;
+    const wireLabel = asString(item.label) || asString(item.name);
+    const label = wireLabel || "unreported";
     const id =
       asString(item.id) ||
-      label
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "");
+      (wireLabel
+        ? wireLabel
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "")
+        : `unreported-${idx + 1}`);
     let detail = asString(item.detail);
     if (!detail && isRecord(item.details)) {
       detail = Object.entries(item.details)
@@ -516,8 +519,8 @@ export function decodeAirGapAudit(raw: unknown): EgressTelemetryState | null {
   const checksList = Array.isArray(raw.sc7Checks) ? raw.sc7Checks : Array.isArray(raw.checks) ? raw.checks : null;
   const sc7Checks = checksList
     ? checksList.filter(isRecord).map((c, i) => ({
-        id: asString(c.id || c.check_id, `sc7-${i + 1}`),
-        label: asString(c.label || c.title || c.name, `SC-7 check #${i + 1}`),
+        id: asString(c.id || c.check_id, `unreported-${i + 1}`),
+        label: asString(c.label || c.title || c.name, "unreported"),
         passed: Boolean(c.passed ?? c.compliant ?? c.ok ?? false),
         detail: asString(c.detail || c.details) || undefined,
       }))

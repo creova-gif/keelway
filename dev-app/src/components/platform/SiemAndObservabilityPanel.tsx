@@ -134,9 +134,9 @@ export function SiemAndObservabilityPanel({
                 </span>
                 <code
                   className="max-w-[240px] truncate font-mono text-xs text-accent"
-                  title={siemBatch.batch_sha256}
+                  title={siemBatch.batch_sha256 ?? "unreported"}
                 >
-                  {siemBatch.batch_sha256}
+                  {siemBatch.batch_sha256 ?? "unreported"}
                 </code>
               </div>
               <pre

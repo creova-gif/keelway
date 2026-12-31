@@ -724,7 +724,6 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
     ): Promise<P10ApprovalReceipt | void> | P10ApprovalReceipt | void => {
       const fallbackReceipt: P10ApprovalReceipt = {
         proposalId: proposal.id,
-        recordSeq: proposal.recordSeqCandidate,
         decision: payload.decision,
         summary:
           payload.decision === "deny" && payload.denyReason

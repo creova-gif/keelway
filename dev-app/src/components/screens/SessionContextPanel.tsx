@@ -424,11 +424,12 @@ export function SessionContextPanel({
   const [tab, setTab] = useState<SessionContextTab>("files");
 
   const fileRows = useMemo(() => {
-    const byPath = new Map<string, { path: string; adds: number; dels: number }>();
+    const byPath = new Map<string, { path: string; adds: number; dels: number; partial: boolean }>();
     for (const hunk of hunks) {
-      const row = byPath.get(hunk.path) ?? { path: hunk.path, adds: 0, dels: 0 };
+      const row = byPath.get(hunk.path) ?? { path: hunk.path, adds: 0, dels: 0, partial: false };
       row.adds += hunk.additions ?? 0;
       row.dels += hunk.deletions ?? 0;
+      if (hunk.additions == null || hunk.deletions == null) row.partial = true;
       byPath.set(hunk.path, row);
     }
     return [...byPath.values()];
@@ -509,7 +510,7 @@ export function SessionContextPanel({
                   </code>
                   <span className="shrink-0 font-mono tabular-nums text-fg-muted">
                     <span className="text-ok">{`+${row.adds}`}</span>{" "}
-                    <span className="text-danger">{`-${row.dels}`}</span>
+                    <span className="text-danger">{`-${row.dels}${row.partial ? " (partial)" : ""}`}</span>
                   </span>
                 </li>
               ))}

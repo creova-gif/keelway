@@ -55,7 +55,7 @@ export interface SiemAuditExportResult {
   workspace_id: string;
   format: SiemExportFormat;
   record_count: number;
-  batch_sha256: string;
+  batch_sha256: string | null;
   records: string[];
   simulated?: boolean;
   exported_at: string;
@@ -248,7 +248,7 @@ function decodeScimUser(raw: Record<string, unknown>, ws: string, idx = 0): Scim
   return {
     id: String(raw.id ?? `scim_local_${computeLocalFingerprintHex(`${ws}:${userName}`).slice(0, 10)}`),
     userName,
-    displayName: String(raw.displayName ?? raw.display_name ?? userName.split("@")[0] ?? userName),
+    displayName: String(raw.displayName ?? raw.display_name ?? "unreported"),
     groups,
     mapped_role: mappedRole,
     active: raw.active === true,
@@ -362,7 +362,7 @@ export async function provisionScimUser(
   const ws = payload.workspace_id ?? "default";
   const cleanEmail = payload.userName.trim();
   const groups = payload.groups.length > 0 ? payload.groups : ["keelway-operators"];
-  const displayName = (payload.displayName ?? cleanEmail.split("@")[0] ?? cleanEmail).trim();
+  const displayName = (payload.displayName ?? "").trim();
   const res = await requestEnterpriseEndpoint(
     "/v1/platform/enterprise/scim/v2/Users",
     {
@@ -371,7 +371,7 @@ export async function provisionScimUser(
         schemas: ["urn:ietf:params:scim:api:core:2.0:User"],
         workspace_id: ws,
         userName: cleanEmail,
-        displayName,
+        ...(displayName ? { displayName } : {}),
         emails: [{ value: cleanEmail, primary: true }],
         groups,
         active: payload.active !== false,
@@ -558,7 +558,7 @@ export async function exportSiemAudit(
       workspace_id: String(d.workspace_id ?? workspaceId),
       format: d.format === "cef" || d.format === "jsonl" ? d.format : format,
       record_count: typeof d.record_count === "number" ? d.record_count : rawRecords.length,
-      batch_sha256: typeof (d.batch_sha256 ?? d.digest_sha256) === "string" && (d.batch_sha256 ?? d.digest_sha256) !== "" ? toSha(String(d.batch_sha256 ?? d.digest_sha256)) : `fnv1a:${h}${h}`,
+      batch_sha256: typeof (d.batch_sha256 ?? d.digest_sha256) === "string" && (d.batch_sha256 ?? d.digest_sha256) !== "" ? toSha(String(d.batch_sha256 ?? d.digest_sha256)) : null,
       records: rawRecords,
       exported_at: String(d.exported_at ?? "unreported"),
     };

@@ -26,7 +26,7 @@ export interface KbrainMemoryFact {
   revision: number | null;
   provenance_uri: string | null;
   provenance_reason: string | null;
-  fact_sha256: string;
+  fact_sha256: string | null;
   hybrid_score: number | null;
   conflict_with_ids: string[];
   approved_by: string | null;
@@ -60,7 +60,7 @@ export interface KhubSkillsCatalogResponse {
   air_gap_compliant: boolean;
   total_skills: number;
   builtin_verified_count: number | null;
-  catalog_digest_sha256: string;
+  catalog_digest_sha256: string | null;
   skills: KhubSkillCatalogEntry[];
 }
 
@@ -291,7 +291,7 @@ function decodeFact(raw: Record<string, unknown>, ws: string, defaultScore: numb
     provenance_reason: typeof raw.provenance_reason === "string" ? raw.provenance_reason : null,
     fact_sha256: typeof (raw.fact_sha256 ?? raw.sha256) === "string" && (raw.fact_sha256 ?? raw.sha256) !== ""
       ? toSha(String(raw.fact_sha256 ?? raw.sha256))
-      : computeDigest64(`${ws}:${scope}:${key}:${statement}:${revision ?? "unreported"}`),
+      : null,
     hybrid_score: rawScore != null ? Number(rawScore.toFixed(4)) : null,
     conflict_with_ids: rawConflicts.map((c) => String(c)).filter(Boolean),
     approved_by: resolvedApprover,
@@ -667,7 +667,7 @@ export async function fetchKhubSkills(
       builtin_verified_count: builtinCount,
       catalog_digest_sha256: typeof (d.catalog_digest_sha256 ?? d.digest_sha256) === "string" && (d.catalog_digest_sha256 ?? d.digest_sha256) !== ""
         ? toSha(String(d.catalog_digest_sha256 ?? d.digest_sha256))
-        : computeDigest64(`catalog:${workspaceId}:${skills.length}`),
+        : null,
       skills,
     };
   }

@@ -74,7 +74,7 @@ export function VaultAndWebhooksPanel({
     const fingerprintSha256 = `fnv1a:${computeLocalFingerprintHex(`${cleanName}:v1:${rawSecret.length}:${maskedPreview}`)}`;
     const optimistic: VaultSecretMetaItem = {
       name: cleanName, namespace: secretNamespace, maskedPreview, fingerprintSha256,
-      version: 1, cipher: "AES-256-GCM", updatedAt: "Encrypted just now",
+      version: 1, cipher: "AES-256-GCM", updatedAt: "unreported",
     };
     setSecrets((prev) => [optimistic, ...prev.filter((s) => s.name !== cleanName)]);
     setSecretName("");

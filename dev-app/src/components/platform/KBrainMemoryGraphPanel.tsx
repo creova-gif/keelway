@@ -338,9 +338,9 @@ export function KBrainMemoryGraphPanel({
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-1.5">
                       <code
                         className="max-w-[220px] truncate font-mono text-[11px] text-accent"
-                        title={fact.fact_sha256}
+                        title={fact.fact_sha256 ?? "unreported"}
                       >
-                        {fact.fact_sha256}
+                        {fact.fact_sha256 ?? "unreported"}
                       </code>
                       {isConflict ? (
                         <Button

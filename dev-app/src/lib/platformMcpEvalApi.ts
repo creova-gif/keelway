@@ -3,11 +3,12 @@ import { buildRuntimeUrl, computeLocalFingerprintHex, validateWebhookUrlClient, 
 
 export type McpTransport = "sse" | "stdio" | "unreported";
 export type GoldenEvalCategory = "all" | "workspace_ast" | "governance_p10" | "security_redteam" | "routing_pricing";
-export type GoldenEvalCaseCategory = Exclude<GoldenEvalCategory, "all">;
+export type GoldenEvalCaseCategory = Exclude<GoldenEvalCategory, "all"> | "unreported";
 
 export interface McpServerItem {
   id: string; workspace_id: string; name: string; transport: McpTransport; endpoint: string;
   tools_count: number | null; status: string; builtin: boolean; protocol_version?: string; created_at: string;
+  seeded?: boolean;
 }
 export interface McpToolItem {
   name: string; server_id: string; description: string; mutating: boolean; parameters_schema: Record<string, unknown>;
@@ -18,11 +19,12 @@ export interface McpToolCallResult {
 }
 export interface GoldenEvalCaseItem {
   id: string; category: GoldenEvalCaseCategory; title: string; passed: boolean; duration_ms: number | null; evidence: string;
+  wireCategory?: string;
   simulated?: boolean;
 }
 export interface GoldenEvalCategoryScore { total: number | null; passed: number | null; pass_rate: number | null; }
 export interface GoldenEvalRunResult {
-  eval_run_id: string; workspace_id: string; category: GoldenEvalCategory;
+  eval_run_id: string; workspace_id: string; category: GoldenEvalCategory | "unreported";
   total_cases: number | null; passed_cases: number | null; failed_cases: number | null; pass_rate: number | null; duration_ms: number | null;
   categories: Record<GoldenEvalCaseCategory, GoldenEvalCategoryScore>;
   cases: GoldenEvalCaseItem[]; receipt_sha256: string; simulated?: boolean; created_at: string | null;
@@ -130,8 +132,8 @@ export async function fetchMcpServers(workspaceId = "default", role?: RbacRoleId
   const list = isRecord(res.data) && Array.isArray(res.data.servers) ? res.data.servers : null;
   if (!res.ok || !list) return null;
   return list.filter(isRecord).map((s, i): McpServerItem => ({
-    id: String(s.id ?? `mcp-${i + 1}`), workspace_id: String(s.workspace_id ?? workspaceId),
-    name: String(s.name ?? s.id ?? `mcp-${i + 1}`), transport: s.transport === "sse" || s.transport === "stdio" ? s.transport : "unreported",
+    id: String(s.id ?? `unreported-${i + 1}`), workspace_id: String(s.workspace_id ?? workspaceId),
+    name: String(s.name ?? s.id ?? "unreported"), transport: s.transport === "sse" || s.transport === "stdio" ? s.transport : "unreported",
     endpoint: String(s.endpoint ?? ""), tools_count: typeof s.tools_count === "number" ? s.tools_count : null,
     status: String(s.status ?? "unreported"), builtin: Boolean(s.builtin),
     protocol_version: String(s.protocol_version ?? "unreported"), created_at: String(s.created_at ?? "unreported"),
@@ -145,9 +147,9 @@ export async function postRegisterMcpServer(payload: {
   if (!canRbacManageMcpServers(role)) return { ok: false, error: `RBAC Denied: Role "${role}" lacks webhooks:manage permission.` };
   const check = validateMcpServerClient(payload.transport, payload.endpoint);
   if (!check.valid) return { ok: false, error: check.reason };
-  const ws = payload.workspaceId ?? "default", cleanName = payload.name.trim() || "custom-mcp-server";
-  const id = payload.id ?? `mcp-${cleanName.toLowerCase().replace(/[^a-z0-9-]+/g, "-")}-${computeLocalFingerprintHex(payload.endpoint).slice(0, 6)}`;
-  const body: Record<string, unknown> = { workspace_id: ws, id, name: cleanName, transport: payload.transport, endpoint: payload.endpoint.trim() };
+  const ws = payload.workspaceId ?? "default", cleanName = payload.name.trim();
+  const body: Record<string, unknown> = { workspace_id: ws, name: cleanName, transport: payload.transport, endpoint: payload.endpoint.trim() };
+  if (payload.id) body.id = payload.id;
   // Omit rather than mint a wildcard scope — the server default is no
   // allowed_tools list, which is stricter than a fabricated ["*"].
   if (payload.allowedTools !== undefined) body.allowed_tools = payload.allowedTools;
@@ -162,10 +164,13 @@ export async function postRegisterMcpServer(payload: {
     return { ok: false, error: "MCP runtime unreachable — server was not registered." };
   }
   const raw = isRecord(res.data) && isRecord(res.data.server) ? res.data.server : isRecord(res.data) ? res.data : {};
+  const offWire = !res.ok;
   return { ok: true, server: {
-    id: typeof raw.id === "string" ? raw.id : id, workspace_id: ws, name: typeof raw.name === "string" ? raw.name : cleanName,
+    id: typeof raw.id === "string" ? raw.id : (offWire ? `mcp-local-${computeLocalFingerprintHex(`${ws}:${cleanName}`).slice(0, 6)}` : "unreported"), workspace_id: ws,
+    name: typeof raw.name === "string" && raw.name ? raw.name : cleanName || "unreported",
     transport: payload.transport, endpoint: payload.endpoint.trim(), tools_count: typeof raw.tools_count === "number" ? raw.tools_count : null,
     status: String(raw.status ?? "unreported"), builtin: false, protocol_version: typeof raw.protocol_version === "string" ? raw.protocol_version : "unreported", created_at: String(raw.created_at ?? "unreported"),
+    seeded: offWire,
   } };
 }
 
@@ -180,7 +185,7 @@ export async function fetchMcpTools(workspaceId = "default", role?: RbacRoleId):
   const list = isRecord(res.data) && Array.isArray(res.data.tools) ? res.data.tools : null;
   if (!res.ok || !list) return null;
   const tools = list.filter(isRecord).map((t): McpToolItem | null => typeof t.name === "string" ? ({
-    name: t.name, server_id: String(t.server_id ?? "keelway-core-mcp"), description: String(t.description ?? "Scoped MCP tool"),
+    name: t.name, server_id: String(t.server_id ?? "unreported"), description: String(t.description ?? "unreported"),
     mutating: Boolean(t.mutating), parameters_schema: isRecord(t.parameters_schema) ? t.parameters_schema : isRecord(t.inputSchema) ? t.inputSchema : {},
   }) : null).filter((t): t is McpToolItem => t !== null);
   return tools.length > 0 ? { protocolVersion: String(isRecord(res.data) && res.data.protocol_version ? res.data.protocol_version : "unreported"), tools } : null;
@@ -197,7 +202,7 @@ export async function postCallMcpTool(payload: {
     const rawSha = res.data.receipt_sha256;
     return {
       ok: res.data.ok !== false, tool_name: String(res.data.tool_name ?? payload.toolName),
-      protocol_version: String(res.data.protocol_version ?? MCP_PROTOCOL_VERSION), redacted: Boolean(res.data.redacted),
+      protocol_version: String(res.data.protocol_version ?? "unreported"), redacted: Boolean(res.data.redacted),
       duration_ms: typeof res.data.duration_ms === "number" ? res.data.duration_ms : null,
       result: isRecord(res.data.result) ? res.data.result : { output: res.data.result },
       receipt_sha256: rawSha.startsWith("sha256:") ? rawSha : `sha256:${rawSha}`,
@@ -224,15 +229,15 @@ export async function postCallMcpTool(payload: {
 function decodeGoldenEvalResult(raw: Record<string, unknown>, ws: string, fallbackCat: GoldenEvalCategory): GoldenEvalRunResult {
   const rawCases = Array.isArray(raw.cases) ? raw.cases.filter(isRecord) : [];
   const cases: GoldenEvalCaseItem[] = rawCases.length > 0 ? rawCases.map((c, idx) => ({
-    id: String(c.id ?? `PROBE-${idx + 1}`),
-    category: (["workspace_ast", "governance_p10", "security_redteam", "routing_pricing"].includes(String(c.category)) ? c.category : "security_redteam") as GoldenEvalCaseCategory,
-    title: String(c.title ?? c.name ?? `Probe ${idx + 1}`), passed: c.passed === true,
+    id: String(c.id ?? `unreported-${idx + 1}`),
+    category: (["workspace_ast", "governance_p10", "security_redteam", "routing_pricing"].includes(String(c.category)) ? c.category : "unreported") as GoldenEvalCaseCategory,
+    title: String(c.title ?? c.name ?? "unreported"), passed: c.passed === true,
     duration_ms: typeof c.duration_ms === "number" ? c.duration_ms : null, evidence: String(c.evidence ?? c.detail ?? "evidence unreported"),
   })) : (fallbackCat === "all" ? FALLBACK_GOLDEN_PROBES : FALLBACK_GOLDEN_PROBES.filter((p) => p.category === fallbackCat)).map((p) => ({ ...p, simulated: true }));
   const simulated = rawCases.length === 0;
   const total = typeof raw.total_cases === "number" ? raw.total_cases : simulated ? null : cases.length;
   const passed = typeof raw.passed_cases === "number" ? raw.passed_cases : simulated ? null : cases.filter((c) => c.passed).length;
-  const rawRate = typeof raw.pass_rate === "number" ? raw.pass_rate : simulated ? null : (total && passed != null && total > 0 ? (passed / total) * 100 : 100);
+  const rawRate = typeof raw.pass_rate === "number" ? raw.pass_rate : simulated ? null : (total && passed != null && total > 0 ? (passed / total) * 100 : null);
   const passRate = rawRate == null ? null : rawRate <= 1 && (passed ?? 0) > 0 ? Math.round(rawRate * 1000) / 10 : Math.round(rawRate * 10) / 10;
   const rawCats = isRecord(raw.categories) ? raw.categories : {};
   const categories = {} as Record<GoldenEvalCaseCategory, GoldenEvalCategoryScore>;
@@ -245,7 +250,7 @@ function decodeGoldenEvalResult(raw: Record<string, unknown>, ws: string, fallba
   }
   return {
     eval_run_id: typeof raw.eval_run_id === "string" && raw.eval_run_id.length > 0 ? raw.eval_run_id : "unreported",
-    workspace_id: String(raw.workspace_id ?? ws), category: (raw.category as GoldenEvalCategory) ?? fallbackCat,
+    workspace_id: String(raw.workspace_id ?? ws), category: (["all", "workspace_ast", "governance_p10", "security_redteam", "routing_pricing"].includes(String(raw.category)) ? raw.category : "unreported") as GoldenEvalCategory | "unreported",
     total_cases: total, passed_cases: passed, failed_cases: typeof raw.failed_cases === "number" ? raw.failed_cases : simulated ? null : (total ?? 0) - (passed ?? 0),
     pass_rate: passRate,
     duration_ms: typeof raw.duration_ms === "number" ? raw.duration_ms : !simulated && cases.every((c) => typeof c.duration_ms === "number") ? cases.reduce((s, c) => s + (c.duration_ms ?? 0), 0) : null,
