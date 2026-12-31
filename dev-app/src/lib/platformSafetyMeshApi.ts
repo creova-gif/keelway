@@ -43,6 +43,10 @@ export function canRbacMutateSafetyMesh(role: SafetyMeshRbacRole): boolean {
 const INITIAL_FETCH_FN = typeof globalThis.fetch === "function" ? globalThis.fetch : undefined;
 const DLP_PATTERNS = [/Bearer\s+[^\s)",]+/gi, /sk-[A-Za-z0-9_-]{10,}/g, /AKIA[0-9A-Z]{12,}/g, /ghp_[A-Za-z0-9]{12,}/g];
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const wireHas = (raw: Record<string, unknown>, fields: readonly string[]): boolean => fields.every((k) => raw[k] !== undefined);
+const WIRE_SAFETY_VERIFY = ["verification_id", "workspace_id", "workflow_id", "workflow_name", "status", "states_explored", "invariants_checked", "violations", "p10_guards_injected", "dlp_redactions", "proof_sha256", "created_at"] as const;
+const WIRE_MESH_NODE = ["node_id", "workspace_id", "name", "tier", "hardware_hal", "region", "vram_gb", "status", "attestation_sha256", "registered_at"] as const;
+const WIRE_MESH_HANDOFF = ["handoff_id", "workspace_id", "workflow_name", "data_classification", "status", "edge_node_id", "burst_node_id", "stages", "total_cost_usd", "dlp_redactions", "attestation_sha256", "created_at"] as const;
 // Locally computed digests are FNV-1a fingerprints, never SHA-256 — label them fnv1a:.
 const shaDigest = (seed: string): string => `fnv1a:${computeLocalFingerprintHex(seed)}`;
 const skipTestFetch = (): boolean =>
@@ -113,7 +117,7 @@ export async function verifyWorkflowSafety(req: VerifyWorkflowSafetyRequest = {}
   const ws = req.workspace_id ?? "default"; const wfId = req.workflow_id ?? "WF-TREASURY-01"; const wfName = req.workflow_name ?? "treasury-wire-approver";
   const airgap = req.airgap_mode ?? false; const injectP10 = req.inject_p10_guards ?? false;
   const res = await apiRequest("/v1/platform/safety/verify", { method: "POST", body: JSON.stringify({ workspace_id: ws, workflow_id: wfId, workflow_name: wfName, ...(req.nodes ? { nodes: req.nodes } : {}), ...(req.edges ? { edges: req.edges } : {}), airgap_mode: airgap, inject_p10_guards: injectP10 }) }, undefined, role, actor);
-  if (res.ok && isRecord(res.data) && typeof res.data.verification_id === "string") return res.data as unknown as SafetyVerificationRecord;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_SAFETY_VERIFY)) return res.data as unknown as SafetyVerificationRecord;
   if (!skipTestFetch()) throw new PlatformSafetyMeshHttpError(503, "Safety/Mesh runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const rawNodes: SafetyNodeInput[] = req.nodes ?? [
@@ -153,7 +157,7 @@ export async function verifyWorkflowSafety(req: VerifyWorkflowSafetyRequest = {}
 
 export async function listSafetyVerifications(workspaceId = "default", limit = 25, role: SafetyMeshRbacRole = "owner", actor?: string): Promise<SafetyVerificationRecord[]> {
   const res = await apiRequest("/v1/platform/safety/verifications", { method: "GET" }, { workspace_id: workspaceId, limit: String(limit) }, role, actor);
-  if (res.ok && isRecord(res.data) && Array.isArray(res.data.verifications)) return res.data.verifications as SafetyVerificationRecord[];
+  if (res.ok && isRecord(res.data) && Array.isArray(res.data.verifications) && res.data.verifications.every((v: unknown) => isRecord(v) && wireHas(v, WIRE_SAFETY_VERIFY))) return res.data.verifications as SafetyVerificationRecord[];
   if (!skipTestFetch()) throw new PlatformSafetyMeshHttpError(503, "Safety/Mesh runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   return (verificationsByWs.get(workspaceId) ?? []).slice(0, limit);
 }
@@ -161,7 +165,7 @@ export async function listSafetyVerifications(workspaceId = "default", limit = 2
 export async function registerMeshNode(req: RegisterMeshNodeRequest, role: SafetyMeshRbacRole = "owner", actor?: string): Promise<MeshNodeRecord> {
   const ws = req.workspace_id ?? "default";
   const res = await apiRequest("/v1/platform/mesh/nodes", { method: "POST", body: JSON.stringify({ workspace_id: ws, node_id: req.node_id, name: req.name, tier: req.tier, hardware_hal: req.hardware_hal, ...(req.region !== undefined ? { region: req.region } : {}), ...(req.vram_gb !== undefined ? { vram_gb: req.vram_gb } : {}), ...(req.status !== undefined ? { status: req.status } : {}) }) }, undefined, role, actor);
-  if (res.ok && isRecord(res.data) && typeof res.data.node_id === "string") return res.data as unknown as MeshNodeRecord;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_MESH_NODE)) return res.data as unknown as MeshNodeRecord;
   if (!skipTestFetch()) throw new PlatformSafetyMeshHttpError(503, "Safety/Mesh runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const current = ensureSeededNodes(ws); localSeq += 1;
@@ -173,7 +177,7 @@ export async function registerMeshNode(req: RegisterMeshNodeRequest, role: Safet
 
 export async function listMeshNodes(workspaceId = "default", role: SafetyMeshRbacRole = "owner", actor?: string): Promise<MeshNodeRecord[]> {
   const res = await apiRequest("/v1/platform/mesh/nodes", { method: "GET" }, { workspace_id: workspaceId }, role, actor);
-  if (res.ok && isRecord(res.data) && Array.isArray(res.data.nodes)) return res.data.nodes as MeshNodeRecord[];
+  if (res.ok && isRecord(res.data) && Array.isArray(res.data.nodes) && res.data.nodes.every((n: unknown) => isRecord(n) && wireHas(n, WIRE_MESH_NODE))) return res.data.nodes as MeshNodeRecord[];
   if (!skipTestFetch()) {
     throw new PlatformSafetyMeshHttpError(res.status || 503, "Mesh node registry unreachable — no local node list is permitted outside the test environment. Start the Keelway runtime and retry.");
   }
@@ -186,7 +190,7 @@ export async function dispatchMeshHandoff(req: DispatchMeshHandoffRequest = {}, 
   const dataClass: DataClassification = req.data_classification ?? "restricted_pii";
   const allowBurst = req.allow_sanitized_burst ?? true; const forceRaw = req.force_raw_cloud_burst ?? false;
   const res = await apiRequest("/v1/platform/mesh/dispatch", { method: "POST", body: JSON.stringify({ workspace_id: ws, workflow_name: wfName, task_summary: taskSummary, data_classification: dataClass, allow_sanitized_burst: allowBurst, force_raw_cloud_burst: forceRaw }) }, undefined, role, actor);
-  if (res.ok && isRecord(res.data) && typeof res.data.handoff_id === "string") return res.data as unknown as MeshHandoffRecord;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_MESH_HANDOFF)) return res.data as unknown as MeshHandoffRecord;
   if (!skipTestFetch()) throw new PlatformSafetyMeshHttpError(503, "Safety/Mesh runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   if (forceRaw && dataClass === "restricted_pii") throw new PlatformSafetyMeshHttpError(422, "mesh_sovereignty_violation: Raw restricted_pii workload cannot burst off edge_local without local sanitization.", "mesh_sovereignty_violation");
@@ -210,7 +214,7 @@ export async function dispatchMeshHandoff(req: DispatchMeshHandoffRequest = {}, 
 
 export async function listMeshHandoffs(workspaceId = "default", limit = 25, role: SafetyMeshRbacRole = "owner", actor?: string): Promise<MeshHandoffRecord[]> {
   const res = await apiRequest("/v1/platform/mesh/handoffs", { method: "GET" }, { workspace_id: workspaceId, limit: String(limit) }, role, actor);
-  if (res.ok && isRecord(res.data) && Array.isArray(res.data.handoffs)) return res.data.handoffs as MeshHandoffRecord[];
+  if (res.ok && isRecord(res.data) && Array.isArray(res.data.handoffs) && res.data.handoffs.every((h: unknown) => isRecord(h) && wireHas(h, WIRE_MESH_HANDOFF))) return res.data.handoffs as MeshHandoffRecord[];
   if (!skipTestFetch()) throw new PlatformSafetyMeshHttpError(503, "Safety/Mesh runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   return (handoffsByWs.get(workspaceId) ?? []).slice(0, limit);
 }

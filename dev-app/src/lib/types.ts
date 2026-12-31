@@ -130,7 +130,7 @@ export interface SidebarAgentItem {
   status: Extract<TaskStatus, "ready" | "running" | "needs_approval">;
 }
 
-export type StepReceiptKind = "read" | "searched" | "edited" | "command" | "test";
+export type StepReceiptKind = "read" | "searched" | "edited" | "command" | "test" | "unreported";
 
 export interface StepReceiptItem {
   id: string;
@@ -139,7 +139,7 @@ export interface StepReceiptItem {
   target: string;
   detail?: string;
   output?: string;
-  status: "ready" | "running" | "passed" | "failed";
+  status: "ready" | "running" | "passed" | "failed" | "unreported";
   recordSeq?: number;
   durationMs?: number;
   linesAdded?: number;
@@ -152,7 +152,7 @@ export interface StepReceiptItem {
    Inline P-10 Human-Only Gate (Screen 03)
    ========================================================================== */
 
-export type P10ApprovalKind = "file_edit" | "command" | "network_deploy";
+export type P10ApprovalKind = "file_edit" | "command" | "network_deploy" | "unreported";
 export type P10PreviewStatus = "loading" | "ready" | "failed";
 export type ProvisionalConfidence = "Low" | "Medium";
 

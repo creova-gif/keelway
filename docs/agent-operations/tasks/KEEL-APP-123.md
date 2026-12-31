@@ -404,3 +404,41 @@ Benchmarked the frozen 5-destination IA against Devin/Conductor/Antigravity-styl
 - `npx tsc --noEmit` → clean; `npm run build` → clean (`core/dev_app_dist` rebuilt)
 - Full 62-file `vitest run src/__tests__` sweep: **501/501 green** (phase12 suite is borderline-slow ~23s vs 20s timeout — flakes under parallel load, passes isolated; phase7 stale pin updated to seeded-name contract)
 - Zero Python changed; server contracts re-verified (`platform_runtime_routes.py` approver validation, `platform_mcp_routes.py` name/id defaults, `platform_enterprise_routes.py` Optional displayName)
+
+## R23 — Fourth adversarial audit pass (21 findings: 4 P1, 8 P2, 9 P3)
+
+Audit covered the R22 diff plus remaining unswept surfaces. Zero P0s for the third consecutive round.
+
+### P1 — request/response contract violations
+
+- `saveOidcConfig` — dropped `audience`/`enforce_pkce` (absent from server `OidcConfigureRequest`); stopped seed-filling `client_id`/`enabled`/`group_role_mapping` from the `getOrSeedOidc` fixture — only caller-supplied fields go on the wire.
+- `provisionScimUser` — `groups` mint `["keelway-operators"]` → omitted when caller supplies none (server `groups` Optional).
+- `postExecuteKflowDag` — `trigger` now serialized when caller provides it (server defaults `"manual"`).
+- Doc-save honesty — `handleSaveDoc` awaits POST/PUT results before committing state; "Doc sealed to record" toast only on wire confirmation (danger toast otherwise); fake `updatedAt` mints ("2m ago"/"just now") removed — fixtures carry real ISO timestamps that were being clobbered.
+
+### P2 — decode coercion + cast sweep
+
+- `failed_cases` arithmetic → `total - passed` only when both are numbers, else null (`platformMcpEvalApi`).
+- OTel persona `"Persona ${i+1}"` mint → "name unreported"; quorum `met` no longer derived from `count >= required` (wire `quorum_met`/status only); SCIM `mapped_role` local derivation removed; OIDC `group_role_mapping`/`audience` decode mints fixed.
+- devx `step_${idx}` span/node names, `cost_usd` `cachedReuse ? 0 : null` → null.
+- Hunk `additions`/`deletions` render "unreported" (TasksDrawers/FilesDiffAndCommit, matching DiffView).
+- Node/workflow statuses outside passed/failed/running no longer collapse to "Ready".
+- Vault optimistic `version: 1, cipher: "AES-256-GCM"`/`version+1`/`"Rotated just now"` mints → omitted/honest.
+- Unchecked-cast sweep — per-file `wireHas(raw, fields)` presence checks assert all required wire fields; list decodes verify per-item (platformHealing/Harness/Distill/Cyclic/SafetyMesh/SupplyChain/Debugger APIs + apiDecoders fourDRoute/routingExplain/governancePersistence).
+
+### P3 — render/request mints
+
+- `SessionContextPanel` — `diff_proposed` `file +0 -0` mints → "path unreported"/"unreported"; `stepsDone ?? 0` → "unreported"; "(partial)" marker split per-side (adds/dels independent).
+- `platformRuntimeApi` — event `label ?? rawType` (presented event-type as label) → "unreported"; pricing `params.seats || 8` mint removed.
+- `agentLoopApi` — `receiptTarget` → "workspace", `TOOL_RECEIPT_KIND[tool] ?? "command"` (×3), tool_success-without-exit_code → "passed", `LIVE_TOOL_P10_KIND ?? "file_edit"` → all "unreported"; `StepReceiptKind`/`StepReceiptItem.status`/`P10ApprovalKind` unions widened `| "unreported"` (actionKind isn't serialized); P10ApprovalCard/ApprovalQueueView/TasksWorkspace/TaskTimeline consumers updated.
+- `platformKflowApi` — `role ?? "owner"` header mints → optional (`X-Keelway-Role` omitted when unset); `peer_id` `"peer-local-ide"` fallback → "unreported" decode + omitted from POST body (server default `""`).
+- IDLE badges — `?? "IDLE"` split: no record → IDLE/AWAITING_*, record-without-status → `STATUS_UNREPORTED` (StructuredOutput/SelfHealing + Safety/EdgeMesh panels).
+- `platformApi` — doc-quadrant `"Reference"` mint → `"unreported"` (union widened); `uncategorized` category judged compliant (declared union member with real label).
+- `useUnifiedPlatformState` — PRD-generated test issue now carries `seeded: true` (consistent with `handleCreateIssue`).
+- `platformHealingApi` `model_id` fixture mint — verified clean: wire bodies already omit when unset; fixture value only feeds the `simulated` local record.
+
+## Verification (R23)
+
+- `npx tsc --noEmit` → clean; `npm run build` → clean (`core/dev_app_dist` rebuilt)
+- Full vitest sweep: **1757/1757 green** (4 suites updated for honest-render contracts: workflow-canvas supplies explicit node role/tool, task-timeline pins unreported-status receipt, phase9 awaits async issuer + pins unreported quorum label, phase15 mounts view with real workflow item)
+- Zero Python changed; server contracts re-verified (`platform_enterprise_routes.py` OidcConfigureRequest fields, `platform_kflow_routes.py` workflow_id/peer_id defaults, `platform_healing_routes.py` model_id default)

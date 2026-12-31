@@ -58,7 +58,7 @@ export function sessionStatusLine(task: SidebarTaskItem): string {
     case "running": {
       const progress =
         typeof task.stepsTotal === "number" && task.stepsTotal > 0
-          ? ` · step ${task.stepsDone ?? 0}/${task.stepsTotal}`
+          ? ` · step ${task.stepsDone ?? "unreported"}/${task.stepsTotal}`
           : "";
       return `running${progress}`;
     }
@@ -197,9 +197,9 @@ function tapeRowFromEvent(ev: AgentLoopEvent, index: number): SessionTapeRow {
       text = `${typeof data.step_count === "number" ? data.step_count : "?"} steps planned`;
       break;
     case "diff_proposed": {
-      const file = str(data.file_path) ?? "file";
-      const added = typeof data.lines_added === "number" ? data.lines_added : 0;
-      const removed = typeof data.lines_removed === "number" ? data.lines_removed : 0;
+      const file = str(data.file_path) ?? "path unreported";
+      const added = typeof data.lines_added === "number" ? data.lines_added : "unreported";
+      const removed = typeof data.lines_removed === "number" ? data.lines_removed : "unreported";
       text = `${file} +${added} -${removed}`;
       break;
     }
@@ -424,12 +424,13 @@ export function SessionContextPanel({
   const [tab, setTab] = useState<SessionContextTab>("files");
 
   const fileRows = useMemo(() => {
-    const byPath = new Map<string, { path: string; adds: number; dels: number; partial: boolean }>();
+    const byPath = new Map<string, { path: string; adds: number; dels: number; addsPartial: boolean; delsPartial: boolean }>();
     for (const hunk of hunks) {
-      const row = byPath.get(hunk.path) ?? { path: hunk.path, adds: 0, dels: 0, partial: false };
+      const row = byPath.get(hunk.path) ?? { path: hunk.path, adds: 0, dels: 0, addsPartial: false, delsPartial: false };
       row.adds += hunk.additions ?? 0;
       row.dels += hunk.deletions ?? 0;
-      if (hunk.additions == null || hunk.deletions == null) row.partial = true;
+      if (hunk.additions == null) row.addsPartial = true;
+      if (hunk.deletions == null) row.delsPartial = true;
       byPath.set(hunk.path, row);
     }
     return [...byPath.values()];
@@ -509,8 +510,8 @@ export function SessionContextPanel({
                     {row.path}
                   </code>
                   <span className="shrink-0 font-mono tabular-nums text-fg-muted">
-                    <span className="text-ok">{`+${row.adds}`}</span>{" "}
-                    <span className="text-danger">{`-${row.dels}${row.partial ? " (partial)" : ""}`}</span>
+                    <span className="text-ok">{`+${row.adds}${row.addsPartial ? " (partial)" : ""}`}</span>{" "}
+                    <span className="text-danger">{`-${row.dels}${row.delsPartial ? " (partial)" : ""}`}</span>
                   </span>
                 </li>
               ))}

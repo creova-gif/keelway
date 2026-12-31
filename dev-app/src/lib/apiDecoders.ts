@@ -18,6 +18,10 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
+export function hasWireFields(raw: Record<string, unknown>, fields: readonly string[]): boolean {
+  return fields.every((k) => raw[k] !== undefined);
+}
+
 export function asString(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
 }
@@ -458,9 +462,11 @@ export function decodeAuditEntry(raw: unknown, _idx: number): RecordLedgerEntry 
           : null,
     merkleRoot: asString(raw.merkleRoot || raw.merkle_root) || undefined,
     diffPath: asString(raw.diffPath || raw.diff_path) || undefined,
-    fourDRoute: isRecord(raw.fourDRoute)
-      ? (raw.fourDRoute as unknown as RecordLedgerEntry["fourDRoute"])
-      : undefined,
+    fourDRoute:
+      isRecord(raw.fourDRoute) &&
+      hasWireFields(raw.fourDRoute, ["privacy", "latencyTier", "costCapUsd", "taskComplexity", "selectedProvider", "selectedModel", "dataBoundary", "reason"])
+        ? (raw.fourDRoute as unknown as RecordLedgerEntry["fourDRoute"])
+        : undefined,
   };
 }
 
@@ -612,7 +618,8 @@ export function decodeRoutingExplanation(
   if (
     typeof raw.allowed === "boolean" &&
     typeof raw.decision === "string" &&
-    Array.isArray(raw.evaluatedCandidates)
+    Array.isArray(raw.evaluatedCandidates) &&
+    hasWireFields(raw, ["selectedModel", "provider", "dataBoundary", "privacyClassification", "estimatedCostUsd", "estimatedLatencyMs", "rationale"])
   ) {
     return raw as unknown as RoutingExplainResult;
   }
@@ -681,7 +688,7 @@ export function decodeRoutingExplanation(
 
 export function decodeGovernancePersistence(raw: unknown): GovernancePersistenceInfo | null {
   if (!isRecord(raw)) return null;
-  if (typeof raw.engine === "string" && typeof raw.journalMode === "string") {
+  if (typeof raw.engine === "string" && typeof raw.journalMode === "string" && hasWireFields(raw, ["synchronous", "dbPath", "walBytes", "foreignKeys", "healthy"])) {
     return raw as unknown as GovernancePersistenceInfo;
   }
   const backend = asString(raw.backend, "unreported");

@@ -398,10 +398,10 @@ export function AgentsWorkspaceView({
               ? `digest ${agent.manifestDigest.replace(/^sha256:/, "").slice(0, 8)}`
               : reg?.digest
                 ? `digest ${reg.digest.replace(/^sha256:/, "").slice(0, 8)}`
-                : reg?.version ?? "registry";
+                : reg?.version ?? "registry detail unreported";
             const registryLiveDetail = reg?.digest
               ? `digest ${reg.digest.replace(/^sha256:/, "").slice(0, 8)}`
-              : reg?.version ?? "registry";
+              : reg?.version ?? "registry detail unreported";
             return (
             <article key={agent.id} className="flex flex-col justify-between gap-2.5 rounded-md border border-border bg-surface p-3">
               <div className="space-y-1.5">

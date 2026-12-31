@@ -481,6 +481,7 @@ export function useUnifiedPlatformState(options: {
           dependencies: [],
           assignedAgentId: "feature-coder",
           linkedPrdId: prd.id,
+          seeded: true,
         },
         ...prev,
       ];
@@ -506,7 +507,7 @@ export function useUnifiedPlatformState(options: {
     void postProductFeedback(payload);
   }, [isTestEnv]);
 
-  const handleSaveDoc = useCallback((saved: DocGuideItem & { body: string }) => {
+  const handleSaveDoc = useCallback(async (saved: DocGuideItem & { body: string }): Promise<boolean> => {
     let existed = false;
     if (isTestEnv) {
       setDocs((prev) => {
@@ -527,23 +528,28 @@ export function useUnifiedPlatformState(options: {
       if (!isTestEnv) {
         const before = docs;
         setDocs((prev) => prev.map((d) => (d.id === saved.id ? { ...d, ...saved } : d)));
-        void putPlatformDoc(saved.id, payload).then((updated) => {
-          if (!updated) {
-            setDocs(before);
-            recordDiagnostic("api-failure", "platform", "doc update rejected");
-          }
-        });
-      } else {
-        void putPlatformDoc(saved.id, payload);
+        const updated = await putPlatformDoc(saved.id, payload);
+        if (!updated) {
+          setDocs(before);
+          recordDiagnostic("api-failure", "platform", "doc update rejected");
+          return false;
+        }
+        return true;
       }
-    } else if (isTestEnv) {
-      void postPlatformDoc(payload);
-    } else {
-      void postPlatformDoc(payload).then((created) => {
-        if (created) setConnectivityNonce((n) => n + 1);
-        else recordDiagnostic("api-failure", "platform", "doc create rejected");
-      });
+      await putPlatformDoc(saved.id, payload);
+      return true;
     }
+    if (isTestEnv) {
+      await postPlatformDoc(payload);
+      return true;
+    }
+    const created = await postPlatformDoc(payload);
+    if (created) {
+      setConnectivityNonce((n) => n + 1);
+      return true;
+    }
+    recordDiagnostic("api-failure", "platform", "doc create rejected");
+    return false;
   }, [docs, isTestEnv]);
 
   const handleCreateWorkflow = useCallback(

@@ -61,6 +61,11 @@ const INITIAL_FETCH_FN = typeof globalThis.fetch === "function" ? globalThis.fet
 const VALID_PROVIDERS = new Set<ProviderWireFormat>(["deepseek_opencore", "openai", "anthropic", "gemini"]);
 const DLP_PATTERNS = [/Bearer\s+[^\s)",]+/gi, /sk-[A-Za-z0-9_-]{10,}/g, /AKIA[0-9A-Z]{12,}/g, /ghp_[A-Za-z0-9]{12,}/g, /-----BEGIN [A-Z ]*PRIVATE KEY-----/g];
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const wireHas = (raw: Record<string, unknown>, fields: readonly string[]): boolean => fields.every((k) => raw[k] !== undefined);
+const WIRE_RUN_FIELDS = ["run_id", "workspace_id", "schema_name", "provider_format", "model_id", "status", "repair_applied", "repair_actions", "validated_data", "validation_errors", "dlp_redactions", "run_sha256", "created_at"] as const;
+const WIRE_ENVELOPE_FIELDS = ["workspace_id", "provider_format", "model_id", "block_count", "content_blocks", "dlp_redactions", "envelope_sha256"] as const;
+const WIRE_DIAG_FIELDS = ["diagnosis_id", "workspace_id", "trace_id", "workflow_name", "failure_class", "status", "confidence", "failed_node", "diagnostic_model", "summary", "root_cause_evidence", "proposed_patch", "verification_replay_trace_id", "promoted_eval_case_id", "dlp_redactions", "diagnosis_sha256", "created_at"] as const;
+const WIRE_EVALCASE_FIELDS = ["case_id", "title", "case_sha256"] as const;
 // Locally computed digests are FNV-1a fingerprints, never SHA-256 — label them fnv1a:.
 const shaHex = (seed: string): string => `fnv1a:${computeLocalFingerprintHex(seed)}`;
 const skipTestFetch = (): boolean => import.meta.env.MODE === "test" && (typeof globalThis.fetch !== "function" || (!("mock" in (globalThis.fetch as unknown as Record<string, unknown>)) && globalThis.fetch === INITIAL_FETCH_FN));
@@ -94,7 +99,7 @@ async function apiRequest(path: string, init: RequestInit, query?: Record<string
   if (text) { try { data = JSON.parse(text) as unknown; } catch { data = null; } }
   if (!res.ok && res.status >= 400) {
     const detail = isRecord(data) && typeof (data.detail ?? data.error ?? data.message) === "string" ? String(data.detail ?? data.error ?? data.message) : `Healing request failed with HTTP ${res.status}.`;
-    const maybeRun = isRecord(data) && isRecord(data.run) && typeof data.run.run_id === "string" ? (data.run as unknown as StructuredOutputRunRecord) : undefined;
+    const maybeRun = isRecord(data) && isRecord(data.run) && wireHas(data.run, WIRE_RUN_FIELDS) ? (data.run as unknown as StructuredOutputRunRecord) : undefined;
     throw new PlatformHealingHttpError(res.status, detail, maybeRun);
   }
   return { ok: res.ok, status: res.status, data };
@@ -108,7 +113,7 @@ export async function normalizeContentBlocks(req: NormalizeContentBlocksRequest,
   const ws = req.workspace_id ?? "default"; const fmt = req.provider_format;
   const model = req.model_id ?? PROVIDER_WIRE_FIXTURES[fmt]?.model_id ?? "keelway-core:7b";
   const res = await apiRequest("/v1/platform/healing/content-blocks/normalize", { method: "POST", body: JSON.stringify({ workspace_id: ws, provider_format: fmt, ...(req.model_id ? { model_id: req.model_id } : {}), raw_payload: req.raw_payload }) }, undefined, role);
-  if (res.ok && isRecord(res.data) && Array.isArray(res.data.content_blocks)) return res.data as unknown as NormalizedContentEnvelope;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_ENVELOPE_FIELDS)) return res.data as unknown as NormalizedContentEnvelope;
   if (!skipTestFetch()) throw new PlatformHealingHttpError(503, "Healing runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   if (!VALID_PROVIDERS.has(fmt)) throw new PlatformHealingHttpError(422, `Unsupported provider_format '${String(fmt)}'.`);
   let dlp = 0; const blocks: NormalizedContentBlock[] = [];
@@ -167,7 +172,7 @@ export async function enforceStructuredOutput(req: EnforceStructuredOutputReques
   const fmt = req.provider_format ?? "deepseek_opencore"; const model = req.model_id ?? "keelway-core:7b";
   const strict = req.strict_mode ?? false; const failClosed = req.fail_closed ?? true;
   const res = await apiRequest("/v1/platform/healing/structured/enforce", { method: "POST", body: JSON.stringify({ workspace_id: ws, ...(req.schema_name ? { schema_name: req.schema_name } : {}), ...(req.provider_format ? { provider_format: req.provider_format } : {}), ...(req.model_id ? { model_id: req.model_id } : {}), json_schema: req.json_schema, raw_output: req.raw_output, ...(req.strict_mode !== undefined ? { strict_mode: req.strict_mode } : {}), ...(req.fail_closed !== undefined ? { fail_closed: req.fail_closed } : {}) }) }, undefined, role);
-  if (res.ok && isRecord(res.data) && typeof res.data.run_id === "string") return res.data as unknown as StructuredOutputRunRecord;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_RUN_FIELDS)) return res.data as unknown as StructuredOutputRunRecord;
   if (!skipTestFetch()) throw new PlatformHealingHttpError(503, "Healing runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const scrubbed = scrubSecrets(typeof req.raw_output === "string" ? req.raw_output : JSON.stringify(req.raw_output));
@@ -210,7 +215,7 @@ export async function enforceStructuredOutput(req: EnforceStructuredOutputReques
 
 export async function fetchStructuredOutputRuns(workspaceId = "default", limit = 25, role: HealingRbacRole = "owner"): Promise<StructuredOutputRunRecord[]> {
   const res = await apiRequest("/v1/platform/healing/structured/runs", { method: "GET" }, { workspace_id: workspaceId, limit: String(limit) }, role);
-  if (res.ok && isRecord(res.data) && Array.isArray(res.data.runs)) return res.data.runs as StructuredOutputRunRecord[];
+  if (res.ok && isRecord(res.data) && Array.isArray(res.data.runs) && res.data.runs.every((r: unknown) => isRecord(r) && wireHas(r, WIRE_RUN_FIELDS))) return res.data.runs as StructuredOutputRunRecord[];
   if (!skipTestFetch()) throw new PlatformHealingHttpError(503, "Healing runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   return (runsByWs.get(workspaceId) ?? []).slice(0, limit);
 }
@@ -226,7 +231,7 @@ function classifyScenario(step?: FailedStepInput | null): FailureScenarioKey {
 export async function diagnoseFailureRootCause(req: DiagnoseFailureRootCauseRequest = {}, role: HealingRbacRole = "owner"): Promise<SelfHealingDiagnosisRecord> {
   const ws = req.workspace_id ?? "default";
   const res = await apiRequest("/v1/platform/healing/root-cause/diagnose", { method: "POST", body: JSON.stringify({ workspace_id: ws, trace_id: req.trace_id ?? null, ...(req.workflow_name ? { workflow_name: req.workflow_name } : {}), failed_step: req.failed_step ?? null }) }, undefined, role);
-  if (res.ok && isRecord(res.data) && typeof res.data.diagnosis_id === "string") return res.data as unknown as SelfHealingDiagnosisRecord;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_DIAG_FIELDS)) return res.data as unknown as SelfHealingDiagnosisRecord;
   if (!skipTestFetch()) throw new PlatformHealingHttpError(503, "Healing runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   if (req.trace_id && !req.failed_step) throw new PlatformHealingHttpError(404, `Flight-tape '${req.trace_id}' not found in workspace '${ws}'.`);
@@ -241,14 +246,14 @@ export async function diagnoseFailureRootCause(req: DiagnoseFailureRootCauseRequ
 export async function applySelfHealingPatch(diagnosisId: string, req: ApplySelfHealingPatchRequest = {}, role: HealingRbacRole = "owner"): Promise<ApplySelfHealingResponse> {
   const ws = req.workspace_id ?? "default"; const promote = req.promote_to_eval ?? true;
   const res = await apiRequest(`/v1/platform/healing/root-cause/${encodeURIComponent(diagnosisId)}/apply`, { method: "POST", body: JSON.stringify({ workspace_id: ws, promote_to_eval: promote, eval_title: req.eval_title ?? null }) }, undefined, role);
-  if (res.ok && isRecord(res.data) && isRecord(res.data.diagnosis)) {
+  if (res.ok && isRecord(res.data) && isRecord(res.data.diagnosis) && wireHas(res.data.diagnosis, WIRE_DIAG_FIELDS)) {
     const d = res.data;
     return {
       diagnosis: d.diagnosis as unknown as SelfHealingDiagnosisRecord,
       verified_healed: d.verified_healed === true,
       cached_steps_reused: typeof d.cached_steps_reused === "number" ? d.cached_steps_reused : null,
       replay_cost_usd: typeof d.replay_cost_usd === "number" ? d.replay_cost_usd : null,
-      promoted_eval_case: isRecord(d.promoted_eval_case) ? d.promoted_eval_case as unknown as PromotedHealingEvalCase : null,
+      promoted_eval_case: isRecord(d.promoted_eval_case) && wireHas(d.promoted_eval_case, WIRE_EVALCASE_FIELDS) ? d.promoted_eval_case as unknown as PromotedHealingEvalCase : null,
     };
   }
   if (!skipTestFetch()) throw new PlatformHealingHttpError(503, "Healing runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
@@ -264,7 +269,7 @@ export async function applySelfHealingPatch(diagnosisId: string, req: ApplySelfH
 
 export async function fetchSelfHealingDiagnoses(workspaceId = "default", limit = 25, role: HealingRbacRole = "owner"): Promise<SelfHealingDiagnosisRecord[]> {
   const res = await apiRequest("/v1/platform/healing/root-cause/diagnoses", { method: "GET" }, { workspace_id: workspaceId, limit: String(limit) }, role);
-  if (res.ok && isRecord(res.data) && Array.isArray(res.data.diagnoses)) return res.data.diagnoses as SelfHealingDiagnosisRecord[];
+  if (res.ok && isRecord(res.data) && Array.isArray(res.data.diagnoses) && res.data.diagnoses.every((d: unknown) => isRecord(d) && wireHas(d, WIRE_DIAG_FIELDS))) return res.data.diagnoses as SelfHealingDiagnosisRecord[];
   if (!skipTestFetch()) throw new PlatformHealingHttpError(503, "Healing runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   return (diagsByWs.get(workspaceId) ?? []).slice(0, limit);
 }

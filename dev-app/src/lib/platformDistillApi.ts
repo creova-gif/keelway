@@ -70,6 +70,12 @@ const INITIAL_FETCH_FN = typeof globalThis.fetch === "function" ? globalThis.fet
 const DEFAULT_CODE_SAMPLE = "def retry_with_backoff(max_attempts: int = 3, base_delay: float = 0.25) -> float: return min(4.0, base_delay * (2 ** max_attempts))";
 const DLP_PATTERNS = [/Bearer\s+[^\s)",']+/gi, /sk-[A-Za-z0-9_-]{6,}/g, /AKIA[0-9A-Z]{8,}/g, /ghp_[A-Za-z0-9]{8,}/g, /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/gi];
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const wireHas = (raw: Record<string, unknown>, fields: readonly string[]): boolean => fields.every((k) => raw[k] !== undefined);
+const WIRE_SHADOW_EVAL_FIELDS = ["evaluation_id", "pair_id", "cache_entry_id", "workspace_id", "task_tag", "verdict", "match_type", "similarity_score", "parity_score", "frontier_model", "local_model", "scrubbed_prompt", "cached_response", "cost_saved_usd", "latency_saved_ms", "dlp_redactions", "event_sha256", "created_at"] as const;
+const WIRE_PAIR_FIELDS = ["pair_id", "workspace_id", "task_tag", "scrubbed_prompt", "scrubbed_frontier_response", "scrubbed_local_response", "frontier_model", "local_model", "parity_score", "frontier_cost_usd", "dlp_redactions", "pair_sha256", "created_at"] as const;
+const WIRE_CACHE_STATS_FIELDS = ["workspace_id", "entry_count", "total_hits", "total_lookups", "hit_rate", "total_cost_saved_usd", "total_latency_saved_ms", "total_dlp_redactions"] as const;
+const WIRE_DATASET_FIELDS = ["dataset_id", "workspace_id", "task_tag", "export_format", "target_base_model", "record_count", "avg_parity_score", "lora_rank", "lora_alpha", "dlp_redactions", "jsonl_preview", "dataset_sha256", "created_at"] as const;
+const WIRE_PROMO_FIELDS = ["evaluation_id", "workspace_id", "task_tag", "target_local_model", "verdict", "pair_count", "min_pairs", "avg_parity_score", "min_avg_parity", "avg_frontier_cost_usd", "monthly_request_volume", "projected_monthly_savings_usd", "recommendation", "gate_sha256", "evaluated_at"] as const;
 // Locally computed digests are FNV-1a fingerprints, never SHA-256 — label them fnv1a:.
 const shaDigest = (seed: string): string => `fnv1a:${computeLocalFingerprintHex(seed)}`;
 const skipTestFetch = (): boolean =>
@@ -145,7 +151,7 @@ export async function evaluateShadowPrompt(req: EvaluateShadowPromptRequest = {}
   const frontierCost = req.frontier_cost_usd ?? 0.018; const frontierLat = req.frontier_latency_ms ?? 840; const localLat = req.local_latency_ms ?? 95;
   const threshold = req.similarity_threshold ?? 0.82; const bypass = req.bypass_cache ?? false;
   const res = await apiRequest("/v1/platform/distill/shadow/evaluate", { method: "POST", body: JSON.stringify(req) }, undefined, role, actor);
-  if (res.ok && isRecord(res.data) && typeof res.data.evaluation_id === "string") return res.data as unknown as ShadowEvaluationRecord;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_SHADOW_EVAL_FIELDS)) return res.data as unknown as ShadowEvaluationRecord;
   if (!skipTestFetch()) throw new PlatformDistillHttpError(503, "Distillation runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const sp = scrubDlpText(prompt); const sf = scrubDlpText(frontierResp); const sl = scrubDlpText(localResp);
@@ -184,7 +190,7 @@ export async function evaluateShadowPrompt(req: EvaluateShadowPromptRequest = {}
 
 export async function fetchShadowPairs(workspaceId = "default", taskTag = "", limit = 25, role: DistillRbacRole = "owner", actor?: string): Promise<ShadowPairListResponse> {
   const res = await apiRequest("/v1/platform/distill/shadow/pairs", { method: "GET" }, { workspace_id: workspaceId, task_tag: taskTag, limit: String(limit) }, role, actor);
-  if (res.ok && isRecord(res.data) && Array.isArray(res.data.pairs)) return res.data as unknown as ShadowPairListResponse;
+  if (res.ok && isRecord(res.data) && Array.isArray(res.data.pairs) && res.data.pairs.every((pr: unknown) => isRecord(pr) && wireHas(pr, WIRE_PAIR_FIELDS))) return res.data as unknown as ShadowPairListResponse;
   if (!skipTestFetch()) throw new PlatformDistillHttpError(503, "Distillation runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const filtered = (pairsByWs.get(workspaceId) ?? []).filter((p) => !taskTag || p.task_tag === taskTag).slice(0, limit);
   return { workspace_id: workspaceId, count: filtered.length, pairs: filtered };
@@ -192,7 +198,7 @@ export async function fetchShadowPairs(workspaceId = "default", taskTag = "", li
 
 export async function fetchSemanticCacheStats(workspaceId = "default", role: DistillRbacRole = "owner", actor?: string): Promise<SemanticCacheStatsResponse> {
   const res = await apiRequest("/v1/platform/distill/cache/stats", { method: "GET" }, { workspace_id: workspaceId }, role, actor);
-  if (res.ok && isRecord(res.data) && typeof res.data.entry_count === "number") return res.data as unknown as SemanticCacheStatsResponse;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_CACHE_STATS_FIELDS)) return res.data as unknown as SemanticCacheStatsResponse;
   if (!skipTestFetch()) throw new PlatformDistillHttpError(503, "Distillation runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const entries = cacheByWs.get(workspaceId) ?? [];
   const c = statsByWs.get(workspaceId) ?? { hits: 0, lookups: 0, costSaved: 0, latencySaved: 0, dlpRedactions: 0 };
@@ -211,7 +217,7 @@ export async function compileDistillationDataset(req: CompileDistillationDataset
   const ws = req.workspace_id ?? "default"; const taskTag = req.task_tag ?? ""; const fmt: ExportFormat = req.export_format ?? "dpo_preference";
   const baseModel = req.target_base_model ?? "keelway-core:7b"; const minParity = req.min_parity_score ?? 0;
   const res = await apiRequest("/v1/platform/distill/datasets/compile", { method: "POST", body: JSON.stringify(req) }, undefined, role, actor);
-  if (res.ok && isRecord(res.data) && typeof res.data.dataset_id === "string") return res.data as unknown as DistillationDatasetRecord;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_DATASET_FIELDS)) return res.data as unknown as DistillationDatasetRecord;
   if (!skipTestFetch()) throw new PlatformDistillHttpError(503, "Distillation runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const matching = (pairsByWs.get(ws) ?? []).filter((p) => (!taskTag || p.task_tag === taskTag) && p.parity_score >= minParity);
@@ -227,7 +233,7 @@ export async function compileDistillationDataset(req: CompileDistillationDataset
 
 export async function fetchDistillationDatasets(workspaceId = "default", limit = 25, role: DistillRbacRole = "owner", actor?: string): Promise<DistillationDatasetListResponse> {
   const res = await apiRequest("/v1/platform/distill/datasets", { method: "GET" }, { workspace_id: workspaceId, limit: String(limit) }, role, actor);
-  if (res.ok && isRecord(res.data) && Array.isArray(res.data.datasets)) return res.data as unknown as DistillationDatasetListResponse;
+  if (res.ok && isRecord(res.data) && Array.isArray(res.data.datasets) && res.data.datasets.every((d: unknown) => isRecord(d) && wireHas(d, WIRE_DATASET_FIELDS))) return res.data as unknown as DistillationDatasetListResponse;
   if (!skipTestFetch()) throw new PlatformDistillHttpError(503, "Distillation runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const sliced = (datasetsByWs.get(workspaceId) ?? []).slice(0, limit);
   return { workspace_id: workspaceId, count: sliced.length, datasets: sliced };
@@ -237,7 +243,7 @@ export async function evaluateDistillationPromotion(req: EvaluateDistillationPro
   const ws = req.workspace_id ?? "default"; const taskTag = req.task_tag ?? "code-patch"; const targetModel = req.target_local_model ?? "keelway-core:7b";
   const minPairs = req.min_pairs ?? 3; const minAvgParity = req.min_avg_parity ?? 0.85; const monthlyVol = req.monthly_request_volume ?? 50000;
   const res = await apiRequest("/v1/platform/distill/promotion/evaluate", { method: "POST", body: JSON.stringify({ workspace_id: ws, task_tag: taskTag, target_local_model: targetModel, min_pairs: minPairs, min_avg_parity: minAvgParity, monthly_request_volume: monthlyVol }) }, undefined, role, actor);
-  if (res.ok && isRecord(res.data) && typeof res.data.evaluation_id === "string") return res.data as unknown as DistillationPromotionEvaluation;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_PROMO_FIELDS)) return res.data as unknown as DistillationPromotionEvaluation;
   if (!skipTestFetch()) throw new PlatformDistillHttpError(503, "Distillation runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const matching = (pairsByWs.get(ws) ?? []).filter((p) => !taskTag || p.task_tag === taskTag);

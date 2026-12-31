@@ -24,7 +24,7 @@ export interface ScimUserResource {
   userName: string;
   displayName: string;
   groups: string[];
-  mapped_role: RbacRoleId;
+  mapped_role: RbacRoleId | "unreported";
   active: boolean;
   created_at: string;
 }
@@ -223,7 +223,7 @@ function getOrSeedScimUsers(ws: string): ScimUserResource[] {
 function decodeOidcConfig(raw: Record<string, unknown>, ws: string): EnterpriseOidcConfig {
   const issuer = String(raw.issuer ?? raw.issuer_url ?? "unreported");
   const rawMap = isRecord(raw.group_role_mapping) ? raw.group_role_mapping : {};
-  const mapping: Record<string, RbacRoleId> = { ...DEFAULT_GROUP_ROLE_MAP };
+  const mapping: Record<string, RbacRoleId> = {};
   for (const [k, v] of Object.entries(rawMap)) mapping[k] = normalizeRole(v);
   return {
     workspace_id: String(raw.workspace_id ?? ws),
@@ -244,7 +244,7 @@ function decodeScimUser(raw: Record<string, unknown>, ws: string, idx = 0): Scim
   const groups = rawGroups
     .map((g) => (typeof g === "string" ? g : isRecord(g) ? String(g.value ?? g.display ?? "") : ""))
     .filter(Boolean);
-  const mappedRole = normalizeRole(raw.mapped_role ?? raw.role, mapGroupsToRole(groups));
+  const mappedRole = normalizeRole(raw.mapped_role ?? raw.role, "unreported" as RbacRoleId);
   return {
     id: String(raw.id ?? `scim_local_${computeLocalFingerprintHex(`${ws}:${userName}`).slice(0, 10)}`),
     userName,
@@ -285,11 +285,9 @@ export async function saveOidcConfig(
   const body = {
     workspace_id: ws,
     issuer: payload.issuer.trim(),
-    client_id: payload.client_id ?? current.client_id,
-    audience: payload.audience ?? current.audience,
-    enabled: payload.enabled ?? current.enabled,
-    enforce_pkce: payload.enforce_pkce ?? current.enforce_pkce,
-    group_role_mapping: payload.group_role_mapping ?? current.group_role_mapping,
+    ...(payload.client_id != null ? { client_id: payload.client_id } : {}),
+    ...(payload.enabled != null ? { enabled: payload.enabled } : {}),
+    ...(payload.group_role_mapping != null ? { group_role_mapping: payload.group_role_mapping } : {}),
   };
   const res = await requestEnterpriseEndpoint("/v1/platform/enterprise/oidc", { method: "PUT", body: JSON.stringify(body) }, undefined, role);
   const raw = isRecord(res.data) && isRecord(res.data.oidc) ? res.data.oidc : isRecord(res.data) ? res.data : null;
@@ -361,7 +359,7 @@ export async function provisionScimUser(
 ): Promise<ScimUserResource> {
   const ws = payload.workspace_id ?? "default";
   const cleanEmail = payload.userName.trim();
-  const groups = payload.groups.length > 0 ? payload.groups : ["keelway-operators"];
+  const groups = payload.groups;
   const displayName = (payload.displayName ?? "").trim();
   const res = await requestEnterpriseEndpoint(
     "/v1/platform/enterprise/scim/v2/Users",
@@ -373,7 +371,7 @@ export async function provisionScimUser(
         userName: cleanEmail,
         ...(displayName ? { displayName } : {}),
         emails: [{ value: cleanEmail, primary: true }],
-        groups,
+        ...(payload.groups.length > 0 ? { groups: payload.groups } : {}),
         active: payload.active !== false,
       }),
     },
@@ -425,7 +423,7 @@ function decodeQuorumState(raw: Record<string, unknown>, ws: string, fallbackPro
     .filter(Boolean);
   const required = typeof raw.required_approvals === "number" ? raw.required_approvals : reqCount;
   const count = typeof raw.approvals_count === "number" ? raw.approvals_count : approvers.length;
-  const met = raw.quorum_met === true || raw.status === "quorum_approved" || raw.status === "approved" || count >= required;
+  const met = raw.quorum_met === true || raw.status === "quorum_approved" || raw.status === "approved";
   const receiptRaw = raw.quorum_receipt_sha256 ?? raw.receipt_sha256;
   return {
     workspace_id: String(raw.workspace_id ?? ws),

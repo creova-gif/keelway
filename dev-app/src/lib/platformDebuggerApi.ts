@@ -38,6 +38,9 @@ export class PlatformDebuggerHttpError extends Error {
 const INITIAL_FETCH_FN = typeof globalThis.fetch === "function" ? globalThis.fetch : undefined;
 const DLP_STATE_PATCH_RE = /sk-[A-Za-z0-9_-]{12,}|AKIA[0-9A-Z]{12,}|ghp_[A-Za-z0-9]{16,}|BEGIN [A-Z ]*PRIVATE KEY/;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const wireHas = (raw: Record<string, unknown>, fields: readonly string[]): boolean => fields.every((k) => raw[k] !== undefined);
+const WIRE_STEP_FRAME = ["step_index", "node_id", "agent_id", "tool_name", "cost_usd", "hybrid_score", "requires_p10", "source_line"] as const;
+const WIRE_BREAKPOINT = ["breakpoint_id", "workspace_id", "condition_type", "threshold", "label", "enabled", "created_at"] as const;
 export const canRbacMutateDebugger = (role: WorkspaceRbacRole): boolean => role !== "viewer";
 // Locally computed digests are FNV-1a fingerprints, never SHA-256 — label them fnv1a:.
 const computeFrameSha256 = (seed: string): string => `fnv1a:${computeLocalFingerprintHex(seed)}`;
@@ -140,7 +143,7 @@ export function normalizeDebuggerSession(raw: Record<string, unknown>, fallbackW
     hit_reason: typeof raw.hit_reason === "string" ? raw.hit_reason : null, active_frame: activeFrame, call_stack: callStack,
     variables: isRecord(raw.variables) ? raw.variables : {}, mutation_count: typeof raw.mutation_count === "number" ? raw.mutation_count : 0,
     frame_sha256: typeof raw.frame_sha256 === "string" ? raw.frame_sha256 : computeFrameSha256(`${sid}:${idx}:${depth}`),
-    steps: Array.isArray(raw.steps) ? (raw.steps as DebuggerStepFrame[]) : [],
+    steps: Array.isArray(raw.steps) && raw.steps.every((f: unknown) => isRecord(f) && wireHas(f, WIRE_STEP_FRAME)) ? (raw.steps as DebuggerStepFrame[]) : [],
   };
 }
 
@@ -180,7 +183,7 @@ export async function setDebuggerBreakpoint(req: SetDebuggerBreakpointRequest, r
   const label = req.label?.trim() || formatBreakpointLabel(req.condition_type, threshold, req.line_pattern);
   const res = await apiRequest("/v1/platform/debugger/breakpoints", { method: "POST", body: JSON.stringify({ ...req, workspace_id: ws, threshold, label }) }, undefined, role);
   const raw = isRecord(res.data) && isRecord(res.data.breakpoint) ? res.data.breakpoint : isRecord(res.data) ? res.data : null;
-  if (res.ok && raw && typeof raw.breakpoint_id === "string") return { ...raw, threshold: typeof raw.threshold === "number" ? raw.threshold : threshold } as DebuggerBreakpoint;
+  if (res.ok && raw && wireHas(raw, WIRE_BREAKPOINT)) return raw as unknown as DebuggerBreakpoint;
   if (!skipTestFetch()) throw new PlatformDebuggerHttpError(503, "Debugger runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   fallbackSeq += 1;
@@ -192,7 +195,7 @@ export async function setDebuggerBreakpoint(req: SetDebuggerBreakpointRequest, r
 export async function listDebuggerBreakpoints(workspaceId = "default", role: WorkspaceRbacRole = "owner"): Promise<DebuggerBreakpoint[]> {
   const res = await apiRequest("/v1/platform/debugger/breakpoints", { method: "GET" }, { workspace_id: workspaceId }, role);
   const list = Array.isArray(res.data) ? res.data : isRecord(res.data) && Array.isArray(res.data.breakpoints) ? res.data.breakpoints : null;
-  if (res.ok && list) return list as DebuggerBreakpoint[];
+  if (res.ok && list && list.every((b: unknown) => isRecord(b) && wireHas(b, WIRE_BREAKPOINT))) return list as DebuggerBreakpoint[];
   if (!skipTestFetch()) throw new PlatformDebuggerHttpError(503, "Debugger runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   return [...getOrSeedBreakpoints(workspaceId)];
 }

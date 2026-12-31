@@ -86,8 +86,8 @@ export function ReviewChangesContent({
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
                     <span className="font-mono tabular-nums text-fg-muted">
-                      <span className="text-ok">{`+${hunk.additions}`}</span>{" "}
-                      <span className="text-danger">{`-${hunk.deletions}`}</span>
+                      <span className="text-ok">{`+${hunk.additions ?? "unreported"}`}</span>{" "}
+                      <span className="text-danger">{`-${hunk.deletions ?? "unreported"}`}</span>
                     </span>
                     <button
                       type="button"

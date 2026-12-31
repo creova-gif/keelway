@@ -236,6 +236,7 @@ export function CyclicKflowAndAutopilotPanel({
   const [errorAlert, setErrorAlert] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!workflowId) return;
     let cancelled = false;
     void listCyclicKflowRuns(workspaceId, workflowId, activeRbacRole).then((runs) => { if (!cancelled && runs.length > 0) setActiveRun(runs[0] ?? null); }).catch((err) => { if (!cancelled) setErrorAlert(formatError(err, "Failed to load cyclic KFlow runs.")); });
     void listKflowAutopilotSimulations(workspaceId, workflowId, activeRbacRole).then((sims) => { if (!cancelled && sims.length > 0) setSimulation(sims[0] ?? null); }).catch((err) => { if (!cancelled) setErrorAlert(formatError(err, "Failed to load autopilot simulations.")); });
@@ -262,6 +263,7 @@ export function CyclicKflowAndAutopilotPanel({
     setErrorAlert(null);
     try {
       const { loopEdges } = parseLoopControls();
+      if (!workflowId) { setErrorAlert("Select a workflow before validating cyclic edges."); return; }
       setValidation(await validateCyclicKflow({ workspace_id: workspaceId, workflow_id: workflowId, loop_edges: loopEdges }, activeRbacRole));
     } catch (err) {
       setErrorAlert(formatError(err, "Failed to validate cyclic KFlow graph."));
@@ -274,6 +276,7 @@ export function CyclicKflowAndAutopilotPanel({
     setBusyAction(simulateTimeout ? "compensate" : "execute");
     setErrorAlert(null);
     try {
+      if (!workflowId) { setErrorAlert("Select a workflow before executing a cyclic loop."); return; }
       const { maxIterations, criticThreshold, shards, loopEdges } = parseLoopControls();
       const run = await executeCyclicKflow(
         { workspace_id: workspaceId, workflow_id: workflowId, nodes: customNodes, loop_edges: loopEdges, max_iterations_override: maxIterations, critic_threshold: criticThreshold, fan_out_shards: shards, simulate_timeout: simulateTimeout },
@@ -291,6 +294,7 @@ export function CyclicKflowAndAutopilotPanel({
     setBusyAction("simulate");
     setErrorAlert(null);
     try {
+      if (!workflowId) { setErrorAlert("Select a workflow before running autopilot simulation."); return; }
       const parsedCap = Number.parseFloat(budgetCapInput);
       const sim = await simulateKflowAutopilot(
         { workspace_id: workspaceId, workflow_id: workflowId, privacy_policy: privacyPolicy, budget_cap_usd: Number.isFinite(parsedCap) ? parsedCap : -1 },
@@ -308,6 +312,7 @@ export function CyclicKflowAndAutopilotPanel({
     setBusyAction("apply_autopilot");
     setErrorAlert(null);
     try {
+      if (!workflowId) { setErrorAlert("Select a workflow before applying autopilot rewrites."); return; }
       const parsedCap = Number.parseFloat(budgetCapInput);
       const targetCap = Number.isFinite(parsedCap) ? parsedCap : 0.15;
       const activeSim =

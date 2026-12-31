@@ -314,7 +314,7 @@ function decodeSseEvent(raw: unknown, fallbackRunId: string, seq: number, fallba
   const sha = typeof (raw.receipt_sha256 ?? raw.receiptSha256 ?? raw.sha256) === "string" ? String(raw.receipt_sha256 ?? raw.receiptSha256 ?? raw.sha256) : undefined;
   return {
     seq: typeof raw.seq === "number" ? raw.seq : seq, runId: String(raw.run_id ?? raw.runId ?? fallbackRunId), type: rawType,
-    label: String(raw.label ?? raw.step ?? rawType), detail: String(raw.detail ?? raw.message ?? "detail unreported"),
+    label: String(raw.label ?? raw.step ?? "unreported"), detail: String(raw.detail ?? raw.message ?? "detail unreported"),
     timestamp: String(raw.timestamp ?? "unreported"),
     receiptSha256: sha ? (sha.startsWith("sha256:") ? sha : `sha256:${sha}`) : undefined,
   };
@@ -436,7 +436,7 @@ export async function postExecutionP10Decision(params: { runId: string; decision
 export async function postSimulatePricing(params: {
   seats: number; monthlyApiSpendUsd: number; workspaceId?: string; role?: RbacRoleId;
 }): Promise<PricingSimulationResult> {
-  const seats = Math.max(1, Math.round(params.seats || 8));
+  const seats = Math.max(1, Math.round(params.seats || 0));
   const spend = Math.max(0, Math.round(params.monthlyApiSpendUsd || 0));
   const proxySavings = Math.round(spend * 0.2);
   const fallbackPersonas: PricingPersonaVerdict[] = [
@@ -467,7 +467,7 @@ export async function postSimulatePricing(params: {
   const econ = isRecord(cal.unit_economics) ? cal.unit_economics : isRecord(root.unit_economics) ? root.unit_economics : cal;
   const rawPersonas = Array.isArray(cal.personas) ? cal.personas : Array.isArray(root.personas) ? root.personas : [];
   const personas = rawPersonas.filter(isRecord).map((p, i): PricingPersonaVerdict => ({
-    name: String(p.name ?? `Persona ${i + 1}`), role: String(p.role ?? "role unreported"),
+    name: String(p.name ?? "name unreported"), role: String(p.role ?? "role unreported"),
     recommendedTier: String(p.recommended_tier ?? p.recommendedTier ?? "tier unreported"),
     stance: p.stance === "skeptical" ? "skeptical" : p.stance === "supportive" ? "supportive" : "unreported",
     rationale: String(p.rationale ?? "rationale unreported"),

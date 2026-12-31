@@ -104,6 +104,8 @@ function validateDraft(flowId: string, goal: string, nodes: WorkflowDraftNode[])
       if (!ids.has(dep)) return `Node "${n.nodeId}" depends on unknown node "${dep}".`;
       if (dep === n.nodeId) return `Node "${n.nodeId}" cannot depend on itself.`;
     }
+    if (!n.assignedRole.trim()) return `Node "${n.nodeId}" needs an assigned role.`;
+    if (!n.tool.trim()) return `Node "${n.nodeId}" needs an assigned tool.`;
   }
   if (layerNodes(nodes) === null) return "The dependency graph contains a cycle.";
   return null;
@@ -144,8 +146,8 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
       {
         nodeId: next,
         name: "",
-        assignedRole: preset?.role ?? "core_engineer",
-        tool: preset?.tool ?? "bash",
+        assignedRole: preset?.role ?? "",
+        tool: preset?.tool ?? "",
         dependencies: [],
       },
     ]);

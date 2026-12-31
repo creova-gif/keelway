@@ -20,7 +20,11 @@ async function buildTwoNodeDag(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("button", { name: "Add node" }));
   await user.click(screen.getByRole("button", { name: "Add node" }));
   await user.type(screen.getByLabelText("Node 1 name"), "scan");
+  await user.type(screen.getByLabelText("Node 1 role"), "core_engineer");
+  await user.type(screen.getByLabelText("Node 1 tool"), "bash");
   await user.type(screen.getByLabelText("Node 2 name"), "migrate");
+  await user.type(screen.getByLabelText("Node 2 role"), "core_engineer");
+  await user.type(screen.getByLabelText("Node 2 tool"), "bash");
   // node 2 depends on node 1 (the "scan" checkbox in node 2's dep fieldset)
   await user.click(screen.getByRole("checkbox", { name: "scan" }));
 }

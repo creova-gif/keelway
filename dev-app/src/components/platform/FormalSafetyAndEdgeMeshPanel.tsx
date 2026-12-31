@@ -28,11 +28,12 @@ function formatDigestPrefix(digest: string): string {
   return normalized.slice(0, 23);
 }
 
-function resolveSafetyStatusBadge(status: SafetyVerificationStatus | "IDLE"): { kind: SemanticBadgeKind; labelOverride: string } {
+function resolveSafetyStatusBadge(status: SafetyVerificationStatus | "IDLE" | "unreported"): { kind: SemanticBadgeKind; labelOverride: string } {
   switch (status) {
     case "VERIFIED_SAFE": return { kind: "passed", labelOverride: "VERIFIED_SAFE" };
     case "VIOLATION_FOUND": return { kind: "failed", labelOverride: "VIOLATION_FOUND" };
     case "IDLE": return { kind: "ready", labelOverride: "AWAITING_PROOF" };
+    case "unreported": return { kind: "unmeasured", labelOverride: "STATUS_UNREPORTED" };
     default: { const _exhaustive: never = status; return _exhaustive; }
   }
 }
@@ -52,11 +53,12 @@ function resolveHalBadge(hal: MeshHardwareHal | string): { kind: SemanticBadgeKi
   return { kind: "ready", labelOverride: hal };
 }
 
-function resolveHandoffStatusBadge(status: MeshHandoffStatus | "IDLE"): { kind: SemanticBadgeKind; labelOverride: string } {
+function resolveHandoffStatusBadge(status: MeshHandoffStatus | "IDLE" | "unreported"): { kind: SemanticBadgeKind; labelOverride: string } {
   switch (status) {
     case "ATTESTED_COMPLETE": return { kind: "passed", labelOverride: "ATTESTED_COMPLETE" };
     case "PINNED_EDGE_ONLY": return { kind: "locked", labelOverride: "PINNED_EDGE_ONLY" };
     case "IDLE": return { kind: "ready", labelOverride: "MESH_READY" };
+    case "unreported": return { kind: "unmeasured", labelOverride: "STATUS_UNREPORTED" };
     default: { const _exhaustive: never = status; return _exhaustive; }
   }
 }
@@ -73,7 +75,7 @@ function SafetyVerifierSubCard({
   workflowSelectId, airgapCheckboxId, selectedWorkflowName, airgapMode,
   canMutate, busyAction, verification, onChangeWorkflow, onChangeAirgap, onVerify,
 }: SafetyVerifierCardProps): React.JSX.Element {
-  const statusSpec = resolveSafetyStatusBadge(verification?.status ?? "IDLE");
+  const statusSpec = resolveSafetyStatusBadge(verification ? verification.status : "IDLE");
 
   return (
     <div className="space-y-3 rounded-sm border border-border bg-chrome p-3">
@@ -183,7 +185,7 @@ function FederatedEdgeMeshSubCard({
   allowSanitizedBurst, canMutate, busyAction, handoff,
   onChangeDataClassification, onChangeAllowBurst, onDispatch,
 }: EdgeMeshCardProps): React.JSX.Element {
-  const handoffBadge = resolveHandoffStatusBadge(handoff?.status ?? "IDLE");
+  const handoffBadge = resolveHandoffStatusBadge(handoff ? handoff.status : "IDLE");
   const allZeroRawPii = handoff ? handoff.stages.every((s) => s.zero_raw_pii_egress) : true;
 
   return (

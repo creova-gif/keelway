@@ -258,7 +258,7 @@ export function NoCodeBuilderView({
                 {`Interactive Live App Preview · ${activeBlueprint?.prd.title ?? selectedTemplate}`}
               </h2>
               <p className="font-mono text-[11px] text-accent">
-                {activeBlueprint?.previewUrl ?? "http://127.0.0.1:7420/preview/starter-sandbox"}
+                {activeBlueprint?.previewUrl ?? "preview unreported"}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">

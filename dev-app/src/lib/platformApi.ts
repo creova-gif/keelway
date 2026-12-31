@@ -229,7 +229,7 @@ function decodeServerDoc(raw: unknown): DocGuideItem | null {
   const kindRaw = String(raw.quadrant ?? raw.diataxis_kind ?? "Reference").toLowerCase();
   const quadrant: DocGuideItem["quadrant"] =
     kindRaw === "tutorial" ? "Tutorial" : kindRaw === "how-to" || kindRaw === "how_to" ? "How-To"
-      : kindRaw === "explanation" ? "Explanation" : "Reference";
+      : kindRaw === "explanation" ? "Explanation" : kindRaw === "reference" ? "Reference" : "unreported";
   const audRaw = String(raw.audience ?? "all");
   return {
     id: raw.id, quadrant, title: raw.title,

@@ -74,7 +74,7 @@ export function VaultAndWebhooksPanel({
     const fingerprintSha256 = `fnv1a:${computeLocalFingerprintHex(`${cleanName}:v1:${rawSecret.length}:${maskedPreview}`)}`;
     const optimistic: VaultSecretMetaItem = {
       name: cleanName, namespace: secretNamespace, maskedPreview, fingerprintSha256,
-      version: 1, cipher: "AES-256-GCM", updatedAt: "unreported",
+      cipher: "pending wire confirmation", updatedAt: "unreported",
     };
     setSecrets((prev) => [optimistic, ...prev.filter((s) => s.name !== cleanName)]);
     setSecretName("");
@@ -100,7 +100,7 @@ export function VaultAndWebhooksPanel({
     const nextVersion = (target.version ?? 1) + 1;
     const nextMask = maskSecretValue(typedReplacement);
     const nextFp = `fnv1a:${computeLocalFingerprintHex(`${target.name}:v${nextVersion}:${nextMask}`)}`;
-    setSecrets((prev) => prev.map((s) => s.name === target.name ? { ...s, version: nextVersion, maskedPreview: nextMask, fingerprintSha256: nextFp, updatedAt: "Rotated just now" } : s));
+    setSecrets((prev) => prev.map((s) => s.name === target.name ? { ...s, maskedPreview: nextMask, fingerprintSha256: nextFp, updatedAt: "rotation pending wire" } : s));
     void postRotateVaultSecret({
       workspaceId, name: target.name, namespace: target.namespace, secretValue: typedReplacement,
       currentVersion: target.version, currentMask: target.maskedPreview, role: activeRbacRole,

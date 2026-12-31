@@ -41,6 +41,11 @@ const DLP_PATTERNS = [/Bearer\s+[^\s)",']+/gi, /sk-[A-Za-z0-9_-]{8,}/g, /AKIA[0-
 const HARD_DENY_TOKENS = ["rm -rf /", "mkfs", "dd if=", "~/.ssh/id_", "/etc/shadow", "PRIVATE KEY"];
 const SENSITIVE_MUTATION_TOKENS = ["git push", "drop table", "delete from", "kubectl apply", "terraform apply", "docker push", "curl -x post", "chmod 777"];
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const wireHas = (raw: Record<string, unknown>, fields: readonly string[]): boolean => fields.every((k) => raw[k] !== undefined);
+const WIRE_MANIFEST_FIELDS = ["workspace_id", "agent_host", "mode", "target_config_path", "hook_event", "config_content", "cli_install_hint", "config_sha256"] as const;
+const WIRE_INTERCEPTION_FIELDS = ["interception_id", "workspace_id", "agent_host", "tool_name", "scrubbed_command", "command_sha256", "verdict", "reason_code", "explanation", "ticket_id", "dlp_redactions", "event_sha256", "created_at"] as const;
+const WIRE_TICKET_FIELDS = ["ticket_id", "workspace_id", "agent_host", "tool_name", "scrubbed_command", "command_sha256", "status", "reviewer", "decision_reason", "created_at", "decided_at", "consumed_at", "ticket_sha256"] as const;
+const WIRE_GATE_FIELDS = ["gate_run_id", "workspace_id", "workflow_name", "status", "min_eval_score", "winner_candidate_id", "winner_model", "cost_saved_usd", "dlp_redactions", "candidates", "gate_sha256", "created_at"] as const;
 // Locally computed digests are FNV-1a fingerprints, never SHA-256 — label them fnv1a:.
 const shaDigest = (seed: string): string => `fnv1a:${computeLocalFingerprintHex(seed)}`;
 const skipTestFetch = (): boolean =>
@@ -108,7 +113,7 @@ function resolveHookConfigSpec(host: AgentHostId, ws: string, mode: HookEnforcem
 export async function renderAgentHookConfig(req: RenderAgentHookConfigRequest = {}, role: HarnessRbacRole = "owner", actor?: string): Promise<HookManifestResponse> {
   const ws = req.workspace_id ?? "default"; const host: AgentHostId = req.agent_host ?? "claude_code"; const mode: HookEnforcementMode = req.mode ?? "enforce";
   const res = await apiRequest("/v1/platform/harness/hooks/render", { method: "POST", body: JSON.stringify({ workspace_id: ws, agent_host: host, mode }) }, undefined, role, actor);
-  if (res.ok && isRecord(res.data) && typeof res.data.target_config_path === "string") return res.data as unknown as HookManifestResponse;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_MANIFEST_FIELDS)) return res.data as unknown as HookManifestResponse;
   if (!skipTestFetch()) throw new PlatformHarnessHttpError(503, "Harness runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const spec = resolveHookConfigSpec(host, ws, mode);
   return { workspace_id: ws, agent_host: host, mode, target_config_path: spec.targetPath, hook_event: "PreToolUse", config_content: spec.content, simulated: true, cli_install_hint: `keelway harness install --host ${host} --workspace ${ws}`, config_sha256: shaDigest(`${ws}:${host}:${mode}:${spec.content}`) };
@@ -118,7 +123,7 @@ export async function interceptAgentToolCall(req: InterceptAgentToolCallRequest 
   const ws = req.workspace_id ?? "default"; const host: AgentHostId = req.agent_host ?? "claude_code";
   const tool = req.tool_name ?? "Bash"; const rawCmd = req.command ?? "git push origin main"; const ticketId = req.ticket_id ?? null;
   const res = await apiRequest("/v1/platform/harness/intercept", { method: "POST", body: JSON.stringify(req) }, undefined, role, actor);
-  if (res.ok && isRecord(res.data) && typeof res.data.interception_id === "string") return res.data as unknown as HarnessInterceptionRecord;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_INTERCEPTION_FIELDS)) return res.data as unknown as HarnessInterceptionRecord;
   if (!skipTestFetch()) throw new PlatformHarnessHttpError(503, "Harness runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const { scrubbed, redactions } = scrubDlpText(rawCmd);
@@ -162,7 +167,7 @@ export async function interceptAgentToolCall(req: InterceptAgentToolCallRequest 
 
 export async function listHarnessTickets(workspaceId = "default", status?: HarnessTicketStatus | "", limit = 25, role: HarnessRbacRole = "owner", actor?: string): Promise<ApprovalTicketRecord[]> {
   const res = await apiRequest("/v1/platform/harness/tickets", { method: "GET" }, { workspace_id: workspaceId, status: status || undefined, limit: String(limit) }, role, actor);
-  if (res.ok && isRecord(res.data) && Array.isArray(res.data.tickets)) return res.data.tickets as ApprovalTicketRecord[];
+  if (res.ok && isRecord(res.data) && Array.isArray(res.data.tickets) && res.data.tickets.every((t: unknown) => isRecord(t) && wireHas(t, WIRE_TICKET_FIELDS))) return res.data.tickets as ApprovalTicketRecord[];
   if (!skipTestFetch()) throw new PlatformHarnessHttpError(503, "Harness runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const all = ticketsByWs.get(workspaceId) ?? [];
   return (status ? all.filter((t) => t.status === status) : all).slice(0, limit);
@@ -171,7 +176,7 @@ export async function listHarnessTickets(workspaceId = "default", status?: Harne
 export async function decideHarnessTicket(ticketId: string, req: DecideHarnessTicketRequest, role: HarnessRbacRole = "owner", actor?: string): Promise<ApprovalTicketRecord> {
   const ws = req.workspace_id ?? "default"; const reviewer = req.reviewer ?? "lead-engineer";
   const res = await apiRequest(`/v1/platform/harness/tickets/${encodeURIComponent(ticketId)}/decide`, { method: "POST", body: JSON.stringify({ workspace_id: ws, decision: req.decision, reviewer, ...(req.reason ? { reason: req.reason } : {}) }) }, undefined, role, actor);
-  if (res.ok && isRecord(res.data) && typeof res.data.ticket_id === "string") return res.data as unknown as ApprovalTicketRecord;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_TICKET_FIELDS)) return res.data as unknown as ApprovalTicketRecord;
   if (!skipTestFetch()) throw new PlatformHarnessHttpError(503, "Harness runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const wsTickets = ticketsByWs.get(ws) ?? [];
@@ -189,7 +194,7 @@ export async function evaluateWorktreeCiGate(req: EvaluateWorktreeCiGateRequest 
   const diffSummary = req.diff_summary ?? "Refactor retry backoff & add unit test in core/platform/";
   const minEval = req.min_eval_score ?? 0.85;
   const res = await apiRequest("/v1/platform/harness/ci-gate/evaluate", { method: "POST", body: JSON.stringify({ workspace_id: ws, workflow_name: wfName, diff_summary: diffSummary, min_eval_score: minEval, ...(req.candidates ? { candidates: req.candidates } : {}) }) }, undefined, role, actor);
-  if (res.ok && isRecord(res.data) && typeof res.data.gate_run_id === "string") return res.data as unknown as WorktreeCiGateRunRecord;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_GATE_FIELDS)) return res.data as unknown as WorktreeCiGateRunRecord;
   if (!skipTestFetch()) throw new PlatformHarnessHttpError(503, "Harness runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const rawCandidates: WorktreeCandidateInput[] = req.candidates ?? [
@@ -221,7 +226,7 @@ export async function evaluateWorktreeCiGate(req: EvaluateWorktreeCiGateRequest 
 
 export async function listWorktreeCiGateRuns(workspaceId = "default", limit = 25, role: HarnessRbacRole = "owner", actor?: string): Promise<WorktreeCiGateRunRecord[]> {
   const res = await apiRequest("/v1/platform/harness/ci-gate/runs", { method: "GET" }, { workspace_id: workspaceId, limit: String(limit) }, role, actor);
-  if (res.ok && isRecord(res.data) && Array.isArray(res.data.runs)) return res.data.runs as WorktreeCiGateRunRecord[];
+  if (res.ok && isRecord(res.data) && Array.isArray(res.data.runs) && res.data.runs.every((r: unknown) => isRecord(r) && wireHas(r, WIRE_GATE_FIELDS))) return res.data.runs as WorktreeCiGateRunRecord[];
   if (!skipTestFetch()) throw new PlatformHarnessHttpError(503, "Harness runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   return (ciRunsByWs.get(workspaceId) ?? []).slice(0, limit);
 }

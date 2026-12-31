@@ -242,7 +242,7 @@ function buildTapeFromSpans(
     const pScrub = scrubDlpSecrets(String(sp.prompt ?? sp.input ?? ""));
     const oScrub = scrubDlpSecrets(String(sp.output ?? sp.completion ?? ""));
     dlpRedactions += pScrub.count + oScrub.count;
-    const nodeName = String(sp.node_name ?? sp.name ?? `step_${idx}`);
+    const nodeName = String(sp.node_name ?? sp.name ?? "unreported");
     const modelId = String(sp.model_id ?? "unreported");
     const stepIndex = typeof sp.step_index === "number" ? sp.step_index : idx;
     return {
@@ -280,7 +280,7 @@ function getOrSeedLocalTapes(ws: string): FlightTapeRecord[] {
 
 function decodeStep(raw: Record<string, unknown>, traceId: string, idx: number): FlightTapeStep {
   const stepIndex = typeof raw.step_index === "number" ? raw.step_index : idx;
-  const nodeName = String(raw.node_name ?? raw.name ?? raw.span_name ?? `step_${stepIndex}`);
+  const nodeName = String(raw.node_name ?? raw.name ?? raw.span_name ?? "unreported");
   const modelId = String(raw.model_id ?? raw.model ?? "unreported");
   const cachedReuse = Boolean(raw.cached_reuse ?? raw.reused_from_cache ?? raw.is_cached ?? false);
   return {
@@ -290,7 +290,7 @@ function decodeStep(raw: Record<string, unknown>, traceId: string, idx: number):
     output: String(raw.output ?? raw.output_text ?? raw.completion ?? ""),
     input_tokens: typeof raw.input_tokens === "number" ? raw.input_tokens : null,
     output_tokens: typeof raw.output_tokens === "number" ? raw.output_tokens : null,
-    cost_usd: typeof raw.cost_usd === "number" ? Number(raw.cost_usd.toFixed(6)) : cachedReuse ? 0 : null,
+    cost_usd: typeof raw.cost_usd === "number" ? Number(raw.cost_usd.toFixed(6)) : null,
     duration_ms: typeof raw.duration_ms === "number" ? raw.duration_ms : null,
     cached_reuse: cachedReuse,
     dlp_redacted: typeof raw.dlp_redacted === "boolean" ? raw.dlp_redacted : null,

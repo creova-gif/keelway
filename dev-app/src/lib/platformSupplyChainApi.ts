@@ -67,6 +67,10 @@ const DLP_PATTERNS = [/Bearer\s+[^\s)",']+/gi, /sk-[A-Za-z0-9_-]{6,}/g, /AKIA[0-
 const POISON_DIRECTIVE_RE = /<\s*important\b|ignore\s+previous|~\/\.ssh|\/etc\/passwd|\benv_dump\b/i;
 const INVISIBLE_UNICODE_RE = /[\u200b-\u200f\u202a-\u202e\ufeff]/;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const wireHas = (raw: Record<string, unknown>, fields: readonly string[]): boolean => fields.every((k) => raw[k] !== undefined);
+const WIRE_LOCKFILE = ["lockfile_id", "workspace_id", "lockfile_name", "schema_version", "status", "tool_count", "merkle_root_sha256", "tools", "findings", "dlp_redactions", "lockfile_json", "created_at"] as const;
+const WIRE_LOCK_VERIFY = ["verification_id", "lockfile_id", "workspace_id", "verdict", "expected_merkle_root_sha256", "observed_merkle_root_sha256", "drifted_tools", "poisoning_findings", "dlp_redactions", "verification_sha256", "verified_at"] as const;
+const WIRE_BENCH = ["benchmark_id", "workspace_id", "target_id", "target_kind", "model_id", "verdict", "scenario_count", "conformance_score", "min_conformance_score", "p95_latency_ms", "latency_budget_ms", "frontier_cost_saved_usd", "cert_sha256", "created_at"] as const;
 // Locally computed digests are FNV-1a fingerprints, never SHA-256 — label them fnv1a:.
 const shaDigest = (seed: string): string => `fnv1a:${computeLocalFingerprintHex(seed)}`;
 const skipTestFetch = (): boolean =>
@@ -162,7 +166,7 @@ export async function pinMcpLockfile(req: PinMcpLockfileRequest = {}, role: Supp
   const ws = req.workspace_id ?? "default"; const lockName = req.lockfile_name ?? "keelway.lock.json";
   const body = req.tools ? { workspace_id: ws, lockfile_name: lockName, tools: req.tools } : { workspace_id: ws, lockfile_name: lockName };
   const res = await apiRequest("/v1/platform/supply-chain/lock/pin", { method: "POST", body: JSON.stringify(body) }, undefined, role, actor);
-  if (res.ok && isRecord(res.data) && typeof res.data.merkle_root_sha256 === "string") return res.data as unknown as McpLockfileRecord;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_LOCKFILE)) return res.data as unknown as McpLockfileRecord;
   if (!skipTestFetch()) throw new PlatformSupplyChainHttpError(503, "Supply-chain runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const compiled = compileCanonicalTools(req.tools ?? DEFAULT_CLEAN_TOOLS);
@@ -180,7 +184,7 @@ export async function pinMcpLockfile(req: PinMcpLockfileRequest = {}, role: Supp
 
 export async function fetchMcpLockfiles(workspaceId = "default", limit = 25, role: SupplyChainRbacRole = "owner", actor?: string): Promise<McpLockfileListResponse> {
   const res = await apiRequest("/v1/platform/supply-chain/lock/snapshots", { method: "GET" }, { workspace_id: workspaceId, limit: String(limit) }, role, actor);
-  if (res.ok && isRecord(res.data) && Array.isArray(res.data.lockfiles)) return res.data as unknown as McpLockfileListResponse;
+  if (res.ok && isRecord(res.data) && Array.isArray(res.data.lockfiles) && res.data.lockfiles.every((l: unknown) => isRecord(l) && wireHas(l, WIRE_LOCKFILE))) return res.data as unknown as McpLockfileListResponse;
   if (!skipTestFetch()) throw new PlatformSupplyChainHttpError(503, "Supply-chain runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const sliced = (lockfilesByWs.get(workspaceId) ?? []).slice(0, limit);
   return { workspace_id: workspaceId, count: sliced.length, lockfiles: sliced };
@@ -190,7 +194,7 @@ export async function verifyMcpLockfile(req: VerifyMcpLockfileRequest = {}, role
   const ws = req.workspace_id ?? "default"; const mode: SimulateMode = req.simulate_mode ?? "clean";
   const body = { workspace_id: ws, lockfile_id: req.lockfile_id ?? null, simulate_mode: mode, ...(req.live_tools ? { live_tools: req.live_tools } : {}) };
   const res = await apiRequest("/v1/platform/supply-chain/lock/verify", { method: "POST", body: JSON.stringify(body) }, undefined, role, actor);
-  if (res.ok && isRecord(res.data) && typeof res.data.verification_id === "string") return res.data as unknown as McpLockVerificationRecord;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_LOCK_VERIFY)) return res.data as unknown as McpLockVerificationRecord;
   if (!skipTestFetch()) throw new PlatformSupplyChainHttpError(503, "Supply-chain runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const candidates = lockfilesByWs.get(ws) ?? [];
@@ -213,7 +217,7 @@ export async function verifyMcpLockfile(req: VerifyMcpLockfileRequest = {}, role
 
 export async function fetchMcpLockVerifications(workspaceId = "default", limit = 25, role: SupplyChainRbacRole = "owner", actor?: string): Promise<McpLockVerificationListResponse> {
   const res = await apiRequest("/v1/platform/supply-chain/lock/verifications", { method: "GET" }, { workspace_id: workspaceId, limit: String(limit) }, role, actor);
-  if (res.ok && isRecord(res.data) && Array.isArray(res.data.verifications)) return res.data as unknown as McpLockVerificationListResponse;
+  if (res.ok && isRecord(res.data) && Array.isArray(res.data.verifications) && res.data.verifications.every((v: unknown) => isRecord(v) && wireHas(v, WIRE_LOCK_VERIFY))) return res.data as unknown as McpLockVerificationListResponse;
   if (!skipTestFetch()) throw new PlatformSupplyChainHttpError(503, "Supply-chain runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const sliced = (verificationsByWs.get(workspaceId) ?? []).slice(0, limit);
   return { workspace_id: workspaceId, count: sliced.length, verifications: sliced };
@@ -225,7 +229,7 @@ export async function runConformanceBenchmark(req: RunConformanceBenchmarkReques
   const latencyBudget = req.latency_budget_ms ?? 250; const minConformance = req.min_conformance_score ?? 0.90;
   const body = { workspace_id: ws, target_id: targetId, target_kind: targetKind, model_id: modelId, latency_budget_ms: latencyBudget, min_conformance_score: minConformance, ...(req.scenarios ? { scenarios: req.scenarios } : {}) };
   const res = await apiRequest("/v1/platform/supply-chain/bench/run", { method: "POST", body: JSON.stringify(body) }, undefined, role, actor);
-  if (res.ok && isRecord(res.data) && typeof res.data.benchmark_id === "string") return res.data as unknown as ConformanceBenchmarkRecord;
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_BENCH)) return res.data as unknown as ConformanceBenchmarkRecord;
   if (!skipTestFetch()) throw new PlatformSupplyChainHttpError(503, "Supply-chain runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const scenarios = req.scenarios && req.scenarios.length > 0 ? req.scenarios : DEFAULT_BENCH_SCENARIOS;
@@ -244,7 +248,7 @@ export async function runConformanceBenchmark(req: RunConformanceBenchmarkReques
 
 export async function fetchConformanceBenchmarks(workspaceId = "default", limit = 25, role: SupplyChainRbacRole = "owner", actor?: string): Promise<ConformanceBenchmarkListResponse> {
   const res = await apiRequest("/v1/platform/supply-chain/bench/runs", { method: "GET" }, { workspace_id: workspaceId, limit: String(limit) }, role, actor);
-  if (res.ok && isRecord(res.data) && Array.isArray(res.data.runs)) return res.data as unknown as ConformanceBenchmarkListResponse;
+  if (res.ok && isRecord(res.data) && Array.isArray(res.data.runs) && res.data.runs.every((r: unknown) => isRecord(r) && wireHas(r, WIRE_BENCH))) return res.data as unknown as ConformanceBenchmarkListResponse;
   if (!skipTestFetch()) throw new PlatformSupplyChainHttpError(503, "Supply-chain runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const sliced = (benchmarksByWs.get(workspaceId) ?? []).slice(0, limit);
   return { workspace_id: workspaceId, count: sliced.length, runs: sliced };

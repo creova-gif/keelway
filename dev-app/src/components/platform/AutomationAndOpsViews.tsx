@@ -64,7 +64,7 @@ export function AutomationWorkspaceView({
   const [triggerSpec, setTriggerSpec] = useState("0 */6 * * *");
   const [tokenBudget, setTokenBudget] = useState(25000);
 
-  const [targetWfId, setTargetWfId] = useState<string>(workflows[0]?.id ?? "WF-01");
+  const [targetWfId, setTargetWfId] = useState<string>(workflows[0]?.id ?? "");
   const [stepLabel, setStepLabel] = useState("");
   const [stepAgentId, setStepAgentId] = useState("workflow-automator");
   const [stepRequiresP10, setStepRequiresP10] = useState(false);
@@ -154,13 +154,13 @@ export function AutomationWorkspaceView({
 
       <BidirectionalKflowStudioPanel
         workspaceId={workspaceId}
-        workflowId={activeWorkflow?.id ?? "WF-01"}
+        workflowId={activeWorkflow?.id ?? ""}
         activeRbacRole={activeRbacRole}
       />
 
       <CyclicKflowAndAutopilotPanel
         workspaceId={workspaceId}
-        workflowId={activeWorkflow?.id ?? "WF-CYCLIC-01"}
+        workflowId={activeWorkflow?.id ?? ""}
         activeRbacRole={activeRbacRole}
       />
 
@@ -240,7 +240,9 @@ export function AutomationWorkspaceView({
               ? { dot: "bg-danger", text: "text-danger", label: "Failed" }
               : wf.lastRunStatus === "running"
                 ? { dot: "bg-running", text: "text-running", label: "Running" }
-                : { dot: "bg-fg-muted", text: "text-fg-muted", label: "Ready" };
+                : wf.lastRunStatus === "unreported"
+                  ? { dot: "bg-fg-muted", text: "text-fg-muted", label: "Unreported" }
+                  : { dot: "bg-fg-muted", text: "text-fg-muted", label: "Ready" };
           return (
             <article key={wf.id} className="space-y-3 rounded-md border border-border-strong bg-surface p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -286,7 +288,7 @@ export function AutomationWorkspaceView({
                           ) : null}
                           <span className={`inline-flex items-center gap-1 font-mono text-[11px] ${node.status === "failed" ? "text-danger" : node.status === "passed" ? "text-ok" : "text-fg-muted"}`}>
                             <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${node.status === "failed" ? "bg-danger" : node.status === "passed" ? "bg-ok" : "bg-fg-muted"}`} />
-                            {node.status === "passed" ? "Passed" : node.status === "failed" ? "Failed" : "Ready"}
+                            {node.status === "passed" ? "Passed" : node.status === "failed" ? "Failed" : node.status === "unreported" ? "Unreported" : "Ready"}
                           </span>
                         </div>
                       </div>

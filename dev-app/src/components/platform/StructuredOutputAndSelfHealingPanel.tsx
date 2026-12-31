@@ -31,12 +31,13 @@ function resolveBlockBadge(kind: ContentBlockKind): { kind: SemanticBadgeKind; l
   }
 }
 
-function resolveStructuredStatusBadge(status: StructuredOutputStatus | "IDLE"): { kind: SemanticBadgeKind; labelOverride: string } {
+function resolveStructuredStatusBadge(status: StructuredOutputStatus | "IDLE" | "unreported"): { kind: SemanticBadgeKind; labelOverride: string } {
   switch (status) {
     case "VALID": return { kind: "passed", labelOverride: "VALID" };
     case "REPAIRED_VALID": return { kind: "opencore", labelOverride: "REPAIRED_VALID" };
     case "SCHEMA_REJECTED": return { kind: "failed", labelOverride: "SCHEMA_REJECTED" };
     case "IDLE": return { kind: "ready", labelOverride: "AWAITING_SCHEMA" };
+    case "unreported": return { kind: "unmeasured", labelOverride: "STATUS_UNREPORTED" };
     default: { const _exhaustive: never = status; return _exhaustive; }
   }
 }
@@ -52,11 +53,12 @@ function resolveFailureClassBadge(failureClass: FailureRootCauseClass): { kind: 
   }
 }
 
-function resolveHealingStatusBadge(status: SelfHealingStatus | "IDLE"): { kind: SemanticBadgeKind; labelOverride: string } {
+function resolveHealingStatusBadge(status: SelfHealingStatus | "IDLE" | "unreported"): { kind: SemanticBadgeKind; labelOverride: string } {
   switch (status) {
     case "DIAGNOSED": return { kind: "needs-approval", labelOverride: "DIAGNOSED" };
     case "VERIFIED_HEALED": return { kind: "passed", labelOverride: "VERIFIED_HEALED" };
     case "IDLE": return { kind: "ready", labelOverride: "READY_TO_DIAGNOSE" };
+    case "unreported": return { kind: "unmeasured", labelOverride: "STATUS_UNREPORTED" };
     default: { const _exhaustive: never = status; return _exhaustive; }
   }
 }
@@ -73,7 +75,7 @@ function StructuredNormalizerColumn({
   providerSelectId, strictCheckboxId, providerFormat, strictMode, canMutate, busyAction,
   envelope, activeRun, onChangeProvider, onChangeStrictMode, onNormalize, onEnforceSchema,
 }: NormalizerColumnProps): React.JSX.Element {
-  const runBadge = resolveStructuredStatusBadge(activeRun?.status ?? "IDLE");
+  const runBadge = resolveStructuredStatusBadge(activeRun ? activeRun.status : "IDLE");
 
   return (
     <div className="space-y-3 rounded-sm border border-border bg-chrome p-3">
@@ -193,7 +195,7 @@ function SelfHealingRootCauserColumn({
   scenarioSelectId, selectedScenario, canMutate, busyAction, diagnosis, applyReceipt,
   onChangeScenario, onDiagnose, onApplyAndPromote,
 }: RootCauserColumnProps): React.JSX.Element {
-  const statusBadge = resolveHealingStatusBadge(diagnosis?.status ?? "IDLE");
+  const statusBadge = resolveHealingStatusBadge(diagnosis ? diagnosis.status : "IDLE");
   const failureBadge = diagnosis ? resolveFailureClassBadge(diagnosis.failure_class) : null;
   const confidencePct = diagnosis ? (diagnosis.confidence <= 1 ? Math.round(diagnosis.confidence * 100) : Math.round(diagnosis.confidence)) : 0;
   const promotedCaseId = applyReceipt?.promoted_eval_case?.case_id ?? diagnosis?.promoted_eval_case_id ?? null;

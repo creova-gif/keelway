@@ -98,13 +98,13 @@ export async function postExecuteKflowDag(params: {
   workspaceId?: string; workflowId: string; nodes: KflowNodeInput[];
   trigger?: string; tokenBudget?: number; approvedNodeIds?: string[]; role?: RbacRoleId;
 }): Promise<KflowDagRunResult> {
-  const ws = params.workspaceId ?? "default", role = params.role ?? "owner", budget = params.tokenBudget, approved = params.approvedNodeIds ?? [];
+  const ws = params.workspaceId ?? "default", role = params.role, budget = params.tokenBudget, approved = params.approvedNodeIds ?? [];
   const res = await requestKflowJson("/v1/platform/automation/workflows/execute", {
-    method: "POST", body: JSON.stringify({ workspace_id: ws, workflow_id: params.workflowId, nodes: params.nodes, ...(budget != null ? { token_budget: budget } : {}), approved_node_ids: approved }),
+    method: "POST", body: JSON.stringify({ workspace_id: ws, workflow_id: params.workflowId, nodes: params.nodes, ...(params.trigger != null ? { trigger: params.trigger } : {}), ...(budget != null ? { token_budget: budget } : {}), approved_node_ids: approved }),
   }, undefined, role);
   if (res.ok && isRecord(res.data)) return decodeDagRun(res.data, ws, params.workflowId, budget);
-  if (!canRbacRunKflowOrCrdt(role)) throw new PlatformKflowHttpError(403, `Role "${role}" cannot execute KFlow DAGs.`);
-  if (approved.length > 0 && !canRbacApproveP10Dag(role)) throw new PlatformKflowHttpError(403, `Role "${role}" cannot approve P-10 DAG checkpoints.`);
+  if (role !== undefined && !canRbacRunKflowOrCrdt(role)) throw new PlatformKflowHttpError(403, `Role "${role}" cannot execute KFlow DAGs.`);
+  if (approved.length > 0 && role !== undefined && !canRbacApproveP10Dag(role)) throw new PlatformKflowHttpError(403, `Role "${role}" cannot approve P-10 DAG checkpoints.`);
   if (!shouldSkipUnmockedTestFetch()) {
     throw new PlatformKflowHttpError(res.status, "Runtime unreachable — DAG execution was not committed. Start the Keelway runtime and retry.");
   }
@@ -161,7 +161,7 @@ export async function fetchKflowRuns(workspaceId = "default", workflowId?: strin
   return workflowId ? local.filter((r) => r.workflow_id === workflowId) : local;
 }
 
-function decodeCrdtState(raw: Record<string, unknown>, ws: string, fallbackPeer = "peer-local-ide"): KspacesCrdtState {
+function decodeCrdtState(raw: Record<string, unknown>, ws: string, fallbackPeer = "unreported"): KspacesCrdtState {
   const entries = (Array.isArray(raw.entries) ? raw.entries.filter(isRecord) : []).map((e): KspacesCrdtEntry => ({
     namespace: String(e.namespace ?? "unreported"), key: String(e.key ?? ""), value: e.value ?? null,
     lamport_ts: typeof e.lamport_ts === "number" ? e.lamport_ts : null, peer_id: String(e.peer_id ?? "unreported"), tombstone: Boolean(e.tombstone),
@@ -189,11 +189,11 @@ function buildLocalCrdtSnapshot(ws: string, peerId: string, appliedCount: number
 export async function postSyncKspacesCrdt(params: {
   workspaceId?: string; peerId: string; operations: KspacesCrdtOperation[]; role?: RbacRoleId;
 }): Promise<KspacesCrdtState> {
-  const ws = params.workspaceId ?? "default", role = params.role ?? "owner", peer = params.peerId.trim() || "peer-local-ide";
+  const ws = params.workspaceId ?? "default", role = params.role, peer = params.peerId.trim();
   const ops = params.operations.map((o) => ({ op: o.op, ...(o.namespace ? { namespace: o.namespace } : {}), key: o.key, value: o.value ?? null, ...(o.lamport_ts !== undefined ? { lamport_ts: o.lamport_ts } : {}) }));
-  const res = await requestKflowJson("/v1/platform/kspaces/sync", { method: "POST", body: JSON.stringify({ workspace_id: ws, peer_id: peer, operations: ops }) }, undefined, role);
-  if (res.ok && isRecord(res.data)) return decodeCrdtState(res.data, ws, peer);
-  if (!canRbacRunKflowOrCrdt(role)) throw new PlatformKflowHttpError(403, `Role "${role}" cannot mutate KSpaces CRDT state.`);
+  const res = await requestKflowJson("/v1/platform/kspaces/sync", { method: "POST", body: JSON.stringify({ workspace_id: ws, ...(peer ? { peer_id: peer } : {}), operations: ops }) }, undefined, role);
+  if (res.ok && isRecord(res.data)) return decodeCrdtState(res.data, ws);
+  if (role !== undefined && !canRbacRunKflowOrCrdt(role)) throw new PlatformKflowHttpError(403, `Role "${role}" cannot mutate KSpaces CRDT state.`);
   if (!shouldSkipUnmockedTestFetch()) {
     throw new PlatformKflowHttpError(res.status, "Runtime unreachable — CRDT sync was not committed. Start the Keelway runtime and retry.");
   }

@@ -259,7 +259,7 @@ const TOOL_RECEIPT_KIND: Record<string, StepReceiptKind> = {
 
 function receiptTarget(args: Record<string, unknown>): string {
   const target = args.path ?? args.command ?? args.query ?? args.pattern;
-  return typeof target === "string" && target.trim() ? target.trim() : "workspace";
+  return typeof target === "string" && target.trim() ? target.trim() : "unreported";
 }
 
 /** Maps one agent-loop event to a receipts row. Returns null for non-tool events. */
@@ -269,7 +269,7 @@ export function mapEventToReceipt(ev: AgentLoopEvent, index: number): StepReceip
   if (ev.event_type === "tool_call" && tool) {
     return {
       id: `live-ev-${index}`,
-      kind: TOOL_RECEIPT_KIND[tool] ?? "command",
+      kind: TOOL_RECEIPT_KIND[tool] ?? "unreported",
       title: `Called ${tool}`,
       target: receiptTarget(args),
       status: "running",
@@ -283,10 +283,10 @@ export function mapEventToReceipt(ev: AgentLoopEvent, index: number): StepReceip
     const stdout = typeof result.stdout === "string" ? result.stdout : undefined;
     return {
       id: `live-ev-${index}`,
-      kind: TOOL_RECEIPT_KIND[tool] ?? "command",
+      kind: TOOL_RECEIPT_KIND[tool] ?? "unreported",
       title: `${tool} succeeded`,
       target: receiptTarget(args),
-      status: exitCode !== undefined && exitCode !== 0 ? "failed" : "passed",
+      status: exitCode === undefined ? "unreported" : exitCode !== 0 ? "failed" : "passed",
       durationMs: dur,
       exitCode,
       output: stdout ? stdout.slice(0, 400) : undefined,
@@ -296,7 +296,7 @@ export function mapEventToReceipt(ev: AgentLoopEvent, index: number): StepReceip
   if (ev.event_type === "tool_error" && tool) {
     return {
       id: `live-ev-${index}`,
-      kind: TOOL_RECEIPT_KIND[tool] ?? "command",
+      kind: TOOL_RECEIPT_KIND[tool] ?? "unreported",
       title: `${tool} failed`,
       target: receiptTarget(args),
       status: "failed",
@@ -327,7 +327,7 @@ export function pendingToProposal(
 ): P10ApprovalProposal {
   const args = pending.arguments;
   const target = receiptTarget(args);
-  const kind = LIVE_TOOL_P10_KIND[pending.tool_name] ?? "file_edit";
+  const kind = LIVE_TOOL_P10_KIND[pending.tool_name] ?? "unreported";
   return {
     id: `live-${pending.task_id}-${pending.tool_name}`,
     taskId: pending.task_id,

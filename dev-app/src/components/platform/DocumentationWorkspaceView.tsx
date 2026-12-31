@@ -13,7 +13,7 @@ export interface DocumentationWorkspaceViewProps {
   experienceMode: ExperienceMode;
   guides: DocGuideItem[];
   activePrdTitle?: string;
-  onSaveDoc?: (doc: DocGuideItem & { body: string }) => void;
+  onSaveDoc?: (doc: DocGuideItem & { body: string }) => Promise<boolean> | void;
   workspaceId?: string;
   activeRbacRole?: WorkspaceRbacRole;
 }
@@ -44,11 +44,11 @@ export function DocumentationWorkspaceView({
   activeRbacRole = "owner",
 }: DocumentationWorkspaceViewProps): React.JSX.Element {
   const [docs, setDocs] = useState<RichDocItem[]>(() =>
-    guides.map((g, i) => ({ ...g, body: buildDefaultBody(g), updatedAt: i === 0 ? "2m ago" : "14m ago" })),
+    guides.map((g) => ({ ...g, body: buildDefaultBody(g), updatedAt: g.updatedAt ?? "unreported" })),
   );
   const [quadrant, setQuadrant] = useState<"all" | DocGuideItem["quadrant"]>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedDocId, setSelectedDocId] = useState<string>(() => guides[0]?.id ?? "doc-1");
+  const [selectedDocId, setSelectedDocId] = useState<string>(() => guides[0]?.id ?? "");
   const [editorMode, setEditorMode] = useState<EditorViewMode>("split");
   const [savedDocId, setSavedDocId] = useState<string | null>(null);
   const [dirtyDocIds, setDirtyDocIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -59,7 +59,7 @@ export function DocumentationWorkspaceView({
       const existingIds = new Set(prev.map((d) => d.id));
       const incoming = guides
         .filter((g) => !existingIds.has(g.id))
-        .map((g) => ({ ...g, body: buildDefaultBody(g), updatedAt: "just now" }));
+        .map((g) => ({ ...g, body: buildDefaultBody(g), updatedAt: g.updatedAt ?? "unreported" }));
       return incoming.length > 0 ? [...prev, ...incoming] : prev;
     });
   }, [guides]);
@@ -99,7 +99,7 @@ export function DocumentationWorkspaceView({
       summary: "Workspace operational guide authored in Living Knowledge Base.",
       audience: "all",
       body: `# Untitled Runbook #${nextNum}\n\nDocument architecture decisions and verification steps.\n\n- [x] Scope workspace permissions\n- [ ] Run verification suite\n\n\`\`\`bash\n./scripts/verify_engineering_gates.sh\n\`\`\``,
-      updatedAt: "just now",
+      updatedAt: `Created ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`,
     };
     setDocs((prev) => [created, ...prev]);
     setSelectedDocId(newId);
@@ -136,18 +136,20 @@ export function DocumentationWorkspaceView({
     const updated: RichDocItem = {
       ...activeDoc,
       summary: firstParagraph?.slice(0, 140) ?? activeDoc.summary,
-      updatedAt: "Saved just now",
+      updatedAt: `Saved ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`,
     };
     setDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
     setSavedDocId(updated.id);
-    pushToast("ok", "Doc sealed to record", updated.title);
     setDirtyDocIds((prev) => {
       if (!prev.has(updated.id)) return prev;
       const next = new Set(prev);
       next.delete(updated.id);
       return next;
     });
-    onSaveDoc?.(updated);
+    void Promise.resolve(onSaveDoc?.(updated)).then((ok) => {
+      if (ok === false) pushToast("danger", "Doc save rejected", updated.title);
+      else pushToast("ok", "Doc sealed to record", updated.title);
+    });
   };
 
   return (

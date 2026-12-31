@@ -213,7 +213,16 @@ describe("Phase 15C — Bounded Cyclic KFlow Sub-Graphs, Saga Compensation & Cos
     const { container } = render(
       <AutomationWorkspaceView
         experienceMode="builder"
-        workflows={[]}
+        workflows={[
+          {
+            id: "WF-CYCLIC-01",
+            name: "Cyclic reflection loop",
+            triggerKind: "manual",
+            triggerSpec: "manual",
+            lastRunStatus: "ready",
+            nodes: [],
+          },
+        ]}
         onCreateWorkflow={() => {}}
         onRunWorkflow={() => {}}
         onRetryFailedNode={() => {}}

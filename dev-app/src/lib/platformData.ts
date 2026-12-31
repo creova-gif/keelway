@@ -147,7 +147,7 @@ export interface MarketplaceScanReport {
 
 export interface DocGuideItem {
   id: string;
-  quadrant: "Tutorial" | "How-To" | "Reference" | "Explanation";
+  quadrant: "Tutorial" | "How-To" | "Reference" | "Explanation" | "unreported";
   title: string;
   summary: string;
   audience: "all" | "builder" | "non_coder";

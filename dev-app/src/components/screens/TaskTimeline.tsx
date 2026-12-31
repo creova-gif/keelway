@@ -13,6 +13,7 @@ import type { P10ApprovalProposal, StepReceiptItem } from "@/lib/types";
 
 export function resolveStepBadgeKind(item: StepReceiptItem): SemanticBadgeKind {
   if (item.status === "running") return "running";
+  if (item.status === "unreported") return "unmeasured";
   if (item.kind === "read" || item.kind === "searched" || item.kind === "edited") {
     return "ready";
   }

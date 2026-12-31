@@ -126,10 +126,10 @@ export function EnterpriseIdentityAndQuorumPanel({
 
   const activeProposalKey = proposalId.trim();
   const activeQuorum = activeProposalKey ? quorumByProposal[activeProposalKey] ?? null : null;
-  const issuerDisplay = oidcConfig?.issuer ?? "https://idp.enterprise.example";
+  const issuerDisplay = oidcConfig?.issuer ?? "unreported";
   const progressLabel = activeQuorum
     ? `${activeQuorum.approvals_count} / ${activeQuorum.required_approvals} · ${activeQuorum.status}`
-    : "0 / 2";
+    : "unreported";
 
   return (
     <section

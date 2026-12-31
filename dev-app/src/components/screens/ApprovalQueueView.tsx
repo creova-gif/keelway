@@ -89,6 +89,7 @@ const KIND_LABEL: Record<P10ApprovalProposal["kind"], string> = {
   command: "command",
   file_edit: "file edit",
   network_deploy: "network / deploy",
+  unreported: "unreported",
 };
 
 function waitingLabel(createdAt: string, now: number): string | null {

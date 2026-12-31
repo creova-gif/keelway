@@ -128,7 +128,7 @@ export function BidirectionalKflowStudioPanel({
     const updated = nodes.map((n) => (n.id === targetNodeId ? { ...n, requires_p10: !n.requires_p10 } : n));
     try {
       const res = await syncKflowStudio(
-        { workspace_id: workspaceId, workflow_id: workflowId, direction: "graph_to_code", language, nodes: updated, persist: true },
+        { workspace_id: workspaceId, workflow_id: workflowId, direction: "graph_to_code", language, nodes: updated, persist: workflowId !== "" },
         activeRbacRole,
       );
       applySyncResult(res);
@@ -152,7 +152,7 @@ export function BidirectionalKflowStudioPanel({
     const appended = [...nodes, { id: uniqueId, label: labelText, agent_id: "qa-verifier", depends_on: prevId ? [prevId] : [], requires_p10: false, line_start: null, line_end: null }];
     try {
       const res = await syncKflowStudio(
-        { workspace_id: workspaceId, workflow_id: workflowId, direction: "graph_to_code", language, nodes: appended, persist: true },
+        { workspace_id: workspaceId, workflow_id: workflowId, direction: "graph_to_code", language, nodes: appended, persist: workflowId !== "" },
         activeRbacRole,
       );
       applySyncResult(res);
@@ -171,7 +171,7 @@ export function BidirectionalKflowStudioPanel({
     setErrorBanner(null);
     try {
       const res = await syncKflowStudio(
-        { workspace_id: workspaceId, workflow_id: workflowId, direction: "code_to_graph", language, source_code: sourceCode, persist: canMutate },
+        { workspace_id: workspaceId, workflow_id: workflowId, direction: "code_to_graph", language, source_code: sourceCode, persist: canMutate && workflowId !== "" },
         activeRbacRole,
       );
       applySyncResult(res);

@@ -156,6 +156,8 @@ function stepStatusVerdict(status: StepReceiptItem["status"]): {
       return { verdict: "unverified", label: "Running" };
     case "ready":
       return { verdict: "unverified", label: "Ready" };
+    case "unreported":
+      return { verdict: "unverified", label: "Unreported" };
     default: {
       const _exhaustive: never = status;
       return _exhaustive;

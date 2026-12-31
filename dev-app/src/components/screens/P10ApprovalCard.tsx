@@ -369,7 +369,9 @@ export function P10ApprovalCard({
       ? "External network / deploy"
       : proposal.kind === "command"
         ? "Run workspace command"
-        : "Edit workspace file";
+        : proposal.kind === "unreported"
+          ? "Action kind unreported"
+          : "Edit workspace file";
 
   const blastRadiusLabel = (() => {
     const parts: string[] = [];

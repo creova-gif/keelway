@@ -62,11 +62,11 @@ export function ProjectManagerView({
 
   const [newTitle, setNewTitle] = useState("");
   const [newPriority, setNewPriority] = useState<PmIssuePriority>("high");
-  const [newAgent, setNewAgent] = useState(agents[0]?.id ?? "feature-coder");
+  const [newAgent, setNewAgent] = useState(agents[0]?.id ?? "");
 
   const [draftDesc, setDraftDesc] = useState("");
   const [draftDeps, setDraftDeps] = useState("");
-  const [draftPrd, setDraftPrd] = useState("PRD-01");
+  const [draftPrd, setDraftPrd] = useState("");
 
   useEffect(() => {
     setLocalIssues(issues);
@@ -126,7 +126,7 @@ export function ProjectManagerView({
     setInspectedIssueId(iss.id);
     setDraftDesc(iss.description ?? "");
     setDraftDeps(iss.dependencies.join(", "));
-    setDraftPrd(iss.linkedPrdId ?? "PRD-01");
+    setDraftPrd(iss.linkedPrdId ?? "");
     setSavedInspectId(null);
   };
 
@@ -166,7 +166,7 @@ export function ProjectManagerView({
 
   const handleDelegate = (issueId: string) => {
     setLocalIssues((prev) =>
-      prev.map((iss) => (iss.id === issueId ? { ...iss, status: "in_progress", assignedAgentId: iss.assignedAgentId ?? "feature-coder" } : iss)),
+      prev.map((iss) => (iss.id === issueId ? { ...iss, status: "in_progress", assignedAgentId: iss.assignedAgentId } : iss)),
     );
     onDelegateIssueToAgent(issueId);
   };
@@ -426,7 +426,7 @@ export function ProductWorkspaceView({
   const [fbPersona, setFbPersona] = useState("");
   const [fbQuote, setFbQuote] = useState("");
   const [fbImpact, setFbImpact] = useState(9.2);
-  const [fbPrdId, setFbPrdId] = useState(prds[0]?.id ?? "PRD-01");
+  const [fbPrdId, setFbPrdId] = useState(prds[0]?.id ?? "");
 
   useEffect(() => {
     setLocalPrds((prev) => {

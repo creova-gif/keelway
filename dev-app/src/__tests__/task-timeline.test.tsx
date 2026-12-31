@@ -73,7 +73,8 @@ describe("buildTaskTimeline", () => {
     const receipt = entries.find((e) => e.kind === "receipt");
     if (receipt?.kind === "receipt") {
       expect(receipt.item.title).toBe("read_file succeeded");
-      expect(receipt.item.status).toBe("passed");
+      // tool_success payload carries no exit_code -> status is honestly unreported.
+      expect(receipt.item.status).toBe("unreported");
       expect(receipt.item.durationMs).toBe(5);
       expect(receipt.item.output).toBe("ok");
     }

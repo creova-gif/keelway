@@ -35,7 +35,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     const entSection = (await screen.findByRole("region", {
       name: /Enterprise OIDC, SCIM 2.0 directory and dual-human P-10 quorum/i,
     }));
-    expect(within(entSection).getByText("https://idp.enterprise.example")).toBeInTheDocument();
+    expect(await within(entSection).findByText("https://idp.enterprise.example")).toBeInTheDocument();
 
     // Provision SCIM 2.0 user mapped to operator via keelway-operators group
     const emailInput = within(entSection).getByLabelText("SCIM user email") as HTMLInputElement;
@@ -59,7 +59,8 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
 
     expect(proposalInput.value).toBe("prop-prod-deploy-001");
     expect(approverInput.value).toBe("alice@keelway.local");
-    expect(within(entSection).getAllByText("0 / 2").length).toBeGreaterThan(0);
+    // No quorum recorded yet -> the progress label honestly renders "unreported".
+    expect(within(entSection).getAllByText("unreported").length).toBeGreaterThan(0);
 
     // 1st human signer: alice@keelway.local -> 1 / 2 · awaiting_quorum
     await user.click(signBtn);

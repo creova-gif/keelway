@@ -46,9 +46,9 @@ export function KSpacesCrdtAndKflowPanel({
   const [crdtBusy, setCrdtBusy] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
-  const workflowId = activeWorkflow?.id ?? "WF-01";
+  const workflowId = activeWorkflow?.id ?? "";
   const tokenBudget = activeWorkflow?.tokenBudget;
-  const triggerLabel = activeWorkflow ? `${activeWorkflow.triggerKind}:${activeWorkflow.triggerSpec}` : "cron:0 2 * * *";
+  const triggerLabel = activeWorkflow ? `${activeWorkflow.triggerKind}:${activeWorkflow.triggerSpec}` : undefined;
 
   useEffect(() => {
     setRequireFinalP10(Boolean(baseNodes[baseNodes.length - 1]?.requires_p10 ?? true));
@@ -57,7 +57,7 @@ export function KSpacesCrdtAndKflowPanel({
   useEffect(() => {
     let cancelled = false;
     void fetchKspacesState(workspaceId, activeRbacRole).then((s) => { if (!cancelled) setCrdtState(s); }).catch((err) => { if (!cancelled) setErrorBanner(err instanceof Error ? err.message : "Failed to load KSpaces CRDT state."); });
-    void fetchKflowRuns(workspaceId, workflowId, activeRbacRole).then((r) => { if (!cancelled && r[0]) setDagRun(r[0]); }).catch((err) => { if (!cancelled) setErrorBanner(err instanceof Error ? err.message : "Failed to load KFlow DAG runs."); });
+    if (workflowId) void fetchKflowRuns(workspaceId, workflowId, activeRbacRole).then((r) => { if (!cancelled && r[0]) setDagRun(r[0]); }).catch((err) => { if (!cancelled) setErrorBanner(err instanceof Error ? err.message : "Failed to load KFlow DAG runs."); });
     return () => { cancelled = true; };
   }, [activeRbacRole, workflowId, workspaceId]);
 
@@ -123,7 +123,7 @@ export function KSpacesCrdtAndKflowPanel({
         <div className="space-y-3 rounded-sm border border-border bg-chrome p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-xs font-semibold text-fg">{`Topological KFlow Execution (${workflowId})`}</h3>
+              <h3 className="text-xs font-semibold text-fg">{`Topological KFlow Execution (${workflowId || "unreported"})`}</h3>
               <p className="font-mono text-[11px] text-fg-muted">{`${effectiveNodes.length} DAG nodes · ${tokenBudget != null ? `Budget ${tokenBudget} tok` : "budget unreported"}`}</p>
             </div>
             {dagRun ? (
@@ -139,7 +139,7 @@ export function KSpacesCrdtAndKflowPanel({
               <input type="checkbox" aria-label="Require P-10 gate on final DAG step" checked={requireFinalP10} onChange={(e) => setRequireFinalP10(e.target.checked)} />
               <span>Require P-10 gate on final DAG step</span>
             </label>
-            <Button size="sm" variant="primary" loading={dagBusy} disabled={!canMutate} onClick={() => { void runDagWithApprovals([]); }}>
+            <Button size="sm" variant="primary" loading={dagBusy} disabled={!canMutate || !workflowId} onClick={() => { void runDagWithApprovals([]); }}>
               Execute Topological DAG
             </Button>
           </div>

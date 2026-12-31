@@ -103,8 +103,8 @@ export function FilesDiffView({
                 ) : null}
               </div>
               <div className="flex items-center gap-2 font-mono tabular-nums">
-                <span className="text-ok">{`+${hunk.additions}`}</span>
-                <span className="text-danger">{`-${hunk.deletions}`}</span>
+                <span className="text-ok">{`+${hunk.additions ?? "unreported"}`}</span>
+                <span className="text-danger">{`-${hunk.deletions ?? "unreported"}`}</span>
               </div>
             </div>
 

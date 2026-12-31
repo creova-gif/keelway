@@ -65,7 +65,7 @@ export function SkillAuthorPanel({
     try {
       const result = await validateKstackSkill(source);
       setErrors(result.errors);
-      setValidatedDigest(result.valid ? (result.skill?.digestSha256 ?? "validated") : null);
+      setValidatedDigest(result.valid ? (result.skill?.digestSha256 ?? "unreported") : null);
       setValidatedFor(result.valid ? source : null);
     } finally {
       setValidating(false);
