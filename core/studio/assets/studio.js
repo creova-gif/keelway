@@ -346,7 +346,7 @@ function initMonaco() {
   if (!window.require || !require.config) { $('fallback-editor').classList.remove('hidden'); return; }
   require.config({ paths: { vs: '/studio/assets/monaco/vs' } });
   require(['vs/editor/editor.main'], () => {
-    monaco.editor.defineTheme('keelwayDark', { base: 'vs-dark', inherit: true, rules: [], colors: { 'editor.background': '#0D1218', 'editor.lineHighlightBackground': '#161C24', 'editorCursor.foreground': '#2DD4BF' } });
+    monaco.editor.defineTheme('keelwayDark', { base: 'vs-dark', inherit: true, rules: [], colors: { 'editor.background': '#0D1218', 'editor.lineHighlightBackground': '#161C24', 'editorCursor.foreground': '#C9A45C' } });
     editor = monaco.editor.create($('monaco-mount'), { theme: { light: 'vs', hc: 'hc-black' }[document.documentElement.dataset.theme] || 'keelwayDark', automaticLayout: true, minimap: { enabled: false }, fontSize: 13, scrollBeyondLastLine: false });
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, saveFile);
     editor.onDidChangeModelContent(() => { if (state.active && !state.syncing) { state.dirty.add(state.active); renderTabs(); } });
@@ -2807,14 +2807,14 @@ function renderSpeculativeTokenStream(tokenStream) {
 
     if (prefersReducedMotion) {
       if (item.status === 'accepted') {
-        span.className = 'inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono border border-teal-400/80 bg-teal-400/20 text-teal-300';
+        span.className = 'inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono border border-accent/80 bg-accent/20 text-accent';
       } else {
         span.className = 'inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono border border-rose-500/80 bg-rose-500/20 text-rose-300 line-through opacity-75';
       }
     } else {
       setTimeout(() => {
         if (item.status === 'accepted') {
-          span.className = 'inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono border transition-all duration-150 border-teal-400/80 bg-teal-400/20 text-teal-300 shadow-[0_0_8px_rgba(45,212,191,0.25)]';
+          span.className = 'inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono border transition-all duration-150 border-accent/80 bg-accent/20 text-accent shadow-[0_0_8px_rgba(201,164,92,0.25)]';
         } else {
           span.className = 'inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono border transition-all duration-150 border-rose-500/80 bg-rose-500/20 text-rose-300 line-through opacity-75';
         }
