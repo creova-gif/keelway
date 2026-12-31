@@ -216,7 +216,7 @@ export function subscribeDataFallbacks(listener: (count: number) => void): () =>
   };
 }
 
-function noteDataFallback(): void {
+export function noteDataFallback(): void {
   fallbackResponseCount += 1;
   fallbackListeners.forEach((listener) => listener(fallbackResponseCount));
 }

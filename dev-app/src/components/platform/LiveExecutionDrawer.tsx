@@ -44,6 +44,8 @@ export function LiveExecutionDrawer({
   const [status, setStatus] = useState<LiveExecutionStatus>("streaming");
   const [events, setEvents] = useState<LiveExecutionEvent[]>([]);
   const [resolvingP10, setResolvingP10] = useState(false);
+  const [synthetic, setSynthetic] = useState(false);
+  const [decisionError, setDecisionError] = useState<string | null>(null);
 
   const canApprove = canRbacApproveP10(activeRbacRole);
   const rbacTooltip = canApprove
@@ -70,6 +72,7 @@ export function LiveExecutionDrawer({
     });
     setRunId(result.runId);
     setStatus(result.status);
+    setSynthetic(result.synthetic);
   }, [kind, objective, requiresP10, targetId, targetName, workspaceId]);
 
   useEffect(() => {
@@ -91,6 +94,8 @@ export function LiveExecutionDrawer({
         return [...prev, ...outcome.events.filter((e) => !seen.has(e.seq))];
       });
       setStatus(outcome.status);
+      setSynthetic((prev) => prev || outcome.synthetic);
+      setDecisionError(outcome.error ?? null);
     } finally {
       setResolvingP10(false);
     }
@@ -126,6 +131,7 @@ export function LiveExecutionDrawer({
               {`Live SSE Execution Stream · ${targetName}`}
             </h2>
             <SemanticBadge kind={badgeKind} labelOverride={badgeLabel} />
+            {synthetic ? <SemanticBadge kind="simulated" /> : null}
             {runId ? <code className="font-mono text-[11px] text-fg-muted">{runId}</code> : null}
           </div>
           <p className="text-xs text-fg-muted">
@@ -152,6 +158,11 @@ export function LiveExecutionDrawer({
           {!canApprove ? (
             <div role="status" className="font-mono text-[11px] text-fg-muted">
               {rbacTooltip}
+            </div>
+          ) : null}
+          {decisionError ? (
+            <div role="alert" className="font-mono text-[11px] text-danger">
+              {decisionError}
             </div>
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
