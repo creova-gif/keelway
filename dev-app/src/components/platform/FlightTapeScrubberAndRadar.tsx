@@ -112,7 +112,7 @@ export function FlightTapeScrubberAndRadar({
 
   const cachedCount = steps.filter((s) => s.step_index < forkStepIndex).length;
   const forkedCount = steps.filter((s) => s.step_index >= forkStepIndex).length;
-  const forkTargetNode = steps.find((s) => s.step_index === forkStepIndex)?.node_name ?? `step_${forkStepIndex}`;
+  const forkTargetNode = steps.find((s) => s.step_index === forkStepIndex)?.node_name ?? "node unreported";
 
   const activeAudit = audits[0] ?? null;
   const riskStyle = activeAudit ? resolveRiskBadgeStyle(activeAudit.risk_tier) : null;

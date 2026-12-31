@@ -387,7 +387,7 @@ export function WorkflowCanvasPanel({ createDag = createKflowDag, onCreated }: W
                 <div className="flex justify-between gap-2"><dt className="text-fg-muted">type</dt><dd style={{ color: TONE_STYLE[nodeTone(selected)].stroke }}>{TONE_STYLE[nodeTone(selected)].label}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-fg-muted">role</dt><dd className="truncate text-fg">{selected.assignedRole}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-fg-muted">tool</dt><dd className="truncate text-fg">{selected.tool}</dd></div>
-                <div className="flex justify-between gap-2"><dt className="text-fg-muted">layer</dt><dd className="text-fg">L{layers?.get(selected.nodeId) ?? 0}</dd></div>
+                <div className="flex justify-between gap-2"><dt className="text-fg-muted">layer</dt><dd className="text-fg">{layers?.has(selected.nodeId) ? `L${layers.get(selected.nodeId)}` : "unreported"}</dd></div>
                 <div className="flex justify-between gap-2"><dt className="text-fg-muted">deps</dt><dd className="truncate text-fg">{selected.dependencies.length ? selected.dependencies.join(", ") : "none"}</dd></div>
               </dl>
               {nodeTone(selected) === "gate" ? (

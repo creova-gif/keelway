@@ -492,11 +492,11 @@ function decodeEvalCase(raw: Record<string, unknown>, ws: string): EvalDatasetCa
 }
 
 export async function promoteTraceToEval(
-  workspaceId = "default", traceId: string, title = "Golden Multi-Agent Billing Regression", role: WorkspaceRbacRole = "owner",
+  workspaceId = "default", traceId: string, title?: string, role: WorkspaceRbacRole = "owner",
 ): Promise<EvalDatasetCaseRecord> {
   const res = await requestDevxEndpoint(
     "/v1/platform/eval/dataset/promote",
-    { method: "POST", body: JSON.stringify({ workspace_id: workspaceId, trace_id: traceId, title, name: title }) },
+    { method: "POST", body: JSON.stringify({ workspace_id: workspaceId, trace_id: traceId, ...(title ? { title } : {}) }) },
     undefined, role,
   );
   const rawCase = isRecord(res.data) && isRecord(res.data.eval_case) ? res.data.eval_case : isRecord(res.data) && isRecord(res.data.case) ? res.data.case : isRecord(res.data) ? res.data : null;
@@ -515,7 +515,7 @@ export async function promoteTraceToEval(
   const caseId = `evalcase-${computeLocalFingerprintHex(`${workspaceId}:${tape.trace_id}:${localDevxSeq}`).slice(0, 10)}`;
   const created: EvalDatasetCaseRecord = {
     case_id: caseId, workspace_id: workspaceId, trace_id: tape.trace_id,
-    title: title.trim() || `Golden Eval · ${tape.title}`, step_count: tape.step_count,
+    title: title?.trim() || `Golden Eval · ${tape.title}`, step_count: tape.step_count,
     expected_nodes: tape.steps.map((s) => s.node_name), baseline_cost_usd: tape.total_cost_usd,
     case_sha256: computeDigest64(`${workspaceId}:${caseId}:${tape.tape_sha256}`),
     created_at: new Date().toISOString(), simulated: true,

@@ -451,19 +451,21 @@ export function ProductWorkspaceView({
   const handleAuthorPrd = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanTitle = prdTitle.trim();
-    if (!cleanTitle) return;
+    const cleanProblem = prdProblem.trim();
+    if (!cleanTitle || !cleanProblem) return;
     const id = `PRD-0${localPrds.length + 1}`;
     const criteriaLines = prdCriteriaRaw.split(/\n|,/).map((s) => s.trim()).filter(Boolean);
     const created: ProductPrdItem = {
       id,
       title: cleanTitle,
-      problemStatement: prdProblem.trim() || `Deliver ${cleanTitle} with verified acceptance gates.`,
+      problemStatement: cleanProblem,
       riceScore: computedRice,
       releaseStage: prdStage,
-      linkedIssueIds: [`KEEL-${300 + localPrds.length}`],
-      acceptanceCriteria: (criteriaLines.length > 0 ? criteriaLines : [`Verify ${cleanTitle} end-to-end`]).map(
+      linkedIssueIds: [],
+      acceptanceCriteria: criteriaLines.map(
         (text, idx) => ({ id: `${id}-ac-${idx + 1}`, text, met: false }),
       ),
+      seeded: true,
     };
     setLocalPrds((prev) => [created, ...prev]);
     setFbPrdId(created.id);

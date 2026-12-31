@@ -88,7 +88,7 @@ export interface EgressTelemetryState {
   endpoints: EgressEndpointSummary[];
   lastCheckedAt?: string;
   sc7Compliant?: boolean;
-  sc7Checks?: Array<{ id: string; label: string; passed: boolean; detail?: string }>;
+  sc7Checks?: Array<{ id: string; label: string; passed: boolean | null; detail?: string }>;
 }
 
 /* ==========================================================================
@@ -286,6 +286,8 @@ export interface GitCommitResult {
   message: string;
   author: string;
   clean: boolean | null;
+  /** Present only on local test-path results — marks non-wire provenance. */
+  simulated?: boolean;
 }
 
 /* ==========================================================================
@@ -440,6 +442,8 @@ export interface ApprovalRuleItem {
   boundPromptVersion: string | null;
   expiresAtEpoch: number | null;
   expired: boolean;
+  /** Present only on local test-path records — marks non-wire provenance. */
+  seeded?: boolean;
 }
 
 export interface ApprovalRulesListResponse {

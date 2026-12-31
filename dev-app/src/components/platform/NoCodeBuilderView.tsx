@@ -23,6 +23,7 @@ interface PreviewRecordItem {
   summary: string;
   extraMeta: string;
   approved: boolean;
+  seeded?: boolean;
 }
 
 const STARTER_TEMPLATES = [
@@ -50,6 +51,7 @@ const INITIAL_PREVIEW_RECORDS: PreviewRecordItem[] = [
     summary: "Q4 Sovereign GPU Cluster Renewal ($18,400)",
     extraMeta: "Cost Center: INFRA-04",
     approved: false,
+    seeded: true,
   },
 ];
 
@@ -102,6 +104,7 @@ export function NoCodeBuilderView({
         summary: sum,
         extraMeta: metaParts.join(" · ") || "unreported",
         approved: false,
+        seeded: true,
       },
       ...prev,
     ]);
@@ -110,6 +113,7 @@ export function NoCodeBuilderView({
   };
 
   const handleApproveEntry = (id: string) => {
+    // Local preview simulation only — no wire call, nothing is recorded.
     setPreviewRecords((prev) => prev.map((rec) => (rec.id === id ? { ...rec, approved: true } : rec)));
   };
 
@@ -328,7 +332,7 @@ export function NoCodeBuilderView({
           </form>
 
           <div className="overflow-x-auto rounded-xs border border-border">
-            <table aria-label="Live preview records" className="w-full border-collapse text-start text-xs">
+            <table aria-label="Simulated preview records" className="w-full border-collapse text-start text-xs">
               <thead className="border-b border-border bg-chrome text-fg-muted">
                 <tr>
                   <th scope="col" className="px-3 py-2 text-start font-semibold">ID</th>
@@ -345,7 +349,9 @@ export function NoCodeBuilderView({
                     <td className="px-3 py-2 text-fg">{rec.requestor}</td>
                     <td className="px-3 py-2 text-fg-muted">{`${rec.summary} (${rec.extraMeta})`}</td>
                     <td className="px-3 py-2 font-mono text-[11px]">
-                      {rec.approved ? <span className="text-ok">Approved · Record Logged</span> : <span className="text-ochre">Pending P-10 Approval</span>}
+                      {rec.approved
+                        ? <span className="text-ochre">Simulated approval — nothing recorded</span>
+                        : <span className="text-ochre">Pending P-10 Approval (preview)</span>}
                     </td>
                     <td className="px-3 py-2">
                       {!rec.approved ? (
@@ -353,7 +359,7 @@ export function NoCodeBuilderView({
                           Approve Entry
                         </Button>
                       ) : (
-                        <span className="font-mono text-[11px] text-fg-muted">Signed</span>
+                        <span className="font-mono text-[11px] text-fg-muted">Simulated</span>
                       )}
                     </td>
                   </tr>

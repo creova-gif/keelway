@@ -128,7 +128,7 @@ export function EnterpriseIdentityAndQuorumPanel({
   const activeQuorum = activeProposalKey ? quorumByProposal[activeProposalKey] ?? null : null;
   const issuerDisplay = oidcConfig?.issuer ?? "unreported";
   const progressLabel = activeQuorum
-    ? `${activeQuorum.approvals_count} / ${activeQuorum.required_approvals} · ${activeQuorum.status}`
+    ? `${activeQuorum.approvals_count} / ${activeQuorum.required_approvals ?? "unreported"} · ${activeQuorum.status}`
     : "unreported";
 
   return (

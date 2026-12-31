@@ -497,3 +497,44 @@ Audit covered the R23 diff plus remaining unswept surfaces. Zero P0s for the fou
 - Received `KEELWAY_SORVEX_PRODUCT_RESET.md` (proposed scope: canonical IA Work/Code/Review/Settings, Paper board revision map, must-design scenarios, engineering gates, acceptance targets).
 - Filed as `docs/research/keelway-reset/20_KEELWAY_SORVEX_PRODUCT_RESET.md` on `research/product-reset` (commit `292ea866`, pushed to origin) — the reset research series' home.
 - Alignment note: the brief's P0 engineering gates (no decorative/fake controls, honest state coverage, approval identity hardening) are the same class of work this task's R-series honest-decode loop executes on the console; the R-series findings are incremental evidence for the reset's "no unsupported claims" gate.
+
+## Round 25 — adversarial audit + self-audit (17 findings + 4 self-audit items)
+
+### P1 — fabrications reaching users or the wire
+
+- `promoteTraceToEval` — minted `"Golden Multi-Agent Billing Regression"` title default + dead `name` field (absent from `TraceEvalPromoteRequest`) → title sent only when caller-supplied, `name` dropped.
+- `decodeQuorumState` — locally-floored `reqCount` (always ≥2) injected into the live-decoded `required_approvals` → field widened `number | null`, renders "unreported"; `Math.max(2, …)` no longer rewrites a caller-supplied `1` on the wire (P2-9, same hunk).
+- `handleAuthorPrd` — minted `PRD-0N` id, fabricated `KEEL-3xx` linked issues, `"Deliver X with verified acceptance gates."` problem statement, and a `Verify X end-to-end` criterion → problem statement is now required (server `PrdCreateRequest.summary` is `min_length=1`), caller-only fields, no minted links/criteria, local record `seeded: true`.
+- `NoCodeBuilderView` — `handleApproveEntry` asserted "Approved · Record Logged"/"Signed" with zero wire calls → "Simulated approval — nothing recorded"/"Simulated"; preview table relabeled "Simulated preview records", all records `seeded: true`.
+- `getFallbackAirGapAudit` — claimed `sc7Compliant: true` + all checks `passed: true` under `mode: "unmeasured"` → `sc7Compliant` undefined ("SC-7 Unverified"), checks `passed: null` ("unverified — telemetry unmeasured"); decoder + type widened `passed: boolean | null` ("Unverified" badge, no false Drift claim).
+- `createFallbackGitCommit` — unsigned ok/sha/clean result now `simulated: true` (`GitCommitResult.simulated`); FilesWorkspace status appends "· simulated".
+
+### P2 — simulated/decode claims
+
+- Pre-wire schedule receipt claimed "Scheduled on {node}" → "[simulated] Placement preview on {node} — awaiting runtime confirmation".
+- Quota `?? 0` wrote `aria-valuenow={0}`/0% bar for an unmeasurable percentage → progressbar omitted, "Quota percentage unmeasurable" rendered.
+- Simulated self-healing apply asserted `VERIFIED_HEALED`/`verified_healed: true` → `SIMULATED_HEAL` union variant + "no counterfactual replay executed" copy (badge kind `unmeasured`).
+- Workflow canvas `layers?.get(id) ?? 0` fabricated "L0" → "unreported" when the node is absent from the layer map.
+
+### P3 — sentinel/mint sweep
+
+- `decodeAgentRegistry` `name@version` id mint → "unreported".
+- Flight-tape fork target `step_${i}` mint → "node unreported".
+- `postExecuteKflowDag` — `approved_node_ids: []` always sent → key omitted when the caller supplied none (server default `None`).
+- Observability local-fallback counters (SCIM count, zeroed quorum/SIEM totals) minted into `prometheus_text` → all null, `collected_at: "unreported"`.
+- Custom-agent review table `eval: pytest -q` for a blank test command → "eval: unconfigured".
+- Seeded vault-rotate record `(currentVersion ?? 1) + 1` version mint → omitted unless caller reported a version.
+
+### Self-audit (same round)
+
+- `AutomationAndOpsViews` simulated workflow-execution trace lines asserted `-> PASSED`, "P-10 gate verified", "Receipt committed to Record" — rewritten as honestly-labeled simulated lines with no outcome/receipt claims.
+- `evaluateDistillationPromotion` minted `task_tag`/`target_local_model`/`min_pairs`/`min_avg_parity`/`monthly_request_volume` into the POST body → `req` verbatim (server defaults identical); mints confined to the `simulated` fallback record.
+- `generateLocalBlueprint` minted `"Internal Operations Approval Portal"` product title on blank input → explicit placeholder.
+- Approval-rule fallback mints (`createApprovalRule`/`reconfirmApprovalRule`/`revokeApprovalRule` fabricated `edit_file`/`src/**`/`owner` grant records, `FALLBACK_APPROVAL_RULES` fixtures) → `ApprovalRuleItem.seeded` + Seed badge in the permissions table.
+
+## Verification (R25)
+
+- `npx tsc --noEmit` → clean
+- Full vitest sweep: 501/501 effective (4 stale pins updated: SC-7 Unverified, SIMULATED_HEAL, simulated schedule preview, simulated No-Code approval; manifest-table failure was a parallel-load flake, green isolated)
+- `npm run build` → clean, `core/dev_app_dist` regenerated
+- Zero Python changed

@@ -152,7 +152,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     expect(within(siemObsSection).getByText("keelway_siem_exports_total")).toBeInTheDocument();
 
     const promPreview = within(siemObsSection).getByRole("region", { name: /Prometheus metrics exposition preview/i });
-    expect(promPreview).toHaveTextContent(/keelway_siem_exports_total\{workspace_id="default"\} 2/);
+    expect(promPreview).not.toHaveTextContent(/keelway_siem_exports_total\{workspace_id="default"\} \d/);
 
     const axeResults = await axe(container);
     expect(axeResults.violations).toHaveLength(0);

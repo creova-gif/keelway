@@ -96,7 +96,7 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
     expect(firstDiagSha).toMatch(/^fnv1a:[0-9a-f]+$/);
 
     await user.click(within(panel).getByRole("button", { name: "Apply Patch & Promote Golden Eval" }));
-    expect((await within(panel).findAllByText("VERIFIED_HEALED")).length).toBeGreaterThanOrEqual(1);
+    expect((await within(panel).findAllByText(/SIMULATED_HEAL/)).length).toBeGreaterThanOrEqual(1);
     expect(within(panel).getByText(/cost unmeasured cached replay \(steps unmeasured\)/)).toBeInTheDocument();
     const caseIdEl = within(panel).getByTestId("promoted-healing-eval-case-id");
     expect(caseIdEl.textContent).toMatch(/^evalcase-heal-[0-9a-f]+$/);

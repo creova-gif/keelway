@@ -7,7 +7,7 @@ export type ContentBlockKind = "reasoning" | "text" | "tool_call" | "citation" |
 export type StructuredOutputStatus = "VALID" | "REPAIRED_VALID" | "SCHEMA_REJECTED";
 export type FailureRootCauseClass = "schema_mismatch" | "context_truncation" | "prompt_ambiguity" | "kbrain_conflict" | "airgap_egress_blocked";
 export type FailureScenarioKey = "schema_mismatch" | "context_truncation" | "kbrain_conflict" | "airgap_egress_blocked";
-export type SelfHealingStatus = "DIAGNOSED" | "VERIFIED_HEALED";
+export type SelfHealingStatus = "DIAGNOSED" | "VERIFIED_HEALED" | "SIMULATED_HEAL";
 export type HealingTargetSurface = "json_schema" | "system_prompt" | "routing_policy" | "kbrain_memory";
 
 export interface NormalizedContentBlock { index: number; kind: ContentBlockKind; content: string; tool_name?: string | null; tool_call_id?: string | null; tool_args?: Record<string, unknown> | null; source_uri?: string | null; structured_data?: Record<string, unknown> | null; }
@@ -262,9 +262,9 @@ export async function applySelfHealingPatch(diagnosisId: string, req: ApplySelfH
   if (!target) throw new PlatformHealingHttpError(404, `Diagnosis '${diagnosisId}' not found in workspace '${ws}'.`);
   localSeq += 1; const replayId = `fork-heal-${computeLocalFingerprintHex(`${diagnosisId}:${localSeq}`).slice(0, 10)}`;
   const evalCase: PromotedHealingEvalCase | null = promote ? { case_id: `evalcase-heal-${computeLocalFingerprintHex(`${ws}:${diagnosisId}`).slice(0, 10)}`, title: req.eval_title ?? `Self-Healed Regression · ${target.failure_class}`, case_sha256: shaHex(`${ws}:${diagnosisId}:eval`) } : null;
-  const updated: SelfHealingDiagnosisRecord = { ...target, status: "VERIFIED_HEALED", verification_replay_trace_id: replayId, promoted_eval_case_id: evalCase?.case_id ?? null, diagnosis_sha256: shaHex(`${target.diagnosis_id}:VERIFIED_HEALED:${replayId}:${evalCase?.case_id ?? "none"}`) };
+  const updated: SelfHealingDiagnosisRecord = { ...target, status: "SIMULATED_HEAL", verification_replay_trace_id: replayId, promoted_eval_case_id: evalCase?.case_id ?? null, diagnosis_sha256: shaHex(`${target.diagnosis_id}:SIMULATED_HEAL:${replayId}:${evalCase?.case_id ?? "none"}`) };
   diagsByWs.set(ws, list.map((d) => (d.diagnosis_id === diagnosisId ? updated : d)));
-  return { diagnosis: updated, verified_healed: true, cached_steps_reused: null, replay_cost_usd: null, promoted_eval_case: evalCase, simulated: true };
+  return { diagnosis: updated, verified_healed: false, cached_steps_reused: null, replay_cost_usd: null, promoted_eval_case: evalCase, simulated: true };
 }
 
 export async function fetchSelfHealingDiagnoses(workspaceId = "default", limit = 25, role: HealingRbacRole = "owner"): Promise<SelfHealingDiagnosisRecord[]> {

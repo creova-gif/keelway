@@ -40,7 +40,7 @@ export interface P10QuorumProposalState {
   workspace_id: string;
   proposal_id: string;
   initiator_id: string | null;
-  required_approvals: number;
+  required_approvals: number | null;
   approvals_count: number;
   approvers: string[];
   status: P10QuorumStatus;
@@ -410,7 +410,7 @@ export async function provisionScimUser(
   return created;
 }
 
-function decodeQuorumState(raw: Record<string, unknown>, ws: string, fallbackProposal: string, reqCount: number): P10QuorumProposalState {
+function decodeQuorumState(raw: Record<string, unknown>, ws: string, fallbackProposal: string): P10QuorumProposalState {
   const rawList = Array.isArray(raw.approvers)
     ? raw.approvers
     : Array.isArray(raw.signers)
@@ -421,7 +421,7 @@ function decodeQuorumState(raw: Record<string, unknown>, ws: string, fallbackPro
   const approvers = rawList
     .map((item) => (typeof item === "string" ? item : isRecord(item) ? String(item.approver_id ?? item.actor_id ?? item.id ?? "") : ""))
     .filter(Boolean);
-  const required = typeof raw.required_approvals === "number" ? raw.required_approvals : reqCount;
+  const required = typeof raw.required_approvals === "number" ? raw.required_approvals : null;
   const count = typeof raw.approvals_count === "number" ? raw.approvals_count : approvers.length;
   const met = raw.quorum_met === true || raw.status === "quorum_approved" || raw.status === "approved";
   const receiptRaw = raw.quorum_receipt_sha256 ?? raw.receipt_sha256;
@@ -455,7 +455,7 @@ export async function approveP10Quorum(
   const proposalId = payload.proposal_id.trim();
   const approverId = payload.approver_id.trim();
   const initiatorId = (payload.initiator_id ?? "").trim();
-  const required = Math.max(2, payload.required_approvals ?? 2);
+  const required = payload.required_approvals;
   const reason = (payload.reason ?? "").trim();
 
   const res = await requestEnterpriseEndpoint(
@@ -467,7 +467,7 @@ export async function approveP10Quorum(
         proposal_id: proposalId,
         approver_id: approverId,
         initiator_id: initiatorId,
-        required_approvals: required,
+        ...(required != null ? { required_approvals: required } : {}),
         reason,
       }),
     },
@@ -476,7 +476,7 @@ export async function approveP10Quorum(
   );
   const raw = isRecord(res.data) && isRecord(res.data.proposal) ? res.data.proposal : isRecord(res.data) ? res.data : null;
   if (res.ok && raw && (typeof raw.proposal_id === "string" || typeof raw.status === "string" || Array.isArray(raw.approvers))) {
-    return decodeQuorumState(raw, ws, proposalId, required);
+    return decodeQuorumState(raw, ws, proposalId);
   }
 
   if (!canRbacApproveP10Quorum(role)) {
@@ -507,7 +507,7 @@ export async function approveP10Quorum(
     );
   }
   const nextApprovers = [...existingApprovers, approverId];
-  const met = nextApprovers.length >= required;
+  const met = nextApprovers.length >= (required ?? 2);
   if (met && !prev?.quorum_met) {
     localQuorumApprovedCountByWs.set(ws, (localQuorumApprovedCountByWs.get(ws) ?? 0) + 1);
   }
@@ -517,7 +517,7 @@ export async function approveP10Quorum(
     workspace_id: ws,
     proposal_id: proposalId,
     initiator_id: initiatorId,
-    required_approvals: required,
+    required_approvals: required ?? null,
     approvals_count: nextApprovers.length,
     approvers: nextApprovers,
     status: met ? "quorum_approved" : "awaiting_quorum",
@@ -670,9 +670,9 @@ export async function fetchObservabilityMetrics(
     keelway_kflow_runs_total: null,
     keelway_crdt_entries_total: null,
     keelway_mcp_servers_total: null,
-    keelway_scim_active_users: getOrSeedScimUsers(workspaceId).filter((u) => u.active).length,
-    keelway_p10_quorum_approved_total: localQuorumApprovedCountByWs.get(workspaceId) ?? 0,
-    keelway_siem_exports_total: localSiemCountByWs.get(workspaceId) ?? 0,
+    keelway_scim_active_users: null,
+    keelway_p10_quorum_approved_total: null,
+    keelway_siem_exports_total: null,
   };
   return {
     workspace_id: workspaceId,
@@ -680,6 +680,6 @@ export async function fetchObservabilityMetrics(
     counters: fallbackCounters,
     prometheus_text: buildPrometheusText(workspaceId, fallbackCounters),
     source: "local_fallback",
-    collected_at: new Date().toISOString(),
+    collected_at: "unreported",
   };
 }

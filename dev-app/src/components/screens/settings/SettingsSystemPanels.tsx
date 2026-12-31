@@ -248,7 +248,9 @@ export function SettingsNetworkPanel({
                       {chk.detail}
                     </code>
                   ) : null}
-                  {chk.passed ? (
+                  {chk.passed === null ? (
+                    <SemanticBadge kind="unmeasured" labelOverride="Unverified" bare />
+                  ) : chk.passed ? (
                     <SemanticBadge kind="passed" labelOverride="Pass" bare />
                   ) : (
                     <SemanticBadge kind="reconfirm" labelOverride="Drift" bare />

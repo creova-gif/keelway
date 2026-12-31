@@ -1556,6 +1556,7 @@ export async function createApprovalRule(input: CreateApprovalRuleInput): Promis
         boundPromptVersion: input.promptVersion ?? null,
         expiresAtEpoch: input.ttlSeconds ? Math.floor(Date.now() / 1000) + input.ttlSeconds : null,
         expired: false,
+        seeded: true,
       },
     }),
   );
@@ -1594,6 +1595,7 @@ export async function reconfirmApprovalRule(
         boundPromptVersion: binding.promptVersion ?? null,
         expiresAtEpoch: null,
         expired: false,
+        seeded: true,
       };
     },
   );
@@ -1614,6 +1616,7 @@ export async function revokeApprovalRule(ruleId: string): Promise<ApprovalRuleIt
       boundPromptVersion: null,
       expiresAtEpoch: null,
       expired: false,
+      seeded: true,
     },
   );
 }

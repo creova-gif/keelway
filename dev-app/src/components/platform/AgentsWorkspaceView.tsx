@@ -907,7 +907,7 @@ export function AgentsWorkspaceView({
                   <tr className="border-b border-border">
                     <th scope="row" className="py-1.5 pr-3 font-medium text-fg-muted">Run bounds</th>
                     <td className="py-1.5 font-mono text-fg">
-                      ${customBudgetUsd} / run · {customMaxSteps} max steps · eval: {customTestCommand.trim() || "pytest -q"}
+                      ${customBudgetUsd} / run · {customMaxSteps} max steps · eval: {customTestCommand.trim() || "unconfigured"}
                     </td>
                   </tr>
                 </tbody>

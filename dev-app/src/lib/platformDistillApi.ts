@@ -242,7 +242,7 @@ export async function fetchDistillationDatasets(workspaceId = "default", limit =
 export async function evaluateDistillationPromotion(req: EvaluateDistillationPromotionRequest = {}, role: DistillRbacRole = "owner", actor?: string): Promise<DistillationPromotionEvaluation> {
   const ws = req.workspace_id ?? "default"; const taskTag = req.task_tag ?? "code-patch"; const targetModel = req.target_local_model ?? "keelway-core:7b";
   const minPairs = req.min_pairs ?? 3; const minAvgParity = req.min_avg_parity ?? 0.85; const monthlyVol = req.monthly_request_volume ?? 50000;
-  const res = await apiRequest("/v1/platform/distill/promotion/evaluate", { method: "POST", body: JSON.stringify({ workspace_id: ws, task_tag: taskTag, target_local_model: targetModel, min_pairs: minPairs, min_avg_parity: minAvgParity, monthly_request_volume: monthlyVol }) }, undefined, role, actor);
+  const res = await apiRequest("/v1/platform/distill/promotion/evaluate", { method: "POST", body: JSON.stringify(req) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_PROMO_FIELDS)) return res.data as unknown as DistillationPromotionEvaluation;
   if (!skipTestFetch()) throw new PlatformDistillHttpError(503, "Distillation runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);

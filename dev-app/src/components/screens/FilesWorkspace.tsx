@@ -859,7 +859,7 @@ export function FilesWorkspace({
         fetchProposalFn={fetchProposalFn}
         commitFn={commitFn}
         onCommitted={(res) => {
-          setStatusMessage(`Committed ${res.commitSha.slice(0, 7)} on ${res.branch}`);
+          setStatusMessage(`Committed ${res.commitSha.slice(0, 7)} on ${res.branch}${res.simulated ? " · simulated" : ""}`);
           onCommitted?.(res);
         }}
       />

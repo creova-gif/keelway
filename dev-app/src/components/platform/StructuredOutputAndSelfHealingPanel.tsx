@@ -57,6 +57,7 @@ function resolveHealingStatusBadge(status: SelfHealingStatus | "IDLE" | "unrepor
   switch (status) {
     case "DIAGNOSED": return { kind: "needs-approval", labelOverride: "DIAGNOSED" };
     case "VERIFIED_HEALED": return { kind: "passed", labelOverride: "VERIFIED_HEALED" };
+    case "SIMULATED_HEAL": return { kind: "unmeasured", labelOverride: "SIMULATED_HEAL · no replay executed" };
     case "IDLE": return { kind: "ready", labelOverride: "READY_TO_DIAGNOSE" };
     case "unreported": return { kind: "unmeasured", labelOverride: "STATUS_UNREPORTED" };
     default: { const _exhaustive: never = status; return _exhaustive; }
@@ -246,10 +247,10 @@ function SelfHealingRootCauserColumn({
             <code>{diagnosis.proposed_patch.unified_diff}</code>
           </pre>
 
-          {diagnosis.status === "VERIFIED_HEALED" || applyReceipt ? (
+          {diagnosis.status === "VERIFIED_HEALED" || diagnosis.status === "SIMULATED_HEAL" || applyReceipt ? (
             <div role="status" className="space-y-1 rounded-xs border border-ok/40 bg-ok-subtle px-2.5 py-1.5 text-[11px] text-fg">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-ok">VERIFIED_HEALED · Counterfactual Replay Verified{(diagnosis?.simulated || applyReceipt?.simulated) ? " · simulated" : ""}</span>
+                <span className="font-semibold text-ok">{diagnosis?.status === "SIMULATED_HEAL" || applyReceipt?.simulated ? "SIMULATED_HEAL · no counterfactual replay executed" : "VERIFIED_HEALED · Counterfactual Replay Verified"}</span>
                 <span>{applyReceipt
                   ? `${applyReceipt.replay_cost_usd != null ? `$${applyReceipt.replay_cost_usd.toFixed(2)}` : "cost unmeasured"} cached replay (${applyReceipt.cached_steps_reused != null ? `${applyReceipt.cached_steps_reused} steps reused` : "steps unmeasured"})`
                   : "replay receipt not attached"}</span>

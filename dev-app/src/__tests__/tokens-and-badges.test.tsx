@@ -653,7 +653,7 @@ describe("Tokens Rev 4 — SemanticBadge, Button & CalloutBanner primitives", ()
       checks: [{ id: "SC7-UNSPECIFIED", name: "Loopback check without passed boolean" }],
     });
     expect(camelFalse?.sc7Compliant).toBe(false);
-    expect(camelFalse?.sc7Checks?.[0]?.passed).toBe(false);
+    expect(camelFalse?.sc7Checks?.[0]?.passed).toBeNull();
 
     const omittedCompliance = decodeAirGapAudit({});
     expect(omittedCompliance).not.toBeNull();

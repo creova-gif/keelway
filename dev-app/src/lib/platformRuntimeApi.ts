@@ -223,7 +223,7 @@ export async function postVaultSecret(payload: { workspaceId?: string; name: str
 export async function postRotateVaultSecret(payload: { workspaceId?: string; name: string; namespace?: string; secretValue: string; currentVersion?: number; currentMask?: string; role?: RbacRoleId }): Promise<{ ok: boolean; item: VaultSecretMetaItem | null }> {
   const trimmed = payload.secretValue.trim();
   if (!trimmed) return { ok: false, item: null };
-  const nextVer = (payload.currentVersion ?? 1) + 1;
+  const nextVer = payload.currentVersion != null ? payload.currentVersion + 1 : undefined;
   const masked = maskSecretValue(payload.secretValue);
   const fp = `fnv1a:${computeLocalFingerprintHex(`${payload.name}:v${nextVer}:${masked}`)}`;
   const res = await requestRuntimeJson(`/v1/platform/vault/secrets/${encodeURIComponent(payload.name)}/rotate`, {

@@ -719,13 +719,16 @@ export function SettingsPermissionsPanel({
                         </details>
                       </td>
                       <td className="px-3 py-2">
-                        {rule.expired ? (
-                          <SemanticBadge kind="failed" labelOverride="Expired" bare />
-                        ) : drifted ? (
-                          <SemanticBadge kind="reconfirm" bare />
-                        ) : (
-                          <SemanticBadge kind="ready" labelOverride="Active" bare />
-                        )}
+                        <div className="inline-flex items-center gap-1.5">
+                          {rule.expired ? (
+                            <SemanticBadge kind="failed" labelOverride="Expired" bare />
+                          ) : drifted ? (
+                            <SemanticBadge kind="reconfirm" bare />
+                          ) : (
+                            <SemanticBadge kind="ready" labelOverride="Active" bare />
+                          )}
+                          {rule.seeded ? <SemanticBadge kind="seeded" bare /> : null}
+                        </div>
                       </td>
                       <td className="px-3 py-2 text-end">
                         <div className="inline-flex items-center justify-end gap-1.5">

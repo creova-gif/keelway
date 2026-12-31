@@ -419,8 +419,8 @@ describe("Screen 11 — SettingsSystemPanels (Network, Appearance, Labs, General
     ).toBeInTheDocument();
     expect(screen.getByText("No counter yet")).toBeInTheDocument();
     expect((await screen.findAllByText(/NIST SP 800-53 SC-7/i)).length).toBeGreaterThan(0);
-    expect(await screen.findByText("SC-7 Verified")).toBeInTheDocument();
-    expect(screen.getByText("127.0.0.1:7420")).toBeInTheDocument();
+    expect(await screen.findByText("SC-7 Unverified")).toBeInTheDocument();
+    expect(screen.getAllByText(/unverified — telemetry unmeasured/i).length).toBeGreaterThan(0);
 
     const airGapBtn = screen.getByRole("button", { name: /Air-Gap Lock/i });
     expect(airGapBtn).toHaveAttribute("aria-pressed", "false");

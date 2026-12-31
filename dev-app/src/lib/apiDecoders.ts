@@ -339,7 +339,7 @@ export function decodeAgentRegistry(raw: unknown): AgentRegistryRecord[] | null 
     if (!name) continue;
     const version = asString(item.version, "unreported");
     out.push({
-      id: asString(item.id) || `${name}@${version}`,
+      id: asString(item.id) || "unreported",
       name,
       version,
       owner: asString(item.owner, "unknown"),
@@ -527,14 +527,14 @@ export function decodeAirGapAudit(raw: unknown): EgressTelemetryState | null {
     ? checksList.filter(isRecord).map((c, i) => ({
         id: asString(c.id || c.check_id, `unreported-${i + 1}`),
         label: asString(c.label || c.title || c.name, "unreported"),
-        passed: Boolean(c.passed ?? c.compliant ?? c.ok ?? false),
+        passed: typeof (c.passed ?? c.compliant ?? c.ok) === "boolean" ? Boolean(c.passed ?? c.compliant ?? c.ok) : null,
         detail: asString(c.detail || c.details) || undefined,
       }))
     : isRecord(raw.checks)
       ? Object.entries(raw.checks).map(([k, v]) => ({
           id: k,
           label: isRecord(v) ? asString(v.label || v.title || v.name, k) : k,
-          passed: typeof v === "boolean" ? v : isRecord(v) ? Boolean(v.passed ?? v.compliant ?? v.ok ?? false) : false,
+          passed: typeof v === "boolean" ? v : isRecord(v) ? (typeof (v.passed ?? v.compliant ?? v.ok) === "boolean" ? Boolean(v.passed ?? v.compliant ?? v.ok) : null) : null,
           detail: isRecord(v) ? asString(v.detail || v.details) || undefined : undefined,
         }))
       : undefined;

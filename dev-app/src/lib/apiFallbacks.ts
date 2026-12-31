@@ -447,6 +447,7 @@ export function createFallbackGitCommit(message: string): GitCommitResult {
     message: message.trim() || "chore(workspace): local checkpoint",
     author: "Keelway Developer <dev@keelway.local>",
     clean: true,
+    simulated: true,
   };
 }
 
@@ -457,12 +458,12 @@ export function getFallbackAirGapAudit(): EgressTelemetryState {
     bytesSent: null,
     airGapLocked: false,
     endpoints: [],
-    sc7Compliant: true,
+    sc7Compliant: undefined,
     sc7Checks: [
-      { id: "AIRGAP-01-CREDS", label: "Zero Cloud API Keys in Environment", passed: true, detail: "0 cloud API keys exposed" },
-      { id: "AIRGAP-02-ORIGIN", label: "Loopback HTTP/WS Origin Binding", passed: true, detail: "127.0.0.1:7420" },
-      { id: "AIRGAP-03-CSP", label: "Strict Self-Hosted Content-Security-Policy", passed: true, detail: "default-src 'self'; object-src 'none'" },
-      { id: "AIRGAP-04-CDN", label: "External Font & Script CDNs", passed: true, detail: "0 external CDNs" },
+      { id: "AIRGAP-01-CREDS", label: "Zero Cloud API Keys in Environment", passed: null, detail: "unverified — telemetry unmeasured" },
+      { id: "AIRGAP-02-ORIGIN", label: "Loopback HTTP/WS Origin Binding", passed: null, detail: "unverified — telemetry unmeasured" },
+      { id: "AIRGAP-03-CSP", label: "Strict Self-Hosted Content-Security-Policy", passed: null, detail: "unverified — telemetry unmeasured" },
+      { id: "AIRGAP-04-CDN", label: "External Font & Script CDNs", passed: null, detail: "unverified — telemetry unmeasured" },
     ],
   };
 }
@@ -677,6 +678,7 @@ const FALLBACK_APPROVAL_RULES: ApprovalRuleItem[] = [
     boundPromptVersion: "p-13",
     expiresAtEpoch: null,
     expired: false,
+    seeded: true,
   },
   {
     id: "rule-edit-devapp",
@@ -688,6 +690,7 @@ const FALLBACK_APPROVAL_RULES: ApprovalRuleItem[] = [
     boundPromptVersion: "p-13",
     expiresAtEpoch: null,
     expired: false,
+    seeded: true,
   },
 ];
 

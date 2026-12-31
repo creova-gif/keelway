@@ -102,7 +102,7 @@ export function generateLocalBlueprint(
   templateLabel = "Governed Full-Stack App",
   seqOffset = 0,
 ): GeneratedProjectBlueprint {
-  const cleanIdea = rawIdea.trim() || "Internal Operations Approval Portal";
+  const cleanIdea = rawIdea.trim() || "Untitled app idea";
   const slug = cleanIdea.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 28) || "app";
   const baseNum = 201 + seqOffset * 4;
   const prdId = `PRD-NC-${10 + seqOffset}`;

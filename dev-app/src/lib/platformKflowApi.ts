@@ -100,7 +100,7 @@ export async function postExecuteKflowDag(params: {
 }): Promise<KflowDagRunResult> {
   const ws = params.workspaceId ?? "default", role = params.role, budget = params.tokenBudget, approved = params.approvedNodeIds ?? [];
   const res = await requestKflowJson("/v1/platform/automation/workflows/execute", {
-    method: "POST", body: JSON.stringify({ workspace_id: ws, workflow_id: params.workflowId, nodes: params.nodes, ...(params.trigger != null ? { trigger: params.trigger } : {}), ...(budget != null ? { token_budget: budget } : {}), approved_node_ids: approved }),
+    method: "POST", body: JSON.stringify({ workspace_id: ws, workflow_id: params.workflowId, nodes: params.nodes, ...(params.trigger != null ? { trigger: params.trigger } : {}), ...(budget != null ? { token_budget: budget } : {}), ...(params.approvedNodeIds != null ? { approved_node_ids: approved } : {}) }),
   }, undefined, role);
   if (res.ok && isRecord(res.data)) return decodeDagRun(res.data, ws, params.workflowId, budget);
   if (role !== undefined && !canRbacRunKflowOrCrdt(role)) throw new PlatformKflowHttpError(403, `Role "${role}" cannot execute KFlow DAGs.`);

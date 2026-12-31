@@ -120,7 +120,7 @@ export function AutomationWorkspaceView({
     }
     const ts = utcStamp();
     const entries = getEffectiveNodes(wf).map(
-      (n) => `[${ts}] [simulated] [${n.id} · ${n.agentId}] ${n.label} -> PASSED${n.requiresP10 ? " (P-10 gate verified)" : ""} · ${n.lastOutput ?? "Receipt committed to Record."}`,
+      (n) => `[${ts}] [simulated] [${n.id} · ${n.agentId}] ${n.label} -> simulated${n.requiresP10 ? " (would hold for P-10 gate)" : ""} · ${n.lastOutput ?? "no receipt committed (simulated)."}`,
     );
     setLocalStepsByWf((prev) => prev[wf.id] ? { ...prev, [wf.id]: prev[wf.id]!.map((n) => ({ ...n, status: "passed" })) } : prev);
     setTraceByWf((prev) => ({ ...prev, [wf.id]: [...(prev[wf.id] ?? []), ...entries] }));
@@ -133,7 +133,7 @@ export function AutomationWorkspaceView({
       setTraceOpenByWf((prev) => ({ ...prev, [wf.id]: true }));
       return;
     }
-    const line = `[${utcStamp()}] [simulated] [${node.id} · ${node.agentId}] Retried "${node.label}" -> PASSED (allocated clean sandbox port & verified receipt)`;
+    const line = `[${utcStamp()}] [simulated] [${node.id} · ${node.agentId}] Retried "${node.label}" -> simulated (no sandbox allocated, no receipt committed)`;
     setTraceByWf((prev) => ({ ...prev, [wf.id]: [...(prev[wf.id] ?? []), line] }));
     setTraceOpenByWf((prev) => ({ ...prev, [wf.id]: true }));
   };
@@ -385,7 +385,7 @@ export function OperationsWorkspaceView({
         setScheduleReceipt({ ok: false, message: `Fail-Closed: Insufficient VRAM / Drained — No healthy node in ${schedRegion} fits ${schedVramGb}GB VRAM for ${schedModel}.` });
       } else {
         const best = candidates[0]!;
-        setScheduleReceipt({ ok: true, message: `Scheduled on ${best.nodeId} (${best.runtimeLabel} · ${best.region ?? "region unreported"} · ${schedVramGb}GB VRAM · ${privacyTier})` });
+        setScheduleReceipt({ ok: true, message: `[simulated] Placement preview on ${best.nodeId} (${best.runtimeLabel} · ${best.region ?? "region unreported"} · ${schedVramGb}GB VRAM · ${privacyTier}) — awaiting runtime confirmation` });
       }
     }
     void postClusterSchedule({ model_id: schedModel, required_vram_gb: schedVramGb, region: schedRegion, privacy_tier: privacyTier }).then((res) => {
@@ -468,9 +468,13 @@ export function OperationsWorkspaceView({
           ) : (
             <>
               <div className="font-mono text-xs text-fg">{`${dailyUsed.toLocaleString()} / ${dailyCap === null ? "unlimited local" : `${dailyCap.toLocaleString()} tokens`} (${tier.rpmLimit} RPM cap)`}</div>
-              <div role="progressbar" aria-label="Daily open-weight token quota" aria-valuenow={quotaPct ?? 0} aria-valuemin={0} aria-valuemax={100} className="h-2 w-full overflow-hidden rounded-xs bg-chrome">
-                <div className="h-full bg-accent" style={{ width: `${quotaPct ?? 0}%` }} />
-              </div>
+              {quotaPct === null ? (
+                <div className="font-mono text-xs text-fg-muted">Quota percentage unmeasurable — cap unreported</div>
+              ) : (
+                <div role="progressbar" aria-label="Daily open-weight token quota" aria-valuenow={quotaPct} aria-valuemin={0} aria-valuemax={100} className="h-2 w-full overflow-hidden rounded-xs bg-chrome">
+                  <div className="h-full bg-accent" style={{ width: `${quotaPct}%` }} />
+                </div>
+              )}
             </>
           )}
         </article>

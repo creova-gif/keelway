@@ -691,6 +691,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     // 2. Product: Author New PRD with RICE calculator + Generate Sprint Issues + Log Customer Feedback
     await user.click(within(platformNav).getByRole("button", { name: /^Product$/i }));
     await user.type(await screen.findByLabelText(/^PRD title$/i), "Zero-Trust Webhook Audit Vault");
+    await user.type(await screen.findByLabelText(/PRD problem statement/i), "Auditors cannot verify webhook payload integrity without a sealed vault.");
     await user.click(screen.getByRole("button", { name: /\+ Author New PRD/i }));
     expect(screen.getByRole("heading", { name: "Zero-Trust Webhook Audit Vault" })).toBeInTheDocument();
 
@@ -762,7 +763,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     // 4. Operations: Interactive Workload Placement Scheduler + Canary Promotion
     await user.click(within(platformNav).getByRole("button", { name: /^Operations$/i }));
     await user.click(await screen.findByRole("button", { name: /^Schedule Workload$/i }));
-    expect(screen.getByText(/Scheduled on node-metal-local-01/i)).toBeInTheDocument();
+    expect(screen.getByText(/Placement preview on node-metal-local-01/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Promote Canary -> 100% Stable/i }));
     expect(screen.getAllByText(/100% stable/i).length).toBeGreaterThanOrEqual(2);
 
@@ -775,7 +776,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     await user.click(screen.getByRole("button", { name: /Submit Test Entry/i }));
     expect(screen.getByText("Alex Rivera")).toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: /^Approve Entry /i })[0]!);
-    expect(screen.getAllByText(/Approved · Record Logged/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Simulated approval — nothing recorded/i).length).toBeGreaterThan(0);
     expect(await axe(container)).toHaveNoViolations();
   });
 });
