@@ -1,4 +1,4 @@
-import { getStudioToken } from "@/lib/api";
+import { getStudioToken, noteDataFallback } from "@/lib/api";
 
 export type RbacRoleId = "owner" | "admin" | "builder" | "operator" | "viewer";
 export type LiveExecutionStatus = "idle" | "streaming" | "awaiting_p10_approval" | "completed" | "aborted";
@@ -255,7 +255,7 @@ function decodeSseEvent(raw: unknown, fallbackRunId: string, seq: number, fallba
 export async function startExecutionRunStream(params: {
   kind: "agent" | "workflow"; targetId: string; targetName?: string; objective: string;
   requiresP10?: boolean; workspaceId?: string; role?: RbacRoleId; onEvent: (ev: LiveExecutionEvent) => void;
-}): Promise<{ runId: string; status: LiveExecutionStatus; events: LiveExecutionEvent[] }> {
+}): Promise<{ runId: string; status: LiveExecutionStatus; events: LiveExecutionEvent[]; synthetic: boolean }> {
   const requiresP10 = params.requiresP10 !== false;
   const fallbackRunId = `run_${computeLocalFingerprintHex(`${params.kind}:${params.targetId}:${params.objective}`).slice(0, 10)}`;
   const url = buildRuntimeUrl("/v1/platform/execution/runs");
@@ -307,6 +307,7 @@ export async function startExecutionRunStream(params: {
     } catch { /* offline fallback */ }
   }
   if (collected.length === 0) {
+    noteDataFallback();
     const ts = `${new Date().toISOString().slice(11, 19)} UTC`;
     const sha = `sha256:${computeLocalFingerprintHex(`${fallbackRunId}:complete`).slice(0, 16)}`;
     const fallbackEvents: LiveExecutionEvent[] = [
@@ -321,18 +322,24 @@ export async function startExecutionRunStream(params: {
   }
   const finalRunId = collected[0]?.runId ?? fallbackRunId;
   const held = collected.some((e) => e.type === "p10.held") && !collected.some((e) => e.type === "run.completed" || e.type === "run.aborted");
-  return { runId: finalRunId, status: held ? "awaiting_p10_approval" : "completed", events: collected };
+  const synthetic = collected.every((e) => e.runId === fallbackRunId);
+  return { runId: finalRunId, status: held ? "awaiting_p10_approval" : "completed", events: collected, synthetic };
 }
 
-export async function postExecutionP10Decision(params: { runId: string; decision: "approve" | "deny"; workspaceId?: string; role?: RbacRoleId }): Promise<{ ok: boolean; status: LiveExecutionStatus; events: LiveExecutionEvent[] }> {
+export async function postExecutionP10Decision(params: { runId: string; decision: "approve" | "deny"; workspaceId?: string; role?: RbacRoleId }): Promise<{ ok: boolean; status: LiveExecutionStatus; events: LiveExecutionEvent[]; synthetic: boolean; error?: string }> {
   const res = await requestRuntimeJson(`/v1/platform/execution/runs/${encodeURIComponent(params.runId)}/p10`, {
     method: "POST", body: JSON.stringify({ decision: params.decision, actor_role: params.role ?? "owner", workspace_id: params.workspaceId ?? "default" }),
   }, undefined, params.role);
   const rawEvents = isRecord(res.data) && Array.isArray(res.data.events) ? res.data.events : null;
   if (res.ok && rawEvents?.length) {
     const decoded = rawEvents.map((r, i) => decodeSseEvent(r, params.runId, 10 + i)).filter((e): e is LiveExecutionEvent => e !== null);
-    if (decoded.length) return { ok: true, status: params.decision === "approve" ? "completed" : "aborted", events: decoded };
+    if (decoded.length) return { ok: true, status: params.decision === "approve" ? "completed" : "aborted", events: decoded, synthetic: false };
   }
+  if (res.status !== 0) {
+    return { ok: false, status: "awaiting_p10_approval", events: [], synthetic: false,
+      error: `P-10 ${params.decision} rejected by the runtime (HTTP ${res.status}). No mutation applied — the run remains held.` };
+  }
+  noteDataFallback();
   const ts = `${new Date().toISOString().slice(11, 19)} UTC`, role = params.role ?? "owner";
   const sha = `sha256:${computeLocalFingerprintHex(`${params.runId}:p10:${params.decision}`).slice(0, 16)}`;
   const events: LiveExecutionEvent[] = params.decision === "approve"
@@ -340,7 +347,7 @@ export async function postExecutionP10Decision(params: { runId: string; decision
        { seq: 6, runId: params.runId, type: "run.completed", label: "Execution stream completed", detail: "Mutation applied & signed Record receipt committed.", timestamp: ts, receiptSha256: sha, status: "completed" }]
     : [{ seq: 5, runId: params.runId, type: "p10.denied", label: "Human P-10 Checkpoint Denied", detail: `Explicit ${role} denial · sandbox rolled back cleanly.`, timestamp: ts },
        { seq: 6, runId: params.runId, type: "run.aborted", label: "Execution stream aborted", detail: "Zero workspace mutations persisted.", timestamp: ts, status: "aborted" }];
-  return { ok: res.ok || res.status === 0, status: params.decision === "approve" ? "completed" : "aborted", events };
+  return { ok: true, status: params.decision === "approve" ? "completed" : "aborted", events, synthetic: true };
 }
 
 export async function postSimulatePricing(params: {

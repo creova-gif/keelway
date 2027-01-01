@@ -11,7 +11,7 @@ Users ingest OpenTelemetry GenAI / external agent traces into local SQLite WAL w
 
 ## How to get to it (user POV)
 
-1. **Agents view (`Flight-Tape Time-Travel Debugger`):** Open `/app?token=<TOKEN>`, click `Agents` in `[aria-label="Unified platform views"]`, and locate `[aria-label="Flight-tape time-travel debugger and OTel trace evaluator"]`.
+1. **Agents view (`Flight-Tape Time-Travel Debugger`):** Open `/app?token=<TOKEN>`, click `Agents` in `[aria-label="Unified platform views"]` — in the redesigned shell this lands on the session composer. Open the **`AGENTS · N registered`** region in the left sidebar (it toggles `▸/▾`; clicking once expands the agent list, clicking a second time collapses it) and click any agent card (e.g. `code-architect`) to reach `AgentsWorkspaceView`. The panel `[aria-label="Flight-tape time-travel debugger and OTel trace evaluator"]` sits near the bottom of the `Agent catalog` pane, below the Step Debugger and MCP Inspector sections.
 2. **Automation view (`LangGraph AST Migrator`):** Click `Automation` in `[aria-label="Unified platform views"]` and locate `[aria-label="LangGraph to KFlow static AST migrator"]`.
 3. **Sovereign CLI:** Run `python cli.py traces ingest|list|replay --json`, `python cli.py trace-eval promote|list --json`, and `python cli.py migrate-langgraph --code "..." --json`.
 
@@ -49,6 +49,9 @@ $CTRL db-query --state-dir "$STATE" --out "$EVIDENCE/05-sqlite-flight-tapes.json
 ```
 
 ## Gotchas
+
+- **Server-persistence assertion (mandatory):** confirm fork/parent rows in `platform_flight_tapes` and the promoted case in `platform_eval_dataset_cases` via `db-query` before trusting the UI (KEEL-APP-121 fabrication class). `platform_eval_dataset_cases` columns are `case_id, workspace_id, source_trace_id, title, input_prompt, expected_substrings_json, forbidden_substrings_json, pinned_tool_mocks_json, case_sha256, created_by, created_at` — there is no `num_steps` column. `db-query` accepts one statement per call.
+- API route base is `/v1/platform/traces` (`platform_devx_routes.py`), not `/v1/platform/flight-tapes` — viewer-role ingest returns 403 `agents:dispatch`.
 
 - Raw API credentials (`sk-...`, `ghp_...`, `AKIA...`) inside ingested spans are scrubbed to `[REDACTED_SECRET]` prior to SQLite WAL writes (`dlp_redactions > 0`).
 - `viewer` RBAC role can inspect tapes and eval cases (`200`), while ingest, replay, promote, and migrate mutations require `agents:dispatch` (`403` for `viewer`).

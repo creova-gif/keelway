@@ -34,7 +34,7 @@ $CTRL browser click  --state-dir "$STATE" --role button --name "Encrypt & Store 
 $CTRL browser wait-for --state-dir "$STATE" --text "ANTHROPIC_API_KEY"
 
 # 2. Register a loopback signed webhook and verify SSRF rejection on metadata IP
-$CTRL browser fill  --state-dir "$STATE" --label "Webhook destination URL" --value "http://127.0.0.1:9999/hooks/keelway"
+$CTRL browser fill  --state-dir "$STATE" --label "Webhook endpoint URL" --value "http://127.0.0.1:9999/hooks/keelway"
 $CTRL browser click --state-dir "$STATE" --role button --name "Register Signed Webhook"
 $CTRL browser wait-for --state-dir "$STATE" --text "127.0.0.1:9999/hooks/keelway"
 
@@ -56,8 +56,11 @@ Observable end state that proves success:
 - `01-security-vault-webhooks.aria.txt` lists `ANTHROPIC_API_KEY`, `[byom]`, `v1`, masked preview `sk-a…5566`, and `http://127.0.0.1:9999/hooks/keelway`, and **never** contains the raw strings `sk-ant-verify-secret-445566` or `sk-ant-verify-rotated-990011`.
 - `03-cli-vault-list.json` shows `version: 2` and updated `masked_preview` (`sk-a...0011`) in the same `default` workspace.
 - `04-sqlite-vault-webhooks.json` confirms `nonce_len = 12` (96-bit GCM nonce), `cipher_len > 28` (ciphertext + 16-byte GCM tag), and zero plaintext in `ciphertext_hex`.
+- **Server-persistence assertion (mandatory):** the stored secret MUST appear in `platform_secrets` via `db-query` before the UI result is trusted. `platformRuntimeApi` historically fabricated vault entries client-side on fetch failure (KEEL-APP-121); a `Simulated`/`data-fallback` badge in the snapshot means the row will not exist server-side.
 
 ## Gotchas
+
+- The webhook URL field label is `Webhook endpoint URL` (not "Webhook destination URL"). `db-query` accepts exactly one SQL statement per call — split multi-table checks into separate invocations. SSRF rejections surface as a `role=alert` in the UI ("SSRF / Insecure Transport Blocked") and HTTP 400 (`Blocked private network IP address`) at the API.
 
 - Clicking `Rotate Secret <NAME>` in the browser generates a synthetic rotated marker token in the UI handler; to test rotation with a specific caller-supplied secret value, drive `cli.py vault rotate <NAME> <NEW_VALUE>` or `POST /v1/platform/vault/secrets/{name}/rotate`.
 - Plaintext `http://` webhook URLs are strictly rejected unless the host is `127.0.0.1` or `localhost`; non-loopback webhooks must use `https://` and non-private IP space.
