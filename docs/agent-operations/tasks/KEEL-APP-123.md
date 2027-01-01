@@ -875,3 +875,23 @@ missing marker).
 Verified: tsc clean; all 63 suites green (1 stale pin — "$0 traces"
 label; 1 real break caught: double fb-local insert via state+view,
 fixed); build clean; zero Python touched.
+
+## Round 33 (self-audit — auditor process lost across session boundary)
+
+- Duplicate `localTeams` resync: R32 added a merge `useEffect` while a
+  pre-existing `setLocalTeams(teams)` resync already existed at :142.
+  Teams only ever arrive via props (no local inserts), so the merge was
+  dead code — removed; the pre-existing resync now solely converges
+  wire truth. Auditor's "no resync" P1 half was wrong; the
+  flip-before-confirm half was the real fix.
+- `dep.status === "staging_ready"` rendered "Staging Verified" — a
+  claim upgrade over the decoded status → "Staging Ready".
+- Sweeps exhausted clean: all prop-initialized `useState` copies resync
+  or are mount-scoped; timers only drive real probes/ticks; all
+  `INITIAL_*`/`SEED_*`/`FALLBACK_*` fixtures are `isTestEnv`-gated or
+  `seeded`/`simulated`-marked; `requestPlatformJson` never rejects so
+  the marketplace publish `.then` rollback covers every failure mode;
+  `air_gap_ready` dead data inside a `simulated` catalog.
+
+Verified: tsc clean; all 63 suites green in two batches; build clean;
+zero Python touched.

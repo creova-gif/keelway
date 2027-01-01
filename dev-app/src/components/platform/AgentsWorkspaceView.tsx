@@ -305,14 +305,6 @@ export function AgentsWorkspaceView({
     onUpdateAgentModel(agentId, modelId);
   };
 
-  useEffect(() => {
-    setLocalTeams((prev) => {
-      const byId = new Map(prev.map((t) => [t.id, t]));
-      teams.forEach((t) => byId.set(t.id, t));
-      return Array.from(byId.values());
-    });
-  }, [teams]);
-
   const handleTeamDispatch = (teamId: string) => {
     void Promise.resolve(onDispatchTeam(teamId)).then((ok) => {
       if (ok === true) {
