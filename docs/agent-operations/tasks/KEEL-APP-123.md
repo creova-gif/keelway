@@ -538,3 +538,29 @@ Audit covered the R23 diff plus remaining unswept surfaces. Zero P0s for the fou
 - Full vitest sweep: 501/501 effective (4 stale pins updated: SC-7 Unverified, SIMULATED_HEAL, simulated schedule preview, simulated No-Code approval; manifest-table failure was a parallel-load flake, green isolated)
 - `npm run build` → clean, `core/dev_app_dist` regenerated
 - Zero Python changed
+
+---
+
+## Round 26 — UX-law content declutter + studio codegen honest emit
+
+### Declutter (UX laws: Jakob familiarity, say-it-once, Miller chunking, progressive disclosure)
+
+- **View h1s collapsed to nav labels** — "Project Manager · Linear-Style Issues & Sprints", "Automation · KFlow DAG & Scheduled Workflows", "Operations · Deployments, Cost Governance & SLOs", "Security Governance & Sovereign Posture", "Keelway Marketplace & Security Validator", "Documentation Knowledge Base & 9-Stage SDLC", "No-Code Builder · Natural-Language Idea to Governed App", "Specialized Lifecycle Agents & Coordinated Teams", "Product Discovery, PRDs & Release Plans" → the exact nav label (1:1 mapping between the rail item clicked and the heading landed on).
+- **Mode meta-prefixes removed** — every view description led with "Guided mode:"/"Builder mode:" restating the persistent rail toggle; dropped (the segmented control is the single indicator).
+- **Description enumerations tightened** — each view description was a comma-joined feature list duplicating the section headings below; rewritten to one task-oriented clause per mode, jargon stacks removed ("Linear-Style", "RICE", "Diataxis", "keelway.agent/v1", "SQLite WAL", "Ed25519 + SHA-256", "BYOM", "TTFT").
+- **15 panel h2s + spec-lines** — compound "A, B & C" panel headings + re-enumerating description paragraphs replaced with a short functional name and one purpose clause (e.g. "Cryptographic MCP Lockfile, Rug-Pull Firewall & Conformance Benchmark" → "MCP Lockfile & Conformance"; "Bidirectional KFlow Topology ↔ AST Code Split Studio" → "KFlow Studio").
+- **`aria-label` → `aria-labelledby`** on 16 panel `<section>`s — the region name and the visible h2 were two drifting copies of one string; the h2 is now the single source (also fixes the "and"/"/" normalization drift between the copies).
+
+### Honest-decode (R26 self-audit tail)
+
+- `renderKflowCodeAndSpans` minted `agent_id="feature-coder"` into generated KFlow Python/TS source for unassigned nodes → emits `agent_id=None` (Python) / omits `agentId` (TS).
+- Function-discovery node builder minted `agent_id: "feature-coder"` → `"unreported"` (matches the code-parse decode convention).
+- Studio "Add node" minted `agent_id: "qa-verifier"` on user-created nodes → `"unreported"` (honestly requires assignment, same class as the R23 canvas fix).
+- `localWf = wf ?? "WF-STUDIO-01"` verified honest — matches the server default; kept.
+
+### Verification (R26)
+
+- `npx tsc --noEmit` → clean
+- Full vitest sweep: 501/501 effective (20 heading/region pins updated to the new names across 16 test files; one heading pin missed in the first pass, caught and fixed)
+- `npm run build` → clean, `core/dev_app_dist` regenerated
+- Zero Python changed

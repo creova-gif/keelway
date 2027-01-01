@@ -149,7 +149,7 @@ export function BidirectionalKflowStudioPanel({
     const slug = labelText.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 24) || `studio_step_${idx}`;
     const uniqueId = nodes.some((n) => n.id === slug) ? `${slug}_${idx}` : slug;
     const prevId = nodes[nodes.length - 1]?.id;
-    const appended = [...nodes, { id: uniqueId, label: labelText, agent_id: "qa-verifier", depends_on: prevId ? [prevId] : [], requires_p10: false, line_start: null, line_end: null }];
+    const appended = [...nodes, { id: uniqueId, label: labelText, agent_id: "unreported", depends_on: prevId ? [prevId] : [], requires_p10: false, line_start: null, line_end: null }];
     try {
       const res = await syncKflowStudio(
         { workspace_id: workspaceId, workflow_id: workflowId, direction: "graph_to_code", language, nodes: appended, persist: workflowId !== "" },
@@ -204,11 +204,11 @@ export function BidirectionalKflowStudioPanel({
   const p10LockedCount = nodes.filter((n) => n.requires_p10).length;
 
   return (
-    <section aria-label="Bidirectional KFlow visual and AST code studio" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
+    <section aria-labelledby="kflow-studio-title" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold text-fg">Bidirectional KFlow Topology ↔ AST Code Split Studio</h2>
+            <h2 id="kflow-studio-title" className="text-sm font-semibold text-fg">KFlow Studio</h2>
             <SemanticBadge kind="opencore" labelOverride={`Zero-Drift · ${workflowId}`} />
             {cycleBackEdges.length > 0 ? (
               <span className="inline-flex items-center gap-1 rounded-xs border border-ochre/45 bg-ochre-subtle px-1.5 py-0.5 font-mono text-[11px] font-medium text-ochre">
@@ -218,7 +218,7 @@ export function BidirectionalKflowStudioPanel({
             ) : null}
           </div>
           <p className="text-xs text-fg-muted">
-            Direct-manipulation SVG wave blueprint paired with a live AST-synced Python &amp; TypeScript KFlow SDK editor. Click any node to illuminate its exact source span or toggle P-10 human locks.
+            Edit the DAG or its source — both stay in sync. Click a node to see its code span.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

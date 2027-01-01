@@ -74,16 +74,16 @@ export function SiemAndObservabilityPanel({
 
   return (
     <section
-      aria-label="SIEM audit streaming and OpenTelemetry observability"
+      aria-labelledby="siem-observability-title"
       className="space-y-3 rounded-md border border-border-strong bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div>
-          <h2 className="text-sm font-semibold text-fg">
-            Tamper-Evident SIEM Audit Streaming &amp; OpenTelemetry Observability
+          <h2 id="siem-observability-title" className="text-sm font-semibold text-fg">
+            SIEM Export &amp; Observability
           </h2>
           <p className="text-xs text-fg-muted">
-            Export hash-chained Record audit events in OCSF v1.1, ArcSight CEF, or NDJSON alongside live Prometheus &amp; OTLP runtime counters.
+            Stream hash-chained audit events to SIEM formats alongside live runtime metrics.
           </p>
         </div>
         <SemanticBadge kind="live" labelOverride={`Telemetry · ${workspaceId}`} />

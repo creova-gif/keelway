@@ -33,7 +33,7 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
     await user.click(await within(platformNav).findByRole("button", { name: /^Documentation$/i }));
 
     const kbrainSection = (await screen.findByRole("region", {
-      name: /KBrain scope-governed memory graph and hybrid BM25 search/i,
+      name: /KBrain Memory Graph/i,
     }));
 
     const keyInput = await within(kbrainSection).findByLabelText("KBrain fact key") as HTMLInputElement;
@@ -293,7 +293,7 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
     // Documentation -> KBrain resolve + HTTP 400 DLP error propagation
     await user.click(await within(platformNav).findByRole("button", { name: /^Documentation$/i }));
     const kbrainSection = (await screen.findByRole("region", {
-      name: /KBrain scope-governed memory graph and hybrid BM25 search/i,
+      name: /KBrain Memory Graph/i,
     }));
     const resolveBtn = await within(kbrainSection).findByRole("button", {
       name: /Resolve Conflict \(P-10 Approve\)/i,

@@ -90,7 +90,7 @@ describe("P4 console — five-destination information architecture", () => {
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText(/Project Manager is frozen in the P4 console/i)).toBeInTheDocument();
     expect(within(alert).getByText(/kw\.frozen_views=off/i)).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /Linear-Style Issues & Sprints/i })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Project Manager" })).toBeNull();
     // Route stays live — the URL still names the frozen view.
     expect(window.location.search).toContain("view=pm");
   });
@@ -130,10 +130,10 @@ describe("P4 console — five-destination information architecture", () => {
     expect(within(nav).getByRole("button", { name: /^Project Manager$/i })).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: /^Marketplace$/i })).toBeInTheDocument();
     // Frozen route renders the real surface, not the restricted state.
-    await screen.findByRole("heading", { name: /Linear-Style Issues & Sprints/i });
+    await screen.findByRole("heading", { name: "Project Manager" });
     expect(screen.queryByText(/is frozen in the P4 console/i)).toBeNull();
     await user.click(within(nav).getByRole("button", { name: /^Marketplace$/i }));
-    await screen.findByRole("heading", { name: /Keelway Marketplace & Security Validator/i });
+    await screen.findByRole("heading", { name: "Marketplace" });
   });
 
   it("posture chip is absent while egress telemetry is unmeasured", async () => {

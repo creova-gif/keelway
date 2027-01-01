@@ -27,7 +27,7 @@ describe("Phase 15C — Bounded Cyclic KFlow Sub-Graphs, Saga Compensation & Cos
     render(<CyclicKflowAndAutopilotPanel workspaceId="default" workflowId="WF-CYCLIC-01" activeRbacRole="owner" />);
 
     const panel = screen.getByRole("region", {
-      name: "Bounded Cyclic KFlow and Cost Privacy Autopilot",
+      name: "Cyclic KFlow & Autopilot",
     });
     expect(panel).toHaveAttribute("id", "cyclic-kflow-autopilot-panel");
     expect(within(panel).getByText("BOUNDED")).toBeInTheDocument();
@@ -59,7 +59,7 @@ describe("Phase 15C — Bounded Cyclic KFlow Sub-Graphs, Saga Compensation & Cos
     render(<CyclicKflowAndAutopilotPanel workspaceId="default" workflowId="WF-CYCLIC-01" activeRbacRole="owner" />);
 
     const panel = screen.getByRole("region", {
-      name: "Bounded Cyclic KFlow and Cost Privacy Autopilot",
+      name: "Cyclic KFlow & Autopilot",
     });
 
     await user.click(within(panel).getByRole("button", { name: "Trigger Saga Compensation" }));
@@ -86,7 +86,7 @@ describe("Phase 15C — Bounded Cyclic KFlow Sub-Graphs, Saga Compensation & Cos
     );
 
     const panel = screen.getByRole("region", {
-      name: "Bounded Cyclic KFlow and Cost Privacy Autopilot",
+      name: "Cyclic KFlow & Autopilot",
     });
 
     const policySelect = within(panel).getByLabelText("4D Privacy boundary policy");
@@ -232,7 +232,7 @@ describe("Phase 15C — Bounded Cyclic KFlow Sub-Graphs, Saga Compensation & Cos
     );
 
     const panel = await screen.findByRole("region", {
-      name: "Bounded Cyclic KFlow and Cost Privacy Autopilot",
+      name: "Cyclic KFlow & Autopilot",
     });
 
     await user.selectOptions(within(panel).getByLabelText("4D Privacy boundary policy"), "airgap_strict");

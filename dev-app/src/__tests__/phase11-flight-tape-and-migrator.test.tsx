@@ -33,7 +33,7 @@ describe("Phase 11C — Flight-Tape Time-Travel Debugger, OTel GenAI Wedge & Lan
     await user.click(await within(platformNav).findByRole("button", { name: /^Agents$/i }));
 
     const debuggerSec = (await screen.findByRole("region", {
-      name: /Flight-tape time-travel debugger and OTel trace evaluator/i,
+      name: /Flight-Tape Debugger/i,
     }));
     expect(await within(debuggerSec).findByText("$0 Local SQLite WAL Traces")).toBeInTheDocument();
 
@@ -217,7 +217,7 @@ describe("Phase 11C — Flight-Tape Time-Travel Debugger, OTel GenAI Wedge & Lan
 
     await user.click(await within(platformNav).findByRole("button", { name: /^Agents$/i }));
     const debuggerSec = (await screen.findByRole("region", {
-      name: /Flight-tape time-travel debugger and OTel trace evaluator/i,
+      name: /Flight-Tape Debugger/i,
     }));
 
     const sampleBtn = await within(debuggerSec).findByRole("button", { name: /^Ingest Sample OTel Trace$/i });

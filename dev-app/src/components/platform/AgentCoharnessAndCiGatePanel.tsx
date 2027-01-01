@@ -327,11 +327,11 @@ export function AgentCoharnessAndCiGatePanel({
   };
 
   return (
-    <section id="agent-coharness-ci-gate-panel" aria-label="Universal coding-agent co-harness and worktree CI gate" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
+    <section id="agent-coharness-ci-gate-panel" aria-labelledby="agent-coharness-ci-gate-title" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold text-fg">Universal Coding-Agent Co-Harness &amp; Worktree CI Gate</h2>
+            <h2 id="agent-coharness-ci-gate-title" className="text-sm font-semibold text-fg">Agent Co-Harness &amp; CI Gate</h2>
             <SemanticBadge kind="opencore" labelOverride="SQLite WAL · <10ms PreToolUse" />
             {!canMutate ? (
               <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
@@ -340,7 +340,7 @@ export function AgentCoharnessAndCiGatePanel({
             ) : null}
           </div>
           <p className="text-xs text-fg-muted">
-            Enforce PreToolUse DLP scrubbing and single-use SHA-256 P-10 tickets across Claude Code, Cursor, and Codex CLI, and gate parallel git worktrees on OpenCore $0.00 cost parity.
+            Enforce PreToolUse DLP scrubbing and single-use P-10 tickets across coding-agent CLIs.
           </p>
         </div>
       </div>

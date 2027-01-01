@@ -157,16 +157,16 @@ export function KBrainMemoryGraphPanel({
 
   return (
     <section
-      aria-label="KBrain scope-governed memory graph and hybrid BM25 search"
+      aria-labelledby="kbrain-memory-graph-title"
       className="space-y-3 rounded-md border border-border-strong bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div>
-          <h2 className="text-sm font-semibold text-fg">
-            KBrain Scope-Governed Memory Graph &amp; Hybrid BM25 + 3-Gram Search
+          <h2 id="kbrain-memory-graph-title" className="text-sm font-semibold text-fg">
+            KBrain Memory Graph
           </h2>
           <p className="text-xs text-fg-muted">
-            Enforce hierarchical ACL boundaries (local_session &rarr; project &rarr; team &rarr; org), pre-storage DLP secret blocking, and P-10 conflict resolution.
+            Hierarchical ACL scoping, pre-storage secret blocking, and P-10 conflict resolution.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">

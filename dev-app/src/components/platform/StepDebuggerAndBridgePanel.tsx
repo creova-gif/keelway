@@ -164,13 +164,13 @@ export function StepDebuggerAndBridgePanel({
   return (
     <section
       id="step-debugger-bridge-panel"
-      aria-label="Live Step-Through Debugger and VS Code Cursor Bridge"
+      aria-labelledby="step-debugger-bridge-title"
       className="space-y-4 rounded-md border border-border-strong bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold text-fg">Live Step-Through Debugger &amp; VS Code / Cursor Bridge</h2>
+            <h2 id="step-debugger-bridge-title" className="text-sm font-semibold text-fg">Step Debugger &amp; IDE Bridge</h2>
             <SemanticBadge kind={badgeSpec.kind} labelOverride={badgeSpec.labelOverride} />
             {!canMutate ? (
               <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
@@ -179,7 +179,7 @@ export function StepDebuggerAndBridgePanel({
             ) : null}
           </div>
           <p className="text-xs text-fg-muted">
-            Conditional gutter breakpoints, F10/F11/F5 frame stepping, DLP-guarded state mutation, and 4D CodeLens IDE attach.
+            Conditional breakpoints, frame stepping, and DLP-guarded state mutation.
           </p>
         </div>
 

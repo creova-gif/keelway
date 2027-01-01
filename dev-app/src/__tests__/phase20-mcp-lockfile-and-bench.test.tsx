@@ -28,13 +28,13 @@ afterEach(() => {
   window.history.replaceState({}, "", "/app/");
 });
 
-describe("Phase 20C — Cryptographic MCP Lockfile, Rug-Pull Firewall & Conformance Benchmark UI", () => {
+describe("Phase 20C — MCP Lockfile & Conformance UI", () => {
   it("Test 1: pins lockfile (PINNED + merkle_root_sha256) -> verifies clean (LOCK_VERIFIED), rug_pull (DRIFT_RUG_PULL_BLOCKED), and poisoning (POISONING_BLOCKED) -> switches tabs to certify conformance benchmark (PASS_CERTIFIED + cert_sha256)", async () => {
     const user = userEvent.setup();
     const { unmount } = render(<McpLockfileAndBenchPanel workspaceId="default" activeRbacRole="owner" />);
 
-    const panel = screen.getByRole("region", { name: "Cryptographic MCP Lockfile, Rug-Pull Firewall & Conformance Benchmark" });
-    expect(within(panel).getByRole("heading", { name: "Cryptographic MCP Lockfile, Rug-Pull Firewall & Conformance Benchmark" })).toBeInTheDocument();
+    const panel = screen.getByRole("region", { name: "MCP Lockfile & Conformance" });
+    expect(within(panel).getByRole("heading", { name: "MCP Lockfile & Conformance" })).toBeInTheDocument();
     expect(within(panel).getByTestId("kpi-pinned-lockfiles")).toHaveTextContent("0");
     expect(within(panel).getByTestId("kpi-latest-merkle-root")).toHaveTextContent("unpinned");
     expect(within(panel).getByLabelText("Lockfile Name")).toHaveValue("keelway.lock.json");
@@ -116,7 +116,7 @@ describe("Phase 20C — Cryptographic MCP Lockfile, Rug-Pull Firewall & Conforma
     expect((await fetchConformanceBenchmarks("default")).count).toBe(3);
 
     render(<McpLockfileAndBenchPanel workspaceId="default" activeRbacRole="owner" />);
-    const hydrated = screen.getByRole("region", { name: "Cryptographic MCP Lockfile, Rug-Pull Firewall & Conformance Benchmark" });
+    const hydrated = screen.getByRole("region", { name: "MCP Lockfile & Conformance" });
     expect(await within(hydrated).findByTestId("kpi-pinned-lockfiles")).toHaveTextContent("1");
     expect(await within(hydrated).findByTestId("kpi-firewall-verifications")).toHaveTextContent("3");
   });
@@ -163,7 +163,7 @@ describe("Phase 20C — Cryptographic MCP Lockfile, Rug-Pull Firewall & Conforma
     );
 
     const publishSection = screen.getByRole("region", { name: "Validate and publish package" });
-    const lockPanel = await screen.findByRole("region", { name: "Cryptographic MCP Lockfile, Rug-Pull Firewall & Conformance Benchmark" });
+    const lockPanel = await screen.findByRole("region", { name: "MCP Lockfile & Conformance" });
     expect(Boolean(publishSection.compareDocumentPosition(lockPanel) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(await within(lockPanel).findByTestId("kpi-pinned-lockfiles")).toHaveTextContent("1");
 
@@ -182,7 +182,7 @@ describe("Phase 20C — Cryptographic MCP Lockfile, Rug-Pull Firewall & Conforma
     expect(canRbacMutateSupplyChain("developer")).toBe(true);
 
     const { rerender } = render(<McpLockfileAndBenchPanel workspaceId="default" activeRbacRole="auditor" />);
-    const panel = screen.getByRole("region", { name: "Cryptographic MCP Lockfile, Rug-Pull Firewall & Conformance Benchmark" });
+    const panel = screen.getByRole("region", { name: "MCP Lockfile & Conformance" });
     await within(panel).findByTestId("kpi-pinned-lockfiles");
 
     expect(within(panel).getByText("RBAC: auditor (read-only)")).toBeInTheDocument();
@@ -210,7 +210,7 @@ describe("Phase 20C — Cryptographic MCP Lockfile, Rug-Pull Firewall & Conforma
   it("Test 4: passes axe-core WCAG 2.2 AA accessibility audit with 0 violations across both tabs in dark and light themes", async () => {
     const user = userEvent.setup();
     const { container } = render(<McpLockfileAndBenchPanel workspaceId="default" activeRbacRole="owner" />);
-    const panel = screen.getByRole("region", { name: "Cryptographic MCP Lockfile, Rug-Pull Firewall & Conformance Benchmark" });
+    const panel = screen.getByRole("region", { name: "MCP Lockfile & Conformance" });
 
     await user.click(within(panel).getByRole("button", { name: "Pin MCP lockfile" }));
     await within(panel).findByTestId("lockfile-status-badge");

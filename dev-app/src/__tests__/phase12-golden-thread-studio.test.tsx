@@ -53,24 +53,24 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     // Click Stage 01 in Guided Non-Coder mode -> jumps to No-Code Builder
     await user.click(stage1Btn);
     expect(stage1Btn).toHaveAttribute("aria-current", "step");
-    expect(await screen.findByRole("heading", { name: /No-Code Builder · Natural-Language Idea to Governed App/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No-Code Builder" })).toBeInTheDocument();
 
     // Advance 1 -> Stage 02 (Build & Sync Studio -> Automation)
     const advanceBtn = await within(journeyRegion).findByRole("button", { name: "Advance golden thread stage" });
     expect(advanceBtn).toHaveTextContent(/Next in Golden Thread: Build & Sync Studio/i);
     await user.click(advanceBtn);
     expect(stage2Btn).toHaveAttribute("aria-current", "step");
-    expect(await screen.findByRole("heading", { name: /Automation · KFlow DAG & Scheduled Workflows/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Automation" })).toBeInTheDocument();
 
     // Advance 2 -> Stage 03 (Scrub & Blast-Radius -> Agents)
     await user.click(await within(journeyRegion).findByRole("button", { name: "Advance golden thread stage" }));
     expect(stage3Btn).toHaveAttribute("aria-current", "step");
-    expect(await screen.findByRole("heading", { name: /Specialized Lifecycle Agents & Coordinated Teams/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Agents" })).toBeInTheDocument();
 
     // Advance 3 -> Stage 04 (Govern & Ship -> Security)
     await user.click(await within(journeyRegion).findByRole("button", { name: "Advance golden thread stage" }));
     expect(stage4Btn).toHaveAttribute("aria-current", "step");
-    expect(await screen.findByRole("heading", { name: /Security Governance & Sovereign Posture/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Security" })).toBeInTheDocument();
 
     // Builder-mode Home is a golden-thread surface — the strip reappears there
     const platformNav = await screen.findByRole("navigation", { name: "Unified platform views" });
@@ -96,7 +96,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     await user.click(await within(platformNav).findByRole("button", { name: /^Automation$/i }));
 
     const studioSec = (await screen.findByRole("region", {
-      name: "Bidirectional KFlow visual and AST code studio",
+      name: "KFlow Studio",
     }));
     const svgGraph = await within(studioSec).findByRole("img", { name: "KFlow topological SVG graph" });
     expect(svgGraph.querySelectorAll("path").length).toBeGreaterThanOrEqual(3);
@@ -155,7 +155,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     await user.click(await within(platformNav).findByRole("button", { name: /^Agents$/i }));
 
     const debuggerSec = (await screen.findByRole("region", {
-      name: /Flight-tape time-travel debugger and OTel trace evaluator/i,
+      name: /Flight-Tape Debugger/i,
     }));
     const scrubberSec = await within(debuggerSec).findByRole("region", {
       name: "Flight-tape waterfall timeline scrubber",
@@ -307,7 +307,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
 
     // Exercise Studio KFlow Sync + HTTP 400 alert
     await user.click(await within(platformNav).findByRole("button", { name: /^Automation$/i }));
-    const studioSec = (await screen.findByRole("region", { name: "Bidirectional KFlow visual and AST code studio" }));
+    const studioSec = (await screen.findByRole("region", { name: "KFlow Studio" }));
     expect(await within(studioSec).findByRole("button", { name: "Select studio node live_ship" })).toBeInTheDocument();
 
     failSyncOnce = true;
@@ -316,7 +316,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
 
     // Exercise Blast-Radius + Prompt Gate live endpoints
     await user.click(await within(platformNav).findByRole("button", { name: /^Agents$/i }));
-    const debuggerSec = (await screen.findByRole("region", { name: /Flight-tape time-travel debugger/i }));
+    const debuggerSec = (await screen.findByRole("region", { name: /Flight-Tape Debugger/i }));
     await user.click(await within(debuggerSec).findByRole("button", { name: "Audit sandbox blast-radius" }));
     expect(await within(debuggerSec).findByText("nominal_confined")).toBeInTheDocument();
 

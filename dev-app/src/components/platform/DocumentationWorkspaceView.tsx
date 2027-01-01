@@ -156,13 +156,11 @@ export function DocumentationWorkspaceView({
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">
-            Documentation Knowledge Base &amp; 9-Stage SDLC
-          </h1>
+          <h1 className="text-base font-semibold text-fg">Documentation</h1>
           <p className="text-xs text-fg-muted">
             {experienceMode === "non_coder"
-              ? "Guided tutorials and plain-language explanations synced with your live project."
-              : "Diataxis technical documentation + canonical cross-agent engineering contract (Antigravity · Claude Code · Devin · gstack)."}
+              ? "Tutorials and plain-language explanations synced with your live project."
+              : "Docs editor plus the canonical cross-agent engineering contract."}
           </p>
         </div>
       </div>

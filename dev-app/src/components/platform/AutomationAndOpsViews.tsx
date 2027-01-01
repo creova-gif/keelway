@@ -142,11 +142,11 @@ export function AutomationWorkspaceView({
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">Automation · KFlow DAG &amp; Scheduled Workflows</h1>
+          <h1 className="text-base font-semibold text-fg">Automation</h1>
           <p className="text-xs text-fg-muted">
             {experienceMode === "non_coder"
-              ? "Guided mode: Automate recurring business checks, notifications, and QA steps with visual progress and one-click retry."
-              : "Compile durable KFlow DAG specifications with node dependency graphs, cron/webhook triggers, and token budgets."}
+              ? "Automate recurring checks, notifications, and QA steps — visual progress and one-click retry."
+              : "Durable KFlow DAGs with dependency graphs, cron/webhook triggers, and token budgets."}
           </p>
         </div>
         <span className="font-mono text-[11px] text-fg-muted">{`${workflows.length} KFlow DAGs`}</span>
@@ -446,8 +446,8 @@ export function OperationsWorkspaceView({
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">Operations · Deployments, Cost Governance &amp; SLOs</h1>
-          <p className="text-xs text-fg-muted">Monitor managed deployments, P-10 human-confirmed rollbacks, OpenCore $0.00 local inference vs BYOM spend, and TTFT latency SLOs.</p>
+          <h1 className="text-base font-semibold text-fg">Operations</h1>
+          <p className="text-xs text-fg-muted">Deployments, spend, quotas, and latency SLOs for the fleet.</p>
         </div>
         <span className="font-mono text-[11px] text-fg-muted">{`Quota ceiling · ${tier.badgeLabel} · local selection`}</span>
       </div>

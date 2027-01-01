@@ -335,11 +335,11 @@ export function FormalSafetyAndEdgeMeshPanel({
   };
 
   return (
-    <section id="formal-safety-edge-mesh-panel" aria-label="Formal safety state-machine verifier and federated edge mesh" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
+    <section id="formal-safety-edge-mesh-panel" aria-labelledby="formal-safety-edge-mesh-title" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold text-fg">Formal Safety State-Machine Verifier &amp; Federated Edge Mesh</h2>
+            <h2 id="formal-safety-edge-mesh-title" className="text-sm font-semibold text-fg">Safety Verifier &amp; Edge Mesh</h2>
             <SemanticBadge kind="opencore" labelOverride="SQLite WAL · Hardware Attested" />
             {!canMutate ? (
               <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
@@ -348,7 +348,7 @@ export function FormalSafetyAndEdgeMeshPanel({
             ) : null}
           </div>
           <p className="text-xs text-fg-muted">
-            Prove bounded state-machine safety invariants before execution and orchestrate zero-raw-PII workloads across Apple Metal Secure Enclave and Confidential Compute clusters.
+            Prove state-machine invariants before execution; run zero-raw-PII workloads on attested hardware.
           </p>
         </div>
       </div>

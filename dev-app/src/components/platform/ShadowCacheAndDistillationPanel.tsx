@@ -340,15 +340,15 @@ export function ShadowCacheAndDistillationPanel({
   const tabPanelId = `${uid}-tabpanel`;
 
   return (
-    <section id="shadow-cache-distillation-panel" aria-label="Semantic Prompt Cache, Shadow Dual-Run & QLoRA Distillation" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
+    <section id="shadow-cache-distillation-panel" aria-labelledby="shadow-cache-distill-title" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold text-fg">Semantic Prompt Cache, Shadow Dual-Run &amp; QLoRA Distillation</h2>
+            <h2 id="shadow-cache-distill-title" className="text-sm font-semibold text-fg">Prompt Cache &amp; Distillation</h2>
             <SemanticBadge kind="opencore" labelOverride="SQLite WAL · 3-Gram Cache + QLoRA" />
             {isReadOnlyRole ? <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">{`RBAC: ${activeRbacRole} (read-only)`}</span> : null}
           </div>
-          <p className="text-xs text-fg-muted">Serve exact &amp; 3-gram semantic prompt cache hits at $0.00, capture DLP-scrubbed Frontier-vs-OpenCore shadow pairs, and compile SFT/DPO QLoRA adapters with Canary Promotion Gates.</p>
+          <p className="text-xs text-fg-muted">Cached prompt hits at $0, shadow dual-run pairs, and adapter compilation behind promotion gates.</p>
         </div>
       </div>
 

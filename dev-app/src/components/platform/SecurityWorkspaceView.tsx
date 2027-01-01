@@ -37,9 +37,9 @@ export function SecurityPostureBanner({
     <section aria-label="Security governance posture summary" className="border-b border-border bg-chrome px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-sm font-semibold text-fg">Security Governance &amp; Sovereign Posture</h1>
+          <h1 className="text-sm font-semibold text-fg">Security</h1>
           <p className="text-xs text-fg-muted">
-            Unified RBAC, SQLite WAL tenant isolation, Ed25519 + SHA-256 package signing, and hash-chained Record audit ledger.
+            Access control, tenant isolation, package signing, and the audit ledger.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">

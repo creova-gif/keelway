@@ -336,11 +336,11 @@ export function CyclicKflowAndAutopilotPanel({
   const badgeSpec = resolveCyclicStatusBadge(activeRun ? activeRun.status : "IDLE");
 
   return (
-    <section id="cyclic-kflow-autopilot-panel" aria-label="Bounded Cyclic KFlow and Cost Privacy Autopilot" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
+    <section id="cyclic-kflow-autopilot-panel" aria-labelledby="cyclic-kflow-autopilot-title" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold text-fg">Bounded Cyclic KFlow &amp; Cost/Privacy Autopilot</h2>
+            <h2 id="cyclic-kflow-autopilot-title" className="text-sm font-semibold text-fg">Cyclic KFlow &amp; Autopilot</h2>
             <SemanticBadge kind={badgeSpec.kind} labelOverride={badgeSpec.labelOverride} />
             {!canMutate ? (
               <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
@@ -349,7 +349,7 @@ export function CyclicKflowAndAutopilotPanel({
             ) : null}
           </div>
           <p className="text-xs text-fg-muted">
-            Bounded critic reflection loops, dynamic map-reduce shards, reverse-order saga compensation, and pre-run 4D cost/privacy autopilot.
+            Bounded reflection loops with compensation and a pre-run cost/privacy gate.
           </p>
         </div>
 

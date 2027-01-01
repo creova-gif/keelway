@@ -129,12 +129,12 @@ export function FlightTapeDebuggerPanel({
   const evalBadgeId = promotedCase ? (promotedCase.case_id.startsWith("evalcase-") ? promotedCase.case_id : `evalcase-${promotedCase.case_id}`) : "";
 
   return (
-    <section aria-label="Flight-tape time-travel debugger and OTel trace evaluator" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
+    <section aria-labelledby="flight-tape-debugger-title" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
         <div className="space-y-1">
-          <h2 className="text-sm font-semibold text-fg">Flight-Tape Time-Travel Debugger &amp; OTel GenAI Trace Wedge</h2>
+          <h2 id="flight-tape-debugger-title" className="text-sm font-semibold text-fg">Flight-Tape Debugger</h2>
           <p className="text-xs text-fg-muted">
-            Ingest zero-cost OpenTelemetry GenAI traces into local SQLite WAL with automatic DLP secret scrubbing, fork counterfactual steps reusing cached upstream work at $0, and promote traces to Golden Evals.
+            Ingest OTel GenAI traces with DLP scrubbing, fork counterfactual steps reusing cached work, and promote to Golden Evals.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">

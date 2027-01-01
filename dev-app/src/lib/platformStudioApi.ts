@@ -190,7 +190,7 @@ function renderKflowCodeAndSpans(
         const deps = (n.depends_on ?? []).map((d) => `"${d}"`).join(", ");
         lines.push(
           "studio.node(", `    id="${n.id}",`, `    label="${n.label ?? n.id}",`,
-          `    agent_id="${n.agent_id ?? "feature-coder"}",`, `    depends_on=[${deps}],`,
+          `    agent_id=${n.agent_id ? `"${n.agent_id}"` : "None"},`, `    depends_on=[${deps}],`,
           `    requires_p10=${n.requires_p10 ? "True" : "False"},`, ")",
         );
         spanById.set(n.id, { start, end: lines.length });
@@ -206,7 +206,8 @@ function renderKflowCodeAndSpans(
         const deps = (n.depends_on ?? []).map((d) => `"${d}"`).join(", ");
         lines.push(
           "studio.node({", `  id: "${n.id}",`, `  label: "${n.label ?? n.id}",`,
-          `  agentId: "${n.agent_id ?? "feature-coder"}",`, `  dependsOn: [${deps}],`,
+          ...(n.agent_id ? [`  agentId: "${n.agent_id}",`] : []),
+          `  dependsOn: [${deps}],`,
           `  requiresP10: ${n.requires_p10 ? "true" : "false"},`, "});",
         );
         spanById.set(n.id, { start, end: lines.length });
@@ -253,7 +254,7 @@ function parseNodesAndCyclesFromCode(sourceCode: string): { nodes: StudioKflowNo
       const id = m[1]!;
       const startLine = lineAt(m.index ?? 0);
       nodes.push({
-        id, label: id.replace(/_/g, " "), agent_id: "feature-coder", depends_on: prevId ? [prevId] : [],
+        id, label: id.replace(/_/g, " "), agent_id: "unreported", depends_on: prevId ? [prevId] : [],
         requires_p10: /review|gate|p10/i.test(id), line_start: startLine, line_end: Math.min(sourceCode.split("\n").length, startLine + 3),
       });
       prevId = id;

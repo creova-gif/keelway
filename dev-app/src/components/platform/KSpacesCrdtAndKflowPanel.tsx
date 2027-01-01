@@ -104,12 +104,12 @@ export function KSpacesCrdtAndKflowPanel({
   const vectorEntries = Object.entries(crdtState?.vector_clock ?? {});
 
   return (
-    <section aria-label="Topological KFlow DAG runner and KSpaces CRDT sync" className="space-y-3 rounded-md border border-border-strong bg-surface p-4">
+    <section aria-labelledby="kspaces-kflow-title" className="space-y-3 rounded-md border border-border-strong bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div>
-          <h2 className="text-sm font-semibold text-fg">Live KFlow Topological DAG Runner &amp; KSpaces CRDT Sync</h2>
+          <h2 id="kspaces-kflow-title" className="text-sm font-semibold text-fg">KFlow DAG Runner &amp; KSpaces Sync</h2>
           <p className="text-xs text-fg-muted">
-            Execute dependency-ordered wave graphs with P-10 human-only gates alongside multi-peer LWW-Element-Set CRDT state replication.
+            Dependency-ordered wave execution with P-10 gates and multi-peer state replication.
           </p>
         </div>
         <SemanticBadge kind="opencore" detail={`Workspace · ${workspaceId}`} />

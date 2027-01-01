@@ -65,7 +65,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
 
     // 2. Visit Agents
     await user.click(within(platformNav).getByRole("button", { name: /^Agents$/i }));
-    expect(await screen.findByRole("heading", { name: /Specialized Lifecycle Agents & Coordinated Teams/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Agents" })).toBeInTheDocument();
     expect(screen.getByText(/Idea-to-Production Squad/i)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "issue-triager" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "nocode-app-builder" })).toBeInTheDocument();
@@ -95,7 +95,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
 
     // 3. Visit Project Manager
     await user.click(within(platformNav).getByRole("button", { name: /^Project Manager$/i }));
-    expect(await screen.findByRole("heading", { name: /Project Manager · Linear-Style Issues & Sprints/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Project Manager" })).toBeInTheDocument();
     expect(screen.getByText("KEEL-101")).toBeInTheDocument();
 
     // Visit Chat — first-class rail view (KEEL-APP-081): session switcher + thread + composer
@@ -107,34 +107,34 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
 
     // 4. Visit Product
     await user.click(within(platformNav).getByRole("button", { name: /^Product$/i }));
-    expect(await screen.findByRole("heading", { name: /Product Discovery, PRDs & Release Plans/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Product" })).toBeInTheDocument();
     expect(screen.getAllByText(/PRD-01/i).length).toBeGreaterThan(0);
 
     // 5. Visit Automation
     await user.click(within(platformNav).getByRole("button", { name: /^Automation$/i }));
-    expect(await screen.findByRole("heading", { name: /Automation · KFlow DAG & Scheduled Workflows/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Automation" })).toBeInTheDocument();
 
     // 6. Visit Marketplace
     await user.click(within(platformNav).getByRole("button", { name: /^Marketplace$/i }));
-    expect(await screen.findByRole("heading", { name: /Keelway Marketplace & Security Validator/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Marketplace" })).toBeInTheDocument();
 
     // 7. Visit Security (wraps RecordAuditLedger with RBAC/tenant/plugin posture)
     await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
-    expect(await screen.findByRole("heading", { name: /Security Governance & Sovereign Posture/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Security" })).toBeInTheDocument();
     expect(await screen.findByRole("table", { name: /Record SHA-256 audit ledger/i })).toBeInTheDocument();
 
     // 8. Visit Documentation
     await user.click(within(platformNav).getByRole("button", { name: /^Documentation$/i }));
-    expect(await screen.findByRole("heading", { name: /Documentation Knowledge Base & 9-Stage SDLC/i })).toBeInTheDocument();
-    expect(screen.getAllByText(/Antigravity · Claude Code · Devin · gstack/i).length).toBeGreaterThan(0);
+    expect(await screen.findByRole("heading", { name: "Documentation" })).toBeInTheDocument();
+    expect(screen.getAllByText(/canonical cross-agent engineering contract/i).length).toBeGreaterThan(0);
 
     // 9. Visit Operations
     await user.click(within(platformNav).getByRole("button", { name: /^Operations$/i }));
-    expect(await screen.findByRole("heading", { name: /Operations · Deployments, Cost Governance & SLOs/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Operations" })).toBeInTheDocument();
 
     // 10. Visit No-Code Builder
     await user.click(within(platformNav).getByRole("button", { name: /^No-Code Builder$/i }));
-    expect(await screen.findByRole("heading", { name: /No-Code Builder · Natural-Language Idea to Governed App/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No-Code Builder" })).toBeInTheDocument();
 
     // Return to IDE -> verify composer draft, project context, and pending P-10 approval are 100% intact
     await user.click(within(platformNav).getByRole("button", { name: /^Workspace$/i }));
@@ -744,7 +744,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     const paletteSearch = await screen.findByRole("combobox", { name: /Search commands, tasks, files/i });
     await user.type(paletteSearch, "Open Documentation Knowledge Base");
     await user.keyboard("{Enter}");
-    expect(await screen.findByRole("heading", { name: /Documentation Knowledge Base & 9-Stage SDLC/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Documentation" })).toBeInTheDocument();
 
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
 

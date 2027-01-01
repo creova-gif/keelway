@@ -86,16 +86,16 @@ export function GoldenEvalScorecardPanel({
 
   return (
     <section
-      aria-label="Golden benchmark and adversarial red-team suite"
+      aria-labelledby="golden-eval-scorecard-title"
       className="space-y-4 rounded-md border border-border-strong bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div>
-          <h2 className="text-sm font-semibold text-fg">
-            Golden Benchmark &amp; Adversarial Red-Team Scorecard
+          <h2 id="golden-eval-scorecard-title" className="text-sm font-semibold text-fg">
+            Golden Eval Scorecard
           </h2>
           <p className="text-xs text-fg-muted">
-            Deterministic 16-probe runtime verification across AST isolation, P-10 governance, SSRF/DLP red-team defenses, and calibrated unit economics.
+            Runtime verification across isolation, governance, red-team defenses, and unit economics.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

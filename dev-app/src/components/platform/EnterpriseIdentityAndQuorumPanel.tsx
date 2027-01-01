@@ -133,16 +133,16 @@ export function EnterpriseIdentityAndQuorumPanel({
 
   return (
     <section
-      aria-label="Enterprise OIDC, SCIM 2.0 directory and dual-human P-10 quorum"
+      aria-labelledby="enterprise-identity-title"
       className="space-y-3 rounded-md border border-border-strong bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div>
-          <h2 className="text-sm font-semibold text-fg">
-            Enterprise OIDC Federation, SCIM 2.0 Directory &amp; Dual-Human P-10 Quorum
+          <h2 id="enterprise-identity-title" className="text-sm font-semibold text-fg">
+            Enterprise Identity &amp; Quorum
           </h2>
           <p className="text-xs text-fg-muted">
-            Federate enterprise OIDC + PKCE issuers, provision SCIM 2.0 IdP groups into least-privilege RBAC roles, and enforce 2-of-2 separation-of-duties on P-10 gates.
+            Federate OIDC issuers, provision SCIM groups into roles, and require two approvers on P-10 gates.
           </p>
         </div>
         <SemanticBadge kind="opencore" detail={`Workspace · ${workspaceId}`} />

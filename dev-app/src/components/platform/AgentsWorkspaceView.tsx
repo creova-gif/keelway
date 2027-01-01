@@ -314,11 +314,11 @@ export function AgentsWorkspaceView({
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">Specialized Lifecycle Agents &amp; Coordinated Teams</h1>
+          <h1 className="text-base font-semibold text-fg">Agents</h1>
           <p className="text-xs text-fg-muted">
             {experienceMode === "non_coder"
-              ? "Guided mode: Pick a ready-made specialist squad below to plan, build, test, and document your project with human approval safety."
-              : "Builder mode: 12 built-in keelway.agent/v1 lifecycle agents + coordinated multi-agent swarms with scoped tool envelopes and P-10 gates."}
+              ? "Pick a ready-made specialist squad to plan, build, test, and document your project — human approval stays on."
+              : "Lifecycle agents and coordinated squads, each with scoped tool envelopes."}
           </p>
         </div>
         <SemanticBadge

@@ -30,9 +30,9 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
     render(<StructuredOutputAndSelfHealingPanel workspaceId="default" activeRbacRole="owner" />);
 
     const panel = screen.getByRole("region", {
-      name: "Structured-output normalizer and self-healing root-causer",
+      name: "Structured Output & Self-Healing",
     });
-    expect(within(panel).getByRole("heading", { name: "Structured-Output Normalizer & Self-Healing Root-Causer" })).toBeInTheDocument();
+    expect(within(panel).getByRole("heading", { name: "Structured Output & Self-Healing" })).toBeInTheDocument();
 
     const providerSelect = within(panel).getByLabelText("Provider Wire Format");
     await user.click(within(panel).getByRole("button", { name: "Normalize Content Blocks" }));
@@ -79,7 +79,7 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
     render(<StructuredOutputAndSelfHealingPanel workspaceId="default" activeRbacRole="owner" />);
 
     const panel = screen.getByRole("region", {
-      name: "Structured-output normalizer and self-healing root-causer",
+      name: "Structured Output & Self-Healing",
     });
 
     const scenarioSelect = within(panel).getByLabelText("Failure Trace Scenario");
@@ -113,7 +113,7 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
     render(<StructuredOutputAndSelfHealingPanel workspaceId="default" activeRbacRole="auditor" />);
 
     const panel = screen.getByRole("region", {
-      name: "Structured-output normalizer and self-healing root-causer",
+      name: "Structured Output & Self-Healing",
     });
     expect(within(panel).getByText("RBAC: auditor (read-only)")).toBeInTheDocument();
 
@@ -195,8 +195,8 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
       />,
     );
 
-    const flightPanel = await screen.findByRole("region", { name: "Flight-tape time-travel debugger and OTel trace evaluator" });
-    const healingPanel = await screen.findByRole("region", { name: "Structured-output normalizer and self-healing root-causer" });
+    const flightPanel = await screen.findByRole("region", { name: "Flight-Tape Debugger" });
+    const healingPanel = await screen.findByRole("region", { name: "Structured Output & Self-Healing" });
     expect(flightPanel.compareDocumentPosition(healingPanel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await user.click(within(healingPanel).getByRole("button", { name: "Diagnose Root Cause" }));

@@ -33,14 +33,14 @@ export function CycloneDxSbomPanel({
 
   return (
     <section
-      aria-label="CycloneDX 1.5 SBOM and supply-chain provenance"
+      aria-labelledby="cyclonedx-sbom-title"
       className="space-y-3 rounded-md border border-border-strong bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div>
-          <h2 className="text-sm font-semibold text-fg">CycloneDX 1.5 SBOM &amp; Supply-Chain Provenance</h2>
+          <h2 id="cyclonedx-sbom-title" className="text-sm font-semibold text-fg">CycloneDX SBOM &amp; Provenance</h2>
           <p className="text-xs text-fg-muted">
-            Generate deterministic Software Bill of Materials manifests and verify cryptographic SHA-256 Merkle component provenance.
+            Generate SBOM manifests and verify component provenance.
           </p>
         </div>
         <Button size="sm" variant="primary" loading={loading} onClick={() => { void handleGenerateAndVerify(); }}>

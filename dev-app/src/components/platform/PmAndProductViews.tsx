@@ -175,11 +175,11 @@ export function ProjectManagerView({
     <div className="mx-auto max-w-6xl space-y-5 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">Project Manager · Linear-Style Issues &amp; Sprints</h1>
+          <h1 className="text-base font-semibold text-fg">Project Manager</h1>
           <p className="text-xs text-fg-muted">
             {experienceMode === "non_coder"
-              ? "Guided mode: Track every milestone in plain English and click 'Delegate to Agent' to assign work automatically."
-              : "Shared issue board synchronized with PRDs, git branches, lifecycle agents, and P-10 verification gates."}
+              ? "Track milestones in plain English — 'Delegate to Agent' assigns work."
+              : "Issue board synced with PRDs, branches, agents, and approval gates."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-fg-muted">
@@ -513,11 +513,11 @@ export function ProductWorkspaceView({
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">Product Discovery, PRDs &amp; Release Plans</h1>
+          <h1 className="text-base font-semibold text-fg">Product</h1>
           <p className="text-xs text-fg-muted">
             {experienceMode === "non_coder"
-              ? "Guided mode: Review product goals, check off acceptance criteria, and see which sprint tasks deliver each feature."
-              : "Structured PRDs with RICE prioritization, executable acceptance criteria, user feedback evidence, and linked KEEL sprint issues."}
+              ? "Review product goals, check off acceptance criteria, and see which sprint tasks deliver each feature."
+              : "PRDs with prioritization scoring, acceptance criteria, feedback evidence, and linked issues."}
           </p>
         </div>
         <span className="font-mono text-[11px] text-fg-muted">{`${localPrds.length} Active PRDs`}</span>

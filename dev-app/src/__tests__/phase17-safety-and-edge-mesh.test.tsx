@@ -26,17 +26,17 @@ afterEach(() => {
   window.history.replaceState({}, "", "/app/");
 });
 
-describe("Phase 17C — Formal Safety State-Machine Verifier & Federated Edge Mesh", () => {
+describe("Phase 17C — Safety Verifier & Edge Mesh", () => {
   it("Test 1: loads initial mesh nodes, verifies state-machine safety (VIOLATION_FOUND + counterexample path), and injects P-10 guard to reach VERIFIED_SAFE", async () => {
     const user = userEvent.setup();
     render(<FormalSafetyAndEdgeMeshPanel workspaceId="default" activeRbacRole="owner" />);
 
     const panel = screen.getByRole("region", {
-      name: "Formal safety state-machine verifier and federated edge mesh",
+      name: "Safety Verifier & Edge Mesh",
     });
     expect(
       within(panel).getByRole("heading", {
-        name: "Formal Safety State-Machine Verifier & Federated Edge Mesh",
+        name: "Safety Verifier & Edge Mesh",
       }),
     ).toBeInTheDocument();
 
@@ -101,7 +101,7 @@ describe("Phase 17C — Formal Safety State-Machine Verifier & Federated Edge Me
 
     const { unmount } = render(<FormalSafetyAndEdgeMeshPanel workspaceId="default" activeRbacRole="owner" />);
     const panel = screen.getByRole("region", {
-      name: "Formal safety state-machine verifier and federated edge mesh",
+      name: "Safety Verifier & Edge Mesh",
     });
 
     const dataClassSelect = within(panel).getByLabelText("Data Classification");
@@ -150,7 +150,7 @@ describe("Phase 17C — Formal Safety State-Machine Verifier & Federated Edge Me
 
     render(<FormalSafetyAndEdgeMeshPanel workspaceId="default" activeRbacRole="auditor" />);
     const panel = screen.getByRole("region", {
-      name: "Formal safety state-machine verifier and federated edge mesh",
+      name: "Safety Verifier & Edge Mesh",
     });
 
     expect(within(panel).getByText("RBAC: auditor (read-only)")).toBeInTheDocument();
@@ -222,7 +222,7 @@ describe("Phase 17C — Formal Safety State-Machine Verifier & Federated Edge Me
     );
 
     const safetyMeshPanel = await screen.findByRole("region", {
-      name: "Formal safety state-machine verifier and federated edge mesh",
+      name: "Safety Verifier & Edge Mesh",
     });
     await within(safetyMeshPanel).findByText("edge-mac-m3-max");
 

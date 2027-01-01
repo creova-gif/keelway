@@ -23,7 +23,7 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
     render(<StepDebuggerAndBridgePanel workspaceId="default" activeRbacRole="owner" />);
 
     const panel = screen.getByRole("region", {
-      name: "Live Step-Through Debugger and VS Code Cursor Bridge",
+      name: "Step Debugger & IDE Bridge",
     });
     expect(panel).toHaveAttribute("id", "step-debugger-bridge-panel");
     expect(within(panel).getByText("unreported")).toBeInTheDocument();
@@ -68,7 +68,7 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
     render(<StepDebuggerAndBridgePanel workspaceId="default" activeRbacRole="owner" />);
 
     const panel = screen.getByRole("region", {
-      name: "Live Step-Through Debugger and VS Code Cursor Bridge",
+      name: "Step Debugger & IDE Bridge",
     });
 
     await user.click(within(panel).getByRole("button", { name: "Start Debug Session" }));
@@ -120,7 +120,7 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
     );
 
     const panel = screen.getByRole("region", {
-      name: "Live Step-Through Debugger and VS Code Cursor Bridge",
+      name: "Step Debugger & IDE Bridge",
     });
 
     await user.click(within(panel).getByRole("button", { name: "Start Debug Session" }));
@@ -253,7 +253,7 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
     );
 
     const panel = await screen.findByRole("region", {
-      name: "Live Step-Through Debugger and VS Code Cursor Bridge",
+      name: "Step Debugger & IDE Bridge",
     });
 
     // Verify 4D Routing CodeLens items normalized from live FastAPI schema (p50_ms + bridge.*_attach_uri)

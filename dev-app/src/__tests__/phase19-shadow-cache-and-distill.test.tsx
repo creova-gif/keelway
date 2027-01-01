@@ -28,13 +28,13 @@ afterEach(() => {
   window.history.replaceState({}, "", "/app/");
 });
 
-describe("Phase 19C — Semantic Prompt Cache, Shadow Dual-Run & QLoRA Distillation UI", () => {
+describe("Phase 19C — Prompt Cache & Distillation UI", () => {
   it("Test 1: runs shadow evaluation -> exact & 3-gram shingle CACHE_HIT, enforces workspace/task isolation + DLP scrubbing, and switches tabs to compile dpo_preference dataset + PROMOTE_TO_OPENCORE gate", async () => {
     const user = userEvent.setup();
     const { unmount } = render(<ShadowCacheAndDistillationPanel workspaceId="default" activeRbacRole="owner" />);
 
-    const panel = screen.getByRole("region", { name: "Semantic Prompt Cache, Shadow Dual-Run & QLoRA Distillation" });
-    expect(within(panel).getByRole("heading", { name: "Semantic Prompt Cache, Shadow Dual-Run & QLoRA Distillation" })).toBeInTheDocument();
+    const panel = screen.getByRole("region", { name: "Prompt Cache & Distillation" });
+    expect(within(panel).getByRole("heading", { name: "Prompt Cache & Distillation" })).toBeInTheDocument();
     expect(within(panel).getByTestId("kpi-cache-hit-rate")).toHaveTextContent("unreported");
 
     // 1. First evaluation captures shadow pair & populates semantic prompt cache
@@ -113,7 +113,7 @@ describe("Phase 19C — Semantic Prompt Cache, Shadow Dual-Run & QLoRA Distillat
     expect((await fetchDistillationDatasets("default")).count).toBe(2);
 
     render(<ShadowCacheAndDistillationPanel workspaceId="default" activeRbacRole="owner" />);
-    const hydrated = screen.getByRole("region", { name: "Semantic Prompt Cache, Shadow Dual-Run & QLoRA Distillation" });
+    const hydrated = screen.getByRole("region", { name: "Prompt Cache & Distillation" });
     expect(await within(hydrated).findByTestId("kpi-captured-shadow-pairs")).toHaveTextContent("3");
   });
 
@@ -161,7 +161,7 @@ describe("Phase 19C — Semantic Prompt Cache, Shadow Dual-Run & QLoRA Distillat
       />,
     );
 
-    const panel = await screen.findByRole("region", { name: "Semantic Prompt Cache, Shadow Dual-Run & QLoRA Distillation" });
+    const panel = await screen.findByRole("region", { name: "Prompt Cache & Distillation" });
     expect(await within(panel).findByTestId("kpi-cache-hit-rate")).toHaveTextContent("66.7%");
 
     await user.click(within(panel).getByRole("button", { name: "Evaluate shadow prompt" }));
@@ -179,7 +179,7 @@ describe("Phase 19C — Semantic Prompt Cache, Shadow Dual-Run & QLoRA Distillat
     expect(canRbacMutateDistill("developer")).toBe(true);
 
     const { rerender } = render(<ShadowCacheAndDistillationPanel workspaceId="default" activeRbacRole="auditor" />);
-    const panel = screen.getByRole("region", { name: "Semantic Prompt Cache, Shadow Dual-Run & QLoRA Distillation" });
+    const panel = screen.getByRole("region", { name: "Prompt Cache & Distillation" });
     await within(panel).findByTestId("kpi-cache-hit-rate");
 
     expect(within(panel).getByText("RBAC: auditor (read-only)")).toBeInTheDocument();
@@ -208,7 +208,7 @@ describe("Phase 19C — Semantic Prompt Cache, Shadow Dual-Run & QLoRA Distillat
   it("Test 4: passes axe-core WCAG 2.2 AA accessibility audit with 0 violations across both tabs in dark and light themes", async () => {
     const user = userEvent.setup();
     const { container } = render(<ShadowCacheAndDistillationPanel workspaceId="default" activeRbacRole="owner" />);
-    const panel = screen.getByRole("region", { name: "Semantic Prompt Cache, Shadow Dual-Run & QLoRA Distillation" });
+    const panel = screen.getByRole("region", { name: "Prompt Cache & Distillation" });
 
     await user.click(within(panel).getByRole("button", { name: "Evaluate shadow prompt" }));
     await within(panel).findByText("LOCAL_PARITY_READY");

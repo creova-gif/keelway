@@ -218,9 +218,9 @@ export function MarketplaceWorkspaceView({
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">Keelway Marketplace &amp; Security Validator</h1>
+          <h1 className="text-base font-semibold text-fg">Marketplace</h1>
           <p className="text-xs text-fg-muted">
-            Discover 1st-party and verified 3rd-party agents, multi-agent teams, skills, plugins, workflows, dev tools, and enterprise packs—every listing gated by deterministic pre-publish security scanning.
+            First-party and verified third-party packages — every listing passes a pre-publish security scan.
           </p>
         </div>
         <SemanticBadge kind="passed" labelOverride={`${localInstalledIds.length} Installed`} />

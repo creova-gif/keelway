@@ -365,11 +365,11 @@ export function StructuredOutputAndSelfHealingPanel({
   };
 
   return (
-    <section id="structured-output-self-healing-panel" aria-label="Structured-output normalizer and self-healing root-causer" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
+    <section id="structured-output-self-healing-panel" aria-labelledby="structured-output-healing-title" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold text-fg">Structured-Output Normalizer &amp; Self-Healing Root-Causer</h2>
+            <h2 id="structured-output-healing-title" className="text-sm font-semibold text-fg">Structured Output &amp; Self-Healing</h2>
             <SemanticBadge kind="opencore" labelOverride="SQLite WAL · Zero-Egress Repair" />
             {!canMutate ? (
               <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
@@ -378,7 +378,7 @@ export function StructuredOutputAndSelfHealingPanel({
             ) : null}
           </div>
           <p className="text-xs text-fg-muted">
-            Normalize OpenCore, Anthropic, OpenAI, and Gemini wire payloads into DLP-scrubbed content blocks, enforce deterministic JSON-Schema contracts, and root-cause failed traces into verified Golden Evals.
+            Normalize provider wire payloads into scrubbed content blocks, enforce JSON-Schema contracts, and root-cause failed traces.
           </p>
         </div>
       </div>

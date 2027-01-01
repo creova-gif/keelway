@@ -106,7 +106,7 @@ describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () 
     await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
 
     const evalSection = (await screen.findByRole("region", {
-      name: /Golden benchmark and adversarial red-team suite/i,
+      name: /Golden Eval Scorecard/i,
     }));
     const runBtn = within(evalSection).getByRole("button", { name: /Run 16-Probe Golden Suite/i });
     const categorySelect = within(evalSection).getByLabelText("Golden eval category") as HTMLSelectElement;
@@ -222,7 +222,7 @@ describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () 
     expect(within(execResult).getByText("sha256:abcdef0123456789")).toBeInTheDocument();
 
     await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
-    const evalSection = (await screen.findByRole("region", { name: /Golden benchmark and adversarial red-team suite/i }));
+    const evalSection = (await screen.findByRole("region", { name: /Golden Eval Scorecard/i }));
     await user.click(within(evalSection).getByRole("button", { name: /Run 16-Probe Golden Suite/i }));
     expect(await within(evalSection).findByText("100% (16/16)")).toBeInTheDocument();
     expect(within(evalSection).getByText("sha256:fedcba9876543210")).toBeInTheDocument();

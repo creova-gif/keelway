@@ -121,13 +121,11 @@ export function NoCodeBuilderView({
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">
-            No-Code Builder · Natural-Language Idea to Governed App
-          </h1>
+          <h1 className="text-base font-semibold text-fg">No-Code Builder</h1>
           <p className="text-xs text-fg-muted">
             {experienceMode === "non_coder"
-              ? "Describe what your business needs in plain English. Keelway builds the Product Spec, Sprint Tasks, Automation Workflow, and App Preview inside the exact same governed workspace your engineers use."
-              : "Fast-prototype structured PRDs, Linear-style sprint issues, KFlow DAGs, and multi-agent execution plans directly into the active workspace."}
+              ? "Describe what your business needs in plain English — Keelway drafts the spec, tasks, workflow, and preview in this workspace."
+              : "Draft PRDs, sprint issues, and workflow DAGs into the active workspace."}
           </p>
         </div>
         <div className="flex items-center gap-2">

@@ -355,15 +355,15 @@ export function McpLockfileAndBenchPanel({
   const tabPanelId = `${uid}-tabpanel`;
 
   return (
-    <section id="mcp-lockfile-and-bench-panel" aria-label="Cryptographic MCP Lockfile, Rug-Pull Firewall & Conformance Benchmark" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
+    <section id="mcp-lockfile-and-bench-panel" aria-labelledby="mcp-lockfile-bench-title" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold text-fg">Cryptographic MCP Lockfile, Rug-Pull Firewall &amp; Conformance Benchmark</h2>
+            <h2 id="mcp-lockfile-bench-title" className="text-sm font-semibold text-fg">MCP Lockfile &amp; Conformance</h2>
             <SemanticBadge kind="opencore" labelOverride="SQLite WAL · keelway.lock/v1 + Bench" />
             {isReadOnlyRole ? <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">{`RBAC: ${activeRbacRole} (read-only)`}</span> : null}
           </div>
-          <p className="text-xs text-fg-muted">Pin MCP tool schemas into SHA-256 Merkle lockfiles, block silent post-install rug-pulls &amp; zero-width Unicode poisoning, and certify deterministic OpenCore conformance.</p>
+          <p className="text-xs text-fg-muted">Pin tool schemas into lockfiles, block post-install tampering, and certify OpenCore conformance.</p>
         </div>
       </div>
 
