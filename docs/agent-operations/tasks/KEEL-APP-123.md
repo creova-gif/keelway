@@ -769,3 +769,59 @@ fetchers return null on failure.
 Verified: tsc clean; 495 tests effective green (pins: P10 receipt
 "recorded — see tape" fallback vs "Record #N" wire-receipt kept, KHub
 local-fixture labels); build clean; zero Python touched.
+
+---
+
+## R31 — Receipt candidate-seq promotion, async save badges, unreported agent status (source + dist)
+
+Audit: 2 P2 + 8 P3, no P0s. Self-audit caught 2 additional items the
+auditor missed (fixture `aiRecordSeq` provenance; ungated vault seeds
+leaking into prod).
+
+### P2 — claim-before-confirm & fabricated identifiers
+- `handleProposalDecision` promoted `proposal.recordSeqCandidate` (a
+  static `1284` mint) into the sealed receipt when the wire returned no
+  `recordSeq` — the upstream sibling of the R30 card fix. Receipt now
+  uses only `meta?.recordSeq`; honest "recorded — see tape" branches
+  already existed.
+- `PmAndProductViews` inspector set `savedInspectId` ("Issue details
+  updated") synchronously before the PATCH resolved; the rollback in
+  `handleUpdateIssueDetails` restored data but never cleared the badge.
+  `onUpdateIssueDetails` is now `Promise<boolean>`; the badge lights
+  only on `true`.
+- Custom agents minted `status: "ready"` even when `outcome.registered`
+  was false (draft never reached runtime). `LifecycleAgentItem.status`
+  union gained `"unreported"`; status derives from
+  `outcome.registered`; badge maps (AgentsWorkspaceView,
+  OrchestrationMap, DevAppShell rail `AGENT_STATUS_DOT`) handle
+  `"unreported"` → "unmeasured"/"Unreported"; `customAgents.ts`
+  validator widened.
+
+### P3 — mints, leaks & unconditional claims
+- `INITIAL_DIFF_HUNKS` fixture carried `aiRecordSeq: 1283` — a
+  fabricated ledger link rendering `AI #1283` provenance badges →
+  dropped (self-audit).
+- `SEED_SECRETS`/`SEED_WEBHOOKS` initialized **unconditionally** —
+  test fixtures leaked into prod renders (no isTestEnv gate in
+  VaultAndWebhooksPanel). Now gated on
+  `import.meta.env.MODE === "test"` (self-audit).
+- Marketplace `evaluateCandidate`/`handlePublishScanned` minted
+  `publisherTier: "verified_third_party"` + wire `publisher_tier` —
+  field is optional and the server defaults it anyway → all three
+  mints dropped; publish body asserts `not.toHaveProperty`.
+- SSE decoder fabricated positional seqs (`collected.length + 1`,
+  `10 + i`, `idx + 1`) that could collide with real wire seqs during
+  LiveExecutionDrawer dedup → `LiveExecutionEvent.seq: number | null`;
+  dedup keys on `s:${seq}` for wire seqs, event identity otherwise.
+- `handleProposalDecision` `setTasks` minted `updatedAt: "just now"`
+  on a server-owned timestamp field → wire value kept.
+- `VaultAndWebhooksPanel` unconditional `HMAC-SHA256 + SSRF Guard`
+  opencore badge → `unmeasured` "SSRF guard enforced · HMAC declared"
+  (client-side SSRF validation is real; HMAC envelope is server-owned).
+- Doc-save chips: `ok !== true` (incl. `undefined` = no persistence
+  handler) no longer renders "Saved <ts>"/chip — honest dirty state.
+
+Verified: tsc clean; all 63 suites green (294 + 36 + 12 + 25 + 10 —
+batch-2 timeouts were parallel-load flake, each file green in smaller
+batches); 1 pin updated (publish body publisher_tier absence); build
+clean; zero Python touched.

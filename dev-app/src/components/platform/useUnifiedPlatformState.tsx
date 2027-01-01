@@ -358,7 +358,7 @@ export function useUnifiedPlatformState(options: {
   }, []);
 
   const handleUpdateIssueDetails = useCallback(
-    (issueId: string, updates: { description?: string; dependencies?: string[]; linkedPrdId?: string }) => {
+    async (issueId: string, updates: { description?: string; dependencies?: string[]; linkedPrdId?: string }): Promise<boolean> => {
       let prior: PmIssueItem | undefined;
       setIssues((prev) => {
         prior = prev.find((iss) => iss.id === issueId);
@@ -373,17 +373,18 @@ export function useUnifiedPlatformState(options: {
             : iss,
         );
       });
-      void patchPlatformIssue(issueId, {
+      const res = await patchPlatformIssue(issueId, {
         description: updates.description,
         dependencies: updates.dependencies,
         prd_id: updates.linkedPrdId,
-      }).then((res) => {
-        if (!res) {
-          recordDiagnostic("api-failure", "platform", "issue details update rejected");
-          if (prior) setIssues((prev) => prev.map((iss) => (iss.id === issueId ? prior! : iss)));
-          setConnectivityNonce((n) => n + 1);
-        }
       });
+      if (!res) {
+        recordDiagnostic("api-failure", "platform", "issue details update rejected");
+        if (prior) setIssues((prev) => prev.map((iss) => (iss.id === issueId ? prior! : iss)));
+        setConnectivityNonce((n) => n + 1);
+        return false;
+      }
+      return true;
     },
     [],
   );

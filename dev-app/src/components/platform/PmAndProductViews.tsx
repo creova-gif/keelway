@@ -22,7 +22,7 @@ export interface ProjectManagerViewProps {
   onUpdateIssueDetails?: (
     issueId: string,
     updates: { description?: string; dependencies?: string[]; linkedPrdId?: string },
-  ) => void;
+  ) => Promise<boolean>;
   onOpenInIde?: (prefill: string) => void;
 }
 
@@ -136,8 +136,9 @@ export function ProjectManagerView({
     const deps = draftDeps.split(",").map((d) => d.trim()).filter(Boolean);
     const updates: LocalIssuePatch = { description: draftDesc, dependencies: deps, linkedPrdId: draftPrd.trim() || undefined };
     setPatchesById((prev) => ({ ...prev, [inspectedIssue.id]: updates }));
-    setSavedInspectId(inspectedIssue.id);
-    onUpdateIssueDetails?.(inspectedIssue.id, updates);
+    void Promise.resolve(onUpdateIssueDetails?.(inspectedIssue.id, updates)).then((ok) => {
+      setSavedInspectId(ok === true ? inspectedIssue.id : null);
+    });
   };
 
   const handleSubmitIssue = (e: React.FormEvent) => {

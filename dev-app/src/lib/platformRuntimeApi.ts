@@ -27,7 +27,8 @@ export interface WebhookDeliveryReceipt {
   signatureHeader: string; timestamp: string; status: "delivered" | "recorded_local" | "verified_local" | "unreachable" | "unreported" | "failed";
 }
 export interface LiveExecutionEvent {
-  seq: number; runId: string;
+  /** Wire-reported event seq; null when the runtime omits it. */
+  seq: number | null; runId: string;
   type: "run.started" | "step.tool_call" | "step.completed" | "p10.held" | "p10.approved" | "p10.denied" | "run.completed" | "run.aborted" | "runtime.unreachable" | "unreported";
   label: string; detail: string; timestamp: string; receiptSha256?: string; status?: LiveExecutionStatus;
   /** True when the event was scripted locally — never presented as ledger truth. */
@@ -306,14 +307,14 @@ export async function postTestWebhook(webhookId: string, workspaceId = "default"
   };
 }
 
-function decodeSseEvent(raw: unknown, fallbackRunId: string, seq: number, fallbackType?: string): LiveExecutionEvent | null {
+function decodeSseEvent(raw: unknown, fallbackRunId: string, fallbackType?: string): LiveExecutionEvent | null {
   if (!isRecord(raw)) return null;
   const KNOWN_SSE_TYPES = new Set(["run.started", "step.tool_call", "step.completed", "p10.held", "p10.approved", "p10.denied", "run.completed", "run.aborted", "runtime.unreachable"]);
   const rawTypeStr = String(raw.type ?? raw.event ?? fallbackType ?? "unreported");
   const rawType = (KNOWN_SSE_TYPES.has(rawTypeStr) ? rawTypeStr : "unreported") as LiveExecutionEvent["type"];
   const sha = typeof (raw.receipt_sha256 ?? raw.receiptSha256 ?? raw.sha256) === "string" ? String(raw.receipt_sha256 ?? raw.receiptSha256 ?? raw.sha256) : undefined;
   return {
-    seq: typeof raw.seq === "number" ? raw.seq : seq, runId: String(raw.run_id ?? raw.runId ?? fallbackRunId), type: rawType,
+    seq: typeof raw.seq === "number" ? raw.seq : null, runId: String(raw.run_id ?? raw.runId ?? fallbackRunId), type: rawType,
     label: String(raw.label ?? raw.step ?? "unreported"), detail: String(raw.detail ?? raw.message ?? "detail unreported"),
     timestamp: String(raw.timestamp ?? "unreported"),
     receiptSha256: sha ? (sha.startsWith("sha256:") ? sha : `sha256:${sha}`) : undefined,
@@ -349,7 +350,7 @@ export async function startExecutionRunStream(params: {
           const payload = trimmed.slice(5).trim();
           if (payload && payload !== "[DONE]") {
             try {
-              const ev = decodeSseEvent(JSON.parse(payload), fallbackRunId, collected.length + 1, pendingEventName);
+              const ev = decodeSseEvent(JSON.parse(payload), fallbackRunId, pendingEventName);
               if (ev) { collected.push(ev); params.onEvent(ev); }
             } catch { /* ignore keepalive */ }
           }
@@ -369,7 +370,7 @@ export async function startExecutionRunStream(params: {
         const json: unknown = await res.json().catch(() => null);
         if (isRecord(json) && Array.isArray(json.events)) {
           const rId = typeof json.run_id === "string" ? json.run_id : fallbackRunId;
-          json.events.forEach((raw, idx) => { const ev = decodeSseEvent(raw, rId, idx + 1); if (ev) { collected.push(ev); params.onEvent(ev); } });
+          json.events.forEach((raw) => { const ev = decodeSseEvent(raw, rId); if (ev) { collected.push(ev); params.onEvent(ev); } });
         }
       }
     } catch { /* offline fallback */ }
@@ -403,7 +404,7 @@ export async function postExecutionP10Decision(params: { runId: string; decision
   }, undefined, params.role);
   const rawEvents = isRecord(res.data) && Array.isArray(res.data.events) ? res.data.events : null;
   if (res.ok && rawEvents?.length) {
-    const decoded = rawEvents.map((r, i) => decodeSseEvent(r, params.runId, 10 + i)).filter((e): e is LiveExecutionEvent => e !== null);
+    const decoded = rawEvents.map((r) => decodeSseEvent(r, params.runId)).filter((e): e is LiveExecutionEvent => e !== null);
     if (decoded.length) {
       const terminal = decoded.find((e) => e.type === "run.completed" || e.type === "run.aborted");
       const stillHeld = !terminal && decoded.some((e) => e.type === "p10.held");

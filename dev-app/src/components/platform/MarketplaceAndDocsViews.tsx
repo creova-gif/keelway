@@ -138,7 +138,6 @@ export function MarketplaceWorkspaceView({
     const report = scanMarketplacePackageClient({
       name: cleanName,
       category: pkgCategory,
-      publisherTier: "verified_third_party",
       instructions: pkgInstructions,
       writePaths: pkgWritePaths,
       networkFull: false,
@@ -153,7 +152,6 @@ export function MarketplaceWorkspaceView({
       name: cleanName,
       category: pkgCategory,
       publisher: "Workspace Creator",
-      publisherTier: "verified_third_party",
       revenueSplitLabel: report.revenueSplitLabel,
       priceLabel: priceUsd <= 0 ? "Free" : `$${priceUsd} / mo`,
       summary: pkgInstructions.trim().slice(0, 140),
@@ -165,7 +163,6 @@ export function MarketplaceWorkspaceView({
       name: cleanName,
       kind: pkgCategory,
       publisher: "Workspace Creator",
-      publisher_tier: "verified_third_party",
       pricing_model: "monthly",
       price_usd: priceUsd,
       description: pkgInstructions.trim(),

@@ -86,7 +86,8 @@ function agentToCompanionState(agent: LifecycleAgentItem): CompanionState {
   switch (agent.status) {
     case "needs_approval": return "awaiting_approval";
     case "running": return "running";
-    case "ready": return "idle";
+    case "ready":
+    case "unreported": return "idle";
     default: {
       const _exhaustive: never = agent.status;
       return _exhaustive;
@@ -114,7 +115,8 @@ function agentCardTone(agent: LifecycleAgentItem): { border: string; bg: string 
   switch (agent.status) {
     case "running": return { border: "var(--status-running)", bg: "var(--status-running-subtle)" };
     case "needs_approval": return { border: "var(--status-warning)", bg: "var(--status-warning-subtle)" };
-    case "ready": return null;
+    case "ready":
+    case "unreported": return null;
     default: {
       const _exhaustive: never = agent.status;
       return _exhaustive;
@@ -387,7 +389,7 @@ export function OrchestrationMap({
               <p className="text-xs text-fg-muted">{selectedAgent.roleTitle} · {selectedAgent.stage}</p>
             </div>
             <div className="flex items-center gap-2">
-              <SemanticBadge kind={selectedAgent.status === "needs_approval" ? "needs-approval" : "ready"} />
+              <SemanticBadge kind={selectedAgent.status === "needs_approval" ? "needs-approval" : selectedAgent.status === "unreported" ? "unmeasured" : "ready"} />
               {onOpenProfile ? (
                 <button
                   type="button"

@@ -88,8 +88,9 @@ export function LiveExecutionDrawer({
         role: activeRbacRole,
       });
       setEvents((prev) => {
-        const seen = new Set(prev.map((p) => p.seq));
-        return [...prev, ...outcome.events.filter((e) => !seen.has(e.seq))];
+        const key = (e: LiveExecutionEvent) => e.seq != null ? `s:${e.seq}` : `e:${e.runId}:${e.type}:${e.timestamp}:${e.label}`;
+        const seen = new Set(prev.map(key));
+        return [...prev, ...outcome.events.filter((e) => !seen.has(key(e)))];
       });
       // A failed decision leaves the run held — keep the gate active for retry.
       setStatus(outcome.ok ? outcome.status : "awaiting_p10_approval");

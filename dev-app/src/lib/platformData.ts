@@ -28,7 +28,7 @@ export interface LifecycleAgentItem {
   tools: string[];
   requiresP10: boolean;
   promptVersion: string;
-  status: "ready" | "running" | "needs_approval";
+  status: "ready" | "running" | "needs_approval" | "unreported";
   isCustom?: boolean;
   seeded?: boolean;
   instructions?: string;

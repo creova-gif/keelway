@@ -125,11 +125,11 @@ export function DocumentationWorkspaceView({
     setQuadrant("all");
     setSelectedDocId(newId);
     void Promise.resolve(onSaveDoc?.(synced)).then((ok) => {
-      if (ok === false) {
-        pushToast("danger", "Doc save rejected", synced.title);
-        setDirtyDocIds((prev) => new Set(prev).add(newId));
-      } else {
+      if (ok === true) {
         setSavedDocId(newId);
+      } else {
+        if (ok === false) pushToast("danger", "Doc save rejected", synced.title);
+        setDirtyDocIds((prev) => new Set(prev).add(newId));
       }
     });
   };
@@ -146,8 +146,8 @@ export function DocumentationWorkspaceView({
     };
     setDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
     void Promise.resolve(onSaveDoc?.(updated)).then((ok) => {
-      if (ok === false) {
-        pushToast("danger", "Doc save rejected", updated.title);
+      if (ok !== true) {
+        if (ok === false) pushToast("danger", "Doc save rejected", updated.title);
         return;
       }
       setDocs((prev) => prev.map((d) => (d.id === updated.id ? { ...d, updatedAt: `Saved ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC` } : d)));

@@ -178,13 +178,14 @@ export interface AgentsRailListProps {
   onSelectAgent?: (agentId: string) => void;
 }
 
-const AGENT_STATUS_DOT: Record<TaskStatus, { label: string; dot: string } | null> = {
+const AGENT_STATUS_DOT: Record<TaskStatus | "unreported", { label: string; dot: string } | null> = {
   needs_approval: { label: "Needs approval", dot: "bg-ochre" },
   running: { label: "Running", dot: "bg-running" },
   queued: { label: "Queued", dot: "bg-fg-dim" },
   ready: null,
   done: { label: "Done", dot: "bg-fg-muted" },
   failed: { label: "Failed", dot: "bg-danger" },
+  unreported: { label: "Unreported", dot: "bg-fg-dim" },
 };
 
 export function AgentsRailList({ agents, onSelectAgent }: AgentsRailListProps): React.JSX.Element {

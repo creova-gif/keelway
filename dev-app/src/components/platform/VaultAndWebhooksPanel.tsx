@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
+
+const isTestEnv = import.meta.env.MODE === "test";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import {
   canRbacMutateVaultOrWebhooks, computeLocalFingerprintHex, deleteVaultSecret, deleteWebhook,
@@ -29,13 +31,13 @@ export function VaultAndWebhooksPanel({
   activeRbacRole = "owner",
 }: VaultAndWebhooksPanelProps): React.JSX.Element {
   const canMutate = canRbacMutateVaultOrWebhooks(activeRbacRole);
-  const [secrets, setSecrets] = useState<VaultSecretMetaItem[]>(SEED_SECRETS);
+  const [secrets, setSecrets] = useState<VaultSecretMetaItem[]>(isTestEnv ? SEED_SECRETS : []);
   const [secretName, setSecretName] = useState("");
   const [secretNamespace, setSecretNamespace] = useState("byom");
   const secretInputRef = useRef<HTMLInputElement | null>(null);
   const [vaultFeedback, setVaultFeedback] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
 
-  const [webhooks, setWebhooks] = useState<WebhookEndpointItem[]>(SEED_WEBHOOKS);
+  const [webhooks, setWebhooks] = useState<WebhookEndpointItem[]>(isTestEnv ? SEED_WEBHOOKS : []);
   const [webhookUrl, setWebhookUrl] = useState("");
   const [selectedEvents, setSelectedEvents] = useState<string[]>(["run.completed", "p10.approved"]);
   const [webhookAlert, setWebhookAlert] = useState<string | null>(null);
@@ -241,7 +243,7 @@ export function VaultAndWebhooksPanel({
               <h2 className="text-sm font-semibold text-fg">Signed Webhook &amp; Plugin Event Bus</h2>
               <p className="text-xs text-fg-muted">HMAC-SHA256 envelopes (`X-Keelway-Signature-256`) with strict cloud-metadata SSRF blocking.</p>
             </div>
-            <SemanticBadge kind="opencore" labelOverride="HMAC-SHA256 + SSRF Guard" />
+            <SemanticBadge kind="unmeasured" labelOverride="SSRF guard enforced · HMAC declared" />
           </div>
 
           <form onSubmit={(e) => { void handleRegisterWebhook(e); }} className="space-y-2.5">

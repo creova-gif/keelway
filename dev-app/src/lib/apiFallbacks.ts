@@ -116,7 +116,6 @@ const INITIAL_DIFF_HUNKS: FileDiffHunk[] = [
     newStart: 4,
     additions: 3,
     deletions: 1,
-    aiRecordSeq: 1283,
     lines: [
       { type: "hunk", content: "@@ -4,4 +4,6 @@" },
       { type: "context", oldLine: 4, newLine: 4, content: 'app = FastAPI(title="Keelway Sovereign Runtime", version="1.2.0")' },

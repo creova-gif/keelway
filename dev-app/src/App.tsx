@@ -836,7 +836,7 @@ export function App({
   const handleProposalDecision = useCallback(
     (payload: P10ApprovalDecisionPayload, meta?: P10DecisionSubmitMeta): P10ApprovalReceipt => {
       const proposal = INITIAL_PROPOSALS.find((p) => p.id === payload.proposalId);
-      const recordSeq = meta?.recordSeq ?? proposal?.recordSeqCandidate;
+      const recordSeq = meta?.recordSeq;
       const receipt = buildApprovalReceipt(payload, recordSeq, meta?.proposalTitle ?? proposal?.title);
       setReceiptsByProposalId((prev) => ({ ...prev, [payload.proposalId]: receipt }));
       if (meta?.recordSeq != null) {
@@ -856,7 +856,7 @@ export function App({
       setTasks((prev) =>
         prev.map((t) =>
           t.id === payload.taskId
-            ? { ...t, status: nextStatus ?? t.status, updatedAt: "just now" }
+            ? { ...t, status: nextStatus ?? t.status }
             : t,
         ),
       );

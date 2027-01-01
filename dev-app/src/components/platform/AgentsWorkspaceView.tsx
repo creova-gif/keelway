@@ -288,7 +288,7 @@ export function AgentsWorkspaceView({
       tools: compiledSpec.tools as string[],
       requiresP10: customP10,
       promptVersion: "unreported",
-      status: "ready",
+      status: outcome.registered ? "ready" : "unreported",
       isCustom: true,
       instructions: customInstructions.trim(),
       registration: outcome.registered ? "registered" : "draft",
@@ -407,7 +407,7 @@ export function AgentsWorkspaceView({
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-mono text-xs font-semibold text-fg">{agent.name}</h3>
                   <div className="flex items-center gap-1.5">
-                    <SemanticBadge kind={agent.status === "needs_approval" ? "needs-approval" : "ready"} />
+                    <SemanticBadge kind={agent.status === "needs_approval" ? "needs-approval" : agent.status === "unreported" ? "unmeasured" : "ready"} />
                     {agent.seeded ? <SemanticBadge kind="seeded" /> : null}
                     {agent.registration === "draft" ? (
                       <SemanticBadge kind="not-saved" labelOverride="Local draft" />

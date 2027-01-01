@@ -484,11 +484,12 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
       ),
     );
     const publishCall = recordedCalls.find((c) => c.url.includes("/v1/platform/marketplace/publish"))!;
-    expect(JSON.parse(publishCall.body)).toMatchObject({
+    const publishBody = JSON.parse(publishCall.body);
+    expect(publishBody).toMatchObject({
       name: "GraphQL Schema Sentinel",
       kind: "plugin_extension",
-      publisher_tier: "verified_third_party",
     });
+    expect(publishBody).not.toHaveProperty("publisher_tier");
 
     // Security posture banner surfaces Enterprise Data Retention (standard_30d / regulated_365d / worm_7y) & Ed25519 + SHA-256
     await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));

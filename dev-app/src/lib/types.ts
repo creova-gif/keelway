@@ -127,7 +127,7 @@ export interface SidebarAgentItem {
   id: string;
   name: string;
   roleTitle: string;
-  status: Extract<TaskStatus, "ready" | "running" | "needs_approval">;
+  status: Extract<TaskStatus, "ready" | "running" | "needs_approval"> | "unreported";
 }
 
 export type StepReceiptKind = "read" | "searched" | "edited" | "command" | "test" | "unreported";
