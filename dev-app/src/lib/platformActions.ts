@@ -152,8 +152,8 @@ export function generateLocalBlueprint(
     workflow,
     assignedTeamId: "team-idea-to-prod",
     assignedTeamName: "Idea-to-Production Squad",
-    previewUrl: `http://127.0.0.1:7420/preview/${slug}`,
     generatedAt: "just now",
+    seeded: true,
   };
 }
 

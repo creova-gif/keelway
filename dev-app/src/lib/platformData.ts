@@ -162,7 +162,7 @@ export interface SdlcStageItem {
   title: string;
   leadAgent: string;
   crossAgentHarness: string;
-  gateStatus: "verified" | "p10_human_gate" | "active";
+  gateKind: "standard" | "p10_human_gate" | "active";
 }
 
 export interface DeploymentEnvItem {
@@ -193,6 +193,8 @@ export interface GeneratedProjectBlueprint {
   previewUrl?: string;
   teamRunStatus?: string;
   generatedAt: string;
+  /** Present only on locally generated (non-wire) blueprints. */
+  seeded?: boolean;
 }
 
 export const BYOM_CONSUMER_COMPLIANCE_CALLOUT =
@@ -416,15 +418,15 @@ export const INITIAL_DOC_GUIDES: DocGuideItem[] = [
 ];
 
 export const SDLC_STAGES: SdlcStageItem[] = [
-  { stageNumber: 1, title: "Requirements & Acceptance Criteria", leadAgent: "product-strategist", crossAgentHarness: "gstack /office-hours · Antigravity", gateStatus: "verified" },
-  { stageNumber: 2, title: "Architecture & System Planning", leadAgent: "code-architect", crossAgentHarness: "Claude Code · gstack /plan-eng-review", gateStatus: "verified" },
-  { stageNumber: 3, title: "Issue Tracking & Sprint Assignment", leadAgent: "issue-triager", crossAgentHarness: "Keelway PM Hub · Devin", gateStatus: "verified" },
-  { stageNumber: 4, title: "Implementation & Staff Diff Review", leadAgent: "feature-coder", crossAgentHarness: "Antigravity · Claude Code · /review", gateStatus: "active" },
-  { stageNumber: 5, title: "Automated QA, Accessibility & Security", leadAgent: "qa-ci-runner", crossAgentHarness: "Vitest + axe-core + MarketplaceScanner", gateStatus: "verified" },
-  { stageNumber: 6, title: "Human Approval Checkpoint (P-10)", leadAgent: "human-operator", crossAgentHarness: "Inline P-10 Keyboard/Pointer Gate", gateStatus: "p10_human_gate" },
-  { stageNumber: 7, title: "Diataxis Documentation & Changelog", leadAgent: "tech-writer", crossAgentHarness: "gstack /document-release · KBrain", gateStatus: "verified" },
-  { stageNumber: 8, title: "Managed Deployment, SLOs & Rollback", leadAgent: "devops-sre", crossAgentHarness: "Keelway Operations · /canary", gateStatus: "p10_human_gate" },
-  { stageNumber: 9, title: "Continuous Evaluation & FinOps", leadAgent: "custom-agent-forge", crossAgentHarness: "4D Router & Record Audit Ledger", gateStatus: "verified" },
+  { stageNumber: 1, title: "Requirements & Acceptance Criteria", leadAgent: "product-strategist", crossAgentHarness: "gstack /office-hours · Antigravity", gateKind: "standard" },
+  { stageNumber: 2, title: "Architecture & System Planning", leadAgent: "code-architect", crossAgentHarness: "Claude Code · gstack /plan-eng-review", gateKind: "standard" },
+  { stageNumber: 3, title: "Issue Tracking & Sprint Assignment", leadAgent: "issue-triager", crossAgentHarness: "Keelway PM Hub · Devin", gateKind: "standard" },
+  { stageNumber: 4, title: "Implementation & Staff Diff Review", leadAgent: "feature-coder", crossAgentHarness: "Antigravity · Claude Code · /review", gateKind: "active" },
+  { stageNumber: 5, title: "Automated QA, Accessibility & Security", leadAgent: "qa-ci-runner", crossAgentHarness: "Vitest + axe-core + MarketplaceScanner", gateKind: "standard" },
+  { stageNumber: 6, title: "Human Approval Checkpoint (P-10)", leadAgent: "human-operator", crossAgentHarness: "Inline P-10 Keyboard/Pointer Gate", gateKind: "p10_human_gate" },
+  { stageNumber: 7, title: "Diataxis Documentation & Changelog", leadAgent: "tech-writer", crossAgentHarness: "gstack /document-release · KBrain", gateKind: "standard" },
+  { stageNumber: 8, title: "Managed Deployment, SLOs & Rollback", leadAgent: "devops-sre", crossAgentHarness: "Keelway Operations · /canary", gateKind: "p10_human_gate" },
+  { stageNumber: 9, title: "Continuous Evaluation & FinOps", leadAgent: "custom-agent-forge", crossAgentHarness: "4D Router & Record Audit Ledger", gateKind: "standard" },
 ];
 
 export const INITIAL_DEPLOYMENTS: DeploymentEnvItem[] = [

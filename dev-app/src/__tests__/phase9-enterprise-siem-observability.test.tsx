@@ -128,7 +128,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     expect(await within(siemObsSection).findByText(/OCSF · 3 events/i)).toBeInTheDocument();
     const ocsfPreview = within(siemObsSection).getByRole("region", { name: /Exported SIEM audit records preview/i });
     expect(ocsfPreview).toHaveTextContent(/"class_uid":6003/);
-    const ocsfSha = within(siemObsSection).getByText(/^fnv1a:[0-9a-f]+/i).textContent;
+    const ocsfSha = within(siemObsSection).getByText(/local digest fnv1a:[0-9a-f]+/i).textContent;
 
     // Export ArcSight CEF
     await user.selectOptions(formatSelect, "cef");
@@ -137,7 +137,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     expect(within(siemObsSection).getByRole("region", { name: /Exported SIEM audit records preview/i })).toHaveTextContent(
       /CEF:0\|Keelway\|SovereignCore\|1\.1/,
     );
-    const cefSha = within(siemObsSection).getByText(/^fnv1a:[0-9a-f]+/i).textContent;
+    const cefSha = within(siemObsSection).getByText(/local digest fnv1a:[0-9a-f]+/i).textContent;
     expect(cefSha).not.toBe(ocsfSha);
 
     // Refresh Telemetry Snapshot

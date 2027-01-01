@@ -26,18 +26,21 @@ const INITIAL_DOCTOR_CHECKS: DoctorCheckItem[] = [
     label: "OS Sandbox Isolation (Seatbelt / Bubblewrap)",
     status: "ok",
     detail: "Active · filesystem write-scoped to workspace root",
+    seeded: true,
   },
   {
     id: "opencore-weights",
     label: "Local OpenCore Runtime (coder-7b v2.5.1)",
     status: "ok",
     detail: "Loaded on 127.0.0.1 · Q4_K_M · 4.6 GB unified memory",
+    seeded: true,
   },
   {
     id: "audit-sqlite-wal",
     label: "Append-Only Audit Ledger (SQLite WAL)",
     status: "ok",
-    detail: "SHA-256 chain intact · 1,283 entries verified",
+    detail: "SHA-256 chain unverified in fallback · entry count unreported",
+    seeded: true,
   },
 ];
 
@@ -238,7 +241,8 @@ const INITIAL_MANIFESTS: AgentManifestItem[] = [
     tools: ["read_file", "search_code", "propose_patch", "run_pytest_sandbox"],
     networkAllowed: false,
     maxTier: 2,
-    signatureStatus: "verified",
+    signatureStatus: "unreported",
+    seeded: true,
     securityWarnings: [
       "Static guard: write/exec tools gated by workspace Seatbelt scope & P-10 approval.",
     ],
@@ -264,7 +268,8 @@ const INITIAL_MANIFESTS: AgentManifestItem[] = [
     tools: ["read_file", "verify_audit_chain", "inspect_sbom"],
     networkAllowed: false,
     maxTier: 1,
-    signatureStatus: "verified",
+    signatureStatus: "unreported",
+    seeded: true,
   },
 ];
 
@@ -334,7 +339,7 @@ const INITIAL_SCOPED_KEYS: ScopedApiKeyItem[] = [
   {
     id: "key_01j9sov7a",
     label: "ci-readonly-verifier",
-    prefix: "kw_live_91f2…",
+    prefix: "kw_test_91f2…",
     scopes: ["audit:read", "models:read"],
     spendCapUsd: 10.0,
     spentUsd: 1.25,

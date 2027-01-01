@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import { SettingsPanelHeader } from "@/components/screens/settings/SettingsPanelHeader";
 import {
   fetchRuntimeHealth,
@@ -314,6 +315,7 @@ export function SettingsHealthPanel({
                 >
                   <div className="flex items-center justify-between gap-2">
                     <h4 className="text-xs font-semibold text-fg">{check.label}</h4>
+                    {check.seeded ? <SemanticBadge kind="seeded" /> : null}
                     <span className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${spec.text}`}>
                       <span
                         aria-hidden="true"

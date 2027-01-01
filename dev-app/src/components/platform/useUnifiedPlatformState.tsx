@@ -746,7 +746,7 @@ export function useUnifiedPlatformState(options: {
         setPrds((prev) => [bp.prd, ...prev]);
         setIssues((prev) => [...bp.issues, ...prev]);
         setWorkflows((prev) => [bp.workflow, ...prev]);
-        void postNoCodeBlueprint(idea, experienceMode, templateLabel);
+        void postNoCodeBlueprint(idea, experienceMode);
         return;
       }
       setBlueprintPending(true);

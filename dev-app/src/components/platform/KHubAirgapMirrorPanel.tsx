@@ -66,7 +66,7 @@ export function KHubAirgapMirrorPanel({
 
   const skills = catalog?.skills ?? [];
   const builtinCount = catalog?.builtin_verified_count ?? null;
-  const isAirGapCompliant = catalog?.air_gap_compliant !== false;
+  const airGapCompliant = catalog == null ? null : catalog.air_gap_compliant === true ? true : catalog.air_gap_compliant === false ? false : null;
   const catalogDigest = catalog?.catalog_digest_sha256 ?? "unreported";
 
   return (
@@ -86,8 +86,8 @@ export function KHubAirgapMirrorPanel({
         <div className="flex flex-wrap items-center gap-1.5">
           <SemanticBadge kind="opencore" detail={builtinCount != null ? `kstack_builtin · ${builtinCount} Verified` : "kstack_builtin · verified count unreported"} />
           <SemanticBadge
-            kind={isAirGapCompliant ? "passed" : "reconfirm"}
-            labelOverride={isAirGapCompliant ? "air_gap_compliant" : "egress_required"}
+            kind={airGapCompliant === true ? "passed" : airGapCompliant === false ? "reconfirm" : "unmeasured"}
+            labelOverride={airGapCompliant === true ? "air_gap_compliant" : airGapCompliant === false ? "egress_required" : "compliance unverified"}
           />
         </div>
       </div>

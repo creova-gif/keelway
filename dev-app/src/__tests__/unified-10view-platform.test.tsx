@@ -684,7 +684,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     const mdEditor = (await screen.findByLabelText(/Markdown document editor/i));
     await user.type(mdEditor, "\n## Live Operator Runbook Note\n- [x] Verified local loopback sync");
     await user.click(screen.getByRole("button", { name: /^Save Document$/i }));
-    expect(screen.getByText(/Saved to Workspace/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Saved to Workspace/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Sync Doc from Active PRD/i }));
     expect(await axe(container)).toHaveNoViolations();
 

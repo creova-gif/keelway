@@ -196,11 +196,11 @@ export function NoCodeBuilderView({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <div>
               <span className="font-mono text-[11px] uppercase text-accent">
-                {latestBlueprint ? "Committed to Shared Workspace" : "Drafted locally — not committed"}
+                {latestBlueprint && !latestBlueprint.seeded ? "Committed to Shared Workspace" : "Drafted locally — not committed"}
               </span>
               <h2 className="text-sm font-semibold text-fg">{activeBlueprint.prd.title}</h2>
             </div>
-            {latestBlueprint ? (
+            {latestBlueprint && !latestBlueprint.seeded ? (
               <SemanticBadge kind="passed" labelOverride="Synced to Product, PM, Automation & Agents" />
             ) : (
               <SemanticBadge kind="seeded" labelOverride="Local draft — nothing synced" />

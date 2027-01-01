@@ -26,19 +26,19 @@ import type { RbacRoleId } from "@/lib/platformRuntimeApi";
 import { recordDiagnostic } from "@/lib/diagnostics";
 
 const SEED_CLUSTER_NODES: ClusterNodeItem[] = [
-  { nodeId: "node-metal-local-01", runtime: "ollama_metal", runtimeLabel: "Apple Metal", region: "airgap_local", gpuModel: "Apple M-Series Metal Unified", totalVramGb: 32, freeVramGb: 32, status: "healthy", loadedModels: ["keelway-core:7b", "qwen2.5-coder:7b"] },
-  { nodeId: "node-vllm-us-01", runtime: "vllm", runtimeLabel: "vLLM", region: "us", gpuModel: "NVIDIA H100 80GB", totalVramGb: 160, freeVramGb: 160, status: "healthy", loadedModels: ["keelway-coder:14b-v2", "deepseek-r1:70b"] },
-  { nodeId: "node-vllm-eu-01", runtime: "vllm", runtimeLabel: "vLLM", region: "eu", gpuModel: "NVIDIA A100 80GB", totalVramGb: 80, freeVramGb: 80, status: "healthy", loadedModels: ["qwen2.5-coder:7b"] },
-  { nodeId: "node-ray-af-01", runtime: "ray_serve", runtimeLabel: "Ray Serve", region: "africa", gpuModel: "NVIDIA L40S 48GB", totalVramGb: 48, freeVramGb: 48, status: "healthy", loadedModels: ["keelway-core:7b"] },
+  { nodeId: "node-metal-local-01", runtime: "ollama_metal", runtimeLabel: "Apple Metal", region: "airgap_local", gpuModel: "Apple M-Series Metal Unified", totalVramGb: 32, freeVramGb: 32, status: "healthy", loadedModels: ["keelway-core:7b", "qwen2.5-coder:7b"], seeded: true },
+  { nodeId: "node-vllm-us-01", runtime: "vllm", runtimeLabel: "vLLM", region: "us", gpuModel: "NVIDIA H100 80GB", totalVramGb: 160, freeVramGb: 160, status: "healthy", loadedModels: ["keelway-coder:14b-v2", "deepseek-r1:70b"], seeded: true },
+  { nodeId: "node-vllm-eu-01", runtime: "vllm", runtimeLabel: "vLLM", region: "eu", gpuModel: "NVIDIA A100 80GB", totalVramGb: 80, freeVramGb: 80, status: "healthy", loadedModels: ["qwen2.5-coder:7b"], seeded: true },
+  { nodeId: "node-ray-af-01", runtime: "ray_serve", runtimeLabel: "Ray Serve", region: "africa", gpuModel: "NVIDIA L40S 48GB", totalVramGb: 48, freeVramGb: 48, status: "healthy", loadedModels: ["keelway-core:7b"], seeded: true },
 ];
 
 const SEED_MODEL_CANARIES: ModelCanaryItem[] = [
-  { modelId: "keelway-core:7b", stage: "stable", trafficWeightPct: 100 },
-  { modelId: "keelway-coder:14b-v2", stage: "canary", trafficWeightPct: 15 },
+  { modelId: "keelway-core:7b", stage: "stable", trafficWeightPct: 100, seeded: true },
+  { modelId: "keelway-coder:14b-v2", stage: "canary", trafficWeightPct: 15, seeded: true },
 ];
 
 const SEED_SETTLEMENT_SUMMARY: MarketplaceSettlementSummary = {
-  count: 14, grossUsd: 480.0, creatorPayoutUsd: 408.0, platformFeeUsd: 72.0, splitLabel: "85% Creator / 15% Platform",
+  count: 14, grossUsd: 480.0, creatorPayoutUsd: 408.0, platformFeeUsd: 72.0, splitLabel: "85% Creator / 15% Platform", seeded: true,
 };
 
 const utcStamp = (): string => `${new Date().toISOString().slice(11, 19)} UTC`;
@@ -570,7 +570,7 @@ export function OperationsWorkspaceView({
       <section aria-label="Multi-node GPU cluster and model canary rollout" className="space-y-3 rounded-md border border-border-strong bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-fg">Multi-Node GPU Cluster &amp; Model Canary Rollout</h2>
-          <span className="font-mono text-[11px] text-fg-muted">{`${clusterNodes.filter((n) => n.status !== "drained").length}/${clusterNodes.length} Nodes Active`}</span>
+          <span className="font-mono text-[11px] text-fg-muted">{`${clusterNodes.filter((n) => n.status === "healthy").length}/${clusterNodes.length} Nodes Active`}</span>
         </div>
         {clusterNodes.length === 0 ? (
           <p className="rounded-sm border border-border bg-canvas px-3 py-2.5 text-xs text-fg-muted">
@@ -580,14 +580,16 @@ export function OperationsWorkspaceView({
         <div className="grid gap-2.5 md:grid-cols-2">
           {clusterNodes.map((node) => {
             const isDrained = node.status === "drained";
+            const isUnhealthy = node.status === "unhealthy";
             return (
               <article key={node.nodeId} className="flex flex-wrap items-center justify-between gap-2.5 rounded-sm bg-canvas p-3">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-mono text-xs font-semibold text-fg">{node.nodeId}</h3>
-                    <span className={`inline-flex items-center gap-1.5 text-[11px] ${isDrained ? "text-warning" : "text-fg-muted"}`}>
-                      <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${isDrained ? "bg-warning" : "bg-ok"}`} />
-                      {isDrained ? "Drained" : "Healthy"}
+                    {node.seeded ? <SemanticBadge kind="seeded" /> : null}
+                    <span className={`inline-flex items-center gap-1.5 text-[11px] ${isDrained ? "text-warning" : isUnhealthy ? "text-danger" : "text-fg-muted"}`}>
+                      <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${isDrained ? "bg-warning" : isUnhealthy ? "bg-danger" : node.status === "healthy" ? "bg-ok" : "bg-fg-muted"}`} />
+                      {isDrained ? "Drained" : isUnhealthy ? "Unhealthy" : node.status === "healthy" ? "Healthy" : "status unreported"}
                     </span>
                   </div>
                   <div className="font-mono text-[11px] text-fg-muted">{`${node.runtimeLabel} · ${node.totalVramGb !== undefined ? `${node.totalVramGb}GB` : "VRAM unreported"} · ${node.region ?? "region unreported"}`}</div>
@@ -643,6 +645,7 @@ export function OperationsWorkspaceView({
               <span key={canary.modelId} className="inline-flex items-center gap-1.5 rounded-xs border border-border-strong bg-chrome px-2.5 py-1 font-mono text-xs text-fg">
                 <span className="text-accent">{canary.modelId}</span>
                 <span className="text-fg-muted">{`${canary.trafficWeightPct !== undefined ? `${canary.trafficWeightPct}%` : "weight unreported"} ${canary.stage}`}</span>
+                {canary.seeded ? <SemanticBadge kind="seeded" /> : null}
               </span>
             ))}
           </div>
@@ -656,12 +659,15 @@ export function OperationsWorkspaceView({
       <section aria-label="Marketplace settlement and creator payout ledger" className="space-y-3 rounded-md border border-border-strong bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-fg">Marketplace Settlement &amp; Creator Payout Ledger</h2>
-          {settlement?.splitLabel ? (
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-ok">
-              <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-ok" />
-              {settlement.splitLabel}
-            </span>
-          ) : null}
+          <span className="flex items-center gap-1.5">
+            {settlement?.seeded ? <SemanticBadge kind="seeded" /> : null}
+            {settlement?.splitLabel ? (
+              <span className="inline-flex items-center gap-1.5 text-[11px] text-ok">
+                <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-ok" />
+                {settlement.splitLabel}
+              </span>
+            ) : null}
+          </span>
         </div>
         {settlement === null ? (
           <p className="rounded-sm border border-border bg-chrome px-3 py-2.5 text-xs text-fg-muted">

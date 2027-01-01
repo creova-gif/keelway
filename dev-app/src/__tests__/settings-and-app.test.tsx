@@ -147,7 +147,7 @@ describe("Screen 08 — SettingsPermissionsPanel (Permissions & Agent Manifests)
     expect(within(manifestTable).getByText("test-fixer@1.2.0")).toBeInTheDocument();
     expect(within(manifestTable).getByText(/Static guard: write\/exec tools gated by workspace Seatbelt scope/i)).toBeInTheDocument();
     expect(within(manifestTable).getAllByText("keelway.agent/v1").length).toBeGreaterThan(0);
-    expect(within(manifestTable).getAllByText("Verified").length).toBeGreaterThan(0);
+    expect(within(manifestTable).getAllByText("Unreported").length).toBeGreaterThan(0);
 
     const toggleBtn = within(manifestTable).getByRole("button", { name: /Kill-switch for test-fixer@1.2.0/i });
     expect(toggleBtn).toHaveAttribute("aria-pressed", "true");

@@ -227,8 +227,7 @@ export async function runConformanceBenchmark(req: RunConformanceBenchmarkReques
   const ws = req.workspace_id ?? "default"; const targetId = req.target_id ?? "mcp-git-local";
   const targetKind: TargetKind = req.target_kind ?? "mcp_server"; const modelId = req.model_id ?? "keelway-core:7b";
   const latencyBudget = req.latency_budget_ms ?? 250; const minConformance = req.min_conformance_score ?? 0.90;
-  const body = { workspace_id: ws, target_id: targetId, target_kind: targetKind, model_id: modelId, latency_budget_ms: latencyBudget, min_conformance_score: minConformance, ...(req.scenarios ? { scenarios: req.scenarios } : {}) };
-  const res = await apiRequest("/v1/platform/supply-chain/bench/run", { method: "POST", body: JSON.stringify(body) }, undefined, role, actor);
+  const res = await apiRequest("/v1/platform/supply-chain/bench/run", { method: "POST", body: JSON.stringify(req) }, undefined, role, actor);
   if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_BENCH)) return res.data as unknown as ConformanceBenchmarkRecord;
   if (!skipTestFetch()) throw new PlatformSupplyChainHttpError(503, "Supply-chain runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);

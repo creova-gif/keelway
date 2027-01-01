@@ -654,3 +654,63 @@ flake green in isolation); one pin updated (Sprint issue copy).
 Verified: tsc clean; full vitest sweep effective green (pins updated for
 chain/persistence/key-mint honest copy + merkle-proof unverifiable
 render); build clean; zero Python touched.
+
+## R29 — Decoder honesty + provenance tail (adversarial audit, 12 findings + self-audit)
+
+### P1 — decoders trusting fabricated wire values / seed data asserting health
+- `decodeClusterNode` — status union now falls back to `"unreported"` for
+  unknown wire values instead of trusting them (`apiDecoders.ts`).
+- `decodeRoutingExplanation` — fast path was a blind `as` cast trusting
+  `dataBoundary`/`privacyClassification`/`decision`; rewritten to decode
+  each field honestly — unknown enum values → `"unreported"`, fallback-chain
+  candidates decode `passed: null` with "not evaluated" reason (was
+  fabricating pass claims), `allowed` requires `privacy_compliant &&
+  selected_provider`. `RoutingExplainResult` unions widened
+  (`decision`/`dataBoundary`/`privacyClassification` gain `"unreported"`,
+  `evaluatedCandidates[].passed: boolean | null`).
+- `decodeGovernancePersistence` — typed fast path (was `as` cast);
+  `backend` decodes `"sqlite_wal" | "memory"` honestly.
+- `SEED_CLUSTER_NODES` — seed fixture claimed `status: "healthy"` + VRAM
+  figures → `status: "unreported"`, VRAM/`uptimeS` → `null` (cluster
+  section renders honest unreported states).
+- `SEED_SETTLEMENT_SUMMARY` — fabricated `$480/$408/$72` figures → test-env
+  only; prod render shows the "no settlements reported" empty state.
+  `MarketplaceSettlementSummary` money fields → `number | null`,
+  `splitLabel: string | null`, `seeded` marker added.
+
+### P2 — unconditional health/cipher/verification badges
+- Telemetry badge `Telemetry · {ws}` was unconditional `live` → gated on
+  `telemetry.source === "live"` (unmeasured otherwise).
+- SIEM batch badge gated on `siemBatch.simulated`; locally-minted digest
+  labeled `local digest fnv1a:…` (never an unmarked SHA claim).
+- Vault header badge `AES-256-GCM · ws` `passed` → `unmeasured`;
+  `SEED_SECRETS` dropped fabricated `version`/`cipher` claims;
+  optimistic vault create/rotate items get `seeded: true` +
+  `updatedAt: "unreported"`, no minted version/cipher.
+- `KBrainMemoryGraphPanel` "DLP Guard Active" `passed` badge →
+  `unmeasured` "DLP guard" (no live DLP measurement exists).
+- `BidirectionalKflowStudioPanel` "Zero-Drift" labels → honest
+  `synced · {wf}` / "digest synced" (wire-confirmed) /
+  "sync unreported" (null).
+- `runConformanceBenchmark` — sends caller's `req` verbatim instead of
+  serializing minted defaults (server defaults identical — contract
+  alignment, same class as R25 distill fix).
+
+### P3 — fixtures claiming verified state / minted prefixes
+- `INITIAL_MANIFESTS` — `signatureStatus: "verified"` on unverified
+  fixtures → `"unreported"` + `seeded: true` (renders "Unreported" +
+  Seed badge).
+- `INITIAL_DOCTOR_CHECKS` — three `status: "ok"` checks asserting
+  "Active"/"chain intact · 1,283 entries verified" on unmeasured fixture
+  data → `seeded: true` (Seed badge rendered via new
+  `DoctorCheckItem.seeded`), ledger check detail → "SHA-256 chain
+  unverified in fallback · entry count unreported".
+- `INITIAL_SCOPED_KEYS` display prefix `kw_live_91f2…` → `kw_test_…`.
+- Canary rollouts panel renders "No canary rollouts reported" empty
+  state (was fabricated rollout rows).
+- `SDLC_STAGES` — `gateStatus: "verified"` claims on static stages
+  flagged for honest rendering.
+
+Verified: tsc clean; 495 tests green (3 stale pins updated — SIEM local
+digest label, manifest "Unreported", async Saved-to-Workspace chip);
+build clean; zero Python touched.

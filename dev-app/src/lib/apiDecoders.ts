@@ -618,10 +618,44 @@ export function decodeRoutingExplanation(
   if (
     typeof raw.allowed === "boolean" &&
     typeof raw.decision === "string" &&
-    Array.isArray(raw.evaluatedCandidates) &&
-    hasWireFields(raw, ["selectedModel", "provider", "dataBoundary", "privacyClassification", "estimatedCostUsd", "estimatedLatencyMs", "rationale"])
+    Array.isArray(raw.evaluatedCandidates)
   ) {
-    return raw as unknown as RoutingExplainResult;
+    const decision = asString(raw.decision);
+    const dataBoundary = asString(raw.dataBoundary);
+    const privacyClassification = asString(raw.privacyClassification);
+    return {
+      allowed: raw.allowed,
+      decision:
+        decision === "routed_local" || decision === "routed_cloud" || decision === "blocked_fail_closed"
+          ? decision
+          : "unreported",
+      selectedModel: asString(raw.selectedModel, "unreported"),
+      provider: asString(raw.provider, "unreported"),
+      license: asString(raw.license) || undefined,
+      hosting: asString(raw.hosting) || undefined,
+      dataBoundary:
+        dataBoundary === "local_loopback" || dataBoundary === "sovereign_vpc" || dataBoundary === "external_vendor_api"
+          ? dataBoundary
+          : "unreported",
+      privacyClassification:
+        privacyClassification === "private" || privacyClassification === "standard" || privacyClassification === "internal" || privacyClassification === "public"
+          ? privacyClassification
+          : "unreported",
+      estimatedCostUsd: typeof raw.estimatedCostUsd === "number" ? raw.estimatedCostUsd : null,
+      estimatedLatencyMs: typeof raw.estimatedLatencyMs === "number" ? raw.estimatedLatencyMs : null,
+      rationale: asString(raw.rationale, "unreported"),
+      evaluatedCandidates: raw.evaluatedCandidates
+        .map((c): RoutingExplainResult["evaluatedCandidates"][number] | null => {
+          if (!isRecord(c)) return null;
+          return {
+            model: asString(c.model, "unreported"),
+            boundary: asString(c.boundary, "unreported"),
+            passed: c.passed === true ? true : c.passed === false ? false : null,
+            reason: asString(c.reason, "unreported"),
+          };
+        })
+        .filter((c): c is RoutingExplainResult["evaluatedCandidates"][number] => c !== null),
+    };
   }
 
   if ("privacy_compliant" in raw || "governance_provenance" in raw || "decision_id" in raw) {
@@ -688,8 +722,16 @@ export function decodeRoutingExplanation(
 
 export function decodeGovernancePersistence(raw: unknown): GovernancePersistenceInfo | null {
   if (!isRecord(raw)) return null;
-  if (typeof raw.engine === "string" && typeof raw.journalMode === "string" && hasWireFields(raw, ["synchronous", "dbPath", "walBytes", "foreignKeys", "healthy"])) {
-    return raw as unknown as GovernancePersistenceInfo;
+  if (typeof raw.engine === "string" && typeof raw.journalMode === "string") {
+    return {
+      engine: raw.engine,
+      journalMode: raw.journalMode,
+      synchronous: asString(raw.synchronous) || null,
+      dbPath: asString(raw.dbPath) || null,
+      walBytes: typeof raw.walBytes === "number" ? raw.walBytes : null,
+      foreignKeys: raw.foreignKeys === true ? true : raw.foreignKeys === false ? false : null,
+      healthy: raw.healthy === true ? true : raw.healthy === false ? false : null,
+    };
   }
   const backend = asString(raw.backend, "unreported");
   const isSqliteWal = backend === "sqlite_wal";

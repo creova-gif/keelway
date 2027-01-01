@@ -212,7 +212,7 @@ export async function deleteDebuggerBreakpoint(breakpointId: string, workspaceId
 export async function startDebuggerSession(req: StartDebuggerSessionRequest = {}, role: WorkspaceRbacRole = "owner"): Promise<DebuggerSession> {
   const ws = req.workspace_id ?? "default";
   const wf = req.workflow_id ?? "WF-STUDIO-01";
-  const res = await apiRequest("/v1/platform/debugger/sessions", { method: "POST", body: JSON.stringify({ workspace_id: ws, workflow_id: wf, initial_state: req.initial_variables, initial_variables: req.initial_variables }) }, undefined, role);
+  const res = await apiRequest("/v1/platform/debugger/sessions", { method: "POST", body: JSON.stringify({ workspace_id: ws, ...(req.workflow_id ? { workflow_id: req.workflow_id } : {}), initial_state: req.initial_variables, initial_variables: req.initial_variables }) }, undefined, role);
   const raw = isRecord(res.data) && isRecord(res.data.session) ? res.data.session : isRecord(res.data) ? res.data : null;
   if (res.ok && raw && typeof raw.session_id === "string") return normalizeDebuggerSession(raw, ws);
   if (!skipTestFetch()) throw new PlatformDebuggerHttpError(503, "Debugger runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");

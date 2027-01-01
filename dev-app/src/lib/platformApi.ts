@@ -28,16 +28,19 @@ export interface ClusterNodeItem {
   region?: "airgap_local" | "us" | "eu" | "africa"; gpuModel: string;
   totalVramGb?: number; freeVramGb?: number;
   status: "healthy" | "drained" | "unhealthy" | "unreported"; loadedModels: string[];
+  seeded?: boolean;
 }
 
 export interface ModelCanaryItem {
   modelId: string; stage: "stable" | "canary" | "deprecated" | "retired" | "shadow" | "unreported"; trafficWeightPct?: number;
+  seeded?: boolean;
 }
 
 export interface MarketplaceSettlementSummary {
   count: number | null; grossUsd: number | null; creatorPayoutUsd: number | null; platformFeeUsd: number | null;
   /** Split label derived from the ledger's publisher tiers — null when no records exist. */
   splitLabel: string | null;
+  seeded?: boolean;
 }
 
 export interface ClusterAndSettlementSnapshot {

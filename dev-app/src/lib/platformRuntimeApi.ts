@@ -217,7 +217,7 @@ export async function postVaultSecret(payload: { workspaceId?: string; name: str
   }, undefined, payload.role);
   const decoded = res.ok ? decodeVaultItem(isRecord(res.data) && isRecord(res.data.secret) ? res.data.secret : res.data) : null;
   const ok = okOrTestEnv(res) && (decoded != null || !res.ok);
-  return { ok, item: decoded ?? (ok ? { name: payload.name, namespace: payload.namespace, maskedPreview: masked, fingerprintSha256: fp, version: 1, cipher: "AES-256-GCM" as const, updatedAt: "unreported", seeded: true } : null) };
+  return { ok, item: decoded ?? (ok ? { name: payload.name, namespace: payload.namespace, maskedPreview: masked, fingerprintSha256: fp, updatedAt: "unreported", seeded: true } : null) };
 }
 
 export async function postRotateVaultSecret(payload: { workspaceId?: string; name: string; namespace?: string; secretValue: string; currentVersion?: number; currentMask?: string; role?: RbacRoleId }): Promise<{ ok: boolean; item: VaultSecretMetaItem | null }> {
@@ -231,7 +231,7 @@ export async function postRotateVaultSecret(payload: { workspaceId?: string; nam
   }, undefined, payload.role);
   const decoded = res.ok ? decodeVaultItem(isRecord(res.data) && isRecord(res.data.secret) ? res.data.secret : res.data) : null;
   const ok = okOrTestEnv(res) && (decoded != null || !res.ok);
-  return { ok, item: decoded ?? (ok ? { name: payload.name, namespace: payload.namespace ?? "byom", maskedPreview: masked, fingerprintSha256: fp, version: nextVer, cipher: "AES-256-GCM" as const, updatedAt: "unreported", seeded: true } : null) };
+  return { ok, item: decoded ?? (ok ? { name: payload.name, namespace: payload.namespace ?? "byom", maskedPreview: masked, fingerprintSha256: fp, updatedAt: "unreported", seeded: true } : null) };
 }
 
 export async function deleteVaultSecret(name: string, workspaceId = "default", role?: RbacRoleId): Promise<{ ok: boolean }> {

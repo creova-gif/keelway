@@ -86,7 +86,7 @@ export function SiemAndObservabilityPanel({
             Stream hash-chained audit events to SIEM formats alongside live runtime metrics.
           </p>
         </div>
-        <SemanticBadge kind="live" labelOverride={`Telemetry · ${workspaceId}`} />
+        <SemanticBadge kind={telemetry?.source === "live" ? "live" : "unmeasured"} labelOverride={`Telemetry · ${workspaceId}`} />
       </div>
 
       {errorBanner ? (
@@ -103,7 +103,7 @@ export function SiemAndObservabilityPanel({
               <p className="font-mono text-[11px] text-fg-muted">OCSF v1.1 · ArcSight CEF · NDJSON / JSONL</p>
             </div>
             {siemBatch ? (
-              <SemanticBadge kind="passed" labelOverride={`${siemBatch.format.toUpperCase()} · ${siemBatch.record_count} events`} />
+              <SemanticBadge kind={siemBatch.simulated ? "unmeasured" : "passed"} labelOverride={`${siemBatch.format.toUpperCase()} · ${siemBatch.record_count} events${siemBatch.simulated ? " · simulated" : ""}`} />
             ) : null}
           </div>
 
@@ -134,9 +134,9 @@ export function SiemAndObservabilityPanel({
                 </span>
                 <code
                   className="max-w-[240px] truncate font-mono text-xs text-accent"
-                  title={siemBatch.batch_sha256 ?? "unreported"}
+                  title={siemBatch.simulated ? `local digest ${siemBatch.batch_sha256 ?? "unreported"}` : siemBatch.batch_sha256 ?? "unreported"}
                 >
-                  {siemBatch.batch_sha256 ?? "unreported"}
+                  {siemBatch.simulated ? `local digest ${siemBatch.batch_sha256 ?? "unreported"}` : siemBatch.batch_sha256 ?? "unreported"}
                 </code>
               </div>
               <pre

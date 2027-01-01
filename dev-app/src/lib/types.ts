@@ -617,6 +617,7 @@ export interface DoctorCheckItem {
   label: string;
   status: "ok" | "warning" | "failed";
   detail: string;
+  seeded?: boolean;
   remediation?: string;
 }
 

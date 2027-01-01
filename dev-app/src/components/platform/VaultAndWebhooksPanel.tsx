@@ -14,8 +14,8 @@ export interface VaultAndWebhooksPanelProps {
 }
 
 const SEED_SECRETS: VaultSecretMetaItem[] = [
-  { name: "OPENAI_BYOM_KEY", namespace: "byom", maskedPreview: "sk-p****9921", version: 1, cipher: "AES-256-GCM", updatedAt: "Seeded · WAL", seeded: true },
-  { name: "PARTNER_WEBHOOK_KEY", namespace: "webhooks", maskedPreview: "whse****4410", version: 2, cipher: "AES-256-GCM", updatedAt: "Seeded · WAL", seeded: true },
+  { name: "OPENAI_BYOM_KEY", namespace: "byom", maskedPreview: "sk-p****9921", updatedAt: "Seeded · WAL", seeded: true },
+  { name: "PARTNER_WEBHOOK_KEY", namespace: "webhooks", maskedPreview: "whse****4410", updatedAt: "Seeded · WAL", seeded: true },
 ];
 
 const SEED_WEBHOOKS: WebhookEndpointItem[] = [
@@ -183,7 +183,7 @@ export function VaultAndWebhooksPanel({
               <h2 className="text-sm font-semibold text-fg">Encrypted Local Secret Vault</h2>
               <p className="text-xs text-fg-muted">AES-256-GCM + HKDF-SHA256 SQLite WAL vault · raw plaintext never stored in state or returned over HTTP.</p>
             </div>
-            <SemanticBadge kind="passed" labelOverride={`AES-256-GCM · ${workspaceId}`} />
+            <SemanticBadge kind="unmeasured" labelOverride={`AES-256-GCM · ${workspaceId}`} />
           </div>
 
           <form onSubmit={handleStoreSecret} className="grid gap-2.5 sm:grid-cols-3">

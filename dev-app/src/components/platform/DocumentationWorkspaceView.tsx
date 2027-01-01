@@ -115,17 +115,23 @@ export function DocumentationWorkspaceView({
       id: newId,
       quadrant: "Tutorial",
       title: `Release & Onboarding Guide: ${prdLabel}`,
-      summary: `Auto-synchronized from active PRD (${stamp}).`,
+      summary: `Auto-drafted from active PRD (${stamp}).`,
       audience: "all",
       linkedPrdId: undefined,
-      updatedAt: `Synced ${stamp}`,
+      updatedAt: `Drafted ${stamp}`,
       body: `# Release & Onboarding Guide: ${prdLabel}\n\nSynchronized at ${stamp} from active workspace specifications.\n\n## Operator Checklist\n- [ ] Validate PRD acceptance criteria and RICE scope\n- [ ] Verify SHA-256 Record provenance and zero-CDN bundle\n- [ ] Complete P-10 human sign-off prior to rollout\n\n\`\`\`bash\nkeelway release verify --prd "${prdLabel}"\n\`\`\``,
     };
     setDocs((prev) => [synced, ...prev]);
     setQuadrant("all");
     setSelectedDocId(newId);
-    setSavedDocId(newId);
-    onSaveDoc?.(synced);
+    void Promise.resolve(onSaveDoc?.(synced)).then((ok) => {
+      if (ok === false) {
+        pushToast("danger", "Doc save rejected", synced.title);
+        setDirtyDocIds((prev) => new Set(prev).add(newId));
+      } else {
+        setSavedDocId(newId);
+      }
+    });
   };
 
   const handleSaveDocument = () => {
@@ -139,16 +145,19 @@ export function DocumentationWorkspaceView({
       updatedAt: `Saved ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`,
     };
     setDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
-    setSavedDocId(updated.id);
-    setDirtyDocIds((prev) => {
-      if (!prev.has(updated.id)) return prev;
-      const next = new Set(prev);
-      next.delete(updated.id);
-      return next;
-    });
     void Promise.resolve(onSaveDoc?.(updated)).then((ok) => {
-      if (ok === false) pushToast("danger", "Doc save rejected", updated.title);
-      else pushToast("ok", "Doc saved", updated.title);
+      if (ok === false) {
+        pushToast("danger", "Doc save rejected", updated.title);
+        return;
+      }
+      setSavedDocId(updated.id);
+      setDirtyDocIds((prev) => {
+        if (!prev.has(updated.id)) return prev;
+        const next = new Set(prev);
+        next.delete(updated.id);
+        return next;
+      });
+      pushToast("ok", "Doc saved", updated.title);
     });
   };
 
@@ -354,8 +363,8 @@ export function DocumentationWorkspaceView({
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono font-semibold text-accent">{`Stage ${st.stageNumber}`}</span>
                 <SemanticBadge
-                  kind={st.gateStatus === "p10_human_gate" ? "needs-approval" : "passed"}
-                  labelOverride={st.gateStatus === "p10_human_gate" ? "P-10 Gate" : "Verified"}
+                  kind={st.gateKind === "p10_human_gate" ? "needs-approval" : st.gateKind === "active" ? "live" : "unmeasured"}
+                  labelOverride={st.gateKind === "p10_human_gate" ? "P-10 Gate" : st.gateKind === "active" ? "Active" : "Stage Gate"}
                 />
               </div>
               <div className="mt-1 font-medium text-fg">{st.title}</div>

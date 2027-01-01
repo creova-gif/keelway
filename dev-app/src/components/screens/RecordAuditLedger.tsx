@@ -130,7 +130,7 @@ export function RecordAuditLedger({
   const [chainState, setChainState] = useState<ChainVerificationState>(
     () =>
       initialChainState ?? {
-        status: initialEntries ? "verified" : "checking",
+        status: "checking",
         totalEntries: initialEntries?.length ?? 0,
       },
   );

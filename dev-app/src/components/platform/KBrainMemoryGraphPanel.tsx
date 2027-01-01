@@ -199,7 +199,7 @@ export function KBrainMemoryGraphPanel({
                 Scans for raw secrets (sk- / ghp_) &amp; detects same-key statement drift
               </p>
             </div>
-            <SemanticBadge kind="passed" labelOverride="DLP Guard Active" />
+            <SemanticBadge kind="unmeasured" labelOverride="DLP guard" />
           </div>
 
           <form onSubmit={(e) => { void handleRecordFact(e); }} className="space-y-2.5">

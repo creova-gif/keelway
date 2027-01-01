@@ -208,7 +208,7 @@ export function BidirectionalKflowStudioPanel({
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="kflow-studio-title" className="text-sm font-semibold text-fg">KFlow Studio</h2>
             {syncSha256 !== null ? (
-              <SemanticBadge kind="opencore" labelOverride={`Zero-Drift · ${workflowId}`} />
+              <SemanticBadge kind="opencore" labelOverride={`synced · ${workflowId}`} />
             ) : (
               <span className="font-mono text-[11px] text-fg-muted">sync unreported</span>
             )}
@@ -378,7 +378,7 @@ export function BidirectionalKflowStudioPanel({
                 {selectedNode ? `Active AST Span: ${selectedNode.id} (${selectedNode.line_start != null && selectedNode.line_end != null ? `L${selectedNode.line_start}–L${selectedNode.line_end}` : "span unreported"})` : "Active AST Span"}
               </span>
               <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent">
-                {syncSha256 !== null ? "Zero-Drift Synced" : "sync unreported"}
+                {syncSha256 !== null ? "digest synced" : "sync unreported"}
               </span>
             </div>
             <div ref={inspectorScrollRef} className="max-h-40 overflow-y-auto font-mono text-[11px] leading-5">
