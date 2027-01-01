@@ -150,7 +150,7 @@ export function DocumentationWorkspaceView({
         if (ok === false) pushToast("danger", "Doc save rejected", updated.title);
         return;
       }
-      setDocs((prev) => prev.map((d) => (d.id === updated.id ? { ...d, updatedAt: `Saved ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC` } : d)));
+      setDocs((prev) => prev.map((d) => (d.id === updated.id ? { ...d, updatedAt: `Saved locally ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC` } : d)));
       setSavedDocId(updated.id);
       setDirtyDocIds((prev) => {
         if (!prev.has(updated.id)) return prev;

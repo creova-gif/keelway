@@ -874,6 +874,7 @@ export function useUnifiedPlatformState(options: {
         return (
           <SecurityWorkspaceView
             installedPackagesCount={installedPackageIds.length}
+            verifiedPackagesCount={packages.filter((p) => p.securityVerified === true).length}
             retentionMode={retentionMode}
             onRetentionModeChange={setRetentionMode}
             workspaceId={activeWorkspaceId}

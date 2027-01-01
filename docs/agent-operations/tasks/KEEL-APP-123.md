@@ -895,3 +895,33 @@ fixed); build clean; zero Python touched.
 
 Verified: tsc clean; all 63 suites green in two batches; build clean;
 zero Python touched.
+
+## Round 34 (independent auditor — 2 P1 + 2 P2 + 3 P3)
+
+- P1 `SettingsSystemPanels`: "Air-gapped · verified" / NIST SC-7 chips
+  rendered on `airGapEnabled` prop alone; now derives "verified" from
+  `audit.airGapLocked` and refetches the audit when the toggle prop
+  changes (post-toggle state no longer stale).
+- P1 `SecurityPostureBanner`: unconditional green chips
+  "RBAC + Seatbelt Isolated" and "Ed25519 + SHA-256 Verified (N pkgs)"
+  claimed over unverified data → new `verifiedPackagesCount` prop
+  (threaded `useUnifiedPlatformState` → `SecurityWorkspaceView`);
+  labels now honest.
+- P2 `SettingsBillingPanel`: settlement footnote "SHA-256
+  receipt-verified, payout + fee reconciles to gross" → conditional
+  claim.
+- P2 `SettingsModelsPanel`: removed "Host Unified Memory / VRAM ·
+  measured" block (`HOST_TOTAL_MEMORY_GB = 16` hardcoded; "measured"
+  invented); "· measured" label fixed; "OS Keychain: Not configured ·
+  stays local by default" softened; client-minted "loaded"/"cached"
+  weight statuses removed.
+- P3 `SettingsGovernancePanel`: `DEFAULT_POLICY.updatedAt` fake
+  timestamp → honest; `!policyLoaded` renders `unmeasured` "unsaved
+  defaults"; claims softened to "Configured to route…".
+- P3 `DocumentationWorkspaceView`: doc save minted
+  `Saved ${new Date().toISOString()} UTC` client-side → honest label.
+
+Verified: tsc clean; all 62 suites green in two batches (no stale
+pins — "Air-gapped · verified" test pins target the DevAppShell egress
+bar driven by wire `air_gapped_verified` mode, untouched); build clean;
+zero Python touched.

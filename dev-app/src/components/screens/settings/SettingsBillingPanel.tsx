@@ -306,8 +306,10 @@ export function SettingsBillingPanel({
               <StatCard key={row.label} label={row.label} value={row.value === null ? "unreported" : `$${row.value.toFixed(2)}`} />
             ))}
             <p className="col-span-3 text-[11px] leading-4 text-fg-muted">
-              {settlement.count ?? "unreported"} settlement{settlement.count === 1 ? "" : "s"} — SHA-256
-              receipt-verified, payout + fee reconciles to gross.
+              {settlement.count ?? "unreported"} settlement{settlement.count === 1 ? "" : "s"}
+              {settlement.receiptSigned
+                ? " — SHA-256 receipt-verified, payout + fee reconciles to gross."
+                : " — receipts unsigned; amounts unverified."}
             </p>
           </dl>
         ) : (

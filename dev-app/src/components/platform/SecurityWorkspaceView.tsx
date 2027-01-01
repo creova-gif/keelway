@@ -13,12 +13,14 @@ import type { RbacRoleId } from "@/lib/platformRuntimeApi";
 
 export interface SecurityPostureBannerProps {
   installedPackagesCount: number;
+  verifiedPackagesCount?: number;
   retentionMode?: EnterpriseRetentionMode;
   onRetentionModeChange?: (mode: EnterpriseRetentionMode) => void;
 }
 
 export function SecurityPostureBanner({
   installedPackagesCount,
+  verifiedPackagesCount,
   retentionMode = "standard_30d",
   onRetentionModeChange,
 }: SecurityPostureBannerProps): React.JSX.Element {
@@ -43,10 +45,12 @@ export function SecurityPostureBanner({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-          <span className="rounded-xs border border-ok/40 bg-ok-subtle px-2 py-0.5 text-ok">RBAC + Seatbelt Isolated</span>
-          <span className="rounded-xs border border-ok/40 bg-ok-subtle px-2 py-0.5 text-ok">
-            {`Ed25519 + SHA-256 Verified (${installedPackagesCount} pkgs)`}
-          </span>
+          <SemanticBadge kind="unmeasured" labelOverride="RBAC + Seatbelt isolation declared" />
+          {verifiedPackagesCount !== undefined && verifiedPackagesCount > 0 ? (
+            <SemanticBadge kind="passed" labelOverride={`Ed25519 + SHA-256 Verified (${verifiedPackagesCount} of ${installedPackagesCount} pkgs)`} />
+          ) : (
+            <SemanticBadge kind="unmeasured" labelOverride={`Ed25519 + SHA-256 signing declared · ${installedPackagesCount} pkgs unverified`} />
+          )}
           <label className="inline-flex items-center gap-1.5 rounded-xs border border-border-control bg-surface px-2 py-0.5 text-fg">
             <span className="text-fg-muted">Retention:</span>
             <select
@@ -62,7 +66,7 @@ export function SecurityPostureBanner({
             </select>
           </label>
           <span className="rounded-xs border border-ochre/40 bg-ochre-subtle px-2 py-0.5 text-ochre">
-            P-10 Human-Only Gate Active
+            P-10 human-only gate declared
           </span>
         </div>
       </div>
@@ -141,6 +145,7 @@ function buildFrameworkControls(
 
 export interface SecurityWorkspaceViewProps {
   installedPackagesCount: number;
+  verifiedPackagesCount?: number;
   retentionMode?: EnterpriseRetentionMode;
   onRetentionModeChange?: (mode: EnterpriseRetentionMode) => void;
   selectedSeq?: number | null;
@@ -155,6 +160,7 @@ const SECRET_PREFIX_RE = /\b(?:sk-live-[a-zA-Z0-9_-]*|AKIA[0-9A-Z]{4,}|ghp_[a-zA
 
 export function SecurityWorkspaceView({
   installedPackagesCount,
+  verifiedPackagesCount,
   retentionMode = "standard_30d",
   onRetentionModeChange,
   selectedSeq,
@@ -232,6 +238,7 @@ export function SecurityWorkspaceView({
     <div className="space-y-0">
       <SecurityPostureBanner
         installedPackagesCount={installedPackagesCount}
+        verifiedPackagesCount={verifiedPackagesCount}
         retentionMode={effectiveRetention}
         onRetentionModeChange={handleRetentionChange}
       />

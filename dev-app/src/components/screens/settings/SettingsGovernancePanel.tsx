@@ -47,7 +47,7 @@ const DEFAULT_POLICY: TenantGovernancePolicy = {
   fallbackToOpencoreOnBudgetExceeded: true,
   fallbackModelId: "keelway-core:7b",
   requireHumanApprovalForNetwork: true,
-  updatedAt: "2026-11-14T02:00:00Z",
+  updatedAt: "unreported",
 };
 
 const RESIDENCY_OPTIONS: ReadonlyArray<{ value: DataResidencyZone; label: string }> = [
@@ -380,7 +380,7 @@ export function SettingsGovernancePanel({
         <CalloutBanner
           variant="spend-cap"
           title="Monthly cloud spend cap reached"
-          description={`Routed automatically to local OpenCore (${policy.fallbackModelId}) at $0.00/tok.`}
+          description={`Configured to route to local OpenCore (${policy.fallbackModelId}) at $0.00/tok.`}
         />
       ) : isWarnSpend ? (
         <CalloutBanner
@@ -396,8 +396,9 @@ export function SettingsGovernancePanel({
         className="space-y-3.5 rounded-md border border-border-strong bg-surface p-4"
       >
         <div>
-          <h3 className="text-[15px] font-semibold text-fg">
+          <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-fg">
             Data Residency &amp; DLP Policy (<code dir="ltr" className="unicode-bidi-isolate font-mono">/v1/governance/tenants/default</code>)
+            {!policyLoaded ? <SemanticBadge kind="unmeasured" labelOverride="unsaved defaults" bare /> : null}
           </h3>
           <p className="mt-0.5 text-xs text-fg-muted">
             Restricts eligible 4D routing boundaries by jurisdiction and scrubs secrets prior to any approved cloud call.
@@ -525,7 +526,7 @@ export function SettingsGovernancePanel({
 
         {spendLoaded && spend === null ? (
           <p className="text-[11px] leading-4 text-fg-muted">
-            Cloud spend is not metered for this tenant — caps still enforce locally.
+            Cloud spend is not metered for this tenant — caps are configured to enforce locally.
           </p>
         ) : null}
 

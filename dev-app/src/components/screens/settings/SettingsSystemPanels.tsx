@@ -158,13 +158,16 @@ export function SettingsNetworkPanel({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [airGapEnabled]);
+
+  const lockConfirmed = airGapEnabled && audit.airGapLocked === true;
+  const lockUnverified = airGapEnabled && audit.airGapLocked !== true;
 
   return (
     <div className="space-y-5 text-ui text-fg">
       <SettingsPanelHeader
         title="Network & Egress"
-        status={airGapEnabled ? "Air-Gap locked" : "Egress measured"}
+        status={lockConfirmed ? "Air-Gap locked" : lockUnverified ? "Air-Gap lock unverified" : "Egress measured"}
         purpose="Honest egress telemetry, Tier-3 Air-Gap socket lock, and NIST SP 800-53 SC-7 boundary checks."
       />
 
@@ -176,9 +179,9 @@ export function SettingsNetworkPanel({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-fg">
-                {airGapEnabled ? "Air-gapped · verified" : "Offline (setting)"}
+                {lockConfirmed ? "Air-gapped · verified" : lockUnverified ? "Air-gapped · unverified" : "Offline (setting)"}
               </span>
-              {airGapEnabled ? (
+              {lockConfirmed ? (
                 <SemanticBadge kind="locked" />
               ) : (
                 <SemanticBadge kind="unmeasured" />
@@ -200,9 +203,11 @@ export function SettingsNetworkPanel({
 
         <details className="rounded-sm border border-border bg-canvas px-3 py-2.5 text-xs">
           <summary className="cursor-pointer select-none font-semibold text-fg">
-            {airGapEnabled
+            {lockConfirmed
               ? "Active — what locking is enforcing right now"
-              : "Preview — what locking changes right now"}
+              : lockUnverified
+                ? "Requested — enforcement unverified by the wire audit"
+                : "Preview — what locking changes right now"}
           </summary>
           <ul className="mt-2 space-y-1.5 font-mono text-[11px] text-fg-muted">
             <li>cloud connectors → refused</li>

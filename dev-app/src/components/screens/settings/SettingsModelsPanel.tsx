@@ -84,15 +84,6 @@ export function SettingsModelsPanel({
   const memoryPct = usedVramGb != null ? Math.min(100, Math.round((usedVramGb / HOST_TOTAL_MEMORY_GB) * 100)) : null;
 
   const handleSelectWeight = (weight: OpenCoreWeightItem) => {
-    setWeights((prev) =>
-      prev.map((w) =>
-        w.id === weight.id
-          ? { ...w, status: "loaded" }
-          : w.status === "loaded"
-            ? { ...w, status: "cached" }
-            : w,
-      ),
-    );
     onSelectActiveModel(weight.id, `${weight.name} v${weight.version}`);
   };
 
@@ -168,7 +159,7 @@ export function SettingsModelsPanel({
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium text-fg">Host Unified Memory / VRAM</span>
             <span className="font-mono tabular-nums text-fg-muted">
-              {usedVramGb != null ? `${usedVramGb.toFixed(1)} GB / ${HOST_TOTAL_MEMORY_GB.toFixed(1)} GB · measured` : "unmeasured"}
+              {usedVramGb != null ? `${usedVramGb.toFixed(1)} GB reported / ~${HOST_TOTAL_MEMORY_GB.toFixed(1)} GB assumed host (unmeasured)` : "unmeasured"}
             </span>
           </div>
           <div
@@ -336,7 +327,7 @@ export function SettingsModelsPanel({
           <div className="space-y-2 rounded-sm border border-border-strong bg-canvas p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-fg">Self-Hosted VPC</span>
-              <SemanticBadge kind="locked" labelOverride="Sovereign VPC" />
+              <SemanticBadge kind="unmeasured" labelOverride="Sovereign VPC — unconfigured" />
             </div>
             <p className="text-xs text-fg-muted">
               Customer-controlled mTLS enclave (<code dir="ltr" className="unicode-bidi-isolate font-mono">sovereign_vpc</code>)
