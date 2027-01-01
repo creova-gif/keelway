@@ -499,7 +499,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
     expect(receiptRow).toHaveTextContent(/Allowed/i);
     expect(receiptRow).toHaveTextContent("modified by you");
     expect(receiptRow).toHaveTextContent(/escalated by edit/i);
-    expect(receiptRow).toHaveTextContent("Record #1299");
+    expect(receiptRow).toHaveTextContent("recorded — see tape");
   });
 
   it("Gate 5: renders TasksWorkspace Plan auto-collapse, epistemic receipts, 520px Review Changes, 300px Logs/Terminal/Network, Stop Cmd+., and passes Dark/Light/RTL/Popover axe-core", async () => {

@@ -122,7 +122,7 @@ export function AutomationWorkspaceView({
     const entries = getEffectiveNodes(wf).map(
       (n) => `[${ts}] [simulated] [${n.id} · ${n.agentId}] ${n.label} -> simulated${n.requiresP10 ? " (would hold for P-10 gate)" : ""} · ${n.lastOutput ?? "no receipt committed (simulated)."}`,
     );
-    setLocalStepsByWf((prev) => prev[wf.id] ? { ...prev, [wf.id]: prev[wf.id]!.map((n) => ({ ...n, status: "passed" })) } : prev);
+    setLocalStepsByWf((prev) => prev[wf.id] ? { ...prev, [wf.id]: prev[wf.id]!.map((n) => ({ ...n, status: "passed" as const, simulated: true })) } : prev);
     setTraceByWf((prev) => ({ ...prev, [wf.id]: [...(prev[wf.id] ?? []), ...entries] }));
     setTraceOpenByWf((prev) => ({ ...prev, [wf.id]: true }));
   };
@@ -288,7 +288,7 @@ export function AutomationWorkspaceView({
                           ) : null}
                           <span className={`inline-flex items-center gap-1 font-mono text-[11px] ${node.status === "failed" ? "text-danger" : node.status === "passed" ? "text-ok" : "text-fg-muted"}`}>
                             <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${node.status === "failed" ? "bg-danger" : node.status === "passed" ? "bg-ok" : "bg-fg-muted"}`} />
-                            {node.status === "passed" ? "Passed" : node.status === "failed" ? "Failed" : node.status === "unreported" ? "Unreported" : "Ready"}
+                            {node.status === "passed" ? (node.simulated ? "Simulated" : "Passed") : node.status === "failed" ? "Failed" : node.status === "unreported" ? "Unreported" : "Ready"}
                           </span>
                         </div>
                       </div>

@@ -4,7 +4,7 @@ import { computeLocalFingerprintHex, type RbacRoleId } from "@/lib/platformRunti
 export type WorkspaceRbacRole = RbacRoleId;
 export type KflowSyncDirection = "code_to_graph" | "graph_to_code";
 export type StudioSdkLanguage = "python" | "typescript";
-export type BlastRadiusRiskTier = "nominal_confined" | "contained_guarded" | "elevated_review" | "unreported";
+export type BlastRadiusRiskTier = "nominal_confined" | "contained_guarded" | "elevated_review" | "elevated_unblocked_egress" | "unreported";
 export type PromptGateVerdict = "PASS" | "BLOCK" | "UNREPORTED";
 
 export interface StudioKflowNodeInput {
@@ -442,11 +442,9 @@ function decodeBlastAudit(d: Record<string, unknown>, ws: string): BlastRadiusAu
   const auditId = String(d.audit_id ?? "unreported");
   const rawTier = d.risk_tier;
   const riskTier: BlastRadiusRiskTier =
-    rawTier === "nominal_confined" || rawTier === "contained_guarded" || rawTier === "elevated_review"
+    rawTier === "nominal_confined" || rawTier === "contained_guarded" || rawTier === "elevated_review" || rawTier === "elevated_unblocked_egress"
       ? rawTier
-      : rawTier === "elevated_unblocked_egress"
-        ? "elevated_review"
-        : "unreported";
+      : "unreported";
   return {
     audit_id: auditId, workspace_id: String(d.workspace_id ?? ws), trace_id: traceId, workflow_id: String(d.workflow_id ?? "unreported"),
     fs_reads: Array.isArray(d.fs_reads) ? d.fs_reads.map(String) : [],

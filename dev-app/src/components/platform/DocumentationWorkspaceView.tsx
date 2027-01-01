@@ -142,7 +142,7 @@ export function DocumentationWorkspaceView({
     const updated: RichDocItem = {
       ...activeDoc,
       summary: firstParagraph?.slice(0, 140) ?? activeDoc.summary,
-      updatedAt: `Saved ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`,
+      updatedAt: "Unsaved local edit",
     };
     setDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
     void Promise.resolve(onSaveDoc?.(updated)).then((ok) => {
@@ -150,6 +150,7 @@ export function DocumentationWorkspaceView({
         pushToast("danger", "Doc save rejected", updated.title);
         return;
       }
+      setDocs((prev) => prev.map((d) => (d.id === updated.id ? { ...d, updatedAt: `Saved ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC` } : d)));
       setSavedDocId(updated.id);
       setDirtyDocIds((prev) => {
         if (!prev.has(updated.id)) return prev;

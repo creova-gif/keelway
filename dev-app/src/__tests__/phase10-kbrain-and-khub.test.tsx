@@ -144,8 +144,8 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
       name: /KHub air-gapped skill registry and mirror verifier/i,
     }));
 
-    expect(await within(khubSection).findByText(/kstack_builtin · 8 Verified/i)).toBeInTheDocument();
-    expect(await within(khubSection).findByText("air_gap_compliant")).toBeInTheDocument();
+    expect(await within(khubSection).findByText(/kstack_builtin · local fixture/i)).toBeInTheDocument();
+    expect(await within(khubSection).findByText("local fixture — compliance unverified")).toBeInTheDocument();
     expect(await within(khubSection).findByText("kstack.investigate")).toBeInTheDocument();
     expect(await within(khubSection).findByText("kstack.security")).toBeInTheDocument();
 

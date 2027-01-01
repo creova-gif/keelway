@@ -417,7 +417,6 @@ export function P10ApprovalCard({
 
       const fallback: P10ApprovalReceipt = {
         proposalId: proposal.id,
-        recordSeq: proposal.recordSeqCandidate,
         decision,
         summary: decision === "deny" && trimmedDeny ? `${proposal.title} — ${trimmedDeny}` : proposal.title,
         modifiedByUser: isModified,

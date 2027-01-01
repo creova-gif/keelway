@@ -102,7 +102,7 @@ export function RecordChainCallouts({
               </span>
             ) : undefined
           }
-          safeStateNote={chainState.verifiedAt ? `Verified at ${chainState.verifiedAt}` : undefined}
+          safeStateNote={chainState.verifiedAt && chainState.verifiedAt !== "unreported" ? `Verified at ${chainState.verifiedAt}` : undefined}
         />
       ) : (
         <div className="rounded-md border border-border-strong bg-surface px-3.5 py-2 font-mono text-xs text-fg-muted">

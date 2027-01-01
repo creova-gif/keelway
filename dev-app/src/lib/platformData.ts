@@ -97,6 +97,8 @@ export interface WorkflowNodeItem {
   agentId: string;
   dependsOn: string[];
   status: "passed" | "failed" | "running" | "ready" | "unreported";
+  /** True when the status was set by a local simulated run — not wire-confirmed. */
+  simulated?: boolean;
   requiresP10?: boolean;
   lastOutput?: string;
   errorDetail?: string;

@@ -236,15 +236,17 @@ export function useUnifiedPlatformState(options: {
         isolationMode: "unreported",
       };
       setWorkspaces((prev) => [entry, ...prev.filter((w) => w.id !== ws.id)]);
-      persistWorkspace(entry);
       setActiveWorkspaceId(ws.id);
-      const { ok, workspace } = await postCreateWorkspace(ws);
-      if (ok) {
-        // Replace the optimistic entry with the decoded server record.
-        setWorkspaces((prev) => prev.map((w) => (w.id === ws.id ? workspace : w)));
-        persistWorkspace(workspace);
-        return true;
-      }
+      try {
+        const { ok, workspace } = await postCreateWorkspace(ws);
+        if (ok) {
+          // Replace the optimistic entry with the decoded server record and
+          // persist it — durable writes only after the runtime confirms.
+          setWorkspaces((prev) => prev.map((w) => (w.id === ws.id ? workspace : w)));
+          persistWorkspace(workspace);
+          return true;
+        }
+      } catch { /* fall through to rollback */ }
       // The runtime rejected the create — roll the optimistic entry back so
       // the directory never claims a workspace the backend doesn't hold.
       setWorkspaces((prev) => prev.filter((w) => w.id !== ws.id));

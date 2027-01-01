@@ -714,3 +714,58 @@ render); build clean; zero Python touched.
 Verified: tsc clean; 495 tests green (3 stale pins updated — SIEM local
 digest label, manifest "Unreported", async Saved-to-Workspace chip);
 build clean; zero Python touched.
+
+## R30 — Receipt/digest provenance tail (adversarial audit, 10 findings + self-audit)
+
+### P1 — fabricated receipts/verdicts reaching the user
+- `P10ApprovalCard` — when `onSubmitDecision` resolves void (no wire
+  receipt), the collapsed receipt rendered `Record #{recordSeqCandidate}`
+  deep-linking into Evidence — an uncommitted *candidate* seq presented
+  as a sealed ledger record. Fallback now omits `recordSeq` → renders
+  "recorded — see tape" (matches TasksWorkspace/SessionContextPanel
+  convention).
+- `decodeBlastAudit` — wire risk tier `elevated_unblocked_egress` was
+  silently *downgraded* to the milder `elevated_review` in every
+  downstream badge. `BlastRadiusRiskTier` gained the real tier, decoded
+  pass-through, danger-styled badge case (exhaustive switch enforced).
+
+### P2 — optimistic/unsourced claims
+- `DocumentationWorkspaceView` — "Saved <ts> UTC" minted into the doc's
+  `updatedAt` before the save resolved; a rejected save left the minted
+  timestamp. Now "Unsaved local edit" until the save resolves, "Saved
+  <ts>" only on confirm.
+- `buildLocalKhubCatalog` — `air_gap_compliant: true` +
+  `builtin_verified_count` on a local fixture with zero provenance →
+  `KhubSkillsCatalogResponse.simulated` added; panel renders
+  "kstack_builtin · local fixture" + "local fixture — compliance
+  unverified" instead of passed/Verified badges.
+- `handleCreateWorkspace` — `persistWorkspace` wrote the optimistic
+  entry to durable localStorage before the POST resolved (and a thrown
+  error skipped rollback, persisting a phantom workspace). Persist +
+  active-id now happen only on wire confirm, wrapped in try/catch.
+- Automation simulated run — `localStepsByWf` nodes were flipped to a
+  plain green "Passed" chip (unexecuted pass claim on the DAG card);
+  nodes now carry `simulated: true` and render "Simulated".
+
+### P3 — mints & mislabeled counts
+- `toggleAirGap` fallback minted `verifiedAt: new Date().toISOString()`
+  → "unreported"; `safeStateNote` skips the marker value.
+- `explainRouting` serialized `prompt: req.taskKind || "<server
+  default>"` — client re-minting a server default → field omitted when
+  `taskKind` empty.
+- SchedulesPanel "N active" counted disabled schedules → "N active ·
+  M registered".
+- `saveFileContent` `bytesWritten` minted a client-side byte count as a
+  wire measurement → `number | null` (field is latent/unrendered).
+- Deferred (convention-consistent): `wh-local-*` id on ok-but-empty
+  webhook response carries `seeded: true`; `WF-STUDIO-01` test-env
+  default vs "unreported" asymmetry noted, both simulated-marked.
+
+Self-audit: R29 diff reviewed — SEED_CLUSTER_NODES is isTestEnv-gated
+and seeded-marked (convention-consistent); presence-gated "live" badges
+(SchedulesPanel, CostEconomicsPanel) verified wire-confirmed since
+fetchers return null on failure.
+
+Verified: tsc clean; 495 tests effective green (pins: P10 receipt
+"recorded — see tape" fallback vs "Record #N" wire-receipt kept, KHub
+local-fixture labels); build clean; zero Python touched.

@@ -32,6 +32,8 @@ function resolveRiskBadgeStyle(tier: BlastRadiusRiskTier): { classes: string; la
       return { classes: "border-accent/50 bg-accent-subtle text-accent", label: "contained_guarded" };
     case "elevated_review":
       return { classes: "border-danger/55 bg-danger-subtle text-danger", label: "elevated_review" };
+    case "elevated_unblocked_egress":
+      return { classes: "border-danger/55 bg-danger-subtle text-danger", label: "elevated_unblocked_egress" };
     case "unreported":
       return { classes: "border-border bg-canvas text-fg-muted", label: "unreported" };
     default: {

@@ -457,7 +457,7 @@ export async function fetchFileContent(
 export async function saveFileContent(
   path: string,
   content: string,
-): Promise<{ ok: boolean; path: string; bytesWritten: number; error?: string }> {
+): Promise<{ ok: boolean; path: string; bytesWritten: number | null; error?: string }> {
   return requestSameOriginDecoded(
     "/v1/files/save",
     { method: "POST", body: JSON.stringify({ path, content }) },
@@ -466,10 +466,7 @@ export async function saveFileContent(
       return {
         ok: typeof raw.ok === "boolean" ? raw.ok : raw.status === "saved",
         path: asString(raw.path, path),
-        bytesWritten: asNumber(
-          raw.bytesWritten ?? raw.size,
-          new TextEncoder().encode(content).byteLength,
-        ),
+        bytesWritten: typeof (raw.bytesWritten ?? raw.size) === "number" ? (raw.bytesWritten ?? raw.size) as number : null,
         error: typeof raw.error === "string" ? raw.error : undefined,
       };
     },
@@ -573,7 +570,7 @@ export async function toggleAirGap(
     () => ({
       airGapEnabled: enabled,
       mode: enabled ? "air_gapped_unverified" : "unmeasured",
-      verifiedAt: new Date().toISOString(),
+      verifiedAt: "unreported",
     }),
   );
 }
@@ -1216,7 +1213,7 @@ export async function fetchOpenCoreWeights(): Promise<OpenCoreWeightItem[]> {
 
 export async function explainRouting(req: RoutingExplainRequest): Promise<RoutingExplainResult> {
   const payload: Record<string, unknown> = {
-    prompt: req.taskKind || "Evaluate candidate routing policy.",
+    ...(req.taskKind ? { prompt: req.taskKind } : {}),
     privacy_level: req.privacy,
     max_cost_usd: req.maxCostUsd,
     ...(req.model ? { model: req.model } : {}),

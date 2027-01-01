@@ -84,10 +84,10 @@ export function KHubAirgapMirrorPanel({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <SemanticBadge kind="opencore" detail={builtinCount != null ? `kstack_builtin · ${builtinCount} Verified` : "kstack_builtin · verified count unreported"} />
+          <SemanticBadge kind={catalog?.simulated ? "seeded" : "opencore"} detail={catalog?.simulated ? "kstack_builtin · local fixture" : builtinCount != null ? `kstack_builtin · ${builtinCount} Verified` : "kstack_builtin · verified count unreported"} />
           <SemanticBadge
-            kind={airGapCompliant === true ? "passed" : airGapCompliant === false ? "reconfirm" : "unmeasured"}
-            labelOverride={airGapCompliant === true ? "air_gap_compliant" : airGapCompliant === false ? "egress_required" : "compliance unverified"}
+            kind={catalog?.simulated ? "unmeasured" : airGapCompliant === true ? "passed" : airGapCompliant === false ? "reconfirm" : "unmeasured"}
+            labelOverride={catalog?.simulated ? "local fixture — compliance unverified" : airGapCompliant === true ? "air_gap_compliant" : airGapCompliant === false ? "egress_required" : "compliance unverified"}
           />
         </div>
       </div>

@@ -116,7 +116,7 @@ export function SchedulesPanel({
                 : "Interval schedules for registered KFlow DAGs (minimum 60s)."}
           </p>
         </div>
-        {schedules ? <SemanticBadge kind="live" labelOverride={`${schedules.length} active`} /> : null}
+        {schedules ? <SemanticBadge kind="live" labelOverride={`${schedules.filter((s) => s.enabled === true).length} active · ${schedules.length} registered`} /> : null}
       </div>
 
       {!canManage ? (

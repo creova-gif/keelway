@@ -55,6 +55,8 @@ export interface KhubSkillCatalogEntry {
 }
 
 export interface KhubSkillsCatalogResponse {
+  /** True when the catalog was built locally (test env) — never asserted as registry truth. */
+  simulated?: boolean;
   workspace_id: string;
   source: string;
   air_gap_compliant: boolean;
@@ -628,6 +630,7 @@ function buildLocalKhubCatalog(ws: string): KhubSkillsCatalogResponse {
     builtin_verified_count: skills.length,
     catalog_digest_sha256: catalogDigest,
     skills,
+    simulated: true,
   };
 }
 

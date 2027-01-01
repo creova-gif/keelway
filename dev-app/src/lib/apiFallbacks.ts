@@ -422,7 +422,7 @@ export function getFallbackFileContent(path: string): {
 export function saveFallbackFileContent(
   path: string,
   content: string,
-): { ok: boolean; path: string; bytesWritten: number } {
+): { ok: boolean; path: string; bytesWritten: number | null } {
   const prev = fileContentsState[path];
   fileContentsState[path] = {
     content,
