@@ -1062,7 +1062,7 @@ export function TasksWorkspace(props: TasksWorkspaceProps): React.JSX.Element {
       Date.parse(b.decidedAt) > Date.parse(a.decidedAt) ? b : a,
     );
     return {
-      seqLabel: `Record #${newest.recordSeq}`,
+      seqLabel: typeof newest.recordSeq === "number" ? `Record #${newest.recordSeq}` : `${newest.decision} receipt`,
       detail: `gate.${newest.decision}`,
       recordSeq: newest.recordSeq,
       inspect: {

@@ -72,9 +72,7 @@ export function BidirectionalKflowStudioPanel({
   const [edges, setEdges] = useState<StudioKflowEdge[]>(INITIAL_STUDIO_EDGES);
   const [cycleBackEdges, setCycleBackEdges] = useState<StudioCycleBackEdge[]>(INITIAL_CYCLES);
   const [sourceCode, setSourceCode] = useState<string>(INITIAL_PYTHON_STUDIO_CODE);
-  const [syncSha256, setSyncSha256] = useState<string | null>(
-    "sha256:8f4e2c19a0b73d56e1c2948573a6b0d14f8c2e90a1b2c3d4e5f60718293a4b5c",
-  );
+  const [syncSha256, setSyncSha256] = useState<string | null>(null);
   const [selectedNodeId, setSelectedNodeId] = useState<string>("spec_ingest");
   const [newNodeLabel, setNewNodeLabel] = useState<string>("");
   const [syncing, setSyncing] = useState<boolean>(false);
@@ -209,7 +207,11 @@ export function BidirectionalKflowStudioPanel({
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="kflow-studio-title" className="text-sm font-semibold text-fg">KFlow Studio</h2>
-            <SemanticBadge kind="opencore" labelOverride={`Zero-Drift · ${workflowId}`} />
+            {syncSha256 !== null ? (
+              <SemanticBadge kind="opencore" labelOverride={`Zero-Drift · ${workflowId}`} />
+            ) : (
+              <span className="font-mono text-[11px] text-fg-muted">sync unreported</span>
+            )}
             {cycleBackEdges.length > 0 ? (
               <span className="inline-flex items-center gap-1 rounded-xs border border-ochre/45 bg-ochre-subtle px-1.5 py-0.5 font-mono text-[11px] font-medium text-ochre">
                 <span aria-hidden="true">↻</span>
@@ -376,7 +378,7 @@ export function BidirectionalKflowStudioPanel({
                 {selectedNode ? `Active AST Span: ${selectedNode.id} (${selectedNode.line_start != null && selectedNode.line_end != null ? `L${selectedNode.line_start}–L${selectedNode.line_end}` : "span unreported"})` : "Active AST Span"}
               </span>
               <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent">
-                Zero-Drift Synced
+                {syncSha256 !== null ? "Zero-Drift Synced" : "sync unreported"}
               </span>
             </div>
             <div ref={inspectorScrollRef} className="max-h-40 overflow-y-auto font-mono text-[11px] leading-5">

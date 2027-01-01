@@ -254,7 +254,7 @@ describe("Screen 10 — SettingsGovernancePanel (Governance, Tenant Keys & Spend
     const user = userEvent.setup();
     const initialRender = render(<SettingsWorkspace defaultSubSection="governance" />);
 
-    expect(await screen.findByText("SQLite WAL Crash-Safe")).toBeInTheDocument();
+    expect(await screen.findByText("Persistence unmeasured")).toBeInTheDocument();
     expect(screen.getByText(".keelway/governance.db")).toBeInTheDocument();
 
     // Update DataResidencyZone -> africa_sovereign
@@ -284,7 +284,7 @@ describe("Screen 10 — SettingsGovernancePanel (Governance, Tenant Keys & Spend
     await user.click(screen.getByRole("button", { name: /Inspect SBOM/i }));
     expect(await screen.findByText(/package count unreported · Unverified/i)).toBeInTheDocument();
 
-    // Mint scoped kw_live_* key -> One-time reveal modal with soft-locked Done button
+    // Mint scoped key -> test-env fallback produces kw_test_* -> One-time reveal modal
     await user.click(screen.getByRole("button", { name: /\+ Mint scoped key/i }));
     const dialog = await screen.findByRole("dialog", { name: /Mint scoped key/i });
     const labelInput = within(dialog).getByLabelText(/Key label/i);
@@ -294,9 +294,9 @@ describe("Screen 10 — SettingsGovernancePanel (Governance, Tenant Keys & Spend
 
     const secretCode = await within(dialog).findByTestId("minted-plaintext-secret");
     const mintedToken = secretCode.textContent ?? "";
-    expect(mintedToken).toMatch(/^kw_live_/);
+    expect(mintedToken).toMatch(/^kw_test_/);
     expect(
-      within(dialog).getByText(/Keelway stores only its SHA-256 digest and cannot show it again/i),
+      within(dialog).getByText(/locally minted test key — the backend stores no record of it/i),
     ).toBeInTheDocument();
 
     const doneBtn = within(dialog).getByRole("button", { name: /^Done$/i });
@@ -503,7 +503,7 @@ describe("Screen 11 — SettingsSystemPanels (Network, Appearance, Labs, General
     const about = screen.getByRole("region", { name: /About and updates/i });
     expect(within(about).getByText(/dev channel/i)).toBeInTheDocument();
     expect(within(about).getByText(/none configured — dev app/i)).toBeInTheDocument();
-    expect(await within(about).findByText(/tape chain verified/i)).toBeInTheDocument();
+    expect(await within(about).findByText(/tape chain unverified/i)).toBeInTheDocument();
     expect(await within(about).findByText(/component count unreported/i)).toBeInTheDocument();
 
     await user.click(within(nav).getByRole("button", { name: /Keyboard Shortcuts/i }));

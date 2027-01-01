@@ -597,3 +597,60 @@ Subagent audit returned only P2/P3 — the fabrication surface is converging.
 
 Verified: tsc clean; 1757/1757 vitest effective (files-record-settings
 flake green in isolation); one pin updated (Sprint issue copy).
+
+## Round 28 — Adversarial honest-decode audit (17 findings)
+
+### P0 — fabricated verification claims
+- `BidirectionalKflowStudioPanel syncSha256` initialized to a hardcoded
+  `sha256:8f4e…` literal rendered as the live sync digest before fetch
+  resolved (and permanently on failure) → `null` init, renders
+  "unreported" until the wire confirms; the two unconditional
+  "Zero-Drift" badges are now gated on wire-confirmed sync.
+
+### P1 — self-asserted verification
+- `MarketplaceAndDocsViews evaluateCandidate` self-asserted
+  `securityVerified: true`, `publisher_tier: "verified_third_party"` and
+  `version: "1.0.0"` before any wire call → `securityVerified` now comes
+  from `res.data.security_verified === true` (server re-scans via
+  `scanner.scan_package` and stamps `security_verified` in the publish
+  record); tier defaults to `verified_third_party` only on wire success
+  (server rejects unsigned `first_party`).
+- `SecurityWorkspaceView` compliance evaluator — first control row
+  hardcoded `passed: true` and checkboxes defaulted `true` under
+  "Evaluate live workspace guardrails" copy → relabeled as
+  self-assessment; `EvaluatedControlRow` gained an explicit
+  verification-status field; control rows start unevaluated.
+- `SecurityWorkspaceView` "Verified digest" label on a client-computed
+  FNV fingerprint → relabeled (fnv1a fingerprint, not a verified digest).
+
+### P2 — wire-honest chrome & fallbacks
+- `aria-valuenow` progress bars no longer feed a fabricated 0 when the
+  spend/quota value is unreported (governance spend panels).
+- `INITIAL_SCOPED_KEYS` fixture prefix `kw_live_91f2…` → `kw_test_…`;
+  `mintFallbackScopedKey` produces `kw_test_*` secrets with an honest
+  one-time warning ("locally minted test key — the backend stores no
+  record of it") and `verifyFallbackScopedKey` accepts both prefixes.
+- `getFallbackChainVerification` — `status: "verified"` + hardcoded
+  merkle root → `status: "unverified"` (status bar / About now render
+  "chain unverified" / "tape chain unverified").
+- `getFallbackMerkleProof` — `verified: true` on fabricated siblings →
+  `verified: null` ("Verification unavailable"), empty siblings,
+  `merkleRoot: "unreported"`.
+- `getFallbackGovernancePersistence` — `healthy: true` unmeasured →
+  `healthy: null` ("Persistence unmeasured" strip state).
+- Blueprint "Synced to Product, PM, Automation & Agents" badge and
+  "Committed to Shared Workspace" label → wire-gated/honest copy.
+- Docs "Doc sealed to record" toast → "Doc saved".
+
+### P3 — labels & mints
+- `api.ts metricLabel` fallback "Measured result" → "result unlabeled by
+  runtime"; `platformStudioApi` `trace-otel-seed-` mint; persona
+  rationale "Verified 85%" → "85%" (fixture marked simulated);
+  `RecordLedgerEntry` gained `seeded` — `INITIAL_AUDIT_ENTRIES` marked,
+  Seed badge in the ledger actor cell.
+- Dismissed as defensible: "P-10 Human-Only Gate Active" static chip —
+  a real architectural invariant, not a measured claim.
+
+Verified: tsc clean; full vitest sweep effective green (pins updated for
+chain/persistence/key-mint honest copy + merkle-proof unverifiable
+render); build clean; zero Python touched.

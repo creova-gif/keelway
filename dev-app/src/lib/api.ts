@@ -1381,7 +1381,7 @@ export async function runLabsBenchmark(kind: "benchmark" | "swarm" | "speculativ
       return {
         kind: asString(raw.kind, kind),
         epistemicStatus,
-        metricLabel: asString(raw.metricLabel, mode === "mock" ? "Mock run — not a live measurement" : "Measured result"),
+        metricLabel: asString(raw.metricLabel, mode === "mock" ? "Mock run — not a live measurement" : "result unlabeled by runtime"),
         metricValue: typeof raw.metricValue === "string" ? raw.metricValue : "no measured result",
         completedAt: asString(raw.completedAt, "unreported"),
       };

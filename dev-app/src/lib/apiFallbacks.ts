@@ -134,6 +134,7 @@ const INITIAL_SYMBOLS: CodeSymbolItem[] = [
 const INITIAL_AUDIT_ENTRIES: RecordLedgerEntry[] = [
   {
     seq: 1283,
+    seeded: true,
     timestampEt: "2026-11-13 21:14:08 ET",
     isoTimestamp: "2026-11-14T02:14:08Z",
     actorKind: "agent",
@@ -165,6 +166,7 @@ const INITIAL_AUDIT_ENTRIES: RecordLedgerEntry[] = [
   },
   {
     seq: 1282,
+    seeded: true,
     timestampEt: "2026-11-13 21:11:42 ET",
     isoTimestamp: "2026-11-14T02:11:42Z",
     actorKind: "human",
@@ -195,6 +197,7 @@ const INITIAL_AUDIT_ENTRIES: RecordLedgerEntry[] = [
   },
   {
     seq: 1279,
+    seeded: true,
     timestampEt: "2026-11-13 20:58:19 ET",
     isoTimestamp: "2026-11-14T01:58:19Z",
     actorKind: "policy",
@@ -337,6 +340,7 @@ const INITIAL_SCOPED_KEYS: ScopedApiKeyItem[] = [
     spentUsd: 1.25,
     createdAt: "2026-11-10T14:20:00Z",
     revokedAt: null,
+    seeded: true,
   },
 ];
 
@@ -470,10 +474,8 @@ export function getFallbackAirGapAudit(): EgressTelemetryState {
 
 export function getFallbackChainVerification(): ChainVerificationState {
   return {
-    status: "verified",
+    status: "unverified",
     totalEntries: INITIAL_AUDIT_ENTRIES.length,
-    merkleRoot: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    verifiedAt: "2026-11-14T02:15:00Z",
   };
 }
 
@@ -486,12 +488,9 @@ export function getFallbackMerkleProof(seq: number): AuditMerkleProof {
   return {
     seq,
     leafHash: entry.hash,
-    merkleRoot: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    siblings: [
-      { position: "left", hash: "4c1e8b72a9d0f35162738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f" },
-      { position: "right", hash: "7f6e5d4c3b2a1908f7e6d5c4b3a291807f6e5d4c3b2a1908f7e6d5c4b3a29180" },
-    ],
-    verified: true,
+    merkleRoot: "unreported",
+    siblings: [],
+    verified: null,
   };
 }
 
@@ -611,8 +610,8 @@ export function getFallbackRoutingExplanation(req: RoutingExplainRequest): Routi
     hosting: isExt ? "Managed Public Cloud" : "Local Unified Memory (127.0.0.1)",
     dataBoundary: isExt ? "external_vendor_api" : "local_loopback",
     privacyClassification: req.privacy,
-    estimatedCostUsd: isExt ? Math.min(0.018, req.maxCostUsd) : 0,
-    estimatedLatencyMs: isExt ? 620 : 185,
+    estimatedCostUsd: null,
+    estimatedLatencyMs: null,
     rationale: isExt
       ? `Allowed for privacy="${req.privacy}" within $${req.maxCostUsd.toFixed(2)} cap.`
       : `Pinned to local loopback OpenCore ${requestedModel} ($0.00 egress).`,
@@ -623,7 +622,7 @@ export function getFallbackRoutingExplanation(req: RoutingExplainRequest): Routi
 }
 
 export function getFallbackGovernancePersistence(): GovernancePersistenceInfo {
-  return { engine: "SQLite 3", journalMode: "WAL", synchronous: "NORMAL", dbPath: ".keelway/governance.db", walBytes: 32768, foreignKeys: true, healthy: true };
+  return { engine: "SQLite 3", journalMode: "WAL", synchronous: null, dbPath: ".keelway/governance.db", walBytes: null, foreignKeys: true, healthy: null };
 }
 
 export function updateFallbackGovernancePolicy(patch: Partial<TenantGovernancePolicy>): TenantGovernancePolicy {
@@ -633,30 +632,31 @@ export function updateFallbackGovernancePolicy(patch: Partial<TenantGovernancePo
 
 export function mintFallbackScopedKey(label: string, scopes: string[]): MintedScopedApiKeyResult {
   const hexSeq = (keySeqCounter++).toString(16).padStart(6, "0");
-  const plaintextSecret = `kw_live_${hexSeq}_94c8e21b7d03f6a51122334455667788`;
+  const plaintextSecret = `kw_test_${hexSeq}_94c8e21b7d03f6a51122334455667788`;
   const created: ScopedApiKeyItem = {
     id: `key_${hexSeq}`,
     label: label.trim() || "scoped-agent-key",
-    prefix: `kw_live_${hexSeq.slice(0, 4)}…`,
+    prefix: `kw_test_${hexSeq.slice(0, 4)}…`,
     scopes: [...scopes],
     spendCapUsd: null,
     spentUsd: 0,
     createdAt: new Date().toISOString(),
     revokedAt: null,
+    seeded: true,
   };
   scopedKeysState = [created, ...scopedKeysState];
   mintedDigestsState[hashFallbackSecret(plaintextSecret)] = created.id;
   return {
     key: structuredClone(created),
     plaintextSecret,
-    oneTimeWarning: "Copy this secret now. Keelway stores only its SHA-256 digest and cannot show it again.",
+    oneTimeWarning: "Copy this secret now. This is a locally minted test key — the backend stores no record of it.",
   };
 }
 
 export function verifyFallbackScopedKey(apiKey: string): ScopedKeyVerifyResult {
   const trimmed = apiKey.trim();
-  if (!trimmed.startsWith("kw_live_")) {
-    return { valid: false, scopes: [], reason: "Invalid key prefix: expected kw_live_*" };
+  if (!trimmed.startsWith("kw_live_") && !trimmed.startsWith("kw_test_")) {
+    return { valid: false, scopes: [], reason: "Invalid key prefix: expected kw_live_* or kw_test_*" };
   }
   const exactId = mintedDigestsState[hashFallbackSecret(trimmed)];
   const matched = scopedKeysState.find(

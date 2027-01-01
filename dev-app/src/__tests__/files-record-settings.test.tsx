@@ -551,8 +551,8 @@ describe("RecordAuditLedger (Screen 06)", () => {
     expect(within(inspector).getByText(/local_loopback/i)).toBeInTheDocument();
     expect(within(inspector).getByText(/opencore-local/i)).toBeInTheDocument();
     expect(within(inspector).getByText(/8f3d9a12c4e7b0516a98e2d3f4c5b6a7/i)).toBeInTheDocument();
-    expect(await within(inspector).findByText(/Verified/i)).toBeInTheDocument();
-    expect(within(inspector).getByText(/2 sibling hashes/i)).toBeInTheDocument();
+    expect(await within(inspector).findByText(/Verification unavailable/i)).toBeInTheDocument();
+    expect(within(inspector).getByText(/0 sibling hashes/i)).toBeInTheDocument();
 
     await user.click(within(inspector).getByRole("button", { name: /Open diff in Review/i }));
     expect(onOpenDiffInReview).toHaveBeenCalledWith("core/main.py", 1283);

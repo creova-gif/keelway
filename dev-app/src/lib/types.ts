@@ -316,6 +316,8 @@ export interface RecordFourDRouteReceipt {
 }
 
 export interface RecordLedgerEntry {
+  /** Present only on local test-path records — marks non-wire provenance. */
+  seeded?: boolean;
   /** Wire-reported ledger seq; null when the runtime omits it — a fabricated
    *  seq would produce false Merkle inclusion proofs. */
   seq: number | null;
@@ -600,6 +602,8 @@ export interface ScopedApiKeyItem {
   spentUsd: number | null;
   createdAt: string;
   revokedAt?: string | null;
+  /** Present only on local test-path records — marks non-wire provenance. */
+  seeded?: boolean;
 }
 
 export interface MintedScopedApiKeyResult {

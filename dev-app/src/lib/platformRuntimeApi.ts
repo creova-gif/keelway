@@ -444,7 +444,7 @@ export async function postSimulatePricing(params: {
     { name: "Marcus Vance", role: "Heavy-BYOM Startup CTO", recommendedTier: "BYOM ($15/mo · 0% Markup)", stance: "supportive", wtpMonthlyUsd: 19, rationale: `$15/seat annual BYOM at 0% token markup saves +$${proxySavings}/mo vs 20% proxy gateways on $${spend}/mo API spend.` },
     { name: "Elena Rostova", role: "Product & Ops Non-Coder Lead", recommendedTier: "Keelway Pro ($29/mo)", stance: "supportive", wtpMonthlyUsd: 35, rationale: `Full 11-view workspace, No-Code Builder, and 2.5M tok/day hosted pool at $${29 * seats}/mo (${seats} seats) with zero credit jargon.` },
     { name: "David Okafor", role: "Enterprise CISO & FinOps", recommendedTier: "Enterprise Custom VPC", stance: "supportive", wtpMonthlyUsd: 95, rationale: "Dedicated Sovereign VPC, air-gapped Seatbelt isolation, P-10 human quorum, and fail-closed credential compliance." },
-    { name: "Priya Nair", role: "Marketplace Skill Creator", recommendedTier: "Creator Marketplace (85/15)", stance: "supportive", wtpMonthlyUsd: 29, rationale: "Verified 85% creator / 15% platform payout split with Ed25519 + SHA-256 manifest signing and zero listing fees." },
+    { name: "Priya Nair", role: "Marketplace Skill Creator", recommendedTier: "Creator Marketplace (85/15)", stance: "supportive", wtpMonthlyUsd: 29, rationale: "85% creator / 15% platform payout split with Ed25519 + SHA-256 manifest signing and zero listing fees." },
   ];
   const res = await requestRuntimeJson("/v1/platform/pricing/simulate", {
     method: "POST", body: JSON.stringify({ schedule: "compare", seats, monthly_api_spend_usd: spend, run_swarm: true, ...(params.workspaceId ? { workspace_id: params.workspaceId } : {}) }),

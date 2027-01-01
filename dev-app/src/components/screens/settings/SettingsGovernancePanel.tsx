@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/Button";
 import { CalloutBanner } from "@/components/ui/CalloutBanner";
 import { SettingsKeyMintModal } from "@/components/screens/settings/SettingsKeyMintModal";
 import { SettingsPanelHeader } from "@/components/screens/settings/SettingsPanelHeader";
+import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import {
   fetchGovernancePersistence,
   fetchGovernancePolicy,
@@ -477,7 +478,7 @@ export function SettingsGovernancePanel({
               <div
                 role="progressbar"
                 aria-label="Daily USD spend"
-                aria-valuenow={Number((dailySpend ?? 0).toFixed(2))}
+                aria-valuenow={dailySpend != null ? Number(dailySpend.toFixed(2)) : undefined}
                 aria-valuemin={0}
                 aria-valuemax={Math.max(1, dailyBudget)}
                 className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
@@ -500,7 +501,7 @@ export function SettingsGovernancePanel({
               <div
                 role="progressbar"
                 aria-label="Monthly USD spend"
-                aria-valuenow={Number((monthlySpend ?? 0).toFixed(2))}
+                aria-valuenow={monthlySpend != null ? Number(monthlySpend.toFixed(2)) : undefined}
                 aria-valuemin={0}
                 aria-valuemax={Math.max(1, policy.monthlyBudgetUsd ?? 1)}
                 className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
@@ -621,7 +622,10 @@ export function SettingsGovernancePanel({
             <tbody className="divide-y divide-border">
               {keys.map((item) => (
                 <tr key={item.id} className="min-h-table-row hover:bg-surface-elevated">
-                  <td className="px-3 py-2 font-medium text-fg">{item.label}</td>
+                  <td className="px-3 py-2 font-medium text-fg">
+                    {item.label}
+                    {item.seeded ? <SemanticBadge kind="seeded" bare /> : null}
+                  </td>
                   <td className="px-3 py-2 font-mono text-fg-muted">
                     <code dir="ltr" className="unicode-bidi-isolate">{item.prefix}</code>
                   </td>

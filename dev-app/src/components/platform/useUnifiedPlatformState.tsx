@@ -674,7 +674,7 @@ export function useUnifiedPlatformState(options: {
     (
       pkg: MarketplacePackageItem,
       publishPayload: MarketplacePublishPayload,
-    ): Promise<{ ok: boolean; manifestSha256?: string }> => {
+    ): Promise<{ ok: boolean; manifestSha256?: string; securityVerified?: boolean }> => {
       if (isTestEnv) {
         setPackages((prev) => [pkg, ...prev]);
         setInstalledPackageIds((prev) => (prev.includes(pkg.id) ? prev : [...prev, pkg.id]));
@@ -690,12 +690,19 @@ export function useUnifiedPlatformState(options: {
                 ? res.data.manifest_sha256
                 : `sha256:${res.data.manifest_sha256}`
               : undefined;
-          if (serverHash) {
-            setPackages((prev) =>
-              prev.map((p) => (p.id === pkg.id ? { ...p, manifestSha256: serverHash } : p)),
-            );
-          }
-          return { ok: true, manifestSha256: serverHash };
+          const serverVerified = isRecord(res.data) && res.data.security_verified === true;
+          setPackages((prev) =>
+            prev.map((p) =>
+              p.id === pkg.id
+                ? {
+                    ...p,
+                    ...(serverHash ? { manifestSha256: serverHash } : {}),
+                    securityVerified: serverVerified,
+                  }
+                : p,
+            ),
+          );
+          return { ok: true, manifestSha256: serverHash, securityVerified: serverVerified };
         }
         recordDiagnostic("api-failure", "platform", "marketplace publish rejected");
         setPackages((prev) => prev.filter((p) => p.id !== pkg.id));

@@ -117,9 +117,9 @@ export function DocumentationWorkspaceView({
       title: `Release & Onboarding Guide: ${prdLabel}`,
       summary: `Auto-synchronized from active PRD (${stamp}).`,
       audience: "all",
-      linkedPrdId: "PRD-ACTIVE",
+      linkedPrdId: undefined,
       updatedAt: `Synced ${stamp}`,
-      body: `# Release & Onboarding Guide: ${prdLabel}\n\nSynchronized at ${stamp} from active workspace specifications.\n\n## Operator Checklist\n- [x] Validate PRD acceptance criteria and RICE scope\n- [x] Verify SHA-256 Record provenance and zero-CDN bundle\n- [ ] Complete P-10 human sign-off prior to rollout\n\n\`\`\`bash\nkeelway release verify --prd "${prdLabel}"\n\`\`\``,
+      body: `# Release & Onboarding Guide: ${prdLabel}\n\nSynchronized at ${stamp} from active workspace specifications.\n\n## Operator Checklist\n- [ ] Validate PRD acceptance criteria and RICE scope\n- [ ] Verify SHA-256 Record provenance and zero-CDN bundle\n- [ ] Complete P-10 human sign-off prior to rollout\n\n\`\`\`bash\nkeelway release verify --prd "${prdLabel}"\n\`\`\``,
     };
     setDocs((prev) => [synced, ...prev]);
     setQuadrant("all");
@@ -148,7 +148,7 @@ export function DocumentationWorkspaceView({
     });
     void Promise.resolve(onSaveDoc?.(updated)).then((ok) => {
       if (ok === false) pushToast("danger", "Doc save rejected", updated.title);
-      else pushToast("ok", "Doc sealed to record", updated.title);
+      else pushToast("ok", "Doc saved", updated.title);
     });
   };
 

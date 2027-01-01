@@ -414,7 +414,7 @@ export async function syncKflowStudio(
 }
 
 function buildLocalBlastAudit(ws: string, req: RecordBlastRadiusRequest, seq: number): BlastRadiusAuditRecord {
-  const traceId = req.trace_id ?? `trace-otel-seed-${ws}`;
+  const traceId = req.trace_id ?? "unreported";
   const fsReads = req.fs_reads ?? ["core/billing/ledger.py", "core/security/p10_gate.py"];
   const fsWrites = req.fs_writes ?? [".keelway/wal/flight_tape.sqlite"];
   const blockedPaths = req.blocked_paths ?? ["/etc/passwd", "~/.ssh/id_ed25519"];

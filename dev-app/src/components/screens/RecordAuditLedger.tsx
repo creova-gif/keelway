@@ -10,6 +10,7 @@ import { BrandMark } from "@/components/ui/BrandMark";
 import { RecordTracesTable } from "@/components/screens/RecordTracesTable";
 import { Button } from "@/components/ui/Button";
 import { HashCode } from "@/components/ui/HashCode";
+import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar, FilterSelect, SearchField } from "@/components/ui/FilterBar";
 import {
@@ -657,6 +658,7 @@ export function RecordAuditLedger({
                           <span className="font-mono text-[11px] text-fg-muted">
                             {`· ${entry.actorKind}`}
                           </span>
+                          {entry.seeded ? <SemanticBadge kind="seeded" bare /> : null}
                         </div>
                       </td>
                       <td className="max-w-[280px] px-3 py-2">

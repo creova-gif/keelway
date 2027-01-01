@@ -34,7 +34,7 @@ export interface MarketplaceWorkspaceViewProps {
   onPublishVerifiedPackage: (
     pkg: MarketplacePackageItem,
     publishPayload: MarketplacePublishPayload,
-  ) => Promise<{ ok: boolean; manifestSha256?: string }>;
+  ) => Promise<{ ok: boolean; manifestSha256?: string; securityVerified?: boolean }>;
   workspaceId?: string;
   activeRbacRole?: WorkspaceRbacRole;
 }
@@ -158,13 +158,12 @@ export function MarketplaceWorkspaceView({
       priceLabel: priceUsd <= 0 ? "Free" : `$${priceUsd} / mo`,
       summary: pkgInstructions.trim().slice(0, 140),
       manifestSha256: report.manifestSha256,
-      securityVerified: true,
+      securityVerified: false,
     };
     const publishPayload: MarketplacePublishPayload = {
       id,
       name: cleanName,
       kind: pkgCategory,
-      version: "1.0.0",
       publisher: "Workspace Creator",
       publisher_tier: "verified_third_party",
       pricing_model: "monthly",
@@ -204,11 +203,17 @@ export function MarketplaceWorkspaceView({
           setPublishedCurrentScan(false);
           return;
         }
-        if (res.manifestSha256) {
-          setLocalPublished((prev) =>
-            prev.map((p) => (p.id === pkg.id ? { ...p, manifestSha256: res.manifestSha256! } : p)),
-          );
-        }
+        setLocalPublished((prev) =>
+          prev.map((p) =>
+            p.id === pkg.id
+              ? {
+                  ...p,
+                  ...(res.manifestSha256 ? { manifestSha256: res.manifestSha256 } : {}),
+                  securityVerified: res.securityVerified === true,
+                }
+              : p,
+          ),
+        );
         setPublishedCurrentScan(true);
       })
       .finally(() => setPublishing(false));

@@ -195,10 +195,16 @@ export function NoCodeBuilderView({
         <section aria-label="Generated project blueprint" className="space-y-4 rounded-md border border-accent/45 bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <div>
-              <span className="font-mono text-[11px] uppercase text-accent">Committed to Shared Workspace</span>
+              <span className="font-mono text-[11px] uppercase text-accent">
+                {latestBlueprint ? "Committed to Shared Workspace" : "Drafted locally — not committed"}
+              </span>
               <h2 className="text-sm font-semibold text-fg">{activeBlueprint.prd.title}</h2>
             </div>
-            <SemanticBadge kind="passed" labelOverride="Synced to Product, PM, Automation & Agents" />
+            {latestBlueprint ? (
+              <SemanticBadge kind="passed" labelOverride="Synced to Product, PM, Automation & Agents" />
+            ) : (
+              <SemanticBadge kind="seeded" labelOverride="Local draft — nothing synced" />
+            )}
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">

@@ -234,7 +234,7 @@ export function SettingsBillingPanel({
               <div
                 role="progressbar"
                 aria-label="Billing daily USD spend"
-                aria-valuenow={Number((policy.dailySpendUsd ?? 0).toFixed(2))}
+                aria-valuenow={policy.dailySpendUsd != null ? Number(policy.dailySpendUsd.toFixed(2)) : undefined}
                 aria-valuemin={0}
                 aria-valuemax={Math.max(1, policy.dailyBudgetUsd ?? 0)}
                 className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
@@ -264,7 +264,7 @@ export function SettingsBillingPanel({
               <div
                 role="progressbar"
                 aria-label="Billing monthly USD spend"
-                aria-valuenow={Number((policy.currentSpendUsd ?? 0).toFixed(2))}
+                aria-valuenow={policy.currentSpendUsd != null ? Number(policy.currentSpendUsd.toFixed(2)) : undefined}
                 aria-valuemin={0}
                 aria-valuemax={Math.max(1, policy.monthlyBudgetUsd ?? 1)}
                 className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"

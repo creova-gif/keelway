@@ -769,9 +769,9 @@ describe("InboxPopover — what needs you (Paper 19.3)", () => {
     );
 
     const bar = screen.getByRole("contentinfo", { name: /Workspace status bar/i });
-    // Offline-fallback test mode: health probe resolves ok, chain resolves verified.
+    // Offline-fallback test mode: health probe resolves ok, chain resolves unverified.
     expect(await within(bar).findByText("runtime ok")).toBeInTheDocument();
-    expect(await within(bar).findByText("chain verified")).toBeInTheDocument();
+    expect(await within(bar).findByText("chain unverified")).toBeInTheDocument();
     expect(within(bar).getByText("1 running")).toBeInTheDocument();
 
     // Bosun mini glyph derives from real signals: needs_approval task present → awaiting_approval.

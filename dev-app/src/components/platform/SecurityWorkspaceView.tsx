@@ -75,7 +75,7 @@ type ComplianceFrameworkId = "SOC2" | "HIPAA" | "ISO27001" | "GDPR";
 interface EvaluatedControlRow {
   id: string;
   title: string;
-  passed: boolean;
+  passed: boolean | null;
   remediation: string;
 }
 
@@ -102,8 +102,8 @@ function buildFrameworkControls(
     {
       id: c[0],
       title: `${c[0]} · Cryptographic Ed25519 Signing & SHA-256 Record Provenance`,
-      passed: true,
-      remediation: "Active by default in Seatbelt sovereign runtime.",
+      passed: null,
+      remediation: "Seatbelt runtime asserts signing by default — not verified against this workspace.",
     },
     {
       id: c[1],
@@ -196,10 +196,10 @@ export function SecurityWorkspaceView({
     [airGapSovereign, effectiveRetention, framework, piiRedaction, requireP10Webhooks],
   );
 
-  const complianceScore = useMemo(
-    () => Math.round((controls.filter((c) => c.passed).length / controls.length) * 100),
-    [controls],
-  );
+  const complianceScore = useMemo(() => {
+    const decided = controls.filter((c) => c.passed !== null);
+    return decided.length === 0 ? null : Math.round((decided.filter((c) => c.passed).length / decided.length) * 100);
+  }, [controls]);
 
   const handleRunLiveScan = (e: React.FormEvent) => {
     e.preventDefault();
@@ -242,9 +242,9 @@ export function SecurityWorkspaceView({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold text-fg">Interactive Compliance Framework Evaluator</h2>
-                <p className="text-xs text-fg-muted">Evaluate live workspace guardrails against regulated security standards.</p>
+                <p className="text-xs text-fg-muted">Self-assessment against regulated frameworks — toggle posture reflects assumptions, not wire-verified state.</p>
               </div>
-              <SemanticBadge kind={complianceScore === 100 ? "passed" : "reconfirm"} labelOverride={`Score: ${complianceScore}%`} />
+              <SemanticBadge kind={complianceScore === 100 ? "passed" : "reconfirm"} labelOverride={complianceScore === null ? "Score: unreported" : `Self-assessed ${complianceScore}%`} />
             </div>
 
             <div role="group" aria-label="Compliance frameworks" className="flex flex-wrap gap-1.5">
@@ -283,11 +283,11 @@ export function SecurityWorkspaceView({
                 <li key={ctrl.id} className="rounded-xs bg-canvas px-2.5 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-fg">{ctrl.title}</span>
-                    <span className={`font-mono text-[11px] font-semibold uppercase ${ctrl.passed ? "text-ok" : "text-danger"}`}>
-                      {ctrl.passed ? "PASS" : "FAIL"}
+                    <span className={`font-mono text-[11px] font-semibold uppercase ${ctrl.passed === null ? "text-fg-muted" : ctrl.passed ? "text-ok" : "text-danger"}`}>
+                      {ctrl.passed === null ? "UNVERIFIED" : ctrl.passed ? "PASS" : "FAIL"}
                     </span>
                   </div>
-                  {!ctrl.passed ? <p className="mt-1 font-mono text-[11px] text-warning">{ctrl.remediation}</p> : null}
+                  {ctrl.passed !== true ? <p className="mt-1 font-mono text-[11px] text-warning">{ctrl.remediation}</p> : null}
                 </li>
               ))}
             </ul>
@@ -331,7 +331,7 @@ export function SecurityWorkspaceView({
             {liveScanResult ? (
               liveScanResult.passed ? (
                 <div role="status" className="rounded-xs border border-ok/40 bg-ok-subtle px-3 py-2 text-xs text-fg">
-                  <span className="font-semibold text-ok">Risk Grade A · Zero Findings</span> — Verified digest{" "}
+                  <span className="font-semibold text-ok">Risk Grade A · Zero Findings</span> — client fingerprint (fnv1a, not verified){" "}
                   <code className="font-mono">{liveScanResult.manifestSha256}</code> for{" "}
                   <code className="font-mono">{scanTargetPath}</code>.
                 </div>
