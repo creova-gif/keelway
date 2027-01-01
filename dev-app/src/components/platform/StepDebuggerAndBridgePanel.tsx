@@ -132,7 +132,11 @@ export function StepDebuggerAndBridgePanel({
     setBusyAction(action);
     setErrorAlert(null);
     try {
-      const targetId = session?.session_id ?? `dbg-pending-${workspaceId}`;
+      const targetId = session?.session_id;
+      if (!targetId) {
+        setErrorAlert("No active debug session — start a session before stepping.");
+        return;
+      }
       const updated = await stepDebuggerSession(targetId, { workspace_id: workspaceId, action, state_patch: statePatch }, activeRbacRole);
       setSession(updated);
     } catch (err) {
@@ -259,13 +263,13 @@ export function StepDebuggerAndBridgePanel({
             <Button type="button" size="sm" variant="primary" loading={busyAction === "start"} onClick={() => { void handleStartSession(); }}>
               Start Debug Session
             </Button>
-            <Button type="button" size="sm" variant="secondary" disabled={!isPaused || busyAction !== null} onClick={() => { void handleStepAction("step_over"); }}>
+            <Button type="button" size="sm" variant="secondary" disabled={!isPaused || busyAction !== null || !session?.session_id} onClick={() => { void handleStepAction("step_over"); }}>
               Step Over (F10)
             </Button>
-            <Button type="button" size="sm" variant="secondary" disabled={!isPaused || busyAction !== null} onClick={() => { void handleStepAction("step_into"); }}>
+            <Button type="button" size="sm" variant="secondary" disabled={!isPaused || busyAction !== null || !session?.session_id} onClick={() => { void handleStepAction("step_into"); }}>
               Step Into (F11)
             </Button>
-            <Button type="button" size="sm" variant="secondary" disabled={!isPaused || busyAction !== null} onClick={() => { void handleStepAction("continue"); }}>
+            <Button type="button" size="sm" variant="secondary" disabled={!isPaused || busyAction !== null || !session?.session_id} onClick={() => { void handleStepAction("continue"); }}>
               Continue (F5)
             </Button>
           </div>

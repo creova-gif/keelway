@@ -488,7 +488,7 @@ export async function postProductFeedback(payload: {
 }
 
 export async function postPlatformWorkflow(payload: {
-  name: string; trigger: string; nodes: Array<Record<string, unknown>>; workspace_id?: string;
+  name: string; trigger: string; nodes?: Array<Record<string, unknown>>; workspace_id?: string;
 }): Promise<Record<string, unknown> | null> {
   return safeMutateRecord("/v1/platform/automation/workflows", "POST", { workspace_id: "default", ...payload });
 }

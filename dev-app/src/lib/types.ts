@@ -474,6 +474,8 @@ export interface AgentManifestItem {
   signatureStatus: "verified" | "unsigned" | "invalid" | "unreported";
   securityWarnings?: string[];
   rawJson?: string;
+  /** Present only on local test-path records — marks non-wire provenance. */
+  seeded?: boolean;
 }
 
 export interface ManifestInspectResult {

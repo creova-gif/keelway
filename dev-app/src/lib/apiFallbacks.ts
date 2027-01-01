@@ -526,18 +526,19 @@ export function toggleFallbackManifest(id: string, enabled: boolean): AgentManif
   const updated = manifestsState.find((item) => item.id === id || item.name === id);
   if (updated) return structuredClone(updated);
   const name = id.split("@")[0] ?? "agent";
-  const version = id.split("@")[1] ?? "1.0.0";
+  const version = id.split("@")[1] ?? "unreported";
   return {
     id,
     name,
     version,
-    schemaVersion: "keelway.agent/v1",
-    description: "Custom workspace agent manifest",
+    schemaVersion: null,
+    description: "Locally tracked manifest — registry details unreported.",
     enabled,
     tools: [],
     networkAllowed: false,
-    maxTier: 2,
+    maxTier: null,
     signatureStatus: "unsigned",
+    seeded: true,
   };
 }
 

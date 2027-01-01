@@ -562,10 +562,6 @@ export function useUnifiedPlatformState(options: {
       const payload = {
         name: spec.name,
         trigger: spec.triggerSpec,
-        nodes: [
-          { id: "intake", label: "Execute primary agent step", agent: "workflow-automator" },
-          { id: "verify", label: "Verify output & log Record receipt", agent: "qa-ci-runner" },
-        ],
       };
       if (!isTestEnv) {
         void postPlatformWorkflow(payload).then((created) => {
@@ -574,11 +570,7 @@ export function useUnifiedPlatformState(options: {
         });
         return;
       }
-      const firstNodeId = `nw-${Date.now()}-1`;
-      const nodes = [
-        { id: firstNodeId, label: "Execute primary agent step", agentId: "workflow-automator", dependsOn: [], status: "ready" as const },
-        { id: `nw-${Date.now()}-2`, label: "Verify output & log Record receipt", agentId: "qa-ci-runner", dependsOn: [firstNodeId], status: "ready" as const },
-      ];
+      const nodes: AutomationWorkflowItem["nodes"] = [];
       setWorkflows((prev) => [
         {
           id: `WF-0${prev.length + 1}`,
@@ -595,7 +587,6 @@ export function useUnifiedPlatformState(options: {
       void postPlatformWorkflow({
         name: spec.name,
         trigger: spec.triggerSpec,
-        nodes: nodes.map((n) => ({ id: n.id, label: n.label, agent: n.agentId })),
       });
     },
     [isTestEnv],
@@ -721,22 +712,22 @@ export function useUnifiedPlatformState(options: {
         recordDiagnostic("api-failure", "platform", "deployment rollback unsupported — no deployment backend");
         return;
       }
-      const seq = onBumpRecordSeq();
       setDeployments((prev) =>
         prev.map((d) =>
           d.id === deploymentId
             ? {
                 ...d,
-                version: "v1.0.8-stable",
+                version: "unreported",
                 status: "rolled_back",
-                lastDeployedAt: "just now",
-                rollbackReceipt: `Record #${seq}`,
+                lastDeployedAt: "unreported",
+                rollbackReceipt: "simulated — no receipt committed",
+                seeded: true,
               }
             : d,
         ),
       );
     },
-    [isTestEnv, onBumpRecordSeq],
+    [isTestEnv],
   );
 
   const handleGenerateBlueprint = useCallback(

@@ -873,6 +873,7 @@ export function SettingsPermissionsPanel({
                       <div className="text-[11px] text-fg-muted">{item.description}</div>
                       <div className="mt-0.5 font-mono text-[11px] text-fg-muted">
                         <code dir="ltr" className="unicode-bidi-isolate">{item.schemaVersion ?? "unreported"}</code>
+                        {item.seeded ? <SemanticBadge kind="seeded" bare /> : null}
                       </div>
                       {item.securityWarnings && item.securityWarnings.length > 0 ? (
                         <details className="mt-1 text-[11px]">

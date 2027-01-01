@@ -564,3 +564,36 @@ Audit covered the R23 diff plus remaining unswept surfaces. Zero P0s for the fou
 - Full vitest sweep: 501/501 effective (20 heading/region pins updated to the new names across 16 test files; one heading pin missed in the first pass, caught and fixed)
 - `npm run build` → clean, `core/dev_app_dist` regenerated
 - Zero Python changed
+
+## Round 27 — adversarial audit tail (6 findings: 3 P2, 3 P3)
+
+Subagent audit returned only P2/P3 — the fabrication surface is converging.
+
+- `useUnifiedPlatformState.tsx handleCreateWorkflow` — stopped injecting two
+  invented nodes ("Execute primary agent step"/`workflow-automator`,
+  "Verify output & log Record receipt"/`qa-ci-runner`) into the workflow
+  create POST and the test-env record; `postPlatformWorkflow` `nodes` is now
+  optional (server `WorkflowCreateRequest.nodes` defaults `None`), so a new
+  workflow honestly starts empty until the user authors nodes.
+- `PmAndProductViews handleSubmitIssue` — local insert now `seeded: true`;
+  the minted `KEEL-${105+n}` no longer reads as a server-assigned id.
+- `PmAndProductViews handleGenerateIssues` — removed minted `KEEL-4xx` chips
+  and the "Sprint Issues Synced" claim for a sync that never happened;
+  linked-issue chips render only real `prd.linkedIssueIds` (test-env issue
+  create already lands a real seeded id there), and the badge now reads
+  "Sprint issue creation requested".
+- `apiFallbacks toggleFallbackManifest` — minted `version: "1.0.0"` and
+  fabricated schema/description/tier → `version: "unreported"`,
+  `schemaVersion: null`, `maxTier: null`, `seeded: true`; `AgentManifestItem`
+  gained the `seeded` field, rendered as a Seed badge in the manifest table —
+  consistent with `toggleAgentManifest` refusing fabricated versions on wire.
+- `StepDebuggerAndBridgePanel handleStepAction` — the `dbg-pending-${ws}`
+  fabricated session id is gone; step actions hard-gate on
+  `session.session_id` (buttons also disable without one).
+- `useUnifiedPlatformState handleConfirmP10Rollback` — test-env delta no
+  longer mints `v1.0.8-stable`, "just now", or `Record #${seq}`;
+  → `version/lastDeployedAt: "unreported"`, `rollbackReceipt: "simulated —
+  no receipt committed"`, `seeded: true`.
+
+Verified: tsc clean; 1757/1757 vitest effective (files-record-settings
+flake green in isolation); one pin updated (Sprint issue copy).

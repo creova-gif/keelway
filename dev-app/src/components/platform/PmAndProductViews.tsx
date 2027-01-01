@@ -152,6 +152,7 @@ export function ProjectManagerView({
         priority: newPriority,
         dependencies: [],
         assignedAgentId: newAgent,
+        seeded: true,
       },
       ...prev,
     ]);
@@ -412,7 +413,7 @@ export function ProductWorkspaceView({
 }: ProductWorkspaceViewProps): React.JSX.Element {
   const [localPrds, setLocalPrds] = useState<ProductPrdItem[]>(prds);
   const [localFeedback, setLocalFeedback] = useState<UserFeedbackItem[]>(feedback);
-  const [generatedIssuePrdIds, setGeneratedIssuePrdIds] = useState<Record<string, string[]>>({});
+  const [issueGenRequestedPrdIds, setIssueGenRequestedPrdIds] = useState<ReadonlySet<string>>(new Set());
 
   const [prdTitle, setPrdTitle] = useState("");
   const [prdProblem, setPrdProblem] = useState("");
@@ -486,8 +487,7 @@ export function ProductWorkspaceView({
   };
 
   const handleGenerateIssues = (prd: ProductPrdItem) => {
-    const nextId = `KEEL-${401 + Object.keys(generatedIssuePrdIds).length * 2}`;
-    setGeneratedIssuePrdIds((prev) => ({ ...prev, [prd.id]: [...(prev[prd.id] ?? []), nextId] }));
+    setIssueGenRequestedPrdIds((prev) => new Set(prev).add(prd.id));
     onGenerateIssuesFromPrd?.(prd);
   };
 
@@ -578,8 +578,8 @@ export function ProductWorkspaceView({
       <section aria-label="Product requirement documents" className="grid gap-4 lg:grid-cols-2">
         <h2 className="sr-only">Structured PRDs</h2>
         {localPrds.map((prd) => {
-          const extraIssues = generatedIssuePrdIds[prd.id] ?? [];
-          const allIssueIds = Array.from(new Set([...prd.linkedIssueIds, ...extraIssues]));
+          const issueGenRequested = issueGenRequestedPrdIds.has(prd.id);
+          const allIssueIds = prd.linkedIssueIds;
           return (
             <article key={prd.id} className="flex flex-col justify-between gap-3 rounded-md border border-border-strong bg-surface p-4">
               <div className="space-y-2.5">
@@ -616,7 +616,7 @@ export function ProductWorkspaceView({
                   ))}
                 </div>
                 <div className="flex items-center gap-2">
-                  {extraIssues.length > 0 ? <span role="status" className="font-mono text-[11px] text-ok">Sprint Issues Synced</span> : null}
+                  {issueGenRequested ? <span role="status" className="font-mono text-[11px] text-ok">Sprint issue creation requested</span> : null}
                   <Button size="sm" variant="secondary" aria-label={`Generate Sprint Issues for ${prd.id}`} onClick={() => handleGenerateIssues(prd)}>
                     Generate Sprint Issues
                   </Button>

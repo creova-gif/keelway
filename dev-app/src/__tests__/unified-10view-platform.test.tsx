@@ -696,7 +696,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(screen.getByRole("heading", { name: "Zero-Trust Webhook Audit Vault" })).toBeInTheDocument();
 
     await user.click(screen.getAllByRole("button", { name: /Generate Sprint Issues for/i })[0]!);
-    expect(screen.getByText(/Sprint Issues Synced/i)).toBeInTheDocument();
+    expect(screen.getByText(/Sprint issue creation requested/i)).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Customer persona/i), "CISO · Regulated Health");
     await user.type(screen.getByLabelText(/Customer feedback quote/i), "Need deterministic local audit logs.");
