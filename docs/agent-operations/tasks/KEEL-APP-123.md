@@ -825,3 +825,53 @@ Verified: tsc clean; all 63 suites green (294 + 36 + 12 + 25 + 10 —
 batch-2 timeouts were parallel-load flake, each file green in smaller
 batches); 1 pin updated (publish body publisher_tier absence); build
 clean; zero Python touched.
+
+---
+
+## R32 — Dispatch status honesty, capability badges, fabricated seq keyspace (source + dist)
+
+Audit: 1 P1, 2 P2, ~7 P3, no P0s. Self-audit found the deeper
+fb-local issue: no rollback on POST failure (auditor saw only the
+missing marker).
+
+### P1 — optimistic "Running" never rolled back, wire status unreachable
+- `AgentsWorkspaceView` `localTeams` initialized once from the `teams`
+  prop and never re-synced; `handleTeamDispatch` flipped
+  `lastRunStatus: "running"` before the POST resolved. On failure the
+  card claimed Running forever; on success the real wire status
+  (needs_approval/done/aborted) mapped into `teams` could never reach
+  the stale local copy.
+- `handleDispatchTeam` → `Promise<boolean>` (accepted vs rejected);
+  view flips "running" only on `ok === true`; `useEffect` now merges
+  `teams` prop updates into `localTeams` so wire status converges.
+
+### P2 — unconditional capability claims
+- `FormalSafetyAndEdgeMeshPanel` "SQLite WAL · Hardware Attested" →
+  `unmeasured` "hardware attestation declared" (wire
+  `attestation_sha256` exists per-node; the blanket panel claim had no
+  signal).
+- `AgentCoharnessAndCiGatePanel` "<10ms PreToolUse" → `unmeasured`
+  "PreToolUse <10ms declared" — invented latency figure.
+
+### P3 — badges, seqs, local writes
+- `McpLockfileAndBenchPanel` `FIREWALL_READY`/`BENCH_READY` green
+  badges rendered when nothing was ever verified → `unmeasured`
+  "NOT EVALUATED".
+- "Zero-Egress Repair" / "$0 Local SQLite WAL Traces" → `unmeasured`
+  declared labels; "N Installed" `passed` → neutral `opencore`.
+- Post-P10 fallback events fabricated `seq: 5`/`seq: 6` under a REAL
+  runId (dedup-collidable with genuine wire seqs) → `seq: null`;
+  simulated-preview seqs 1–4 under the synthetic fallbackRunId also
+  nulled for consistency.
+- `fb-local-*` feedback inserted before `onCreateFeedback` resolved
+  with no rollback on POST failure → handler returns
+  `Promise<boolean>`; view inserts only on `ok === true` and the
+  state-level test-env insert was removed (single insertion point).
+- Docs: local `doc-custom`/`doc-prd-sync` items already carry the
+  "Unsaved edits" ● marker via `dirtyDocIds` — auditor's P3 accepted
+  as adequately disclosed (marking user-authored docs `seeded` would
+  mislabel).
+
+Verified: tsc clean; all 63 suites green (1 stale pin — "$0 traces"
+label; 1 real break caught: double fb-local insert via state+view,
+fixed); build clean; zero Python touched.

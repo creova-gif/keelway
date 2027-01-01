@@ -235,7 +235,7 @@ describe("AgentsWorkspaceView — skills pane", () => {
         agents={INITIAL_LIFECYCLE_AGENTS}
         teams={INITIAL_MULTI_AGENT_TEAMS}
         onCreateCustomAgent={() => {}}
-        onDispatchTeam={() => {}}
+        onDispatchTeam={async () => true}
         onUpdateAgentModel={() => {}}
         onJumpToIdeTask={() => {}}
         workspaceId="default"

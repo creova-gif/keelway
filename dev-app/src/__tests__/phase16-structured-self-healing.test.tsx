@@ -187,7 +187,7 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
         agents={[]}
         teams={[]}
         onCreateCustomAgent={() => {}}
-        onDispatchTeam={() => {}}
+        onDispatchTeam={async () => true}
         onUpdateAgentModel={() => {}}
         onJumpToIdeTask={() => {}}
         workspaceId="default"

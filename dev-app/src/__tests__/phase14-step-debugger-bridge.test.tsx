@@ -244,7 +244,7 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
         agents={[]}
         teams={[]}
         onCreateCustomAgent={() => {}}
-        onDispatchTeam={() => {}}
+        onDispatchTeam={async () => true}
         onUpdateAgentModel={() => {}}
         onJumpToIdeTask={() => {}}
         workspaceId="default"

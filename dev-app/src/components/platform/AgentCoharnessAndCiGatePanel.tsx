@@ -332,7 +332,7 @@ export function AgentCoharnessAndCiGatePanel({
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="agent-coharness-ci-gate-title" className="text-sm font-semibold text-fg">Agent Co-Harness &amp; CI Gate</h2>
-            <SemanticBadge kind="opencore" labelOverride="SQLite WAL · <10ms PreToolUse" />
+            <SemanticBadge kind="unmeasured" labelOverride="SQLite WAL · PreToolUse <10ms declared" />
             {!canMutate ? (
               <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
                 {`RBAC: ${activeRbacRole} (read-only)`}

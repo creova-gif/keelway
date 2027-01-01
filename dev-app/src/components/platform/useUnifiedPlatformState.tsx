@@ -263,30 +263,29 @@ export function useUnifiedPlatformState(options: {
   }, []);
 
   const handleDispatchTeam = useCallback(
-    (teamId: string) => {
+    async (teamId: string): Promise<boolean> => {
       const target = teams.find((t) => t.id === teamId);
-      if (!target?.description) return;
+      if (!target?.description) return false;
       const goal = target.description;
       if (!isTestEnv) {
-        void postTeamDispatch(teamId, goal, true).then((res) => {
-          const run = res.data;
-          const runStatus =
-            run && typeof run === "object" && typeof (run as { status?: unknown }).status === "string"
-              ? (run as { status: string }).status
-              : null;
-          if (!res.ok || !runStatus) {
-            recordDiagnostic("api-failure", "platform", "team dispatch rejected");
-            return;
-          }
-          const mapped =
-            runStatus === "awaiting_p10_approval" ? "needs_approval"
-            : runStatus === "completed" ? "done"
-            : runStatus === "aborted" ? "aborted"
-            : runStatus === "streaming" ? "running"
-            : "unreported";
-          setTeams((prev) => prev.map((t) => (t.id === teamId ? { ...t, lastRunStatus: mapped } : t)));
-        });
-        return;
+        const res = await postTeamDispatch(teamId, goal, true);
+        const run = res.data;
+        const runStatus =
+          run && typeof run === "object" && typeof (run as { status?: unknown }).status === "string"
+            ? (run as { status: string }).status
+            : null;
+        if (!res.ok || !runStatus) {
+          recordDiagnostic("api-failure", "platform", "team dispatch rejected");
+          return false;
+        }
+        const mapped =
+          runStatus === "awaiting_p10_approval" ? "needs_approval"
+          : runStatus === "completed" ? "done"
+          : runStatus === "aborted" ? "aborted"
+          : runStatus === "streaming" ? "running"
+          : "unreported";
+        setTeams((prev) => prev.map((t) => (t.id === teamId ? { ...t, lastRunStatus: mapped } : t)));
+        return true;
       }
       setTeams((prev) =>
         prev.map((t) =>
@@ -302,6 +301,7 @@ export function useUnifiedPlatformState(options: {
         ),
       );
       void postTeamDispatch(teamId, goal, true);
+      return true;
     },
     [teams, isTestEnv],
   );
@@ -492,7 +492,7 @@ export function useUnifiedPlatformState(options: {
     void postPlatformIssue(payload);
   }, [isTestEnv]);
 
-  const handleCreateFeedback = useCallback((entry: UserFeedbackItem) => {
+  const handleCreateFeedback = useCallback(async (entry: UserFeedbackItem): Promise<boolean> => {
     const payload = {
       persona: entry.persona,
       quote: entry.quote,
@@ -500,14 +500,16 @@ export function useUnifiedPlatformState(options: {
       linked_prd_id: entry.linkedPrdId,
     };
     if (!isTestEnv) {
-      void postProductFeedback(payload).then((created) => {
-        if (created) setConnectivityNonce((n) => n + 1);
-        else recordDiagnostic("api-failure", "platform", "feedback create rejected");
-      });
-      return;
+      const created = await postProductFeedback(payload);
+      if (!created) {
+        recordDiagnostic("api-failure", "platform", "feedback create rejected");
+        return false;
+      }
+      setConnectivityNonce((n) => n + 1);
+      return true;
     }
-    setFeedback((prev) => [entry, ...prev]);
     void postProductFeedback(payload);
+    return true;
   }, [isTestEnv]);
 
   const handleSaveDoc = useCallback(async (saved: DocGuideItem & { body: string }): Promise<boolean> => {

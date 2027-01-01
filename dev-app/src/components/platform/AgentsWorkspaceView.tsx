@@ -34,7 +34,7 @@ export interface AgentsWorkspaceViewProps {
   fetchManifestsFn?: typeof fetchAgentManifests;
   teams: MultiAgentTeamItem[];
   onCreateCustomAgent: (agent: LifecycleAgentItem) => void;
-  onDispatchTeam: (teamId: string) => void;
+  onDispatchTeam: (teamId: string) => Promise<boolean>;
   onUpdateAgentModel: (agentId: string, modelId: string) => void;
   onJumpToIdeTask: (promptPrefill: string) => void;
   workspaceId?: string;
@@ -305,9 +305,20 @@ export function AgentsWorkspaceView({
     onUpdateAgentModel(agentId, modelId);
   };
 
+  useEffect(() => {
+    setLocalTeams((prev) => {
+      const byId = new Map(prev.map((t) => [t.id, t]));
+      teams.forEach((t) => byId.set(t.id, t));
+      return Array.from(byId.values());
+    });
+  }, [teams]);
+
   const handleTeamDispatch = (teamId: string) => {
-    setLocalTeams((prev) => prev.map((t) => (t.id === teamId ? { ...t, lastRunStatus: "running" } : t)));
-    onDispatchTeam(teamId);
+    void Promise.resolve(onDispatchTeam(teamId)).then((ok) => {
+      if (ok === true) {
+        setLocalTeams((prev) => prev.map((t) => (t.id === teamId ? { ...t, lastRunStatus: "running" } : t)));
+      }
+    });
   };
 
   return (

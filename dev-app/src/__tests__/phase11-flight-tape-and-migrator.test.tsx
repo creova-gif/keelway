@@ -35,7 +35,7 @@ describe("Phase 11C — Flight-Tape Time-Travel Debugger, OTel GenAI Wedge & Lan
     const debuggerSec = (await screen.findByRole("region", {
       name: /Flight-Tape Debugger/i,
     }));
-    expect(await within(debuggerSec).findByText("$0 Local SQLite WAL Traces")).toBeInTheDocument();
+    expect(await within(debuggerSec).findByText("Local SQLite WAL traces · $0 declared")).toBeInTheDocument();
 
     const stepSelect = await within(debuggerSec).findByLabelText("Counterfactual fork step index") as HTMLSelectElement;
     const modelInput = await within(debuggerSec).findByLabelText("Counterfactual override model") as HTMLInputElement;

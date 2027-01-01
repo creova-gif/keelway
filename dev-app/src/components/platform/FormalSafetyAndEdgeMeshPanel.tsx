@@ -340,7 +340,7 @@ export function FormalSafetyAndEdgeMeshPanel({
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="formal-safety-edge-mesh-title" className="text-sm font-semibold text-fg">Safety Verifier &amp; Edge Mesh</h2>
-            <SemanticBadge kind="opencore" labelOverride="SQLite WAL · Hardware Attested" />
+            <SemanticBadge kind="unmeasured" labelOverride="SQLite WAL · hardware attestation declared" />
             {!canMutate ? (
               <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
                 {`RBAC: ${activeRbacRole} (read-only)`}

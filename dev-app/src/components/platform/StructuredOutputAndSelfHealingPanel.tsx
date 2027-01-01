@@ -370,7 +370,7 @@ export function StructuredOutputAndSelfHealingPanel({
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="structured-output-healing-title" className="text-sm font-semibold text-fg">Structured Output &amp; Self-Healing</h2>
-            <SemanticBadge kind="opencore" labelOverride="SQLite WAL · Zero-Egress Repair" />
+            <SemanticBadge kind="unmeasured" labelOverride="SQLite WAL · zero-egress repair declared" />
             {!canMutate ? (
               <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
                 {`RBAC: ${activeRbacRole} (read-only)`}

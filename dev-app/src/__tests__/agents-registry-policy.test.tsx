@@ -46,7 +46,7 @@ function renderAgents(props: {
       agents={props.agents ?? [makeAgent()]}
       teams={[]}
       onCreateCustomAgent={() => {}}
-      onDispatchTeam={() => {}}
+      onDispatchTeam={async () => true}
       onUpdateAgentModel={() => {}}
       onJumpToIdeTask={() => {}}
       fetchManifestsFn={props.fetchManifestsFn ?? vi.fn().mockResolvedValue([])}

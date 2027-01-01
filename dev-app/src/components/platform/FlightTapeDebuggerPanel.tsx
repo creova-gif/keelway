@@ -138,7 +138,7 @@ export function FlightTapeDebuggerPanel({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <SemanticBadge kind="opencore" labelOverride="$0 Local SQLite WAL Traces" />
+          <SemanticBadge kind="unmeasured" labelOverride="Local SQLite WAL traces · $0 declared" />
           <SemanticBadge kind={dlpPartial ? "unmeasured" : totalDlpRedactions > 0 ? "reconfirm" : "passed"} labelOverride={dlpPartial ? `DLP unreported${totalDlpRedactions > 0 ? ` · ${totalDlpRedactions} (partial)` : ""}` : totalDlpRedactions > 0 ? `DLP Scrubbed · ${totalDlpRedactions}` : "DLP Verified Clean"} />
           {listSource === "live" ? (
             <SemanticBadge kind="live" labelOverride={`${tapes.length} Tapes · ${evalCases.length} Eval Cases`} />

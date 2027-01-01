@@ -225,7 +225,7 @@ export function MarketplaceWorkspaceView({
             First-party and verified third-party packages — every listing passes a pre-publish security scan.
           </p>
         </div>
-        <SemanticBadge kind="passed" labelOverride={`${localInstalledIds.length} Installed`} />
+        <SemanticBadge kind="opencore" labelOverride={`${localInstalledIds.length} Installed`} />
       </div>
 
       <KHubAirgapMirrorPanel workspaceId={workspaceId} activeRbacRole={activeRbacRole} />

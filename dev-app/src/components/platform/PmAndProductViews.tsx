@@ -399,7 +399,7 @@ export interface ProductWorkspaceViewProps {
   onJumpToPm: () => void;
   onCreatePrd?: (prd: ProductPrdItem) => void;
   onGenerateIssuesFromPrd?: (prd: ProductPrdItem) => void;
-  onCreateFeedback?: (entry: UserFeedbackItem) => void;
+  onCreateFeedback?: (entry: UserFeedbackItem) => Promise<boolean>;
 }
 
 export function ProductWorkspaceView({
@@ -504,10 +504,12 @@ export function ProductWorkspaceView({
       impactScore: Number.isFinite(fbImpact) ? fbImpact : undefined,
       linkedPrdId: fbPrdId,
     };
-    setLocalFeedback((prev) => [entry, ...prev]);
-    setFbPersona("");
-    setFbQuote("");
-    onCreateFeedback?.(entry);
+    void Promise.resolve(onCreateFeedback?.(entry) ?? true).then((ok) => {
+      if (!ok) return;
+      setLocalFeedback((prev) => [entry, ...prev]);
+      setFbPersona("");
+      setFbQuote("");
+    });
   };
 
   return (

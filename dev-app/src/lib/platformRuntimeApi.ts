@@ -381,12 +381,12 @@ export async function startExecutionRunStream(params: {
     const ts = `${new Date().toISOString().slice(11, 19)} UTC`;
     const sim = { simulated: true as const };
     const fallbackEvents: LiveExecutionEvent[] = [
-      { seq: 1, runId: fallbackRunId, type: "run.started", label: `Would dispatch ${params.kind} (${params.targetName ?? params.targetId})`, detail: `Simulated preview — a seatbelt workspace "${params.workspaceId ?? "default"}" would be initialized for: ${params.objective}`, timestamp: ts, ...sim },
-      { seq: 2, runId: fallbackRunId, type: "step.tool_call", label: "Scoped AST & policy preflight", detail: `Simulated preview — would run read-only context inspection on ${params.targetId}`, timestamp: ts, ...sim },
-      { seq: 3, runId: fallbackRunId, type: "step.completed", label: "Synthesized deterministic execution plan", detail: "Simulated preview — diff & invariants would be verified in an isolated sandbox", timestamp: ts, ...sim },
+      { seq: null, runId: fallbackRunId, type: "run.started", label: `Would dispatch ${params.kind} (${params.targetName ?? params.targetId})`, detail: `Simulated preview — a seatbelt workspace "${params.workspaceId ?? "default"}" would be initialized for: ${params.objective}`, timestamp: ts, ...sim },
+      { seq: null, runId: fallbackRunId, type: "step.tool_call", label: "Scoped AST & policy preflight", detail: `Simulated preview — would run read-only context inspection on ${params.targetId}`, timestamp: ts, ...sim },
+      { seq: null, runId: fallbackRunId, type: "step.completed", label: "Synthesized deterministic execution plan", detail: "Simulated preview — diff & invariants would be verified in an isolated sandbox", timestamp: ts, ...sim },
       requiresP10
-        ? { seq: 4, runId: fallbackRunId, type: "p10.held", label: "Held at P-10 Human-Only Checkpoint", detail: "Simulated preview — the run is not real; decisions cannot be committed while the runtime is unreachable.", timestamp: ts, status: "awaiting_p10_approval", ...sim }
-        : { seq: 4, runId: fallbackRunId, type: "runtime.unreachable", label: "Runtime unreachable — simulated preview", detail: "Nothing was executed or committed to the Record ledger. Start the Keelway runtime to stream real executions.", timestamp: ts, status: "unreachable", ...sim },
+        ? { seq: null, runId: fallbackRunId, type: "p10.held", label: "Held at P-10 Human-Only Checkpoint", detail: "Simulated preview — the run is not real; decisions cannot be committed while the runtime is unreachable.", timestamp: ts, status: "awaiting_p10_approval", ...sim }
+        : { seq: null, runId: fallbackRunId, type: "runtime.unreachable", label: "Runtime unreachable — simulated preview", detail: "Nothing was executed or committed to the Record ledger. Start the Keelway runtime to stream real executions.", timestamp: ts, status: "unreachable", ...sim },
     ];
     fallbackEvents.forEach((ev) => { collected.push(ev); params.onEvent(ev); });
   }
@@ -416,21 +416,21 @@ export async function postExecutionP10Decision(params: { runId: string; decision
   if (res.ok) {
     // Decision committed; runtime returned no event payload — report only what is known.
     return { ok: true, status: "incomplete", events: [
-      { seq: 5, runId: params.runId, type: params.decision === "approve" ? "p10.approved" : "p10.denied", label: `Human P-10 Checkpoint ${params.decision === "approve" ? "Approved" : "Denied"}`, detail: "Decision committed by the runtime (approver identity server-resolved; no event payload returned — run state unreported).", timestamp: ts, simulated: true },
+      { seq: null, runId: params.runId, type: params.decision === "approve" ? "p10.approved" : "p10.denied", label: `Human P-10 Checkpoint ${params.decision === "approve" ? "Approved" : "Denied"}`, detail: "Decision committed by the runtime (approver identity server-resolved; no event payload returned — run state unreported).", timestamp: ts, simulated: true },
     ] };
   }
   if (!okOrTestEnv(res)) {
     // Production: network failure means the decision never reached the runtime.
     return { ok: false, status: "unreachable", events: [
-      { seq: 5, runId: params.runId, type: "runtime.unreachable", simulated: true, label: `Runtime unreachable — P-10 ${params.decision} not committed`, detail: "The decision could not reach the runtime; the run remains held. Nothing was executed or rolled back.", timestamp: ts },
+      { seq: null, runId: params.runId, type: "runtime.unreachable", simulated: true, label: `Runtime unreachable — P-10 ${params.decision} not committed`, detail: "The decision could not reach the runtime; the run remains held. Nothing was executed or rolled back.", timestamp: ts },
     ] };
   }
   // Test environment: simulated decision — labeled, never claims a ledger receipt.
   const events: LiveExecutionEvent[] = params.decision === "approve"
-    ? [{ seq: 5, runId: params.runId, type: "p10.approved", label: "Human P-10 Checkpoint Approved", detail: `Simulated ${params.role ?? "unreported-role"} approval gesture · resuming stream (runtime unreachable).`, timestamp: ts, simulated: true },
-       { seq: 6, runId: params.runId, type: "run.completed", label: "Execution stream completed", detail: "Simulated completion — nothing was executed or committed to the Record ledger.", timestamp: ts, status: "completed", simulated: true }]
-    : [{ seq: 5, runId: params.runId, type: "p10.denied", label: "Human P-10 Checkpoint Denied", detail: `Simulated ${params.role ?? "unreported-role"} denial · sandbox rolled back (runtime unreachable).`, timestamp: ts, simulated: true },
-       { seq: 6, runId: params.runId, type: "run.aborted", label: "Execution stream aborted", detail: "Simulated abort — zero workspace mutations persisted.", timestamp: ts, status: "aborted", simulated: true }];
+    ? [{ seq: null, runId: params.runId, type: "p10.approved", label: "Human P-10 Checkpoint Approved", detail: `Simulated ${params.role ?? "unreported-role"} approval gesture · resuming stream (runtime unreachable).`, timestamp: ts, simulated: true },
+       { seq: null, runId: params.runId, type: "run.completed", label: "Execution stream completed", detail: "Simulated completion — nothing was executed or committed to the Record ledger.", timestamp: ts, status: "completed", simulated: true }]
+    : [{ seq: null, runId: params.runId, type: "p10.denied", label: "Human P-10 Checkpoint Denied", detail: `Simulated ${params.role ?? "unreported-role"} denial · sandbox rolled back (runtime unreachable).`, timestamp: ts, simulated: true },
+       { seq: null, runId: params.runId, type: "run.aborted", label: "Execution stream aborted", detail: "Simulated abort — zero workspace mutations persisted.", timestamp: ts, status: "aborted", simulated: true }];
   return { ok: true, status: params.decision === "approve" ? "completed" : "aborted", events };
 }
 

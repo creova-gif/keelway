@@ -687,7 +687,7 @@ describe("Agents view — live manifest registry overlay (KEEL-APP-048)", () => 
     agents: INITIAL_LIFECYCLE_AGENTS,
     teams: [],
     onCreateCustomAgent: () => {},
-    onDispatchTeam: () => {},
+    onDispatchTeam: async () => true,
     onUpdateAgentModel: () => {},
     onJumpToIdeTask: () => {},
   };
