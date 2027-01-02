@@ -94,11 +94,10 @@ function mergeById<T extends { id: string }>(incoming: T[], existing: T[]): T[] 
 
 export function useUnifiedPlatformState(options: {
   onJumpToIdeComposer: (prefill: string) => void;
-  onBumpRecordSeq: () => number;
   initialView?: PlatformViewId;
   initialWorkspaceId?: string;
 }) {
-  const { onJumpToIdeComposer, onBumpRecordSeq } = options;
+  const { onJumpToIdeComposer } = options;
   const isTestEnv = import.meta.env.MODE === "test";
 
   const [platformView, setPlatformView] = useState<PlatformViewId>(options.initialView ?? "ide");
@@ -771,6 +770,7 @@ export function useUnifiedPlatformState(options: {
           setPrds((prev) => [bp.prd, ...prev]);
           setIssues((prev) => [...bp.issues, ...prev]);
           setWorkflows((prev) => [bp.workflow, ...prev]);
+          setConnectivityNonce((n) => n + 1);
         })
         .catch(() => {
           setBlueprintError("Could not reach the local runtime — no blueprint was created.");
@@ -874,7 +874,7 @@ export function useUnifiedPlatformState(options: {
         return (
           <SecurityWorkspaceView
             installedPackagesCount={installedPackageIds.length}
-            verifiedPackagesCount={packages.filter((p) => p.securityVerified === true).length}
+            verifiedPackagesCount={packages.filter((p) => p.securityVerified === true && installedPackageIds.includes(p.id)).length}
             retentionMode={retentionMode}
             onRetentionModeChange={setRetentionMode}
             workspaceId={activeWorkspaceId}

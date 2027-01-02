@@ -363,15 +363,6 @@ export function App({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleBumpRecordSeq = useCallback(() => {
-    let nextVal = 1284;
-    setRecordSeqLatest((prev) => {
-      nextVal = prev + 1;
-      return nextVal;
-    });
-    return nextVal;
-  }, []);
-
   const handleJumpToIdeComposer = useCallback(
     (prefill: string) => {
       setComposerValue(prefill);
@@ -400,7 +391,6 @@ export function App({
     renderPlatformCanvas,
   } = useUnifiedPlatformState({
     onJumpToIdeComposer: handleJumpToIdeComposer,
-    onBumpRecordSeq: handleBumpRecordSeq,
     initialView: urlInit.view,
     initialWorkspaceId: urlInit.workspace,
   });

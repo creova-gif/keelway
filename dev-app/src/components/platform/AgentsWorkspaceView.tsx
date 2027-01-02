@@ -477,7 +477,7 @@ export function AgentsWorkspaceView({
                   {agent.defaultModel === "keelway-nano:1.5b" ? (
                     <SemanticBadge kind="simulated" labelOverride="Simulated" />
                   ) : agent.defaultModel.startsWith("keelway-") ? (
-                    <SemanticBadge kind="live" labelOverride="Local alias" />
+                    <SemanticBadge kind="unmeasured" labelOverride="Local alias — declared" />
                   ) : null}
                   <span className="font-mono text-[11px] text-fg-muted">
                     {agent.requiresP10 ? "P-10 Human Gate" : "Read/Plan Scope"}
@@ -794,7 +794,7 @@ export function AgentsWorkspaceView({
                 {customModel === "keelway-nano:1.5b" ? (
                   <SemanticBadge kind="simulated" labelOverride="Simulated weights" />
                 ) : customModel.startsWith("keelway-") ? (
-                  <SemanticBadge kind="live" labelOverride="Local runtime alias" />
+                  <SemanticBadge kind="unmeasured" labelOverride="Local runtime alias — declared" />
                 ) : null}
               </label>
               <label className="flex flex-col gap-1 text-xs text-fg-muted">

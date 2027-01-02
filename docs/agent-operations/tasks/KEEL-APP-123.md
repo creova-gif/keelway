@@ -925,3 +925,33 @@ Verified: tsc clean; all 62 suites green in two batches (no stale
 pins — "Air-gapped · verified" test pins target the DevAppShell egress
 bar driven by wire `air_gapped_verified` mode, untouched); build clean;
 zero Python touched.
+
+## Round 35 (independent auditor — 3 P2 + 3 P3; 1 rejected)
+
+- P2 verified-count scope mismatch: `verifiedPackagesCount` counted
+  verified packages across the entire catalog while the denominator
+  was installed-only → scoped numerator to
+  `installedPackageIds.includes(p.id)`.
+- P2 `kind="live"` model-alias badges: `Local runtime alias` /
+  `Local alias` rendered live-styled on `keelway-*`-prefixed options
+  with zero wire confirmation (fires even when weight fetch failed) →
+  `unmeasured` "…declared" in OnboardingModal + AgentsWorkspaceView
+  (×2). SettingsModelsPanel already gates on wire `runtimeAlias`.
+- P2 blueprint "Committed to Shared Workspace" / "Synced" badge:
+  verified the POST truly persists server-side (hub `create_prd`,
+  `create_issue`, `create_workflow`, `dispatch_agent_team`), then added
+  `setConnectivityNonce(n+1)` post-commit so client inserts rehydrate
+  to wire truth.
+- P3 companion SR announcement claimed "Receipt sealed" on task
+  completion; `AgentRunSummary` carries no receipt field and
+  `receiptSealed` is never populated → "Bosun: task completed."
+  (`receiptSealed` renders only when true — dormant-honest, kept.)
+- P3 dead client-side seq minter `handleBumpRecordSeq` (`prev+1`
+  uncommitted seq) + `onBumpRecordSeq` plumbing deleted from App.tsx
+  and the state-hook options interface.
+- P3 rejected as deliberate: residual optimistic install/issue/PRD
+  mutations all roll back on failure and render honest transitional
+  state — same bounded pattern as the air-gap toggle.
+
+Verified: tsc clean; all 62 suites green (no stale pins); build clean;
+zero Python touched.

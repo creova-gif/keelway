@@ -473,7 +473,7 @@ export function OnboardingModal({
               ) : defaultModel === "keelway-nano:1.5b" ? (
                 <SemanticBadge kind="simulated" labelOverride="Simulated weights" />
               ) : (
-                <SemanticBadge kind="live" labelOverride="Local runtime alias" />
+                <SemanticBadge kind="unmeasured" labelOverride="Local runtime alias — declared" />
               )}
 
               <fieldset className="space-y-2">
