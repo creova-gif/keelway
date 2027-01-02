@@ -77,8 +77,10 @@ export const DESTINATION_ROUTE: Record<
 
 /** Composite route → owning destination, for nav highlight. Fold-pending
  *  legacy views (agents/security/operations) highlight Environment — their
- *  surfaces fold there in T7; the mapping is presentational only. */
-export function destinationForRoute(route: ConsoleRoutePieces): ConsoleDestinationId {
+ *  surfaces fold there in T7; the mapping is presentational only. Routes with
+ *  no owning destination (frozen surfaces) return null — highlight nothing
+ *  rather than the wrong destination. */
+export function destinationForRoute(route: ConsoleRoutePieces): ConsoleDestinationId | null {
   if (route.view === "home") return "overview";
   if (route.view === "ide") {
     if (route.section === "record") return "evidence";
@@ -91,13 +93,13 @@ export function destinationForRoute(route: ConsoleRoutePieces): ConsoleDestinati
   if (route.view === "agents" || route.view === "security" || route.view === "operations") {
     return "environment";
   }
-  return "overview";
+  return null;
 }
 
 export const DESTINATION_META: Record<ConsoleDestinationId, { label: string; capability: string }> = {
   overview: { label: "Overview", capability: "Attention items, gates, fleet & sovereignty" },
   runs: { label: "Runs", capability: "Task queue, session workspace, files & sandbox" },
-  approvals: { label: "Approvals", capability: "P-10 human-only gate queue" },
+  approvals: { label: "Approvals", capability: "Human approval gate queue" },
   evidence: { label: "Evidence", capability: "SHA-256 Record ledger & audit bundles" },
-  environment: { label: "Environment", capability: "Settings, fleet, agents & sovereign posture" },
+  environment: { label: "Settings", capability: "Fleet, agents, governance & sovereign posture" },
 };

@@ -92,7 +92,7 @@ describe("Sessions rail (Paper 12.13)", () => {
       />,
     );
 
-    const rail = screen.getByRole("navigation", { name: "Sessions" });
+    const rail = screen.getByRole("navigation", { name: "Runs" });
     const held = within(rail).getByRole("option", { name: /Harden loopback CSP headers/ });
     expect(held).toHaveTextContent("held · P-10 gate");
     expect(held).toHaveAttribute("aria-selected", "true");
@@ -113,8 +113,8 @@ describe("Sessions rail (Paper 12.13)", () => {
 
   it("shows an honest empty rail when no sessions exist", () => {
     render(<TasksWorkspace taskId="task-held" sessions={[]} onSelectSession={vi.fn()} />);
-    const rail = screen.getByRole("navigation", { name: "Sessions" });
-    expect(within(rail).getByText(/No sessions yet/)).toBeInTheDocument();
+    const rail = screen.getByRole("navigation", { name: "Runs" });
+    expect(within(rail).getByText(/No runs yet/)).toBeInTheDocument();
   });
 });
 
@@ -131,7 +131,7 @@ describe("SESSION CONTEXT panel (Paper 12.13)", () => {
       />,
     );
 
-    const panel = screen.getByRole("complementary", { name: "Session context" });
+    const panel = screen.getByRole("complementary", { name: "Run context" });
     expect(within(panel).getByText("Changed · 2")).toBeInTheDocument();
     expect(within(panel).getByText("core/main.py")).toBeInTheDocument();
     expect(within(panel).getByText("+3")).toBeInTheDocument();
@@ -159,7 +159,7 @@ describe("SESSION CONTEXT panel (Paper 12.13)", () => {
       />,
     );
 
-    const panel = screen.getByRole("complementary", { name: "Session context" });
+    const panel = screen.getByRole("complementary", { name: "Run context" });
     const activityTab = within(panel).getByRole("tab", { name: "Activity" });
     const planTab = within(panel).getByRole("tab", { name: "Plan" });
     expect(within(panel).getByRole("tab", { name: "Files" })).toHaveAttribute(
@@ -197,30 +197,30 @@ describe("SESSION CONTEXT panel (Paper 12.13)", () => {
     );
 
     // The rail still lists the real sessions; none is selected for a draft.
-    const rail = screen.getByRole("navigation", { name: "Sessions" });
+    const rail = screen.getByRole("navigation", { name: "Runs" });
     expect(within(rail).getAllByRole("option")).toHaveLength(3);
     expect(within(rail).queryByRole("option", { selected: true })).toBeNull();
 
-    const panel = screen.getByRole("complementary", { name: "Session context" });
-    expect(within(panel).getByText(/No files changed yet/)).toBeInTheDocument();
+    const panel = screen.getByRole("complementary", { name: "Run context" });
+    expect(within(panel).getByText(/No run context yet/)).toBeInTheDocument();
     expect(screen.queryByTestId("session-last-receipt")).toBeNull();
   });
 
-  it("draft Activity and Plan tabs show honest empty lines", async () => {
+  it("partially-empty draft keeps per-tab honest empty lines", async () => {
     const user = userEvent.setup();
     render(
       <TasksWorkspace
         taskId=""
         taskTitle="New agent run"
         sessions={[]}
-        diffHunks={[]}
+        diffHunks={HUNKS}
         stepReceipts={[]}
         planSteps={[]}
         defaultLogsOpen={false}
       />,
     );
 
-    const panel = screen.getByRole("complementary", { name: "Session context" });
+    const panel = screen.getByRole("complementary", { name: "Run context" });
     await user.click(within(panel).getByRole("tab", { name: "Plan" }));
     expect(within(panel).getByText(/No plan yet/)).toBeInTheDocument();
   });
@@ -257,7 +257,7 @@ describe("SESSION CONTEXT panel (Paper 12.13)", () => {
     render(<TasksWorkspace taskId="task-live-1" taskTitle="Held run" />);
     await waitFor(() => expect(screen.getByTestId("live-agent-run")).toBeInTheDocument());
 
-    const panel = screen.getByRole("complementary", { name: "Session context" });
+    const panel = screen.getByRole("complementary", { name: "Run context" });
     const user = userEvent.setup();
     await user.click(within(panel).getByRole("tab", { name: "Activity" }));
     expect(within(panel).getByText(/1 steps planned/)).toBeInTheDocument();
@@ -280,24 +280,24 @@ describe("Workspace chrome (Paper 12.13)", () => {
     expect(screen.getByText("Session · coder-7b v2.5.1")).toBeInTheDocument();
     expect(screen.getByPlaceholderText("Message the session…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Send$/ })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Session event stream" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Run event stream" })).toBeInTheDocument();
   });
 
   it("STREAM renders real event rows and honest empty state", async () => {
     render(
       <TasksWorkspace taskId="task-held" stepReceipts={RECEIPTS} />,
     );
-    const stream = screen.getByRole("region", { name: "Session event stream" });
+    const stream = screen.getByRole("region", { name: "Run event stream" });
     expect(within(stream).getByText(/Read file · core\/csp\.py/)).toBeInTheDocument();
 
     const empty = render(
       <TasksWorkspace taskId="task-x" diffHunks={[]} stepReceipts={[]} planSteps={[]} />,
     );
-    const emptyStream = within(empty.container).getByRole("region", {
-      name: "Session event stream",
-    });
-    // Test-env log seed still counts as a real row — the honest line is the
-    // "log" tag, never a fabricated session event.
-    expect(within(emptyStream).queryAllByText(/receipt|p10\.held/)).toHaveLength(0);
+    // A content-free session composes into one statement — log-only runtime
+    // noise never fabricates session events, and the stream section folds.
+    expect(within(empty.container).getByText("Nothing in this run yet")).toBeInTheDocument();
+    expect(
+      within(empty.container).queryByRole("region", { name: "Run event stream" }),
+    ).toBeNull();
   });
 });

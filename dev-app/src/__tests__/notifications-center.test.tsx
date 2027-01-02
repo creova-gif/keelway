@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import {
   clearNotifications,
   getNotificationsSnapshot,
+  hasUnreadNotificationGroup,
   getUnreadNotificationCount,
   markAllNotificationsRead,
   markNotificationRead,
@@ -380,5 +381,63 @@ describe("DevAppShell — alerts bell + drawer wiring", () => {
     await user.click(screen.getByRole("button", { name: /notifications/i }));
     await user.click(screen.getByRole("button", { name: /approval waiting/i }));
     expect(onOpenTarget).toHaveBeenCalledWith({ type: "approvals" });
+  });
+});
+
+describe("U9 — notification discipline (one wake per need)", () => {
+  const task = (id: string, status: "needs_approval" | "running" | "done") => ({
+    id,
+    title: id,
+    status,
+    updatedAt: "just now",
+  });
+
+  it("repeated queue growth pushes a single approvals wake while unread", async () => {
+    const { rerender } = render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}} tasks={[task("t1", "needs_approval")]}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+    rerender(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}} tasks={[task("t1", "needs_approval"), task("t2", "needs_approval")]}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+    rerender(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}} tasks={[task("t1", "needs_approval"), task("t2", "needs_approval"), task("t3", "needs_approval")]}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+    await waitFor(() =>
+      expect(
+        getNotificationsSnapshot().filter((n) => n.kind === "approval"),
+      ).toHaveLength(1),
+    );
+  });
+
+  it("batches multi-session completions into one wake", async () => {
+    const { rerender } = render(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}} tasks={[task("t1", "running"), task("t2", "running"), task("t3", "running")]}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+    rerender(
+      <DevAppShell activeSection="tasks" onSelectSection={() => {}} tasks={[task("t1", "done"), task("t2", "done"), task("t3", "running")]}>
+        <div>workspace</div>
+      </DevAppShell>,
+    );
+    await waitFor(() =>
+      expect(
+        getNotificationsSnapshot().filter((n) => n.group === "session-completions"),
+      ).toHaveLength(1),
+    );
+    const wake = getNotificationsSnapshot().find((n) => n.group === "session-completions")!;
+    expect(wake.title).toBe("2 sessions completed");
+  });
+
+  it("hasUnreadNotificationGroup scopes dedup to its own group", () => {
+    pushNotification({ kind: "success", title: "done", group: "session-completions" });
+    expect(hasUnreadNotificationGroup("session-completions")).toBe(true);
+    expect(hasUnreadNotificationGroup("approvals")).toBe(false);
   });
 });

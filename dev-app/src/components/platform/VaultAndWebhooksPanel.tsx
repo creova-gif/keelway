@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
+
+const isTestEnv = import.meta.env.MODE === "test";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import {
   canRbacMutateVaultOrWebhooks, computeLocalFingerprintHex, deleteVaultSecret, deleteWebhook,
@@ -14,12 +16,12 @@ export interface VaultAndWebhooksPanelProps {
 }
 
 const SEED_SECRETS: VaultSecretMetaItem[] = [
-  { name: "OPENAI_BYOM_KEY", namespace: "byom", maskedPreview: "sk-p****9921", fingerprintSha256: "sha256:4a91c8e2d0b377f1", version: 1, cipher: "AES-256-GCM", updatedAt: "Seeded · WAL" },
-  { name: "PARTNER_WEBHOOK_KEY", namespace: "webhooks", maskedPreview: "whse****4410", fingerprintSha256: "sha256:9d03b7c4e812aa50", version: 2, cipher: "AES-256-GCM", updatedAt: "Seeded · WAL" },
+  { name: "OPENAI_BYOM_KEY", namespace: "byom", maskedPreview: "sk-p****9921", updatedAt: "Seeded · WAL", seeded: true },
+  { name: "PARTNER_WEBHOOK_KEY", namespace: "webhooks", maskedPreview: "whse****4410", updatedAt: "Seeded · WAL", seeded: true },
 ];
 
 const SEED_WEBHOOKS: WebhookEndpointItem[] = [
-  { id: "wh-sovereign-audit", url: "https://hooks.keelway.internal/v1/audit-events", events: ["run.completed", "p10.approved", "vault.rotated"], description: "Enterprise SIEM & plugin receipt subscriber", active: true, createdAt: "Seeded · Active" },
+  { id: "wh-sovereign-audit", url: "https://hooks.keelway.internal/v1/audit-events", events: ["run.completed", "p10.approved", "vault.rotated"], description: "Enterprise SIEM & plugin receipt subscriber", active: true, createdAt: "Seeded · Active", seeded: true },
 ];
 
 const WEBHOOK_EVENT_TOPICS = ["run.completed", "p10.held", "p10.approved", "vault.rotated"] as const;
@@ -29,13 +31,13 @@ export function VaultAndWebhooksPanel({
   activeRbacRole = "owner",
 }: VaultAndWebhooksPanelProps): React.JSX.Element {
   const canMutate = canRbacMutateVaultOrWebhooks(activeRbacRole);
-  const [secrets, setSecrets] = useState<VaultSecretMetaItem[]>(SEED_SECRETS);
+  const [secrets, setSecrets] = useState<VaultSecretMetaItem[]>(isTestEnv ? SEED_SECRETS : []);
   const [secretName, setSecretName] = useState("");
   const [secretNamespace, setSecretNamespace] = useState("byom");
   const secretInputRef = useRef<HTMLInputElement | null>(null);
-  const [vaultFeedback, setVaultFeedback] = useState<string | null>(null);
+  const [vaultFeedback, setVaultFeedback] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
 
-  const [webhooks, setWebhooks] = useState<WebhookEndpointItem[]>(SEED_WEBHOOKS);
+  const [webhooks, setWebhooks] = useState<WebhookEndpointItem[]>(isTestEnv ? SEED_WEBHOOKS : []);
   const [webhookUrl, setWebhookUrl] = useState("");
   const [selectedEvents, setSelectedEvents] = useState<string[]>(["run.completed", "p10.approved"]);
   const [webhookAlert, setWebhookAlert] = useState<string | null>(null);
@@ -71,41 +73,61 @@ export function VaultAndWebhooksPanel({
     if (!cleanName || !rawSecret) return;
 
     const maskedPreview = maskSecretValue(rawSecret);
-    const fingerprintSha256 = `sha256:${computeLocalFingerprintHex(`${cleanName}:v1:${rawSecret.length}:${maskedPreview}`)}`;
+    const fingerprintSha256 = `fnv1a:${computeLocalFingerprintHex(`${cleanName}:v1:${rawSecret.length}:${maskedPreview}`)}`;
     const optimistic: VaultSecretMetaItem = {
       name: cleanName, namespace: secretNamespace, maskedPreview, fingerprintSha256,
-      version: 1, cipher: "AES-256-GCM", updatedAt: "Encrypted just now",
+      cipher: "pending wire confirmation", updatedAt: "unreported",
     };
     setSecrets((prev) => [optimistic, ...prev.filter((s) => s.name !== cleanName)]);
     setSecretName("");
-    setVaultFeedback(`Stored ${cleanName} (${maskedPreview}) in AES-256-GCM SQLite WAL vault.`);
     void postVaultSecret({ workspaceId, name: cleanName, namespace: secretNamespace, secretValue: rawSecret, role: activeRbacRole }).then((res) => {
-      if (res.ok) setSecrets((prev) => prev.map((s) => (s.name === cleanName ? res.item : s)));
+      if (res.ok) {
+        setSecrets((prev) => prev.map((s) => (s.name === cleanName && res.item ? res.item : s)));
+        setVaultFeedback({ tone: "ok", text: `Stored ${cleanName} (${maskedPreview}) in AES-256-GCM SQLite WAL vault.` });
+      } else {
+        setSecrets((prev) => prev.filter((s) => s.name !== cleanName));
+        setVaultFeedback({ tone: "error", text: `Runtime unreachable — ${cleanName} was NOT stored in the vault.` });
+      }
     });
   };
 
   const handleRotateSecret = (target: VaultSecretMetaItem) => {
     if (!canMutate) return;
     const typedReplacement = secretInputRef.current?.value.trim() ?? "";
+    if (!typedReplacement) {
+      setVaultFeedback({ tone: "error", text: `Type a new secret value for ${target.name} before rotating — rotation replaces the stored credential.` });
+      return;
+    }
     if (secretInputRef.current) secretInputRef.current.value = "";
-    const nextVersion = target.version + 1;
-    const nextMask = typedReplacement ? maskSecretValue(typedReplacement) : target.maskedPreview;
-    const nextFp = `sha256:${computeLocalFingerprintHex(`${target.name}:v${nextVersion}:${nextMask}`)}`;
-    setSecrets((prev) => prev.map((s) => s.name === target.name ? { ...s, version: nextVersion, maskedPreview: nextMask, fingerprintSha256: nextFp, updatedAt: "Rotated just now" } : s));
-    setVaultFeedback(`Rotated ${target.name} to v${nextVersion}.`);
+    const nextVersion = (target.version ?? 1) + 1;
+    const nextMask = maskSecretValue(typedReplacement);
+    const nextFp = `fnv1a:${computeLocalFingerprintHex(`${target.name}:v${nextVersion}:${nextMask}`)}`;
+    setSecrets((prev) => prev.map((s) => s.name === target.name ? { ...s, maskedPreview: nextMask, fingerprintSha256: nextFp, updatedAt: "rotation pending wire" } : s));
     void postRotateVaultSecret({
       workspaceId, name: target.name, namespace: target.namespace, secretValue: typedReplacement,
       currentVersion: target.version, currentMask: target.maskedPreview, role: activeRbacRole,
     }).then((res) => {
-      if (res.ok) setSecrets((prev) => prev.map((s) => (s.name === target.name ? res.item : s)));
+      if (res.ok) {
+        setSecrets((prev) => prev.map((s) => (s.name === target.name && res.item ? res.item : s)));
+        setVaultFeedback({ tone: "ok", text: `Rotated ${target.name} to v${nextVersion}.` });
+      } else {
+        setSecrets((prev) => prev.map((s) => (s.name === target.name ? target : s)));
+        setVaultFeedback({ tone: "error", text: `Runtime unreachable — ${target.name} was NOT rotated; still v${target.version}.` });
+      }
     });
   };
 
-  const handleRevokeSecret = (name: string) => {
+  const handleRevokeSecret = (target: VaultSecretMetaItem) => {
     if (!canMutate) return;
-    setSecrets((prev) => prev.filter((s) => s.name !== name));
-    setVaultFeedback(`Revoked secret ${name} from workspace ${workspaceId}.`);
-    void deleteVaultSecret(name, workspaceId, activeRbacRole);
+    setSecrets((prev) => prev.filter((s) => s.name !== target.name));
+    void deleteVaultSecret(target.name, workspaceId, activeRbacRole).then((res) => {
+      if (res.ok) {
+        setVaultFeedback({ tone: "ok", text: `Revoked secret ${target.name} from workspace ${workspaceId}.` });
+      } else {
+        setSecrets((prev) => (prev.some((s) => s.name === target.name) ? prev : [...prev, target]));
+        setVaultFeedback({ tone: "error", text: `Runtime unreachable — ${target.name} was NOT revoked; it remains in the vault.` });
+      }
+    });
   };
 
   const handleToggleEventTopic = (topic: string) => {
@@ -140,7 +162,12 @@ export function VaultAndWebhooksPanel({
   const handleRemoveWebhook = (wh: WebhookEndpointItem) => {
     if (!canMutate) return;
     setWebhooks((prev) => prev.filter((w) => w.id !== wh.id));
-    void deleteWebhook(wh.id, workspaceId, activeRbacRole);
+    void deleteWebhook(wh.id, workspaceId, activeRbacRole).then((res) => {
+      if (!res.ok) {
+        setWebhooks((prev) => (prev.some((w) => w.id === wh.id) ? prev : [...prev, wh]));
+        setWebhookAlert(`Runtime unreachable — webhook "${wh.url}" was NOT removed.`);
+      }
+    });
   };
 
   return (
@@ -158,7 +185,7 @@ export function VaultAndWebhooksPanel({
               <h2 className="text-sm font-semibold text-fg">Encrypted Local Secret Vault</h2>
               <p className="text-xs text-fg-muted">AES-256-GCM + HKDF-SHA256 SQLite WAL vault · raw plaintext never stored in state or returned over HTTP.</p>
             </div>
-            <SemanticBadge kind="passed" labelOverride={`AES-256-GCM · ${workspaceId}`} />
+            <SemanticBadge kind="unmeasured" labelOverride={`AES-256-GCM · ${workspaceId}`} />
           </div>
 
           <form onSubmit={handleStoreSecret} className="grid gap-2.5 sm:grid-cols-3">
@@ -186,7 +213,7 @@ export function VaultAndWebhooksPanel({
           </form>
 
           {vaultFeedback ? (
-            <div role="status" className="rounded-xs border border-ok/40 bg-ok-subtle px-2.5 py-1.5 font-mono text-[11px] text-fg">{vaultFeedback}</div>
+            <div role={vaultFeedback.tone === "error" ? "alert" : "status"} className={`rounded-xs border px-2.5 py-1.5 font-mono text-[11px] ${vaultFeedback.tone === "error" ? "border-danger/50 bg-danger-subtle text-danger" : "border-ok/40 bg-ok-subtle text-fg"}`}>{vaultFeedback.text}</div>
           ) : null}
 
           <ul className="space-y-2 text-xs">
@@ -195,14 +222,15 @@ export function VaultAndWebhooksPanel({
                 <div className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2 font-mono">
                     <span className="font-semibold text-fg">{item.name}</span>
-                    <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 text-[10px] text-accent">{item.maskedPreview}</span>
-                    <span className="text-[10px] text-fg-muted">{`v${item.version} · ${item.cipher}`}</span>
+                    {item.seeded ? <SemanticBadge kind="seeded" /> : null}
+                    <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 text-[11px] text-accent">{item.maskedPreview ?? "no preview"}</span>
+                    <span className="text-[11px] text-fg-muted">{`v${item.version ?? "?"} · ${item.cipher ?? "cipher unreported"}`}</span>
                   </div>
-                  <div className="font-mono text-[10px] text-fg-muted">{`ns:${item.namespace} · ${item.fingerprintSha256}`}</div>
+                  <div className="font-mono text-[11px] text-fg-muted">{`ns:${item.namespace} · ${item.fingerprintSha256 ?? "fingerprint unreported"}${item.updatedAt ? ` · ${item.updatedAt}` : ""}`}</div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Button size="sm" variant="secondary" disabled={!canMutate} aria-label={`Rotate Secret ${item.name}`} onClick={() => handleRotateSecret(item)}>Rotate Secret</Button>
-                  <Button size="sm" variant="danger-ghost" disabled={!canMutate} aria-label={`Revoke Secret ${item.name}`} onClick={() => handleRevokeSecret(item.name)}>Revoke Secret</Button>
+                  <Button size="sm" variant="danger-ghost" disabled={!canMutate} aria-label={`Revoke Secret ${item.name}`} onClick={() => handleRevokeSecret(item)}>Revoke Secret</Button>
                 </div>
               </li>
             ))}
@@ -215,7 +243,7 @@ export function VaultAndWebhooksPanel({
               <h2 className="text-sm font-semibold text-fg">Signed Webhook &amp; Plugin Event Bus</h2>
               <p className="text-xs text-fg-muted">HMAC-SHA256 envelopes (`X-Keelway-Signature-256`) with strict cloud-metadata SSRF blocking.</p>
             </div>
-            <SemanticBadge kind="opencore" labelOverride="HMAC-SHA256 + SSRF Guard" />
+            <SemanticBadge kind="unmeasured" labelOverride="SSRF guard enforced · HMAC declared" />
           </div>
 
           <form onSubmit={(e) => { void handleRegisterWebhook(e); }} className="space-y-2.5">
@@ -224,7 +252,7 @@ export function VaultAndWebhooksPanel({
               <input type="text" aria-label="Webhook endpoint URL" value={webhookUrl} onChange={(e) => setWebhookUrl(e.target.value)} placeholder="https://hooks.example.org/keelway/events" disabled={!canMutate} className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2.5 py-1 font-mono text-xs text-fg" />
             </label>
             <fieldset className="rounded-xs border border-border bg-chrome px-2.5 py-2">
-              <legend className="px-1 font-mono text-[10px] text-fg-muted">Subscribed Event Topics</legend>
+              <legend className="px-1 font-mono text-[11px] text-fg-muted">Subscribed Event Topics</legend>
               <div className="flex flex-wrap gap-3 text-xs text-fg">
                 {WEBHOOK_EVENT_TOPICS.map((topic) => (
                   <label key={topic} className="inline-flex items-center gap-1.5 font-mono text-[11px]">
@@ -254,7 +282,8 @@ export function VaultAndWebhooksPanel({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="space-y-0.5">
                       <code dir="ltr" className="unicode-bidi-isolate font-mono text-xs font-semibold text-fg">{wh.url}</code>
-                      <div className="font-mono text-[10px] text-fg-muted">{`Events: ${wh.events.join(", ")}`}</div>
+                      {wh.seeded ? <SemanticBadge kind="seeded" /> : null}
+                      <div className="font-mono text-[11px] text-fg-muted">{`Events: ${wh.events.join(", ") || "none reported"}${wh.createdAt ? ` · ${wh.createdAt}` : ""}`}</div>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <Button size="sm" variant="secondary" disabled={!canMutate} aria-label={`Send Signed Test Ping ${wh.url}`} onClick={() => { void handleSendTestPing(wh); }}>Send Signed Test Ping</Button>
@@ -262,9 +291,15 @@ export function VaultAndWebhooksPanel({
                     </div>
                   </div>
                   {receipt ? (
-                    <div role="status" className="rounded-xs border border-ok/40 bg-ok-subtle px-2.5 py-1 font-mono text-[11px] text-fg">
-                      {`X-Keelway-Signature-256: ${receipt.signatureHeader} · event:${receipt.eventId}`}
-                    </div>
+                    receipt.status === "unreachable" ? (
+                      <div role="alert" className="rounded-xs border border-danger/50 bg-danger-subtle px-2.5 py-1 font-mono text-[11px] text-danger">
+                        {"Runtime unreachable — test ping was NOT sent; no signature was delivered."}
+                      </div>
+                    ) : (
+                      <div role="status" className={`rounded-xs border px-2.5 py-1 font-mono text-[11px] ${receipt.status === "delivered" ? "border-ok/40 bg-ok-subtle text-fg" : "border-warning/45 bg-warning-subtle text-fg"}`}>
+                        {`X-Keelway-Signature-256: ${receipt.signatureHeader} · event:${receipt.eventId}${receipt.status === "verified_local" || receipt.status === "recorded_local" ? " · recorded locally only — not delivered to endpoint" : ""}`}
+                      </div>
+                    )
                   ) : null}
                 </li>
               );

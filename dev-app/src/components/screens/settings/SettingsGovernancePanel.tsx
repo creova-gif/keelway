@@ -3,9 +3,11 @@ import { Button } from "@/components/ui/Button";
 import { CalloutBanner } from "@/components/ui/CalloutBanner";
 import { SettingsKeyMintModal } from "@/components/screens/settings/SettingsKeyMintModal";
 import { SettingsPanelHeader } from "@/components/screens/settings/SettingsPanelHeader";
+import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import {
   fetchGovernancePersistence,
   fetchGovernancePolicy,
+  fetchGovernanceSpend,
   fetchSbom,
   fetchScopedKeys,
   mintScopedKey,
@@ -15,6 +17,7 @@ import {
 import type {
   DataResidencyZone,
   GovernancePersistenceInfo,
+  GovernanceSpendSnapshot,
   MintedScopedApiKeyResult,
   ScopedApiKeyItem,
   ScopedKeyVerifyResult,
@@ -24,6 +27,7 @@ import type {
 export interface SettingsGovernancePanelProps {
   fetchPersistenceFn?: typeof fetchGovernancePersistence;
   fetchPolicyFn?: typeof fetchGovernancePolicy;
+  fetchSpendFn?: typeof fetchGovernanceSpend;
   updatePolicyFn?: typeof updateGovernancePolicy;
   fetchKeysFn?: typeof fetchScopedKeys;
   mintKeyFn?: typeof mintScopedKey;
@@ -37,15 +41,13 @@ const DEFAULT_POLICY: TenantGovernancePolicy = {
   residencyZone: "local_only",
   dlpEnabled: true,
   dailyBudgetUsd: 10.0,
-  dailySpendUsd: 1.42,
   monthlyBudgetUsd: 150.0,
-  currentSpendUsd: 18.4,
   warnThresholdPct: 80,
   hardCapEnforced: true,
   fallbackToOpencoreOnBudgetExceeded: true,
   fallbackModelId: "keelway-core:7b",
   requireHumanApprovalForNetwork: true,
-  updatedAt: "2026-11-14T02:00:00Z",
+  updatedAt: "unreported",
 };
 
 const RESIDENCY_OPTIONS: ReadonlyArray<{ value: DataResidencyZone; label: string }> = [
@@ -58,6 +60,7 @@ const RESIDENCY_OPTIONS: ReadonlyArray<{ value: DataResidencyZone; label: string
 export function SettingsGovernancePanel({
   fetchPersistenceFn = fetchGovernancePersistence,
   fetchPolicyFn = fetchGovernancePolicy,
+  fetchSpendFn = fetchGovernanceSpend,
   updatePolicyFn = updateGovernancePolicy,
   fetchKeysFn = fetchScopedKeys,
   mintKeyFn = mintScopedKey,
@@ -68,6 +71,8 @@ export function SettingsGovernancePanel({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [policyLoaded, setPolicyLoaded] = useState(false);
   const [policy, setPolicy] = useState<TenantGovernancePolicy>(DEFAULT_POLICY);
+  const [spend, setSpend] = useState<GovernanceSpendSnapshot | null>(null);
+  const [spendLoaded, setSpendLoaded] = useState(false);
   const [budgetDraft, setBudgetDraft] = useState("150");
   const [keys, setKeys] = useState<ScopedApiKeyItem[]>([]);
   const [verifyTokenInput, setVerifyTokenInput] = useState("");
@@ -75,8 +80,8 @@ export function SettingsGovernancePanel({
   const [verifyKeyResult, setVerifyKeyResult] = useState<ScopedKeyVerifyResult | null>(null);
   const [sbomInfo, setSbomInfo] = useState<{
     spdxVersion: string;
-    packagesCount: number;
-    generatedAt: string;
+    packagesCount?: number;
+    generatedAt?: string;
     zeroCdnVerified: boolean;
   } | null>(null);
   const [loadingSbom, setLoadingSbom] = useState(false);
@@ -85,7 +90,6 @@ export function SettingsGovernancePanel({
   const [mintOpen, setMintOpen] = useState(false);
   const [keyLabel, setKeyLabel] = useState("ci-scoped-verifier");
   const [selectedScopes, setSelectedScopes] = useState<string[]>(["audit:read", "models:read"]);
-  const [keySpendCap, setKeySpendCap] = useState(25);
   const [minting, setMinting] = useState(false);
   const [mintedResult, setMintedResult] = useState<MintedScopedApiKeyResult | null>(null);
   const [savedKeyChecked, setSavedKeyChecked] = useState(false);
@@ -111,10 +115,23 @@ export function SettingsGovernancePanel({
   fetchPolicyRef.current = fetchPolicyFn;
   const fetchKeysRef = useRef(fetchKeysFn);
   fetchKeysRef.current = fetchKeysFn;
+  const fetchSpendRef = useRef(fetchSpendFn);
+  fetchSpendRef.current = fetchSpendFn;
 
   useEffect(() => {
     mountedRef.current = true;
     let cancelled = false;
+    fetchSpendRef
+      .current()
+      .then((snapshot) => {
+        if (cancelled) return;
+        setSpend(snapshot);
+        setSpendLoaded(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setSpendLoaded(true);
+      });
     Promise.all([
       fetchPersistenceRef.current(),
       fetchPolicyRef.current(),
@@ -125,7 +142,7 @@ export function SettingsGovernancePanel({
         setPersistence(pers);
         setPolicy(pol);
         setPolicyLoaded(true);
-        setBudgetDraft(String(pol.monthlyBudgetUsd));
+        setBudgetDraft(pol.monthlyBudgetUsd != null ? String(pol.monthlyBudgetUsd) : "");
         setKeys(loadedKeys);
       })
       .catch((err) => {
@@ -197,12 +214,12 @@ export function SettingsGovernancePanel({
       const updated = await updatePolicyFn({ monthlyBudgetUsd: numeric });
       if (mountedRef.current) {
         setPolicy(updated);
-        setBudgetDraft(String(updated.monthlyBudgetUsd));
+        setBudgetDraft(updated.monthlyBudgetUsd != null ? String(updated.monthlyBudgetUsd) : "");
       }
     } catch {
       if (mountedRef.current) {
         setPolicy(prevPolicy);
-        setBudgetDraft(String(prevPolicy.monthlyBudgetUsd));
+        setBudgetDraft(prevPolicy.monthlyBudgetUsd != null ? String(prevPolicy.monthlyBudgetUsd) : "");
       }
     } finally {
       updatingBudgetRef.current = false;
@@ -238,7 +255,6 @@ export function SettingsGovernancePanel({
   const openMintDialog = () => {
     setKeyLabel("ci-scoped-verifier");
     setSelectedScopes(["audit:read", "models:read"]);
-    setKeySpendCap(25);
     setMintedResult(null);
     setSavedKeyChecked(false);
     setCopiedSecret(false);
@@ -262,7 +278,7 @@ export function SettingsGovernancePanel({
     setMinting(true);
     try {
       const scopes = selectedScopes.length > 0 ? selectedScopes : ["audit:read"];
-      const res = await mintKeyFn(keyLabel.trim() || "scoped-key", scopes, keySpendCap);
+      const res = await mintKeyFn(keyLabel.trim() || "scoped-key", scopes);
       if (!mountedRef.current) return;
       setMintedResult(res);
       setSavedKeyChecked(false);
@@ -286,21 +302,29 @@ export function SettingsGovernancePanel({
     }
   };
 
-  const dailySpend = policy.dailySpendUsd ?? 1.42;
-  const dailyBudget = policy.dailyBudgetUsd ?? 10.0;
-  const dailyPct = dailyBudget > 0 ? Math.min(100, Math.round((dailySpend / dailyBudget) * 100)) : 100;
+  const dailySpend = spend?.dailySpentUsd ?? policy.dailySpendUsd;
+  const monthlySpend = spend?.monthlySpentUsd ?? policy.currentSpendUsd;
+  const dailyBudget = policy.dailyBudgetUsd ?? 0;
+  const dailyPct =
+    dailySpend !== undefined && dailyBudget > 0
+      ? Math.min(100, Math.round((dailySpend / dailyBudget) * 100))
+      : 0;
+  const monthlyBudget = policy.monthlyBudgetUsd ?? 0;
   const spendPct =
-    policy.monthlyBudgetUsd > 0
-      ? Math.min(100, Math.round((policy.currentSpendUsd / policy.monthlyBudgetUsd) * 100))
-      : 100;
-  const isOverCap = policy.currentSpendUsd >= policy.monthlyBudgetUsd && policy.monthlyBudgetUsd > 0;
-  const isWarnSpend = !isOverCap && spendPct >= policy.warnThresholdPct;
+    monthlySpend !== undefined && monthlyBudget > 0
+      ? Math.min(100, Math.round((monthlySpend / monthlyBudget) * 100))
+      : 0;
+  const isOverCap =
+    monthlySpend !== undefined &&
+    monthlyBudget > 0 &&
+    monthlySpend >= monthlyBudget;
+  const isWarnSpend = !isOverCap && monthlySpend !== undefined && policy.warnThresholdPct != null && spendPct >= policy.warnThresholdPct;
 
   return (
     <div className="space-y-5 text-ui text-fg">
       <SettingsPanelHeader
         title="Governance, Tenant Keys & Spend Caps"
-        status={persistence ? `SQLite ${persistence.journalMode.toUpperCase()}` : undefined}
+        status={persistence?.journalMode && persistence.journalMode !== "unreported" ? `SQLite ${persistence.journalMode.toUpperCase()}` : undefined}
         purpose={
           <>
             Crash-safe SQLite WAL persistence, sovereign data residency, automatic OpenCore
@@ -324,26 +348,31 @@ export function SettingsGovernancePanel({
         className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border-strong bg-surface px-4 py-3 text-xs"
       >
         <div className="flex flex-wrap items-center gap-2.5">
-          {persistence?.healthy !== false ? (
+          {persistence?.healthy === true ? (
             <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-ok">
               <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-ok" />
               SQLite WAL Crash-Safe
             </span>
-          ) : (
+          ) : persistence?.healthy === false ? (
             <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-warning">
               <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-warning" />
               Ephemeral memory · not WAL
             </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold text-fg-muted">
+              <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-fg-muted" />
+              Persistence unmeasured
+            </span>
           )}
           <span className="font-mono text-fg">
-            {`${persistence?.engine ?? "SQLite 3"} · journal=${persistence?.journalMode ?? "WAL"} · sync=${persistence?.synchronous ?? "NORMAL"}`}
+            {`${persistence?.engine ?? "unreported"} · journal=${persistence?.journalMode ?? "unreported"} · sync=${persistence?.synchronous ?? "unreported"}`}
           </span>
         </div>
         <code
           dir="ltr"
           className="unicode-bidi-isolate rounded-xs border border-border bg-code px-2 py-0.5 font-mono text-[11px] text-fg-muted"
         >
-          {persistence?.dbPath ?? ".keelway/governance.db"}
+          {persistence?.dbPath ?? "db path unreported"}
         </code>
       </section>
 
@@ -351,7 +380,7 @@ export function SettingsGovernancePanel({
         <CalloutBanner
           variant="spend-cap"
           title="Monthly cloud spend cap reached"
-          description={`Routed automatically to local OpenCore (${policy.fallbackModelId}) at $0.00/tok.`}
+          description={`Configured to route to local OpenCore (${policy.fallbackModelId}) at $0.00/tok.`}
         />
       ) : isWarnSpend ? (
         <CalloutBanner
@@ -367,8 +396,9 @@ export function SettingsGovernancePanel({
         className="space-y-3.5 rounded-md border border-border-strong bg-surface p-4"
       >
         <div>
-          <h3 className="text-[15px] font-semibold text-fg">
+          <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-fg">
             Data Residency &amp; DLP Policy (<code dir="ltr" className="unicode-bidi-isolate font-mono">/v1/governance/tenants/default</code>)
+            {!policyLoaded ? <SemanticBadge kind="unmeasured" labelOverride="unsaved defaults" bare /> : null}
           </h3>
           <p className="mt-0.5 text-xs text-fg-muted">
             Restricts eligible 4D routing boundaries by jurisdiction and scrubs secrets prior to any approved cloud call.
@@ -389,6 +419,11 @@ export function SettingsGovernancePanel({
               }}
               className="min-h-ctrl-sm w-full rounded-xs border border-border-control bg-canvas px-2.5 py-1 text-xs text-fg"
             >
+              {policy.residencyZone === "unreported" && (
+                <option value="unreported" disabled>
+                  unreported
+                </option>
+              )}
               {RESIDENCY_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
                   {opt.label}
@@ -401,7 +436,7 @@ export function SettingsGovernancePanel({
             <input
               id={dlpCheckboxId}
               type="checkbox"
-              checked={policy.dlpEnabled ?? true}
+              checked={policy.dlpEnabled === true}
               onChange={(e) => void handleDlpToggle(e.target.checked)}
               className="h-4 w-4 accent-accent"
             />
@@ -424,56 +459,76 @@ export function SettingsGovernancePanel({
           <p className="mt-0.5 text-xs text-fg-muted">
             Hard budget ceiling with zero-downtime fallback to{" "}
             <code dir="ltr" className="unicode-bidi-isolate font-mono text-fg">
-              {policy.fallbackModelId}
+              {policyLoaded ? policy.fallbackModelId : "loading…"}
             </code>{" "}
             ($0.00/tok local loopback).
           </p>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2">
-          <div className="space-y-1.5 rounded-sm border border-border bg-canvas p-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-fg">Daily USD Spend</span>
-              <span className="font-mono font-semibold tabular-nums text-fg">
-                {`$${dailySpend.toFixed(2)} / $${dailyBudget.toFixed(2)}`}
-              </span>
-            </div>
-            <div
-              role="progressbar"
-              aria-label="Daily USD spend"
-              aria-valuenow={Number(dailySpend.toFixed(2))}
-              aria-valuemin={0}
-              aria-valuemax={Math.max(1, dailyBudget)}
-              className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
-            >
-              <div className="h-full bg-accent transition-all duration-base ease-settle" style={{ width: `${dailyPct}%` }} />
-            </div>
-          </div>
-
-          <div className="space-y-1.5 rounded-sm border border-border bg-canvas p-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-fg">Monthly USD Spend</span>
-              <span className="font-mono font-semibold tabular-nums text-fg">
-                {`$${policy.currentSpendUsd.toFixed(2)} / $${policy.monthlyBudgetUsd.toFixed(2)}`}
-              </span>
-            </div>
-            <div
-              role="progressbar"
-              aria-label="Monthly USD spend"
-              aria-valuenow={Number(policy.currentSpendUsd.toFixed(2))}
-              aria-valuemin={0}
-              aria-valuemax={Math.max(1, policy.monthlyBudgetUsd)}
-              className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
-            >
+        {policyLoaded ? (
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="space-y-1.5 rounded-sm border border-border bg-canvas p-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-fg">Daily USD Spend</span>
+                <span className="font-mono font-semibold tabular-nums text-fg">
+                  {dailySpend !== undefined
+                    ? `$${dailySpend.toFixed(2)} / $${dailyBudget.toFixed(2)}`
+                    : `— / $${dailyBudget.toFixed(2)}`}
+                </span>
+              </div>
               <div
-                className={`h-full transition-all duration-base ease-settle ${
-                  isOverCap ? "bg-danger" : isWarnSpend ? "bg-warning" : "bg-accent"
-                }`}
-                style={{ width: `${spendPct}%` }}
-              />
+                role="progressbar"
+                aria-label="Daily USD spend"
+                aria-valuenow={dailySpend != null ? Number(dailySpend.toFixed(2)) : undefined}
+                aria-valuemin={0}
+                aria-valuemax={Math.max(1, dailyBudget)}
+                className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
+              >
+                <div className="h-full bg-accent transition-all duration-base ease-settle" style={{ width: `${dailyPct}%` }} />
+              </div>
+            </div>
+
+            <div className="space-y-1.5 rounded-sm border border-border bg-canvas p-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-fg">Monthly USD Spend</span>
+                <span className="font-mono font-semibold tabular-nums text-fg">
+                  {policy.monthlyBudgetUsd == null
+                    ? "budget unreported"
+                    : monthlySpend !== undefined
+                      ? `$${monthlySpend.toFixed(2)} / $${policy.monthlyBudgetUsd.toFixed(2)}`
+                      : `— / $${policy.monthlyBudgetUsd.toFixed(2)}`}
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Monthly USD spend"
+                aria-valuenow={monthlySpend != null ? Number(monthlySpend.toFixed(2)) : undefined}
+                aria-valuemin={0}
+                aria-valuemax={Math.max(1, policy.monthlyBudgetUsd ?? 1)}
+                className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
+              >
+                <div
+                  className={`h-full transition-all duration-base ease-settle ${
+                    isOverCap ? "bg-danger" : isWarnSpend ? "bg-warning" : "bg-accent"
+                  }`}
+                  style={{ width: `${spendPct}%` }}
+                />
+              </div>
             </div>
           </div>
-        </div>
+        ) : (
+          <p className="rounded-sm border border-border bg-canvas px-3 py-2 text-xs text-fg-muted">
+            {loadError
+              ? "Spend caps unavailable — tenant policy did not load from the server."
+              : "Loading tenant policy…"}
+          </p>
+        )}
+
+        {spendLoaded && spend === null ? (
+          <p className="text-[11px] leading-4 text-fg-muted">
+            Cloud spend is not metered for this tenant — caps are configured to enforce locally.
+          </p>
+        ) : null}
 
         <form onSubmit={(e) => void handleBudgetUpdate(e)} className="flex flex-wrap items-end gap-2.5">
           <div className="space-y-1">
@@ -499,7 +554,7 @@ export function SettingsGovernancePanel({
           <input
             id={fallbackCheckboxId}
             type="checkbox"
-            checked={policy.fallbackToOpencoreOnBudgetExceeded}
+            checked={policy.fallbackToOpencoreOnBudgetExceeded === true}
             onChange={(e) => void handleFallbackToggle(e.target.checked)}
             className="h-4 w-4 accent-accent"
           />
@@ -514,8 +569,8 @@ export function SettingsGovernancePanel({
             {sbomInfo ? (
               <div className="font-mono text-[11px] text-fg-muted">
                 <code dir="ltr" className="unicode-bidi-isolate">{sbomInfo.spdxVersion}</code>
-                {` · ${sbomInfo.packagesCount} packages · `}
-                {sbomInfo.zeroCdnVerified ? "Zero external CDN assets verified" : "Unverified"}
+                {sbomInfo.packagesCount != null ? ` · ${sbomInfo.packagesCount} packages` : " · package count unreported"}
+                {` · ${sbomInfo.zeroCdnVerified ? "Zero external CDN assets verified" : "Unverified"}`}
               </div>
             ) : (
               <div className="text-fg-muted">CycloneDX / SPDX dependency manifest &amp; zero-CDN bundle check.</div>
@@ -568,7 +623,10 @@ export function SettingsGovernancePanel({
             <tbody className="divide-y divide-border">
               {keys.map((item) => (
                 <tr key={item.id} className="min-h-table-row hover:bg-surface-elevated">
-                  <td className="px-3 py-2 font-medium text-fg">{item.label}</td>
+                  <td className="px-3 py-2 font-medium text-fg">
+                    {item.label}
+                    {item.seeded ? <SemanticBadge kind="seeded" bare /> : null}
+                  </td>
                   <td className="px-3 py-2 font-mono text-fg-muted">
                     <code dir="ltr" className="unicode-bidi-isolate">{item.prefix}</code>
                   </td>
@@ -585,8 +643,8 @@ export function SettingsGovernancePanel({
                       ))}
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-end font-mono text-fg">{`$${item.spendCapUsd.toFixed(2)}`}</td>
-                  <td className="px-3 py-2 text-end font-mono text-fg-muted">{`$${item.spentUsd.toFixed(2)}`}</td>
+                  <td className="px-3 py-2 text-end font-mono text-fg">{item.spendCapUsd === null ? "unreported" : `$${item.spendCapUsd.toFixed(2)}`}</td>
+                  <td className="px-3 py-2 text-end font-mono text-fg-muted">{item.spentUsd != null ? `$${item.spentUsd.toFixed(2)}` : "unmeasured"}</td>
                 </tr>
               ))}
             </tbody>
@@ -645,8 +703,6 @@ export function SettingsGovernancePanel({
         onKeyLabelChange={setKeyLabel}
         selectedScopes={selectedScopes}
         onSelectedScopesChange={setSelectedScopes}
-        keySpendCap={keySpendCap}
-        onKeySpendCapChange={setKeySpendCap}
         minting={minting}
         mintedResult={mintedResult}
         savedKeyChecked={savedKeyChecked}

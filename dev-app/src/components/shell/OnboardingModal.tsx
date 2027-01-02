@@ -4,10 +4,10 @@ import { Button } from "@/components/ui/Button";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import { Bosun } from "@/components/screens/Bosun";
 import { COMPANION_LABEL, type CompanionState } from "@/lib/companion";
-import { fetchSystemDoctor, openWorkspace } from "@/lib/api";
-import type { DoctorCheckItem } from "@/lib/types";
+import { fetchOpenCoreWeights, fetchSystemDoctor, openWorkspace } from "@/lib/api";
+import type { DoctorCheckItem, OpenCoreWeightItem } from "@/lib/types";
 
-export type OnboardingRoutingPolicy = "local_first" | "local_only" | "cloud_only";
+export type OnboardingRoutingPolicy = "local_first" | "local_only";
 
 export interface OnboardingCompletionPayload {
   workspacePath: string;
@@ -15,6 +15,7 @@ export interface OnboardingCompletionPayload {
   doctorChecks: DoctorCheckItem[];
   routingPolicy: OnboardingRoutingPolicy;
   defaultModel: string;
+  defaultModelLabel: string;
   firstTask?: string;
 }
 
@@ -27,24 +28,25 @@ export interface OnboardingModalProps {
   defaultWorkspacePath?: string;
   openWorkspaceFn?: typeof openWorkspace;
   fetchDoctorFn?: typeof fetchSystemDoctor;
+  fetchWeightsFn?: typeof fetchOpenCoreWeights;
 }
 
 const STEP_TITLES: Record<number, { title: string; desc: string }> = {
   1: {
     title: "Welcome to Keelway — Verify Runtime",
-    desc: "Step 1 of 4 · Review sovereign defaults and verify the local runtime, OS sandbox, and audit ledger.",
+    desc: "Review sovereign defaults and verify the runtime — every check lands on the Evidence tape.",
   },
   2: {
     title: "Model Provider & Routing",
-    desc: "Step 2 of 4 · Choose the default model and how requests route between local and cloud providers.",
+    desc: "Choose the default model and how requests route — adjustable later under Settings.",
   },
   3: {
     title: "Bind a Workspace",
-    desc: "Step 3 of 4 · Point Keelway at the local directory the agent may inspect and modify.",
+    desc: "Point Keelway at the directory the agent may inspect and modify — every action is recorded.",
   },
   4: {
     title: "First Task",
-    desc: "Step 4 of 4 · Optionally seed the first task objective — it lands in the task composer, nothing runs yet.",
+    desc: "Optionally seed the first task objective — it lands in Runs, gated until a person approves.",
   },
 };
 
@@ -57,13 +59,14 @@ export function OnboardingModal({
   defaultWorkspacePath = "",
   openWorkspaceFn = openWorkspace,
   fetchDoctorFn = fetchSystemDoctor,
+  fetchWeightsFn = fetchOpenCoreWeights,
 }: OnboardingModalProps): React.JSX.Element {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(initialStep);
   const [workspacePath, setWorkspacePath] = useState(defaultWorkspacePath);
   const [openedWorkspaceInfo, setOpenedWorkspaceInfo] = useState<{
     path: string;
-    branch: string;
-    filesCount: number;
+    branch: string | null;
+    filesCount: number | null;
   } | null>(null);
   const [doctorChecks, setDoctorChecks] = useState<DoctorCheckItem[]>([]);
   const [doctorLoading, setDoctorLoading] = useState(false);
@@ -73,6 +76,7 @@ export function OnboardingModal({
   const [routingPolicy, setRoutingPolicy] = useState<OnboardingRoutingPolicy>("local_first");
   const [defaultModel, setDefaultModel] = useState("keelway-reasoning:14b");
   const [firstTask, setFirstTask] = useState("");
+  const [weights, setWeights] = useState<OpenCoreWeightItem[] | null>(null);
 
   const hasAutoLoadedDoctorRef = useRef(false);
   const wasOpenRef = useRef(open);
@@ -136,6 +140,31 @@ export function OnboardingModal({
     };
   }, [fetchDoctorFn, open, step]);
 
+  useEffect(() => {
+    if (!open || weights !== null) {
+      return;
+    }
+    let cancelled = false;
+    fetchWeightsFn()
+      .then((w) => {
+        if (!cancelled) setWeights(w);
+      })
+      .catch(() => {
+        if (!cancelled) setWeights([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchWeightsFn, open, weights]);
+
+  // When the runtime reports real weights, the default must be one of them —
+  // an id the system doesn't have would be a dishonest "applied" choice.
+  useEffect(() => {
+    if (weights && weights.length > 0 && !weights.some((w) => w.id === defaultModel)) {
+      setDefaultModel(weights[0].id);
+    }
+  }, [weights, defaultModel]);
+
   const handleOpenWorkspace = async () => {
     const trimmed = workspacePath.trim();
     if (!trimmed) {
@@ -164,12 +193,14 @@ export function OnboardingModal({
   };
 
   const handleComplete = () => {
+    const chosenWeight = weights?.find((w) => w.id === defaultModel);
     onComplete({
       workspacePath: workspacePath.trim() || defaultWorkspacePath,
-      branch: openedWorkspaceInfo?.branch,
+      branch: openedWorkspaceInfo?.branch ?? undefined,
       doctorChecks,
       routingPolicy,
       defaultModel,
+      defaultModelLabel: chosenWeight ? `${chosenWeight.name} v${chosenWeight.version}` : defaultModel,
       firstTask: firstTask.trim() || undefined,
     });
     onOpenChange?.(false);
@@ -204,6 +235,7 @@ export function OnboardingModal({
 
   const goBack = () => setStep((s) => (Math.max(1, s - 1) as 1 | 2 | 3 | 4));
   const goNext = () => setStep((s) => (Math.min(4, s + 1) as 1 | 2 | 3 | 4));
+  const selectedWeight = weights?.find((w) => w.id === defaultModel);
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -211,7 +243,7 @@ export function OnboardingModal({
         <Dialog.Overlay className="fixed inset-0 z-overlay bg-black/65" />
         <Dialog.Content
           aria-describedby={descId}
-          className="fixed start-1/2 top-[10%] z-modal flex w-full max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-md border border-border-strong bg-surface text-fg shadow-modal rtl:translate-x-1/2"
+          className="fixed start-1/2 top-[10%] z-modal flex w-full max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-md border border-border-strong bg-chrome text-fg shadow-modal rtl:translate-x-1/2"
         >
           {/* Modal Header */}
           <div className="flex items-center justify-between gap-3 border-b border-border bg-chrome px-5 py-3.5">
@@ -224,7 +256,7 @@ export function OnboardingModal({
                 <Dialog.Description id={descId} className="mt-0.5 text-xs text-fg-muted">
                   {STEP_TITLES[step]!.desc}
                 </Dialog.Description>
-                <div className="mt-0.5 text-[10px] text-fg-dim" data-testid="onboarding-bosun-state">
+                <div className="mt-0.5 text-[11px] text-fg-dim" data-testid="onboarding-bosun-state">
                   Bosun · {COMPANION_LABEL[companionState]}
                 </div>
               </div>
@@ -243,16 +275,38 @@ export function OnboardingModal({
                   <div className="text-xs font-semibold uppercase tracking-wide text-fg-muted">
                     Model
                   </div>
-                  <SemanticBadge kind="opencore" />
+                  <SemanticBadge
+                    kind={
+                      weights !== null && weights.length > 0
+                        ? weights.every((w) => w.simulated)
+                          ? "simulated"
+                          : "opencore"
+                        : "unmeasured"
+                    }
+                  />
                 </div>
                 <div className="mt-1 text-sm font-semibold text-fg">
-                  Local ·{" "}
-                  <code dir="ltr" className="unicode-bidi-isolate font-mono">
-                    coder-7b v2.5.1
-                  </code>
+                  {weights === null ? (
+                    "Detecting local weights…"
+                  ) : weights.length > 0 ? (
+                    <>
+                      {weights.every((w) => w.simulated) ? "Simulated · " : "Local · "}
+                      <code dir="ltr" className="unicode-bidi-isolate font-mono">
+                        {weights[0].name} v{weights[0].version}
+                      </code>
+                    </>
+                  ) : (
+                    "No local weights detected yet"
+                  )}
                 </div>
                 <p className="mt-1 text-xs text-fg-muted">
-                  Runs on this machine via OpenCore
+                  {weights === null
+                    ? "Querying OpenCore on this machine"
+                    : weights.length > 0
+                      ? weights.every((w) => w.simulated)
+                        ? "Simulated weight list — the runtime did not report real weights"
+                        : `Runs on this machine via OpenCore · ${weights.length} weight${weights.length === 1 ? "" : "s"}`
+                      : "Pull a weight or add a provider under Settings"}
                 </p>
               </div>
 
@@ -373,15 +427,53 @@ export function OnboardingModal({
                   onChange={(e) => setDefaultModel(e.target.value)}
                   className="min-h-ctrl-md rounded-sm border border-border-control bg-canvas px-2.5 py-1.5 font-mono text-xs text-fg"
                 >
-                  <option value="keelway-core:7b">keelway-core:7b (Local alias)</option>
-                  <option value="keelway-reasoning:14b">keelway-reasoning:14b (Local alias)</option>
-                  <option value="keelway-nano:1.5b">keelway-nano:1.5b (Simulated)</option>
+                  {weights && weights.length > 0 ? (
+                    <>
+                      {weights.some((w) => !w.simulated) ? (
+                        <optgroup label="OpenCore weights on this machine">
+                          {weights
+                            .filter((w) => !w.simulated)
+                            .map((w) => (
+                              <option key={w.id} value={w.id}>
+                                {w.name} v{w.version}
+                              </option>
+                            ))}
+                        </optgroup>
+                      ) : null}
+                      {weights.some((w) => w.simulated) || !weights.some((w) => w.id === "keelway-nano:1.5b") ? (
+                        <optgroup label="Simulated">
+                          {weights
+                            .filter((w) => w.simulated)
+                            .map((w) => (
+                              <option key={w.id} value={w.id}>
+                                {w.name} v{w.version} (Simulated)
+                              </option>
+                            ))}
+                          {!weights.some((w) => w.id === "keelway-nano:1.5b") ? (
+                            <option value="keelway-nano:1.5b">keelway-nano:1.5b (Simulated)</option>
+                          ) : null}
+                        </optgroup>
+                      ) : null}
+                    </>
+                  ) : (
+                    <>
+                      <option value="keelway-core:7b">keelway-core:7b (Local alias)</option>
+                      <option value="keelway-reasoning:14b">keelway-reasoning:14b (Local alias)</option>
+                      <option value="keelway-nano:1.5b">keelway-nano:1.5b (Simulated)</option>
+                    </>
+                  )}
                 </select>
               </label>
-              {defaultModel === "keelway-nano:1.5b" ? (
+              {selectedWeight ? (
+                selectedWeight.simulated ? (
+                  <SemanticBadge kind="simulated" labelOverride="Simulated weights" />
+                ) : (
+                  <SemanticBadge kind="opencore" labelOverride="OpenCore weight" />
+                )
+              ) : defaultModel === "keelway-nano:1.5b" ? (
                 <SemanticBadge kind="simulated" labelOverride="Simulated weights" />
               ) : (
-                <SemanticBadge kind="live" labelOverride="Local runtime alias" />
+                <SemanticBadge kind="unmeasured" labelOverride="Local runtime alias — declared" />
               )}
 
               <fieldset className="space-y-2">
@@ -390,7 +482,6 @@ export function OnboardingModal({
                   [
                     ["local_first", "Local first", "Prefer local models; cloud may be used as fallback."],
                     ["local_only", "Local only", "Air-gapped — no cloud egress, ever."],
-                    ["cloud_only", "Cloud only", "Route everything to configured cloud providers."],
                   ] as const
                 ).map(([value, label, hint]) => (
                   <label
@@ -460,9 +551,9 @@ export function OnboardingModal({
                     </code>{" "}
                     on branch{" "}
                     <code dir="ltr" className="unicode-bidi-isolate font-mono text-fg">
-                      {openedWorkspaceInfo.branch}
+                      {openedWorkspaceInfo.branch ?? "unreported"}
                     </code>{" "}
-                    ({openedWorkspaceInfo.filesCount} files)
+                    ({openedWorkspaceInfo.filesCount ?? "unreported"} files)
                   </p>
                 ) : null}
                 {workspaceError ? (
@@ -499,8 +590,8 @@ export function OnboardingModal({
                   className="w-full rounded-sm border border-border-control bg-canvas px-3 py-2 text-xs text-fg focus:outline-none"
                 />
                 <p className="text-xs text-fg-muted">
-                  Placed in the task composer for review — the agent does not start until
-                  you dispatch it.
+                  Lands in Runs for review — nothing executes until a person approves the
+                  plan, and every step writes a verifiable receipt to Evidence.
                 </p>
               </div>
 
@@ -508,7 +599,7 @@ export function OnboardingModal({
                 <li className="p-2.5">model: {defaultModel}</li>
                 <li className="p-2.5">routing: {routingPolicy}</li>
                 <li className="p-2.5">
-                  workspace: {openedWorkspaceInfo?.path ?? (workspacePath.trim() || "—")}
+                  workspace: {openedWorkspaceInfo?.path ?? (workspacePath.trim() ? `${workspacePath.trim()} (unverified)` : "—")}
                 </li>
                 <li className="p-2.5">
                   doctor: {doctorChecks.length} checks ·{" "}

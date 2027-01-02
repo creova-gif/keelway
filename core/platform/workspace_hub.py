@@ -509,6 +509,30 @@ class UnifiedWorkspaceHub:
         self._save(workspace_id)
         return dict(prd)
 
+    def update_prd_criterion(
+        self,
+        workspace_id: str = "default",
+        prd_id: str = "",
+        criterion_index: int = -1,
+        met: bool = False,
+    ) -> Dict[str, Any]:
+        ws = self._ensure_workspace(workspace_id)
+        prd = next((p for p in ws["prds"] if p["id"] == prd_id), None)
+        if prd is None:
+            raise KeyError(f"PRD '{prd_id}' not found in workspace '{workspace_id}'.")
+        criteria = prd.get("acceptance_criteria") or []
+        if criterion_index < 0 or criterion_index >= len(criteria):
+            raise ValueError(
+                f"criterion_index {criterion_index} out of range for PRD '{prd_id}' ({len(criteria)} criteria)."
+            )
+        marks = prd.setdefault("criteria_met", {})
+        marks[str(criterion_index)] = bool(met)
+        prd["updated_at"] = datetime.now(timezone.utc).isoformat()
+        if self.store is not None:
+            self.store.upsert_record(workspace_id, "prds", prd["id"], prd)
+        self._save(workspace_id)
+        return dict(prd)
+
     def list_workflows(self, workspace_id: str = "default") -> List[Dict[str, Any]]:
         return [dict(w) for w in self._ensure_workspace(workspace_id)["workflows"]]
 

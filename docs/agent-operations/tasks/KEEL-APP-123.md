@@ -67,3 +67,891 @@ T3 Evidence workspace building on feat/p4-console-t3 (founder authorized 2026-12
 ## Next action
 
 T4 — Runs and execution inspection (founder order: T4 Runs, T5 Overview, T6 Approvals, T7 Environment).
+
+## Critique→fix closed loop (feat/p4-ux-grammar, draft PR #470)
+
+- R8 `2c30d92b`/`fb1589bb`: 18 findings (fabricated offline writes, pushState churn, companion trio, Monaco token drift, landmark names).
+- R9 `140b047c`/`c675734c`: 5 findings + focus-mount race (gate card zero-height, apiDecoders fabricated spend/provenance, fixture agent inflation, aria-disabled Send, install revert).
+- R10 `1ee9adaf`/`38ab9852`: 7 findings — GET /v1/governance/spend/{tenant_id} wired (no more $18.40/$1.42 fabrications); decision receipts thread real audit_seq from new approve/decision rows + proposalTitle; agent_loop get_state publishes model_id/prompt_version; settlement split derives from record split_label; publish returns server manifest_sha256 w/ rollback; ⌘K opens selected task; queue heading wired to jump-focus.
+- Test hardening: asyncUtilTimeout 8s; 60s budgets on heavyweight multi-view/axe tests; sync→async queries on lazy views; pins updated for honest values.
+
+## Verification (R10)
+
+- `npx tsc --noEmit` → clean; `npx vite build` → clean (dist rebuilt)
+- unified-10view 10/10; settings-and-app 17/17; approval-queue-view + p10-approval-safety 18/18; live-agent-run + orchestration-map + notifications-center 39/39; marketplace-account + phase20 green
+- R11 `ecf0352f`/`529902fb`: 10 findings — decoder honest-absent sweep (manifest sha256:verified fallback, split_label, region/traffic-weight, PM sprint/milestone/RICE, SBOM packagesCount/generatedAt, receiptSigned); runLabsBenchmark only upgrades on self-declared live payloads; $4.18 BYOM spend line removed; Inbox Review threads task.id; publish in-flight guard; queue open→ stays enabled offline; governance fallbackModelId loading gate.
+
+## Verification (R11)
+
+- `npx tsc --noEmit` → clean; `npx vite build` → clean (dist `index-BUfWgSc6.js`)
+- settings-and-app 17/17; unified-10view + marketplace-account 19/19; shell-and-palette + p4-ux-grammar 48/48; approval-queue-view + p10-approval-safety 18/18
+- Test updates: Labs tests now stub runLabsBenchmark with self-declared live payloads (matches honest decoder contract); spies hoisted above render for prop-default binding
+
+## R12 (feat/p4-ux-grammar, draft PR #470)
+
+- `c37c58ac`/`5a22c881`: 13 findings — KFlow DAG runs fail closed when runtime unreachable outside test env (local sim labeled `simulated`, no minted receipt/digest/token claims); vault/webhook decoder fabrications removed (`seeded` flags, `fnv1a:` labels for client fingerprints); SSE digests no longer truncated under `sha256:`; marketplace packages drop invented publisher/price/split/category defaults (`uncategorized` union added + filter chip); sprint/milestone stamps derive from data (no `Sprint 14`/`SPR-01` on new issues); feedback decoder drops invented persona/impactScore/linkedPrdId; prompt-gate records decode honest `UNREPORTED` verdict + nullable `gate_sha256`/cost; workflow `tokenBudget` optional end-to-end ("budget unreported" renders); InboxPopover "Latest tape" hoisted to honest section-level action; cli-verifier card downgraded to `prototype` epistemic status.
+
+## Verification (R12)
+
+- `npx tsc --noEmit` → clean; `npx vite build` → clean (dist `index-BOnfdLWL.js`)
+- phase8-kflow-crdt-sbom 3/3; phase5-runtime-vault-rbac 2/2; unified-10view 10/10; phase11+phase15+marketplace-account 16/16; files-record-settings+settings-and-app 30/30; shell-and-palette+notifications-center 36/36
+- Test updates: phase8 RBAC elevation now clicks Apply confirm (matches real elevation gate); `fnv1a:` digest pins for local CRDT snapshots
+
+## R13 (feat/p4-ux-grammar, draft PR #470)
+
+- 17 findings, systemic root cause: `status === 0` fetch fallthroughs ran local-fabrication paths in production. All platform*Api modules now gate local sims behind the test-env detector (`shouldSkipUnmockedTestFetch`/per-module equivalents) and throw 503 otherwise; locally computed digests relabeled `fnv1a:` (never `sha256:`); fallback records carry `simulated: true`; `INITIAL_*` fixture arrays carry `seeded: true` + badges.
+- F1 blast-audit: decoder drops fabricated zero-egress/seatbelt/sha256 claims; panel renders "Egress policy unreported"/"unmeasured". F2 quorum: nullable initiator/reason/receipt; local approve mints `fnv1a:` + `simulated`. F7 observability: nullable counters + `source: "live"|"local_fallback"` + simulated badge. F8 decoder defaults removed (issue status/priority, publisher_tier, MCP tools_count/status, schedules enabled three-state, kbrain approved/verified/air_gap require `=== true`). F9 golden eval: unreachable eval no longer fabricates 16/16 passing + evidence. F11 economics `asNum` → nullable "unmeasured". F12-17: enrichedIssues invented provenance prose removed; MCP delete real `ok` + list rollback; OASIS "validated" → simulation-honest copy; builtin MCP status honest.
+- Follow-up sweep: platformDevxApi decodeStep fabricated telemetry (200/80/0.002/95) → nullable `input_tokens`/`output_tokens`/`cost_usd`/`duration_ms`, honest aggregates (`total_tokens`/`total_cost_usd`/`cost_delta_usd` null-aware), SIEM export gated + `fnv1a:` batch digest + `simulated` flag.
+
+## Verification (R13)
+
+- `npx tsc --noEmit` → clean; `npx vite build` → clean
+- phase9/10/11/12 green; phase16 4/4; marketplace-account+tokens-and-badges+schedules-panel 30/30; unified-10view green; full suite 62 files / 501 tests green (serial)
+- Test updates: `fnv1a:` digest pins (local digests honest label); phase9/10 RBAC elevations click Apply confirm (existing elevation gate); phase12 journey test 60s budget; unified-10view mock models /v1/platform/supply-chain/* GETs (strict contract: mocked fetch requires modeled endpoints)
+
+## R14 (feat/p4-ux-grammar, draft PR #470)
+
+- 8 critique findings + self-audit, same epistemic class as R13 — surfaces missed by the status-0 sweep: mutations minting local records on *any* non-ok response in production, and decoder/render fabrications not behind `skipTestFetch`.
+- F1 (P0) `platformDevxApi`: `ingestOtelTrace`/`replayFlightTape`/`promoteTraceToEval` now throw 503 outside test env; `buildTapeFromSpans` no longer fabricates `input_tokens ?? 250`/`output_tokens ?? 100`/`cost_usd ?? 0.004`/`duration_ms ?? 120` (nullable fields, honest aggregates); local records carry `simulated`; `decodeEvalCase` drops invented defaults; `migrateLanggraphSource` stamps `source: "client_static_parse"` provenance; migrator decode drops fabricated `human_review`/`draft`/`5` policy defaults + `START`/`END` edge endpoints; fixed latent `requires_p10` decode (unreachable `p10_human_gate` branch).
+- F2: `FlightTapeDebuggerPanel` — unconditional `live` badge now reflects list source (`simulated`/`local_fallback` badge + banner); per-tape simulated markers; nullable promoted-case/fork renders.
+- F3 (P0) `platformKbrainApi`: record/resolve/search gated 503 in prod; no more fabricated `status:"approved"`/`approved_by:"owner@keelway.local"` or locally "approved" P-10 conflicts; `hybrid_score: number | null`; `KbrainSearchResponse.source: "live" | "local_fallback"`; decoder drops invented `provenance_uri`/`provenance_reason`/`updated_at`; `KBrainMemoryGraphPanel` renders honest live/local-fallback badge, `simulated` badges, nullable scores.
+- F4: `decodeDagRun` unknown status → `unreported` (was `completed`); panel badge maps it to `unmeasured` kind (was `failed`).
+- F5/F6: MCP `duration_ms ?? 4` → nullable + "duration unmeasured"; stale "SHA-256 receipt" copy → "receipt digest" (values can be `fnv1a:`); `simulated` badge on call results.
+- F7: PRD criterion toggle was local-only — implemented real persistence: `PATCH /v1/platform/product/prds/{id}` + `hub.update_prd_criterion` (criteria_met map, 404/422), `patchPlatformPrdCriterion` client, `decodeServerPrd` reads `criteria_met`, optimistic toggle + revert + diagnostic on failure.
+- F8 + self-audit: `LiveRunsRollup` epoch-0 timestamp → "unreported"; `StructuredOutputAndSelfHealingPanel` `?? 2`/`?? 0` replay fabrications → `ApplySelfHealingResponse` nullable + honest live decode + "unmeasured" renders (local apply no longer claims 2 steps/$0 it never measured); `ShadowCacheAndDistillationPanel` `hit_rate ?? 0` → "unreported"; `StepDebuggerAndBridgePanel` `session ??` fabricated vars (`route_mode/claim_amount_usd`) + `Mutations: 0` → honest empty state; `useUnifiedPlatformState` dangling `dependsOn: ["step-1"]` → real node id (latent functional bug).
+
+## Verification (R14)
+
+- `npx tsc --noEmit` → clean; `npx vite build` → clean (dist rebuilt)
+- `pytest tests/test_unified_platform.py` 26/26 (new PATCH coverage: 200 + 404 + 422); `test_platform_persistence_and_enterprise.py` 6/6
+- Touched suites green in ≤3-file batches: phase10/11 (6/6), phase7 (new 60s budget, 3/3), phase8 (3/3), phase14 (4/4), phase16 (4/4), phase19 (4/4), live-runs-rollup, unified-10view+phase15+api-fallback-provenance (17/17), phase5+phase12 (6/6), phase9+p10+settings (26/26), p4-evidence+files-record+agent-wizard (31/31)
+- Full 62-file parallel run flakes under host load (20s default timeouts on `<App/>` journey suites) — all 12 affected files re-verified green serially; 0 real regressions
+- Test updates: honest-render pins (`cost unmeasured`/`unreported` replaces `$0.00 cached replay`/`0.0%`); phase7 test 1 → 60s budget (journey suite)
+
+## R15 (feat/p4-ux-grammar, draft PR #470)
+
+- 21 findings (7 P0s) — local-fallback/seeder paths reachable through half-gated modules plus fabricated "verified" claims.
+- F1 (P0) `platformMcpEvalApi.postRegisterMcpServer` — 503 gate; no fabricated MCP registration in prod.
+- F2/F3 (P0) `platformEnterpriseApi.saveOidcConfig`/`provisionScimUser` — 503 gates before local store writes; F10 fetch paths' seed returns gated + `source` provenance.
+- F6 (P0) `fetchKhubSkills` local catalog → gated; strict contract held (mocked fetch must model `/v1/platform/khub/skills`).
+- F4/F5 (P0) `platformDevxApi`: `ingestOtelTrace` live-ok graft stamps `simulated`; `replayFlightTape` returns only server steps in prod (no seeded parent-step graft).
+- F7/F8/F18 (P0) audit bundle + chain verification: `exportAuditBundle` failure paths no longer mint `chainStatus:"verified"`; `decodeChainVerification` + `buildAuditBundleFromEntries` default `unverified`; `RecordEntryInspector.chainStatus` union widened; live decode honest timestamps.
+- F9 (P1) `TenantGovernancePolicy` fields widened nullable; `decodeGovernancePolicy` drops fabricated 10/150/80/true/`keelway-core:7b` defaults; `SettingsGovernancePanel`/`SettingsBillingPanel` render honest "not configured" states.
+- F11 `EvalDatasetListResponse.source`; F12–F17/F19 P2 batch: oidc/scim decoders, cluster/workflow honest states, khub verified count, status/revision, `toggleAirGap` honest mode/`verifiedAt`, webhook `verified_local`, vault mint-on-empty `seeded`.
+- F21 nits: "SHA-256 Receipt"→"Receipt digest"; KHub `sha256:pending` placeholder → honest digest label; StepDebugger `hit_reason` fallback → honest; KBrainMemoryGraphPanel copy.
+- Self-audit: `recordKbrainFact` no longer sends fabricated `provenance_uri`/`provenance_reason` (latter not even in server model); `decodeFact` drops `"arch.storage_engine"` key default; devx decode drops fabricated `gpt-4o`/`keelway-core:7b` `model_id` defaults; local-fallback fact creation honest.
+- Test fallout fixed: `toggleAirGap` decoder restored `air_gap_enabled`/`verified_at` wire keys alongside `air_gapped`; unified-10view mock now models `/v1/platform/khub/skills`.
+
+## Verification (R15)
+
+- `npx tsc --noEmit` → clean; `npm run build` → clean (dist rebuilt)
+- `pytest tests/test_unified_platform.py tests/test_platform_persistence_and_enterprise.py` → 32/32
+- Full 60-file vitest suite green — touched App-render suites run solo (phase10 3/3, phase7 3/3, files-record-settings 13/13, phase11 3/3, settings-and-app + phase9 20/20, phase5 + phase17 + unified-10view 16/16 after fixes) and all remaining 51 files green in ≤4-file batches
+- Real regressions found + fixed in this pass: air-gap toggle decoder dropped `air_gap_enabled` wire key; strict KHub gate surfaced un-modeled mock endpoint (mock updated per strict contract)
+
+## R16 (feat/p4-ux-grammar, draft PR #470)
+
+- 11 critique findings (1 P0) + parallel self-audit — remaining credential-oracle and live-decode fabrication paths.
+- F1 (P0) `api.ts verifyScopedKey` — ungated `verifyFallbackScopedKey` on malformed/non-ok/network failure matched a fabricated `kw_live_…` seed key (production credential-acceptance oracle); now checks `res.ok` and fails closed (503/invalid) outside test env.
+- F2 (P1) `decodeChainVerification` — now reads the server's real `entries`/`head` wire keys (`/v1/audit/verify` emits `{valid,entries,head}`); live renders showed "Chain verified · 0 entries".
+- F3 (P1) `decodeGovernancePersistence` — dropped hardcoded `synchronous:"NORMAL"`, `dbPath:".keelway/governance.db"`, `walBytes:32768`, `foreignKeys:true`, fabricated `healthy`; type + `SettingsGovernancePanel` strip now three-state (persistent/not-persistent/unreported) with honest renders.
+- F4 (P1) `decodeAuditEntry` — no more fabricated timestamp/actor/`allowed??true`/`prevSeq=seq-1`/`target:"-"`; added `unreported` to `RecordOutcomeKind` + badge.
+- F5–F7/F11 (P2): lab-metric `completedAt` mint → "unreported"; `decodeSseEvent` drops `"Verified runtime event."` detail + minted timestamp; `postTestWebhook` local signature correctly labeled `fnv1a:` (was `sha256=` on an FNV fingerprint) + honest timestamp; `agentLoopApi pendingToProposal` `createdAt` → "unreported"; `registerWebhook` drops `"Just now"`/`active:true` defaults (`active: boolean | null`, honest `created_at` decode).
+- F8 (P3): unreachable-run SSE simulated preview copy → "Would dispatch/execute…" phrasing (was past-tense claims).
+- F9 (P3) `kstackSkillsApi` — authoritative empty registry no longer substituted with bundled catalog (`source:"registry", skills:[]`); removed session token from URL query (headers already carry it — credential leak into URL logs).
+- F10 (P3) `useUnifiedPlatformState` — PM optimistic mutations (status/details/delegate) now roll back local state on PATCH rejection, matching `handleToggleCriterion`.
+- Self-audit batch: `decodeBlastAudit` drops fabricated `fs_reads`/`fs_writes` entries, `risk_tier` default, minted ids, `recorded_at` mint (+`unreported` tier + panel style); `evaluatePromptGate` local record now `simulated: true` with honest `dataset_source:"local_deterministic_check"` (was `golden_eval_wal`); `platformEnterpriseApi` live-path `exported_at`/`collected_at` mints → "unreported"; `recordBlastRadius` call site drops fabricated `trace-otel-seed-*`/`"WF-01"` payload defaults.
+- Verified unchanged: kbrain/safety-mesh/supply-chain/cyclic/devx timestamp mints all live on `simulated:true` local records (honest convention); `getFallbackChainVerification`/`getFallbackAirGapAudit` are test-gated factories.
+
+## Verification (R16)
+
+- `npx tsc --noEmit` → clean; `npx vite build` → clean (dist rebuilt)
+- `pytest tests/test_platform_persistence_and_enterprise.py tests/test_unified_platform.py tests/test_persistent_governance.py` → 41/41 (the `test_platform_v1_e2e` Ollama-inference test fails environmentally — needs a live model runtime at `localhost:11434`; zero Python files changed this round)
+- Full 62-file vitest suite green: all touched suites pass — files-record-settings+settings-and-app+settings-health 37/37, unified-10view+phase11+phase12 17/17, phase9+phase5+live-agent-run+skills-library 26/26 (after pin update), record-traces+p4-evidence+approval-queue-view+api-fallback-provenance 34/34; remaining 48 files green in ≤4-file batches (3 contention flakes re-verified green solo: p10-approval-safety 6/6, phase6+phase8 5/5)
+- Test update: phase5 signature pin `sha256=` → `fnv1a:…(locally computed — not delivered)` (honest label per F7)
+
+## R17 (feat/p4-ux-grammar, draft PR #470)
+
+- 21 critique findings — dominant class: ungated `local_fallback`/seeded *reads* in production (siblings' mutations already gated), plus decoder/render fabrications.
+- Read-gate batch (503 outside test env, honest empty/unreachable inside): `listMeshNodes` (safetyMesh), `fetchFlightTapes`/`fetchEvalDatasetCases` (devx), `fetchBlastRadiusAudits`/`fetchPromptGateRuns` (studio), `fetchKflowRuns` (kflow), `fetchObservabilityMetrics` (enterprise — `getOrSeedScimUsers` side-effect moved inside fallback branch).
+- F7 `fetchKstackSkills`: new `source:"unreachable"` variant on `KstackSkillSource`; prod failure paths → `{source:"unreachable", skills:[]}` (callers lack catch); `SkillsLibraryView` renders `failed` badge "registry unreachable". F15 `fetchAgentBuilderTemplates` → honest `[]` in prod (was `BUILTIN_AGENT_TEMPLATES`); dropped minted `autonomy`/`maxBudgetUsd` decode defaults.
+- F1 (P0) `postSimulatePricing` — no `res.ok` gate: fabricated health 96.4, margins, "5/5 personas" on any failure. Now: prod failure throws → panel error banner (`QuotaAndPricingSimulatorPanel` gained error state); live decode → `number | null` metrics ("unmeasured"), personas only from wire (`stance:"unreported"`, `wtpMonthlyUsd:null`), `PricingSimulationResult.simulated` marks fixture path.
+- F8/F9 `platformKbrainApi` — `verifyKhubMirror`/`fetchKhubSkills` live decode: `skills_verified`/`verified_skill_ids`/`builtin_verified_count`/`mirror_digest_sha256`/`bundle_digest_sha256` → `null` when wire omits (was echoing request ids / counting air_gap_ready / minting digests); `mirror_format` → "unreported"; `toSha` now preserves existing `fnv1a:`-style prefixes instead of force-wrapping `sha256:`. `platformDebuggerApi` `normalizeDebuggerSession`/`normalizeCodeLensResponse`: `workflow_id`/`node_id`/`agent_id`/`tool_name`/`source_line`/`file_path`/`model_checkpoint` → "unreported"; `cost_usd`/`hybrid_score`/`total_steps`/`p50_latency_ms`/`avg_cost_usd` → `number | null`; unknown `status` → `unreported` variant (exhaustive badge switch updated); `DEFAULT_STEPS` graft on live decode → `[]`; minted `cursor://`/`vscode://` attach URIs → `null` (panel hides links, "IDE attach URIs unreported"); `DebuggerBreakpoint.simulated` added + seeded marker.
+- F10 `decodeOpenCoreWeights` — dropped `Q4_K_M`/`4.3`/`4.6`/`Apache-2.0`/`1.0.0`/`localLoopback:true` mints (`sizeGb`/`vramGb` → `number | null`); `SettingsModelsPanel` honest "unmeasured" renders incl. `usedVramGb` fallback (was minted 4.6 GB).
+- F11 `decodeRoutingExplanation` — absent `data_boundary` no longer defaults `zero_external_egress`→`local_loopback` (fabricated privacy claim); `dataBoundary`/`decision` unions gain `"unreported"`; `estimatedLatencyMs` no longer minted 185/620 (→ `number | null` from wire); `estimatedCostUsd` → nullable; `selectedModel`/`provider` → "unreported"; panel badge branch + "Cost/latency unreported" + license/hosting fallbacks → "unreported".
+- F12 `handleSaveDoc` — optimistic doc update now rolls back + records diagnostic on `putPlatformDoc` rejection (prod path).
+- F13/F14 SIEM + digest labels — `entry_sha256`/`correlation_uid` mislabeled `sha256:` on FNV-1a fingerprints → `fnv1a:`; `toSha` prefix preservation adopted in `platformEnterpriseApi`/`platformKbrainApi`.
+- `decodeTape` cached-steps graft no longer fires on `fetchFlightTapes` live list decode (`allowCachedSteps` param; ingest/replay grafts kept — they're honest derivations).
+- WS studio timestamp mint → `"unreported"` (`api.ts`); taskTimeline pending card uses `pendingProposal.createdAt` (was `Date.now()` mint).
+- Minted-id batch → clearly-local prefixes: `kb_local_*` (decodeFact), `scim_local_*` (decodeScimUser), `evalcase-local-*`; scoped-key `prefix:"kw_live_…"` → "unreported", `spentUsd` → `number | null`; `platformApi` node `label`/`agentId` → "unreported"; `apiDecoders` git `branch:"HEAD"`/`author:"Keelway Developer"` → "unreported".
+
+## Verification (R17)
+
+- `npx tsc --noEmit` → clean
+- Touched suites green: phase6 (pin updated to honest simulated-preview copy), task-timeline (pin now asserts proposal's own `createdAt`), phase9/10/11/14, phase5/7/8/12/15/16/18, unified-10view, workflow-canvas, live-runs-rollup, record-traces, p4-ux-grammar, settings-and-app
+- Full 62-file vitest sweep green — 1 stale pin updated (`skills-library`: mocked-500 registry now asserts honest `source:"unreachable"` + empty skills instead of bundled substitution)
+- `pytest tests/test_unified_platform.py tests/test_platform_persistence_and_enterprise.py` → 32/32 (zero Python files changed this round)
+- `npx vite build` → clean, `core/dev_app_dist` regenerated
+
+## Self-audit follow-up (post-R17, same branch)
+
+- `mergeFocusedDiffHunks` (`appStateHelpers.ts`) — grafted `getFallbackDiffHunks()` fixture hunks + a synthetic "Recorded ledger change" hunk **in production** when the focused path was absent from merged hunks; now `MODE === "test"` gated. Prod fetch failure leaves an honest empty diff (the 3 `TasksWorkspace` graft sites were already `isTestEnv`-gated).
+- Decoder-literal batch (`apiDecoders.ts`): `normalizeDoctorStatus` missing status claimed `ok` → fail-closed `failed`; audit `actorKind` missing role claimed `"agent"` → `"unreported"` variant added to `RecordActorKind` (+ filter option); `action:"event"` → `"unreported"`; `maxTier` minted Tier 2 → `1|2|3|null` (AgentsWorkspaceView `tier:T*` badge → `tier:unreported`, permissions table → "Tier unreported"); `AgentRegistryRecord.version:"1.0.0"` → "unreported"; routing `rationale` boilerplate "Evaluated by 4D hybrid router." → "unreported"; governance workspace name "Local Sovereign Workspace" → "unreported"; scoped-key `label:"scoped-key"` → "unreported"; `ApprovalRuleItem.createdAtEpoch` → `number | null`; approval-rules `workspace:"workspace"` → "unreported".
+- Egress `EgressEndpointSummary.calls` minted `1` → `number | null` ("calls unreported" in StatusBarEgress + settings panel).
+- `decodeSubscriptionTiers` — `id:"community"` mint → "unreported"; `dailyOpenWeightTokens`/`rpmLimit`/`maxConcurrentAgents`/`maxActiveWorkflows` minted `0` → `number | null` (billing panel → "unreported").
+- `SettlementSummary` + `MarketplaceSettlementSummary` totals minted `0` → `number | null` ("unreported" renders in billing + ops views; `MarketplaceSettlementSummary` decode also drops `Number(?? 0)` coercion).
+- `AuditMerkleRoot.totalEvents` minted `0` → `number | null`.
+- `AutomationAndOpsViews` quota card — non-numeric `dailyOpenWeightTokens` ("unlimited_local") fell back to a fabricated `2_500_000` cap; now renders "unlimited local" + null-safe `quotaPct`.
+- Verified unchanged: client-authored local records (`Date.now()` ids on docs/workspaces/agents/diagnostics), mutation catch handlers (all set honest error states), `requestSameOriginDecoded` fail-closed contract, `platformActions` local blueprint composition (previously deferred), remaining structural decoder neutrals (`kind:"function"`, diff-line `type:"context"`, file `status:"M"`, `owner/createdBy/host:"unknown"`, `signatureStatus:"unsigned"`).
+
+## Verification (self-audit)
+
+- `npx tsc --noEmit` → clean
+- Stale pin updated: `agents-registry-policy` — no-manifest agent card now asserts `tier:unreported` (was minted `tier:T2` estimate)
+- Full 60-file vitest sweep green — 2 contention flakes re-verified green solo (agent-wizard 2/2, unified-10view 10/10)
+
+## R18 (feat/p4-ux-grammar, draft PR #470)
+
+- 20 critique findings — headlined by a P0: every live Merkle inclusion proof rendered "Verified" (`decodeMerkleProof` defaulted `verified:true`; `GET /v1/audit/merkle/proof/{seq}` emits only `{seq, entry_hash, proof, merkle_root}` — never a verdict).
+- F1 (P0) `fetchAuditMerkleProof` now performs real verification: wire `verified` honored when explicitly emitted; when absent the client POSTs `/v1/audit/merkle/verify` with `{leaf_hash, proof, root_hash}` and uses its `{valid}` verdict; `verified: boolean | null` (`null` on verifier failure). Also fixed wrong wire keys — `leafHash` now reads `entry_hash`, sibling `position` reads `direction` (server emits `{"direction","hash"}`). `RecordEntryInspector` renders "Verification unavailable" (unmeasured) on `null` instead of "Unverified"; `HomeOverviewView` ledger health gains `unreported` state ("Verification unavailable") — a proof-fetch failure no longer claims a broken chain.
+- F4 doctor detail `|| "Verified"` mint → "no detail reported".
+- F5 scoped-key spend cap — server `ScopedAPIKeyMetadata` has no spend-cap field; the decode minted `$10.00` and the mint dialog collected a dead input. `spendCapUsd` → `number | null` ("unreported"), `spend_cap_usd` dropped from the POST body, and the spend-cap input removed end-to-end (`SettingsKeyMintModal` + panel + `mintScopedKey`/`mintFallbackScopedKey`/`decodeMintedScopedKey` signatures).
+- F6 air-gap flag-only ack minted `air_gapped_verified` → new `air_gapped_unverified` variant on `EgressBarMode` (decoder, `toggleAirGap` decode + fallback, `TasksWorkspace` default); renders distinguish "Air-gapped · verified" vs "Air-gap enabled · unverified" (StatusBarEgress, sidebar chip, HomeOverview, TasksDrawers).
+- F7 (P1) `postRotateVaultSecret` — sent placeholder `secret_value: rotated-vN-nonce` when the input was empty, silently overwriting the real credential (server requires non-empty `secret_value`, so the placeholder was stored as the secret). Now refuses `{ok:false,item:null}` without a typed value; `VaultAndWebhooksPanel` requires a typed replacement and shows honest feedback instead of mutating state.
+- P2 batch: `decodeRoutingExplanation` no longer synthesizes `evaluatedCandidates` from `fallback_chain` — entries are labeled "fallback-chain entry — not evaluated" with `passed: boolean | null` ("Not evaluated" badge); cluster node `runtime` minted `vllm` → `unreported` variant; canary decode drops minted `keelway-core:7b`/`stable` (entries without a model id skipped, stage → `unreported`); manifest `version:"1.0.0"` → "unreported"; git `clean` → `boolean | null` (was `Boolean(raw.clean)` / `?? true`); OIDC `issuer`/`jwks_uri` minted IdP URL → "unreported" (no more fabricated well-known URI); kstack `version`/`role` → "unreported", `pinned` → `boolean | null`; workflow `triggerKind` empty → `unreported` (was minted `manual`); `StepDebuggerAndBridgePanel` `session?.status ?? "READY"` → `?? "unreported"`; `App.tsx` `nextStatus ?? "ready"` → `?? t.status` (keeps last known status when agentStatus absent); locally-created fallback breakpoint now carries `simulated: true`; `verifyScopedKey` `reason` mint `"Verified"`/`"Invalid key"` → explicit "no reason reported" copy.
+- F20 `handleToggleCriterion` — criterion index/met were computed via side-effect inside the `setPrds` updater (async execution could persist stale/missing values); now computed from the `prds` snapshot before dispatch.
+
+## Verification (R18)
+
+- `npx tsc --noEmit` → clean; `npx vite build` → clean (`core/dev_app_dist` rebuilt)
+- Stale pins updated (all assertions now match the honest contract): `tokens-and-badges` — `evaluatedCandidates.length` 0 on empty `fallback_chain`, `air_gapped_unverified` mode, `mintScopedKey` signature; `phase5-runtime-vault-rbac` — rotate flow now types a replacement secret and asserts the refuse-without-value feedback; `phase14-step-debugger-bridge` — session badge `unreported` (was fabricated `READY`)
+- Full 60-file vitest sweep green in 4-file batches — zero failures
+- Zero Python files changed this round; backend merkle verify/proof endpoints confirmed live on the verify stack (`/v1/audit/merkle/verify` → `{"valid":false}` on fabricated input)
+
+## R19 (feat/p4-ux-grammar, draft PR #470)
+
+20 critique findings + 2 self-audit findings — headlined by two P0s (an ungated production fallback in the KFlow studio sync and an optimistic "verified" air-gap claim) plus a real request-shape bug where "Open in external editor" always opened the workspace root.
+
+### Self-audit (mutation-response decoders)
+
+- `openInExternalEditor` — POSTed `{path, line}` but server `OpenInEditorRequest` (`core/api/sync_routes.py`) reads `{editor, relative_path}`; the file was silently ignored and the editor opened the workspace root. Now sends `relative_path`; `ok` decodes `status === "launched"`; `editor`/`target` no longer minted (dropped the unsupported `line` param + call site + test pin).
+- `postCreateWorkspace` — returned the request payload echoed back as `workspace` (plus `path: ""` mint) instead of the server's normalized `{id, name, branch, isolation_mode, created_at}`; now decodes `res.data`.
+
+### P0
+
+- F1 `syncKflowStudio` (`platformStudioApi.ts`) — the only studio function missing the production guard: on any failure it computed a local sync returning fabricated `persisted`/`sync_sha256` with no `simulated` marker, reachable in production. Now throws `PlatformStudioHttpError(503)` when `!shouldSkipUnmockedTestFetch()` (same contract as `recordBlastRadius`/`evaluatePromptGate`); `SyncKflowStudioResponse.simulated?: boolean` added and set on the local test-env paths.
+- F2 `handleToggleAirGap` — optimistic set and failure rollback both minted `air_gapped_verified` while the `toggleAirGap` decoder honestly reports `air_gapped_unverified`. Optimistic mode is now `air_gapped_unverified`, and rollback restores the real prior mode via `airGapModeRef` (same render-synced ref pattern as `airGapLockedRef`).
+
+### P1
+
+- F3 `postTestWebhook` — claimed `status: "delivered"` on any 2xx while the server only records the event (`deliver_http=False`, emits `status: "recorded_local"`). Now decodes `raw.status` verbatim (`delivered`/`recorded_local`/`verified_local`/`failed`, else `unreported`); the panel annotates `recorded_local` as "not delivered to endpoint".
+- F4 `openWorkspace` — minted `branch: "feat/unified-dev-app"` and `filesCount: 42`; the emitter returns neither. Both now `null` → "unreported" in `OnboardingModal`.
+- F5 `execSandboxTerminal` — `exitCode ?? 0` and `sandboxed ?? true` minted exit-0 + confinement on partial bodies. Both now `| null` ("exit unreported" in the log line; inspector already null-guards).
+- F6 `startExecutionRunStream` — aggregate claimed `awaiting_p10_approval` for a fully-simulated preview and `completed` for a live stream that ended with no terminal event. Now: all-simulated → `unreachable`, live-without-terminal → new `incomplete` status ("Stream ended — no terminal event reported"). `LiveExecutionDrawer` derives the P-10 gate from the event stream (`p10.held` not closed by a decision/terminal event) so the labeled simulated rehearsal still works.
+
+### P2
+
+- F7 `validateByomCredentialClient` — "Verified {provider} API credential" after only a format/type check → code `FORMAT_CHECK_PASSED_NOT_PROVIDER_VERIFIED`, message states "not verified against the provider".
+- F8 `toggleAgentManifest` — minted `version: "1.0.0"` into the real POST URL `/v1/agents/registry/{name}/1.0.0/toggle` when the version was unresolvable → now refuses outside the test environment.
+- F9 `decodeGoldenEvalResult` — substituted 16 hardcoded `FALLBACK_GOLDEN_PROBES` (all `passed:true`, canned "Verified…" evidence) into a live-shaped result and derived counts/rates from them. Now `total_cases`/`passed_cases`/`failed_cases`/`pass_rate`/`duration_ms` → `null` ("unreported"/"unmeasured") when `raw.cases` is absent, categories score 0 → "unmeasured", and each substituted probe carries `simulated` → renders a "SIMULATED" badge instead of PASSED.
+- F10 `decodeVaultItem` — hardcoded `cipher: "AES-256-GCM"` per secret; the wire carries no per-secret cipher (only `/vault/status` emits `encryption`). `cipher` → `string | undefined` → "cipher unreported".
+- F11 `registerMeshNode` — POST body minted `region:"local-loopback"`, `vram_gb:32`, `status:"ONLINE"` → omits unset fields, server defaults/report.
+- F12 `decideHarnessTicket` — POST body minted `reason:"Verified safe workspace scope"` → omitted when unset (local test path records "unreported").
+- F13 `decodeSseEvent` — unlabeled SSE frame minted `type: "step.completed"` → new `"unreported"` event type.
+- F14 `handleUpdateAgentModel` — dead mutation (no server call, no diagnostic). Now persists honestly via `persistAgentModelOverride` (new `keelway.agent-model-overrides.v1` localStorage map applied in `initialAgentPool`) — durable local preference, no fabricated backend.
+
+### P3
+
+- F15 `decodeKflowRun` — node/run `status` minted `"pending"` → `"unreported"` (KflowNodeStatus union + KFLOW_STATUSES + LiveRunsRollup badge `unmeasured`).
+- F16 `fetchSbom` — `spdxVersion:"SPDX-2.3"` / `specVersion:"1.5"` mints → "unreported".
+- F17 `fetchWorkspacesList` — `branch ?? "main"` backup mint → `?? "unreported"`.
+- F18 `recordBlastRadius` — POSTed `syscalls_audited`, a field absent from `BlastRadiusRecordRequest` (server computes it) → dropped.
+- F19 DevX `dlp_redacted` — minted via `[REDACTED_SECRET]` prompt-scan heuristic → `boolean | null`.
+- F20 MCP eval — `protocol_version: "2025-06-18"` minted on servers/tools that don't report it → "unreported"; register `status: "registered"` on empty body → "unreported".
+
+## Verification (R19)
+
+- `npx tsc --noEmit` → clean; `npx vite build` → clean (`core/dev_app_dist` rebuilt)
+- Stale pins updated to the honest contract: `phase7-mcp-and-golden-evals` (simulated run → "unreported" pass rate, "unmeasured" categories, "SIMULATED" probe badges); `files-record-settings` (`openInEditorFn` called with path only)
+- Full 62-file vitest sweep green — 501 tests, zero failures
+- Zero Python changed; `OpenInEditorRequest`/`BlastRadiusRecordRequest`/webhook `recorded_local` verified against `core/api/sync_routes.py`, `platform_studio_routes.py`, `rbac_webhooks.py`
+
+## R20 (feat/p4-ux-grammar, draft PR #470)
+
+Adversarial audit round 20 — 24 findings (2 P0, 5 P1, 9 P2, 8 P3) plus a peer-console IA pass. All implemented.
+
+### IA pass (peer-consoles comparison)
+
+Benchmarked the frozen 5-destination IA against Devin/Conductor/Antigravity-style agent consoles (all use ≤5 top-level destinations, plain nouns). Keelway's structure was already aligned — fixes were copy-level: "Environment" destination → "Settings" (rail, section-title fallback, CommandPalette, OnboardingModal, doc title, test pins); frozen-nav header "Workspace" → "Console"; the 12 legacy `PLATFORM_VIEWS` capability strings and `DESTINATION_META` capabilities de-jargoned.
+
+### P0
+
+- `listWorktreeCiGateRuns` — the only harness function missing the production gate; an unreachable runtime returned fabricated CI gate runs. Now throws `PlatformHarnessHttpError(503)` outside the test env.
+- `postRbacCheck` — on unreachable runtime it evaluated RBAC locally and returned `allowed:true` for owner `p10:approve` (latent fail-open, no current callers). Now throws outside test env.
+
+### P1
+
+- `RecordLedgerEntry.seq` widened `number` → `number | null`; `decodeAuditEntry` no longer mints `idx+1` (fabricated seqs produce false Merkle proofs). All consumers updated: ledger rows without wire seq render "unreported" and stay non-selectable; inspector Merkle path skips the proof fetch; `EvidenceWorkspace` row id `tape-{seq}` preserved when seq exists (deep-link effect kept working), `tape-noseq-{hash}` otherwise; InboxPopover sort and LiveExecutionDrawer dedup null-guarded; `onOpenDiffInReview` disabled at seq null.
+- `postCreateWorkspace` — `isolation_mode` omitted when unset (was minting `"sqlite_wal_local"`, overriding the server's `"seatbelt_local"` default); unknown wire isolation values decode to unreported instead of coerced.
+- `registerMcpServer` — `allowed_tools ?? ["*"]` wildcard mint removed; field omitted when caller doesn't supply (server default is None, not wildcard).
+- `ingestOtelTrace`/`migrateLanggraphSource` — ungated local fallbacks (sample-span substitution / local migration synthesis) now throw outside the test env.
+
+### P2
+
+- `P10DiffLine["type"]` widened (+`unreported`; `DiffView` LINE_ROW_STYLES `?`/dim); `CodeSymbolItem.kind` widened (was coerced to `"function"`; SYMBOL_KIND_SHORT `?` fallback); `AgentManifestItem.schemaVersion`/`enabled`/`signatureStatus` widened (`enabled:null` disables the kill-switch, renders "Unreported"; schemaVersion/signatureStatus → "unreported"/"Unreported"); `OpenCoreWeightItem.status` widened (+`unreported` badge); `GitCommitProposal` file `status:"M"` mint → honest decode.
+- `decodeChainVerification` — dropped the non-emitted `ok` key (server emits `{"valid"}` only; `auth_routes.py`/`core/security/auth.py` confirmed).
+- MCP `transport` coercion to `"stdio"` → `"unreported"` variant on `McpTransport`.
+- `fetchWebhooks` — `wh-${idx}` fabricated ids dropped (id-less entries filtered out), `description ?? "subscriber"` → "unreported"; `postCreateWebhook` body omits unset description, response `wh-${fingerprint}` mint → "unreported"; `postTestWebhook` `eventType ?? "webhook.ping"` → "unreported".
+- `runLabsBenchmark` — POSTed `{mode:"mock"}` then refused to decode anything not `epistemicStatus:"live"` (a real response could never upgrade the card); now decodes wire `mode` honestly (mock → simulated).
+
+### P3
+
+- `postRbacCheck` — `reason ?? "Evaluated by workspace RBAC policy."` literal → "unreported".
+- `postApproveP10Quorum` — `initiator_id ?? "ci-initiator@keelway.local"` mint removed: it falsified the signed quorum receipt AND could mask the server's self-approval block (`approver == initiator` is forbidden server-side). `reason` mint similarly dropped — both omitted when unset.
+- `decodeDagRun` — node `id ?? n-${idx}` → `unreported-${idx}`, `label` mint → "unreported", `wave ?? idx` → `number | null`.
+- `fetchPlatformSbom` — `bom_format ?? "CycloneDX"` / `spec_version ?? "1.5"` → `string | null` ("format unreported" in `CycloneDxSbomPanel`).
+- `fetchKflowDags` — `id` cascade ending in `""` kept but now falls to "unreported" when all id fields absent.
+- kbrain `approved_by` mints — `${role}@keelway.local` fabricated a real-looking approver identity in local simulated records → `simulated-{role}`.
+- `evaluatePromptGate` local path — `baseline_cost_usd ?? 0.0179` mint → `cost_delta_usd` now `undefined` ("unreported") when caller supplies no baseline.
+- `applySelfHealingPatch` — `ApplySelfHealingResponse` gained `simulated` flag; the local `verified_healed:true` fallback now marks it.
+- `decodeGoldenEvalResult` — simulated categories now carry `total:null`/`passed:null` ("unmeasured") instead of synthesized zeros.
+- `FlowScheduleItem.interval_seconds`/`runs_completed` — `asNum(→0)` mints → `number | null` ("interval unreported"/"runs unreported").
+
+## Verification (R20)
+
+- `npx tsc --noEmit` → clean; `npm run build` → clean (`core/dev_app_dist` rebuilt)
+- Full 66-file `vitest run src/` sweep: 500/501 green; one flake (`settings-health` "probing…" race) passes in isolation; node_modules phantom type-test files excluded as before
+- All seq-nullable consumers audited (InboxPopover sort, RecordAuditLedger keys/refs, EvidenceWorkspace deep-link + inspector, LiveExecutionDrawer dedup, TasksDrawers)
+- Zero Python changed; wire contracts verified against `platform_enterprise_routes.py`, `enterprise_identity_siem.py` (self-approval check), `platform_studio_routes.py` (`PromptGateEvaluateRequest` defaults), `rbac_webhooks.py`, `auth_routes.py`
+
+---
+
+# Round 21 — Adversarial Audit + Self-Audit (20 findings + 12 self-audit items)
+
+## Self-audit batch (committed `a97ce9cc` + `600a85e6`, pushed)
+
+- `fetchSbom` test-gated fallback claimed `zeroCdnVerified: true` + `spdxVersion: "SPDX-2.3"` + 38 fabricated components → `spdxVersion: "unreported"`, counts `undefined`, `zeroCdnVerified: false`.
+- `fetchPlatformOverviewStatus` deleted — dead code claiming `available: true` on unreachable backend.
+- Request-shape mints removed where server defaults verified identical: `postPlatformIssue` (`workspace_id`/`status`/`assignee_agent` conditional, `platform_routes.py:127-132`), `postClusterSchedule` (`region_residency`/`privacy_level` conditional, `cluster_routes.py:74-75`), cyclic kflow validate/execute/autopilot-simulate send `req` verbatim (`platform_cyclic_routes.py:52-77`).
+- Decode mints: `platformDevxApi` `span_kind` no longer defaults `"llm"`; `platformDebuggerApi` call-stack `tool_name` → "unreported".
+- Request-body omissions across harness (`tool_name`/"Bash", `command`/"git push origin main", `diff_summary` — `platform_harness_routes.py:63-65` defaults verified), healing (`platform_healing_routes.py:66-85`), kbrain (`scope`/`provenance_uri` — `platform_kbrain_routes.py:68,77`), kflow (`trigger ?? "manual"`), distill (fabricated code sample + costs/latencies — server defaults identical).
+- `decodeDagRun` `workflow_id ?? "WF-01"` → "unreported"; kbrain resolve `reason` mint removed (field dead on wire — `KBrainResolveFactRequest` has no reason/action); CRDT `peer_id`/`lamport_ts` mints → honest decode.
+
+## R21 audit findings (committed below)
+
+### P1
+
+- P-10 decision flow: terminal-status mint on optimistic workspace create (`P10DecisionRecord`/`WorkspaceCreateResult` paths) — decode reports wire truth.
+- `exportAuditBundle` — fixture timestamp + stub verifier marked honest (no fabricated bundle digest presented as wire verification).
+- `ManifestInspectResult.riskLevel` → `"low" | "medium" | "high" | "unreported"` (3 literal `"high"` sites in api/apiFallbacks updated).
+- kbrain `kb_local_` id mints → honest decode.
+
+### P2
+
+- `decodeGoldenEvalResult` — unknown category → "unreported" (was coerced `"security_redteam"`); minted `eval_run_id`/`receipt_sha256` (`eval_local_*`, `fnv1a:`) now honest (`null`/unreported).
+- `decodeSseEvent`/`decodeAirGapAudit` — `cloudCallsCount` → `number | null` (was derived from endpoint count).
+- `decodeTape`/`decodeStep` — `tape_sha256`/`step_sha256` → `string | null` (no more `computeDigest64` fabrications as wire shas); `dlp_redactions` → `number | null`; local tape builders keep `?? computeDigest64` for locally-built tapes only.
+- `decodeAuditVerification` — `verifiedAt` → "unreported"; `postTestWebhook` `event_id` mint marked; fabricated ids (`ac-`/`n-`/`check-`) → unreported-suffixed.
+
+### P3
+
+- `FileDiffHunk.oldStart/newStart/additions/deletions` → `number | null`; consumers null-tolerant ("Ask for changes" omits line range when unreported; aggregates skip nulls; DiffView renders honest counts).
+- `postCreateWebhook` — wire fields used when present; test-env rows carry user-submitted URL marked `seeded` (Seed badge = non-wire provenance), local id `wh-local-*`.
+- `bundledCatalog` kstack `pinned: true` → honest (`boolean | null`).
+- `active_keys_count`/`applied_count` mints → honest decode.
+- Simulated-marker consumers: `VERIFIED_SAFE`/`VERIFIED_HEALED`/`LOCK_VERIFIED`/`PASS_CERTIFIED` banners now render "· simulated" when the record carries `simulated: true`.
+- `AutomationAndOpsViews` DAG-step agent dropdown — fixture-only `INITIAL_LIFECYCLE_AGENTS` → `initialAgentPool()` (matches roster: custom ∪ fixture ∪ model overrides).
+
+## Verification (R21)
+
+- `npx tsc --noEmit` → clean; `npm run build` → clean (`core/dev_app_dist` rebuilt)
+- Full 62-file `vitest run src/__tests__` sweep: **501/501 green**
+- Stale pins updated: `phase14-step-debugger-bridge` (call-stack `tool_name` → "unreported"), `settings-and-app` (SBOM SPDX → "unreported"), `phase7` (`fnv1a:` receipt → absent, `unreported` → findAllByText)
+- Zero Python changed; server defaults re-verified per endpoint
+
+## R22 audit findings (committed below)
+
+### P1
+
+- `AutomationAndOpsViews` `handleExecuteWorkflow`/`handleRetryNode` — fabricated `-> PASSED (P-10 gate verified) · Receipt committed to Record` trace lines + `status:"passed"` flips now gated behind the existing `simulationEnabled` prop (wired `isTestEnv` at `useUnifiedPlatformState`); production runs no longer claim gate verification or ledger receipts.
+- Five live-decode sha mints → `string | null`: `platformDevxApi` `migration_sha256`/`case_sha256`, `platformKbrainApi` `fact_sha256`/`catalog_digest_sha256`, `platformEnterpriseApi` `batch_sha256` (SIEM audit-export surface; `fnv1a:` no longer masquerades as wire digest).
+- `replayFlightTape` — `override_model` mint `"keelway-core:7b"` omitted when input empty (server default `None` = no override); `model_id` graft onto cached steps removed.
+- `handleDelegateIssueToAgent` — PATCH body sends `iss.assignedAgentId`, omits `assignee_agent` when undefined (server default `None`; the `"feature-coder"` mint falsified delegation records).
+
+### P2
+
+- `runStatus` coercion — `MultiAgentTeamItem.lastRunStatus` widened `+ "aborted" | "unreported"`; aborted/unreachable/incomplete no longer collapse to "ready" (`AgentProfilePanel` badge + label updated).
+- `recordSeqCandidate` no longer seeds `P10ApprovalReceipt.recordSeq` — only wire `audit_seq`; fallback renders existing "recorded — see tape".
+- `sc7-` prefixed ids/`SC-7 check #N` labels → `unreported-N`/"unreported".
+- `postExecutionP10Decision` — `actor_role` field dropped (server reads `approver`, a principal name validated against the authenticated actor — the role value was dead on the wire); `approver`/`workspace_id` omitted when unset; decision event detail no longer claims an approver role.
+- MCP decoders — `mcp-${i}` ids, `keelway-core-mcp` server_id, `Scoped MCP tool` description, `MCP_PROTOCOL_VERSION` → "unreported"; `registerMcpServer` omits minted slug-id from POST body; non-wire records keep submitted name + `seeded` flag (`mcp-local-*` id, Seed badge).
+- Golden eval — `PROBE-${i}` ids/`Probe ${i}` titles → "unreported"; case+run `category` unions widened `| "unreported"` (unchecked `as GoldenEvalCategory` cast removed); pass-rate `: 100` mint → `null`.
+- `seeded: true` on test-env issue (`KEEL-`), workflow (`WF-0`), and all `generateLocalBlueprint` artifacts (prd/issues/workflow).
+- Pricing `proAnnualUsd: 29`/`byomAnnualUsd: 15` literals — judged compliant (panel labeled simulated).
+
+### P3
+
+- `decodeDoctorChecks` `Diagnostic #N` label → "unreported" (+ `unreported-${i}` id fallback — derived ids no longer collide).
+- devx span/trace ids — `span-${i}`/`trace-${fp}` live-decode mints → `unreported-N`/"unreported" (test-env `trace-otel-*` fixture ids retained on `simulated` tapes).
+- SCIM `displayName` — email-prefix derivation → "unreported"; POST body omits `displayName` when unset.
+- `KSpacesCrdtAndKflowPanel` `active_keys_count ?? 0` → "unreported" (type already `number | null`).
+- `postRbacCheck` `actor_id ?? "local-operator"` and `postSimulatePricing` `workspace_id ?? "default"` → omitted when unset (server resolves authenticated actor / default ws).
+- Vault optimistic row `updatedAt: "Encrypted just now"` → "unreported" until wire item replaces it.
+- `TasksDrawers`/`SessionContextPanel` `?? 0` aggregate sums — now suffix "(partial)" when any hunk's additions/deletions are unreported.
+
+## Verification (R22)
+
+- `npx tsc --noEmit` → clean; `npm run build` → clean (`core/dev_app_dist` rebuilt)
+- Full 62-file `vitest run src/__tests__` sweep: **501/501 green** (phase12 suite is borderline-slow ~23s vs 20s timeout — flakes under parallel load, passes isolated; phase7 stale pin updated to seeded-name contract)
+- Zero Python changed; server contracts re-verified (`platform_runtime_routes.py` approver validation, `platform_mcp_routes.py` name/id defaults, `platform_enterprise_routes.py` Optional displayName)
+
+## R23 — Fourth adversarial audit pass (21 findings: 4 P1, 8 P2, 9 P3)
+
+Audit covered the R22 diff plus remaining unswept surfaces. Zero P0s for the third consecutive round.
+
+### P1 — request/response contract violations
+
+- `saveOidcConfig` — dropped `audience`/`enforce_pkce` (absent from server `OidcConfigureRequest`); stopped seed-filling `client_id`/`enabled`/`group_role_mapping` from the `getOrSeedOidc` fixture — only caller-supplied fields go on the wire.
+- `provisionScimUser` — `groups` mint `["keelway-operators"]` → omitted when caller supplies none (server `groups` Optional).
+- `postExecuteKflowDag` — `trigger` now serialized when caller provides it (server defaults `"manual"`).
+- Doc-save honesty — `handleSaveDoc` awaits POST/PUT results before committing state; "Doc sealed to record" toast only on wire confirmation (danger toast otherwise); fake `updatedAt` mints ("2m ago"/"just now") removed — fixtures carry real ISO timestamps that were being clobbered.
+
+### P2 — decode coercion + cast sweep
+
+- `failed_cases` arithmetic → `total - passed` only when both are numbers, else null (`platformMcpEvalApi`).
+- OTel persona `"Persona ${i+1}"` mint → "name unreported"; quorum `met` no longer derived from `count >= required` (wire `quorum_met`/status only); SCIM `mapped_role` local derivation removed; OIDC `group_role_mapping`/`audience` decode mints fixed.
+- devx `step_${idx}` span/node names, `cost_usd` `cachedReuse ? 0 : null` → null.
+- Hunk `additions`/`deletions` render "unreported" (TasksDrawers/FilesDiffAndCommit, matching DiffView).
+- Node/workflow statuses outside passed/failed/running no longer collapse to "Ready".
+- Vault optimistic `version: 1, cipher: "AES-256-GCM"`/`version+1`/`"Rotated just now"` mints → omitted/honest.
+- Unchecked-cast sweep — per-file `wireHas(raw, fields)` presence checks assert all required wire fields; list decodes verify per-item (platformHealing/Harness/Distill/Cyclic/SafetyMesh/SupplyChain/Debugger APIs + apiDecoders fourDRoute/routingExplain/governancePersistence).
+
+### P3 — render/request mints
+
+- `SessionContextPanel` — `diff_proposed` `file +0 -0` mints → "path unreported"/"unreported"; `stepsDone ?? 0` → "unreported"; "(partial)" marker split per-side (adds/dels independent).
+- `platformRuntimeApi` — event `label ?? rawType` (presented event-type as label) → "unreported"; pricing `params.seats || 8` mint removed.
+- `agentLoopApi` — `receiptTarget` → "workspace", `TOOL_RECEIPT_KIND[tool] ?? "command"` (×3), tool_success-without-exit_code → "passed", `LIVE_TOOL_P10_KIND ?? "file_edit"` → all "unreported"; `StepReceiptKind`/`StepReceiptItem.status`/`P10ApprovalKind` unions widened `| "unreported"` (actionKind isn't serialized); P10ApprovalCard/ApprovalQueueView/TasksWorkspace/TaskTimeline consumers updated.
+- `platformKflowApi` — `role ?? "owner"` header mints → optional (`X-Keelway-Role` omitted when unset); `peer_id` `"peer-local-ide"` fallback → "unreported" decode + omitted from POST body (server default `""`).
+- IDLE badges — `?? "IDLE"` split: no record → IDLE/AWAITING_*, record-without-status → `STATUS_UNREPORTED` (StructuredOutput/SelfHealing + Safety/EdgeMesh panels).
+- `platformApi` — doc-quadrant `"Reference"` mint → `"unreported"` (union widened); `uncategorized` category judged compliant (declared union member with real label).
+- `useUnifiedPlatformState` — PRD-generated test issue now carries `seeded: true` (consistent with `handleCreateIssue`).
+- `platformHealingApi` `model_id` fixture mint — verified clean: wire bodies already omit when unset; fixture value only feeds the `simulated` local record.
+
+## Verification (R23)
+
+- `npx tsc --noEmit` → clean; `npm run build` → clean (`core/dev_app_dist` rebuilt)
+- Full vitest sweep: **1757/1757 green** (4 suites updated for honest-render contracts: workflow-canvas supplies explicit node role/tool, task-timeline pins unreported-status receipt, phase9 awaits async issuer + pins unreported quorum label, phase15 mounts view with real workflow item)
+- Zero Python changed; server contracts re-verified (`platform_enterprise_routes.py` OidcConfigureRequest fields, `platform_kflow_routes.py` workflow_id/peer_id defaults, `platform_healing_routes.py` model_id default)
+
+## R24 — Fifth adversarial audit pass (24 findings: 6 P1, 7 P2, 11 P3) + self-audit batch
+
+Audit covered the R23 diff plus remaining unswept surfaces. Zero P0s for the fourth consecutive round.
+
+### Self-audit batch (pre-report)
+
+- `platformApi` `decodeServerDoc` — `quadrant`/`audience` `?? "Reference"`/`?? "all"` mints → "unreported" (union widened).
+- `platformHarnessApi` `renderAgentHookConfig` — `agent_host ?? "claude_code"`/`mode ?? "enforce"` were minted **into the POST body** → omitted when caller didn't supply.
+- `apiFallbacks.getFallbackMerkleProof` — `verified: true` → `null` (missing entry is unverifiable, not verified).
+- `CyclicKflowAndAutopilotPanel` + `AgentCoharnessAndCiGatePanel` — three `?? "IDLE"` sites → direct field pass (wireHas guarantees presence).
+- `P10ApprovalCard` — `destinationHost ?? "external-endpoint"` mint removed.
+
+### P1 — fabricated claims reaching users or the wire
+
+- `AgentsWorkspaceView` manifest JSON — `ed25519Verified: true` hardcoded in the displayed "verified" manifest → field removed; heading now "signature unverified".
+- Dry-run trace — fabricated `1. Inspect AST/Context [PASSED]` / "SHA-256 Record receipt ready" steps → all steps relabeled `[simulated]`, trace `<ol>` carries a "simulated dry-run — no live execution, no receipts committed" marker.
+- `handleLaunchLiveStream` — `objective || "Execute scoped agent verification"` minted into `/v1/platform/execution/runs` → trimmed value only (server default `""`).
+- Scaffold spec — `maxUsdPerRun || 0.5` / `maxSteps || 50` / `testCommand || "pytest -q"` mints → `AgentSpecInput` fields now optional; `buildAgentSpec` omits the wire keys when unset.
+- `defaultScopeForProposal` — minted `"npm test"`/`"src/**"` scope patterns into the **signed** `allow_always_scoped` grant → returns `""` when the wire field is absent; scoped-rule save guards on non-empty pattern.
+- `KSpacesCrdtAndKflowPanel` — `peerId || "peer-local-ide"` re-coerced a cleared field → trimmed pass-through (lib already omits blank).
+
+### P2 — provenance, optimistic state, decode heuristics
+
+- Fixture squads — production init coerced `lastRunStatus`/`executionSteps` to "ready" → "unreported" (step union widened); `AgentProfilePanel` heading "Squad run history" → "Squad memberships" + `seeded` badge per fixture membership.
+- Canary promote/rollback + node drain — optimistic state flips claimed success before wire confirm → confirm-first updates (diagnostic on rejection retained).
+- Pricing simulation decode — `proAnnualUsd: 29`/`byomAnnualUsd: 15` literal mints on the live path → fields now optional, set only by the `simulated` fallback (server emits neither).
+- `totalDlpRedactions` `?? 0` partial sum → "DLP unreported · N (partial)" badge when any tape lacks the field.
+- `platformMcpEvalApi` pass-rate — replaced the fraction-vs-percent scale guess with counts-first derivation (`passed/total` authoritative; raw `pass_rate` only when counts absent).
+- `DocumentationWorkspaceView` — generated doc body injected `- [x] Verified in workspace knowledge base` claim → `- [ ] Verify…` honest template item.
+- `handleDispatchTeam` lastRunStatus mapping verified already honest (unknown → "unreported", R22).
+
+### P3 — render/request mints
+
+- `TasksWorkspace` — `+0 −0` diff mint → "unreported" per side; quorum `required_roles ?? "multi-role"` → "unreported".
+- `agentLoopApi` — `modelId`/`promptVersion ?? "unbound"` → "unreported" (×2).
+- `AgentsWorkspaceView` — new custom agent `promptVersion: "p-14"` → "unreported".
+- `FlightTapeScrubberAndRadar` — waterfall `Math.max(10, duration_ms ?? 0)` fabricated ≥10ms bars and 18% min-width → real proportions (1.5% visibility floor only).
+- `NoCodeBuilderView` — preview `requestor`/`summary`/`extraMeta` mints ("Workspace Operator"/"Standard governed workflow request"/"Standard Scope") → "unreported".
+- `PmAndProductViews` — `persona ?? "Unattributed"` → "unreported".
+- `DocumentationWorkspaceView` — PRD-sync label minted full title → "unreported".
+- `SessionContextPanel` — `task_cancelled` `?? "run cancelled"` in the task-id slot → "task id unreported".
+- `platformRuntimeApi` `wh-local-*` webhook ids — verified clean: `seeded: localOnly` provenance marker (established R22 convention).
+
+## Verification (R24)
+
+- `npx tsc --noEmit` → clean
+- Full vitest sweep: see commit results
+- Zero Python changed; OrchestrationMap exhaustive `never` switches extended for the widened step-status union
+
+## KEELWAY × SORVEX product-reset brief
+
+- Received `KEELWAY_SORVEX_PRODUCT_RESET.md` (proposed scope: canonical IA Work/Code/Review/Settings, Paper board revision map, must-design scenarios, engineering gates, acceptance targets).
+- Filed as `docs/research/keelway-reset/20_KEELWAY_SORVEX_PRODUCT_RESET.md` on `research/product-reset` (commit `292ea866`, pushed to origin) — the reset research series' home.
+- Alignment note: the brief's P0 engineering gates (no decorative/fake controls, honest state coverage, approval identity hardening) are the same class of work this task's R-series honest-decode loop executes on the console; the R-series findings are incremental evidence for the reset's "no unsupported claims" gate.
+
+## Round 25 — adversarial audit + self-audit (17 findings + 4 self-audit items)
+
+### P1 — fabrications reaching users or the wire
+
+- `promoteTraceToEval` — minted `"Golden Multi-Agent Billing Regression"` title default + dead `name` field (absent from `TraceEvalPromoteRequest`) → title sent only when caller-supplied, `name` dropped.
+- `decodeQuorumState` — locally-floored `reqCount` (always ≥2) injected into the live-decoded `required_approvals` → field widened `number | null`, renders "unreported"; `Math.max(2, …)` no longer rewrites a caller-supplied `1` on the wire (P2-9, same hunk).
+- `handleAuthorPrd` — minted `PRD-0N` id, fabricated `KEEL-3xx` linked issues, `"Deliver X with verified acceptance gates."` problem statement, and a `Verify X end-to-end` criterion → problem statement is now required (server `PrdCreateRequest.summary` is `min_length=1`), caller-only fields, no minted links/criteria, local record `seeded: true`.
+- `NoCodeBuilderView` — `handleApproveEntry` asserted "Approved · Record Logged"/"Signed" with zero wire calls → "Simulated approval — nothing recorded"/"Simulated"; preview table relabeled "Simulated preview records", all records `seeded: true`.
+- `getFallbackAirGapAudit` — claimed `sc7Compliant: true` + all checks `passed: true` under `mode: "unmeasured"` → `sc7Compliant` undefined ("SC-7 Unverified"), checks `passed: null` ("unverified — telemetry unmeasured"); decoder + type widened `passed: boolean | null` ("Unverified" badge, no false Drift claim).
+- `createFallbackGitCommit` — unsigned ok/sha/clean result now `simulated: true` (`GitCommitResult.simulated`); FilesWorkspace status appends "· simulated".
+
+### P2 — simulated/decode claims
+
+- Pre-wire schedule receipt claimed "Scheduled on {node}" → "[simulated] Placement preview on {node} — awaiting runtime confirmation".
+- Quota `?? 0` wrote `aria-valuenow={0}`/0% bar for an unmeasurable percentage → progressbar omitted, "Quota percentage unmeasurable" rendered.
+- Simulated self-healing apply asserted `VERIFIED_HEALED`/`verified_healed: true` → `SIMULATED_HEAL` union variant + "no counterfactual replay executed" copy (badge kind `unmeasured`).
+- Workflow canvas `layers?.get(id) ?? 0` fabricated "L0" → "unreported" when the node is absent from the layer map.
+
+### P3 — sentinel/mint sweep
+
+- `decodeAgentRegistry` `name@version` id mint → "unreported".
+- Flight-tape fork target `step_${i}` mint → "node unreported".
+- `postExecuteKflowDag` — `approved_node_ids: []` always sent → key omitted when the caller supplied none (server default `None`).
+- Observability local-fallback counters (SCIM count, zeroed quorum/SIEM totals) minted into `prometheus_text` → all null, `collected_at: "unreported"`.
+- Custom-agent review table `eval: pytest -q` for a blank test command → "eval: unconfigured".
+- Seeded vault-rotate record `(currentVersion ?? 1) + 1` version mint → omitted unless caller reported a version.
+
+### Self-audit (same round)
+
+- `AutomationAndOpsViews` simulated workflow-execution trace lines asserted `-> PASSED`, "P-10 gate verified", "Receipt committed to Record" — rewritten as honestly-labeled simulated lines with no outcome/receipt claims.
+- `evaluateDistillationPromotion` minted `task_tag`/`target_local_model`/`min_pairs`/`min_avg_parity`/`monthly_request_volume` into the POST body → `req` verbatim (server defaults identical); mints confined to the `simulated` fallback record.
+- `generateLocalBlueprint` minted `"Internal Operations Approval Portal"` product title on blank input → explicit placeholder.
+- Approval-rule fallback mints (`createApprovalRule`/`reconfirmApprovalRule`/`revokeApprovalRule` fabricated `edit_file`/`src/**`/`owner` grant records, `FALLBACK_APPROVAL_RULES` fixtures) → `ApprovalRuleItem.seeded` + Seed badge in the permissions table.
+
+## Verification (R25)
+
+- `npx tsc --noEmit` → clean
+- Full vitest sweep: 501/501 effective (4 stale pins updated: SC-7 Unverified, SIMULATED_HEAL, simulated schedule preview, simulated No-Code approval; manifest-table failure was a parallel-load flake, green isolated)
+- `npm run build` → clean, `core/dev_app_dist` regenerated
+- Zero Python changed
+
+---
+
+## Round 26 — UX-law content declutter + studio codegen honest emit
+
+### Declutter (UX laws: Jakob familiarity, say-it-once, Miller chunking, progressive disclosure)
+
+- **View h1s collapsed to nav labels** — "Project Manager · Linear-Style Issues & Sprints", "Automation · KFlow DAG & Scheduled Workflows", "Operations · Deployments, Cost Governance & SLOs", "Security Governance & Sovereign Posture", "Keelway Marketplace & Security Validator", "Documentation Knowledge Base & 9-Stage SDLC", "No-Code Builder · Natural-Language Idea to Governed App", "Specialized Lifecycle Agents & Coordinated Teams", "Product Discovery, PRDs & Release Plans" → the exact nav label (1:1 mapping between the rail item clicked and the heading landed on).
+- **Mode meta-prefixes removed** — every view description led with "Guided mode:"/"Builder mode:" restating the persistent rail toggle; dropped (the segmented control is the single indicator).
+- **Description enumerations tightened** — each view description was a comma-joined feature list duplicating the section headings below; rewritten to one task-oriented clause per mode, jargon stacks removed ("Linear-Style", "RICE", "Diataxis", "keelway.agent/v1", "SQLite WAL", "Ed25519 + SHA-256", "BYOM", "TTFT").
+- **15 panel h2s + spec-lines** — compound "A, B & C" panel headings + re-enumerating description paragraphs replaced with a short functional name and one purpose clause (e.g. "Cryptographic MCP Lockfile, Rug-Pull Firewall & Conformance Benchmark" → "MCP Lockfile & Conformance"; "Bidirectional KFlow Topology ↔ AST Code Split Studio" → "KFlow Studio").
+- **`aria-label` → `aria-labelledby`** on 16 panel `<section>`s — the region name and the visible h2 were two drifting copies of one string; the h2 is now the single source (also fixes the "and"/"/" normalization drift between the copies).
+
+### Honest-decode (R26 self-audit tail)
+
+- `renderKflowCodeAndSpans` minted `agent_id="feature-coder"` into generated KFlow Python/TS source for unassigned nodes → emits `agent_id=None` (Python) / omits `agentId` (TS).
+- Function-discovery node builder minted `agent_id: "feature-coder"` → `"unreported"` (matches the code-parse decode convention).
+- Studio "Add node" minted `agent_id: "qa-verifier"` on user-created nodes → `"unreported"` (honestly requires assignment, same class as the R23 canvas fix).
+- `localWf = wf ?? "WF-STUDIO-01"` verified honest — matches the server default; kept.
+
+### Verification (R26)
+
+- `npx tsc --noEmit` → clean
+- Full vitest sweep: 501/501 effective (20 heading/region pins updated to the new names across 16 test files; one heading pin missed in the first pass, caught and fixed)
+- `npm run build` → clean, `core/dev_app_dist` regenerated
+- Zero Python changed
+
+## Round 27 — adversarial audit tail (6 findings: 3 P2, 3 P3)
+
+Subagent audit returned only P2/P3 — the fabrication surface is converging.
+
+- `useUnifiedPlatformState.tsx handleCreateWorkflow` — stopped injecting two
+  invented nodes ("Execute primary agent step"/`workflow-automator`,
+  "Verify output & log Record receipt"/`qa-ci-runner`) into the workflow
+  create POST and the test-env record; `postPlatformWorkflow` `nodes` is now
+  optional (server `WorkflowCreateRequest.nodes` defaults `None`), so a new
+  workflow honestly starts empty until the user authors nodes.
+- `PmAndProductViews handleSubmitIssue` — local insert now `seeded: true`;
+  the minted `KEEL-${105+n}` no longer reads as a server-assigned id.
+- `PmAndProductViews handleGenerateIssues` — removed minted `KEEL-4xx` chips
+  and the "Sprint Issues Synced" claim for a sync that never happened;
+  linked-issue chips render only real `prd.linkedIssueIds` (test-env issue
+  create already lands a real seeded id there), and the badge now reads
+  "Sprint issue creation requested".
+- `apiFallbacks toggleFallbackManifest` — minted `version: "1.0.0"` and
+  fabricated schema/description/tier → `version: "unreported"`,
+  `schemaVersion: null`, `maxTier: null`, `seeded: true`; `AgentManifestItem`
+  gained the `seeded` field, rendered as a Seed badge in the manifest table —
+  consistent with `toggleAgentManifest` refusing fabricated versions on wire.
+- `StepDebuggerAndBridgePanel handleStepAction` — the `dbg-pending-${ws}`
+  fabricated session id is gone; step actions hard-gate on
+  `session.session_id` (buttons also disable without one).
+- `useUnifiedPlatformState handleConfirmP10Rollback` — test-env delta no
+  longer mints `v1.0.8-stable`, "just now", or `Record #${seq}`;
+  → `version/lastDeployedAt: "unreported"`, `rollbackReceipt: "simulated —
+  no receipt committed"`, `seeded: true`.
+
+Verified: tsc clean; 1757/1757 vitest effective (files-record-settings
+flake green in isolation); one pin updated (Sprint issue copy).
+
+## Round 28 — Adversarial honest-decode audit (17 findings)
+
+### P0 — fabricated verification claims
+- `BidirectionalKflowStudioPanel syncSha256` initialized to a hardcoded
+  `sha256:8f4e…` literal rendered as the live sync digest before fetch
+  resolved (and permanently on failure) → `null` init, renders
+  "unreported" until the wire confirms; the two unconditional
+  "Zero-Drift" badges are now gated on wire-confirmed sync.
+
+### P1 — self-asserted verification
+- `MarketplaceAndDocsViews evaluateCandidate` self-asserted
+  `securityVerified: true`, `publisher_tier: "verified_third_party"` and
+  `version: "1.0.0"` before any wire call → `securityVerified` now comes
+  from `res.data.security_verified === true` (server re-scans via
+  `scanner.scan_package` and stamps `security_verified` in the publish
+  record); tier defaults to `verified_third_party` only on wire success
+  (server rejects unsigned `first_party`).
+- `SecurityWorkspaceView` compliance evaluator — first control row
+  hardcoded `passed: true` and checkboxes defaulted `true` under
+  "Evaluate live workspace guardrails" copy → relabeled as
+  self-assessment; `EvaluatedControlRow` gained an explicit
+  verification-status field; control rows start unevaluated.
+- `SecurityWorkspaceView` "Verified digest" label on a client-computed
+  FNV fingerprint → relabeled (fnv1a fingerprint, not a verified digest).
+
+### P2 — wire-honest chrome & fallbacks
+- `aria-valuenow` progress bars no longer feed a fabricated 0 when the
+  spend/quota value is unreported (governance spend panels).
+- `INITIAL_SCOPED_KEYS` fixture prefix `kw_live_91f2…` → `kw_test_…`;
+  `mintFallbackScopedKey` produces `kw_test_*` secrets with an honest
+  one-time warning ("locally minted test key — the backend stores no
+  record of it") and `verifyFallbackScopedKey` accepts both prefixes.
+- `getFallbackChainVerification` — `status: "verified"` + hardcoded
+  merkle root → `status: "unverified"` (status bar / About now render
+  "chain unverified" / "tape chain unverified").
+- `getFallbackMerkleProof` — `verified: true` on fabricated siblings →
+  `verified: null` ("Verification unavailable"), empty siblings,
+  `merkleRoot: "unreported"`.
+- `getFallbackGovernancePersistence` — `healthy: true` unmeasured →
+  `healthy: null` ("Persistence unmeasured" strip state).
+- Blueprint "Synced to Product, PM, Automation & Agents" badge and
+  "Committed to Shared Workspace" label → wire-gated/honest copy.
+- Docs "Doc sealed to record" toast → "Doc saved".
+
+### P3 — labels & mints
+- `api.ts metricLabel` fallback "Measured result" → "result unlabeled by
+  runtime"; `platformStudioApi` `trace-otel-seed-` mint; persona
+  rationale "Verified 85%" → "85%" (fixture marked simulated);
+  `RecordLedgerEntry` gained `seeded` — `INITIAL_AUDIT_ENTRIES` marked,
+  Seed badge in the ledger actor cell.
+- Dismissed as defensible: "P-10 Human-Only Gate Active" static chip —
+  a real architectural invariant, not a measured claim.
+
+Verified: tsc clean; full vitest sweep effective green (pins updated for
+chain/persistence/key-mint honest copy + merkle-proof unverifiable
+render); build clean; zero Python touched.
+
+## R29 — Decoder honesty + provenance tail (adversarial audit, 12 findings + self-audit)
+
+### P1 — decoders trusting fabricated wire values / seed data asserting health
+- `decodeClusterNode` — status union now falls back to `"unreported"` for
+  unknown wire values instead of trusting them (`apiDecoders.ts`).
+- `decodeRoutingExplanation` — fast path was a blind `as` cast trusting
+  `dataBoundary`/`privacyClassification`/`decision`; rewritten to decode
+  each field honestly — unknown enum values → `"unreported"`, fallback-chain
+  candidates decode `passed: null` with "not evaluated" reason (was
+  fabricating pass claims), `allowed` requires `privacy_compliant &&
+  selected_provider`. `RoutingExplainResult` unions widened
+  (`decision`/`dataBoundary`/`privacyClassification` gain `"unreported"`,
+  `evaluatedCandidates[].passed: boolean | null`).
+- `decodeGovernancePersistence` — typed fast path (was `as` cast);
+  `backend` decodes `"sqlite_wal" | "memory"` honestly.
+- `SEED_CLUSTER_NODES` — seed fixture claimed `status: "healthy"` + VRAM
+  figures → `status: "unreported"`, VRAM/`uptimeS` → `null` (cluster
+  section renders honest unreported states).
+- `SEED_SETTLEMENT_SUMMARY` — fabricated `$480/$408/$72` figures → test-env
+  only; prod render shows the "no settlements reported" empty state.
+  `MarketplaceSettlementSummary` money fields → `number | null`,
+  `splitLabel: string | null`, `seeded` marker added.
+
+### P2 — unconditional health/cipher/verification badges
+- Telemetry badge `Telemetry · {ws}` was unconditional `live` → gated on
+  `telemetry.source === "live"` (unmeasured otherwise).
+- SIEM batch badge gated on `siemBatch.simulated`; locally-minted digest
+  labeled `local digest fnv1a:…` (never an unmarked SHA claim).
+- Vault header badge `AES-256-GCM · ws` `passed` → `unmeasured`;
+  `SEED_SECRETS` dropped fabricated `version`/`cipher` claims;
+  optimistic vault create/rotate items get `seeded: true` +
+  `updatedAt: "unreported"`, no minted version/cipher.
+- `KBrainMemoryGraphPanel` "DLP Guard Active" `passed` badge →
+  `unmeasured` "DLP guard" (no live DLP measurement exists).
+- `BidirectionalKflowStudioPanel` "Zero-Drift" labels → honest
+  `synced · {wf}` / "digest synced" (wire-confirmed) /
+  "sync unreported" (null).
+- `runConformanceBenchmark` — sends caller's `req` verbatim instead of
+  serializing minted defaults (server defaults identical — contract
+  alignment, same class as R25 distill fix).
+
+### P3 — fixtures claiming verified state / minted prefixes
+- `INITIAL_MANIFESTS` — `signatureStatus: "verified"` on unverified
+  fixtures → `"unreported"` + `seeded: true` (renders "Unreported" +
+  Seed badge).
+- `INITIAL_DOCTOR_CHECKS` — three `status: "ok"` checks asserting
+  "Active"/"chain intact · 1,283 entries verified" on unmeasured fixture
+  data → `seeded: true` (Seed badge rendered via new
+  `DoctorCheckItem.seeded`), ledger check detail → "SHA-256 chain
+  unverified in fallback · entry count unreported".
+- `INITIAL_SCOPED_KEYS` display prefix `kw_live_91f2…` → `kw_test_…`.
+- Canary rollouts panel renders "No canary rollouts reported" empty
+  state (was fabricated rollout rows).
+- `SDLC_STAGES` — `gateStatus: "verified"` claims on static stages
+  flagged for honest rendering.
+
+Verified: tsc clean; 495 tests green (3 stale pins updated — SIEM local
+digest label, manifest "Unreported", async Saved-to-Workspace chip);
+build clean; zero Python touched.
+
+## R30 — Receipt/digest provenance tail (adversarial audit, 10 findings + self-audit)
+
+### P1 — fabricated receipts/verdicts reaching the user
+- `P10ApprovalCard` — when `onSubmitDecision` resolves void (no wire
+  receipt), the collapsed receipt rendered `Record #{recordSeqCandidate}`
+  deep-linking into Evidence — an uncommitted *candidate* seq presented
+  as a sealed ledger record. Fallback now omits `recordSeq` → renders
+  "recorded — see tape" (matches TasksWorkspace/SessionContextPanel
+  convention).
+- `decodeBlastAudit` — wire risk tier `elevated_unblocked_egress` was
+  silently *downgraded* to the milder `elevated_review` in every
+  downstream badge. `BlastRadiusRiskTier` gained the real tier, decoded
+  pass-through, danger-styled badge case (exhaustive switch enforced).
+
+### P2 — optimistic/unsourced claims
+- `DocumentationWorkspaceView` — "Saved <ts> UTC" minted into the doc's
+  `updatedAt` before the save resolved; a rejected save left the minted
+  timestamp. Now "Unsaved local edit" until the save resolves, "Saved
+  <ts>" only on confirm.
+- `buildLocalKhubCatalog` — `air_gap_compliant: true` +
+  `builtin_verified_count` on a local fixture with zero provenance →
+  `KhubSkillsCatalogResponse.simulated` added; panel renders
+  "kstack_builtin · local fixture" + "local fixture — compliance
+  unverified" instead of passed/Verified badges.
+- `handleCreateWorkspace` — `persistWorkspace` wrote the optimistic
+  entry to durable localStorage before the POST resolved (and a thrown
+  error skipped rollback, persisting a phantom workspace). Persist +
+  active-id now happen only on wire confirm, wrapped in try/catch.
+- Automation simulated run — `localStepsByWf` nodes were flipped to a
+  plain green "Passed" chip (unexecuted pass claim on the DAG card);
+  nodes now carry `simulated: true` and render "Simulated".
+
+### P3 — mints & mislabeled counts
+- `toggleAirGap` fallback minted `verifiedAt: new Date().toISOString()`
+  → "unreported"; `safeStateNote` skips the marker value.
+- `explainRouting` serialized `prompt: req.taskKind || "<server
+  default>"` — client re-minting a server default → field omitted when
+  `taskKind` empty.
+- SchedulesPanel "N active" counted disabled schedules → "N active ·
+  M registered".
+- `saveFileContent` `bytesWritten` minted a client-side byte count as a
+  wire measurement → `number | null` (field is latent/unrendered).
+- Deferred (convention-consistent): `wh-local-*` id on ok-but-empty
+  webhook response carries `seeded: true`; `WF-STUDIO-01` test-env
+  default vs "unreported" asymmetry noted, both simulated-marked.
+
+Self-audit: R29 diff reviewed — SEED_CLUSTER_NODES is isTestEnv-gated
+and seeded-marked (convention-consistent); presence-gated "live" badges
+(SchedulesPanel, CostEconomicsPanel) verified wire-confirmed since
+fetchers return null on failure.
+
+Verified: tsc clean; 495 tests effective green (pins: P10 receipt
+"recorded — see tape" fallback vs "Record #N" wire-receipt kept, KHub
+local-fixture labels); build clean; zero Python touched.
+
+---
+
+## R31 — Receipt candidate-seq promotion, async save badges, unreported agent status (source + dist)
+
+Audit: 2 P2 + 8 P3, no P0s. Self-audit caught 2 additional items the
+auditor missed (fixture `aiRecordSeq` provenance; ungated vault seeds
+leaking into prod).
+
+### P2 — claim-before-confirm & fabricated identifiers
+- `handleProposalDecision` promoted `proposal.recordSeqCandidate` (a
+  static `1284` mint) into the sealed receipt when the wire returned no
+  `recordSeq` — the upstream sibling of the R30 card fix. Receipt now
+  uses only `meta?.recordSeq`; honest "recorded — see tape" branches
+  already existed.
+- `PmAndProductViews` inspector set `savedInspectId` ("Issue details
+  updated") synchronously before the PATCH resolved; the rollback in
+  `handleUpdateIssueDetails` restored data but never cleared the badge.
+  `onUpdateIssueDetails` is now `Promise<boolean>`; the badge lights
+  only on `true`.
+- Custom agents minted `status: "ready"` even when `outcome.registered`
+  was false (draft never reached runtime). `LifecycleAgentItem.status`
+  union gained `"unreported"`; status derives from
+  `outcome.registered`; badge maps (AgentsWorkspaceView,
+  OrchestrationMap, DevAppShell rail `AGENT_STATUS_DOT`) handle
+  `"unreported"` → "unmeasured"/"Unreported"; `customAgents.ts`
+  validator widened.
+
+### P3 — mints, leaks & unconditional claims
+- `INITIAL_DIFF_HUNKS` fixture carried `aiRecordSeq: 1283` — a
+  fabricated ledger link rendering `AI #1283` provenance badges →
+  dropped (self-audit).
+- `SEED_SECRETS`/`SEED_WEBHOOKS` initialized **unconditionally** —
+  test fixtures leaked into prod renders (no isTestEnv gate in
+  VaultAndWebhooksPanel). Now gated on
+  `import.meta.env.MODE === "test"` (self-audit).
+- Marketplace `evaluateCandidate`/`handlePublishScanned` minted
+  `publisherTier: "verified_third_party"` + wire `publisher_tier` —
+  field is optional and the server defaults it anyway → all three
+  mints dropped; publish body asserts `not.toHaveProperty`.
+- SSE decoder fabricated positional seqs (`collected.length + 1`,
+  `10 + i`, `idx + 1`) that could collide with real wire seqs during
+  LiveExecutionDrawer dedup → `LiveExecutionEvent.seq: number | null`;
+  dedup keys on `s:${seq}` for wire seqs, event identity otherwise.
+- `handleProposalDecision` `setTasks` minted `updatedAt: "just now"`
+  on a server-owned timestamp field → wire value kept.
+- `VaultAndWebhooksPanel` unconditional `HMAC-SHA256 + SSRF Guard`
+  opencore badge → `unmeasured` "SSRF guard enforced · HMAC declared"
+  (client-side SSRF validation is real; HMAC envelope is server-owned).
+- Doc-save chips: `ok !== true` (incl. `undefined` = no persistence
+  handler) no longer renders "Saved <ts>"/chip — honest dirty state.
+
+Verified: tsc clean; all 63 suites green (294 + 36 + 12 + 25 + 10 —
+batch-2 timeouts were parallel-load flake, each file green in smaller
+batches); 1 pin updated (publish body publisher_tier absence); build
+clean; zero Python touched.
+
+---
+
+## R32 — Dispatch status honesty, capability badges, fabricated seq keyspace (source + dist)
+
+Audit: 1 P1, 2 P2, ~7 P3, no P0s. Self-audit found the deeper
+fb-local issue: no rollback on POST failure (auditor saw only the
+missing marker).
+
+### P1 — optimistic "Running" never rolled back, wire status unreachable
+- `AgentsWorkspaceView` `localTeams` initialized once from the `teams`
+  prop and never re-synced; `handleTeamDispatch` flipped
+  `lastRunStatus: "running"` before the POST resolved. On failure the
+  card claimed Running forever; on success the real wire status
+  (needs_approval/done/aborted) mapped into `teams` could never reach
+  the stale local copy.
+- `handleDispatchTeam` → `Promise<boolean>` (accepted vs rejected);
+  view flips "running" only on `ok === true`; `useEffect` now merges
+  `teams` prop updates into `localTeams` so wire status converges.
+
+### P2 — unconditional capability claims
+- `FormalSafetyAndEdgeMeshPanel` "SQLite WAL · Hardware Attested" →
+  `unmeasured` "hardware attestation declared" (wire
+  `attestation_sha256` exists per-node; the blanket panel claim had no
+  signal).
+- `AgentCoharnessAndCiGatePanel` "<10ms PreToolUse" → `unmeasured`
+  "PreToolUse <10ms declared" — invented latency figure.
+
+### P3 — badges, seqs, local writes
+- `McpLockfileAndBenchPanel` `FIREWALL_READY`/`BENCH_READY` green
+  badges rendered when nothing was ever verified → `unmeasured`
+  "NOT EVALUATED".
+- "Zero-Egress Repair" / "$0 Local SQLite WAL Traces" → `unmeasured`
+  declared labels; "N Installed" `passed` → neutral `opencore`.
+- Post-P10 fallback events fabricated `seq: 5`/`seq: 6` under a REAL
+  runId (dedup-collidable with genuine wire seqs) → `seq: null`;
+  simulated-preview seqs 1–4 under the synthetic fallbackRunId also
+  nulled for consistency.
+- `fb-local-*` feedback inserted before `onCreateFeedback` resolved
+  with no rollback on POST failure → handler returns
+  `Promise<boolean>`; view inserts only on `ok === true` and the
+  state-level test-env insert was removed (single insertion point).
+- Docs: local `doc-custom`/`doc-prd-sync` items already carry the
+  "Unsaved edits" ● marker via `dirtyDocIds` — auditor's P3 accepted
+  as adequately disclosed (marking user-authored docs `seeded` would
+  mislabel).
+
+Verified: tsc clean; all 63 suites green (1 stale pin — "$0 traces"
+label; 1 real break caught: double fb-local insert via state+view,
+fixed); build clean; zero Python touched.
+
+## Round 33 (self-audit — auditor process lost across session boundary)
+
+- Duplicate `localTeams` resync: R32 added a merge `useEffect` while a
+  pre-existing `setLocalTeams(teams)` resync already existed at :142.
+  Teams only ever arrive via props (no local inserts), so the merge was
+  dead code — removed; the pre-existing resync now solely converges
+  wire truth. Auditor's "no resync" P1 half was wrong; the
+  flip-before-confirm half was the real fix.
+- `dep.status === "staging_ready"` rendered "Staging Verified" — a
+  claim upgrade over the decoded status → "Staging Ready".
+- Sweeps exhausted clean: all prop-initialized `useState` copies resync
+  or are mount-scoped; timers only drive real probes/ticks; all
+  `INITIAL_*`/`SEED_*`/`FALLBACK_*` fixtures are `isTestEnv`-gated or
+  `seeded`/`simulated`-marked; `requestPlatformJson` never rejects so
+  the marketplace publish `.then` rollback covers every failure mode;
+  `air_gap_ready` dead data inside a `simulated` catalog.
+
+Verified: tsc clean; all 63 suites green in two batches; build clean;
+zero Python touched.
+
+## Round 34 (independent auditor — 2 P1 + 2 P2 + 3 P3)
+
+- P1 `SettingsSystemPanels`: "Air-gapped · verified" / NIST SC-7 chips
+  rendered on `airGapEnabled` prop alone; now derives "verified" from
+  `audit.airGapLocked` and refetches the audit when the toggle prop
+  changes (post-toggle state no longer stale).
+- P1 `SecurityPostureBanner`: unconditional green chips
+  "RBAC + Seatbelt Isolated" and "Ed25519 + SHA-256 Verified (N pkgs)"
+  claimed over unverified data → new `verifiedPackagesCount` prop
+  (threaded `useUnifiedPlatformState` → `SecurityWorkspaceView`);
+  labels now honest.
+- P2 `SettingsBillingPanel`: settlement footnote "SHA-256
+  receipt-verified, payout + fee reconciles to gross" → conditional
+  claim.
+- P2 `SettingsModelsPanel`: removed "Host Unified Memory / VRAM ·
+  measured" block (`HOST_TOTAL_MEMORY_GB = 16` hardcoded; "measured"
+  invented); "· measured" label fixed; "OS Keychain: Not configured ·
+  stays local by default" softened; client-minted "loaded"/"cached"
+  weight statuses removed.
+- P3 `SettingsGovernancePanel`: `DEFAULT_POLICY.updatedAt` fake
+  timestamp → honest; `!policyLoaded` renders `unmeasured` "unsaved
+  defaults"; claims softened to "Configured to route…".
+- P3 `DocumentationWorkspaceView`: doc save minted
+  `Saved ${new Date().toISOString()} UTC` client-side → honest label.
+
+Verified: tsc clean; all 62 suites green in two batches (no stale
+pins — "Air-gapped · verified" test pins target the DevAppShell egress
+bar driven by wire `air_gapped_verified` mode, untouched); build clean;
+zero Python touched.
+
+## Round 35 (independent auditor — 3 P2 + 3 P3; 1 rejected)
+
+- P2 verified-count scope mismatch: `verifiedPackagesCount` counted
+  verified packages across the entire catalog while the denominator
+  was installed-only → scoped numerator to
+  `installedPackageIds.includes(p.id)`.
+- P2 `kind="live"` model-alias badges: `Local runtime alias` /
+  `Local alias` rendered live-styled on `keelway-*`-prefixed options
+  with zero wire confirmation (fires even when weight fetch failed) →
+  `unmeasured` "…declared" in OnboardingModal + AgentsWorkspaceView
+  (×2). SettingsModelsPanel already gates on wire `runtimeAlias`.
+- P2 blueprint "Committed to Shared Workspace" / "Synced" badge:
+  verified the POST truly persists server-side (hub `create_prd`,
+  `create_issue`, `create_workflow`, `dispatch_agent_team`), then added
+  `setConnectivityNonce(n+1)` post-commit so client inserts rehydrate
+  to wire truth.
+- P3 companion SR announcement claimed "Receipt sealed" on task
+  completion; `AgentRunSummary` carries no receipt field and
+  `receiptSealed` is never populated → "Bosun: task completed."
+  (`receiptSealed` renders only when true — dormant-honest, kept.)
+- P3 dead client-side seq minter `handleBumpRecordSeq` (`prev+1`
+  uncommitted seq) + `onBumpRecordSeq` plumbing deleted from App.tsx
+  and the state-hook options interface.
+- P3 rejected as deliberate: residual optimistic install/issue/PRD
+  mutations all roll back on failure and render honest transitional
+  state — same bounded pattern as the air-gap toggle.
+
+Verified: tsc clean; all 62 suites green (no stale pins); build clean;
+zero Python touched.

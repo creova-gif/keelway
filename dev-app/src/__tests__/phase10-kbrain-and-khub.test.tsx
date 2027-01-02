@@ -33,7 +33,7 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
     await user.click(await within(platformNav).findByRole("button", { name: /^Documentation$/i }));
 
     const kbrainSection = (await screen.findByRole("region", {
-      name: /KBrain scope-governed memory graph and hybrid BM25 search/i,
+      name: /KBrain Memory Graph/i,
     }));
 
     const keyInput = await within(kbrainSection).findByLabelText("KBrain fact key") as HTMLInputElement;
@@ -71,7 +71,7 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
 
     expect(await within(factsList).findByText("arch.storage_engine")).toBeInTheDocument();
     expect(await within(factsList).findByText(/score:\s*[0-9]+\.[0-9]{2}/i)).toBeInTheDocument();
-    const shaEl = await within(factsList).findByText(/^sha256:[0-9a-f]+/i);
+    const shaEl = await within(factsList).findByText(/^fnv1a:[0-9a-f]+/i);
     expect(shaEl).toHaveClass("max-w-[220px]", "truncate");
 
     // 3. DLP secret scanner blocks sk- / ghp_ credentials with role="alert"
@@ -104,12 +104,14 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
     ).toBeDisabled();
 
     await user.selectOptions(rbacSelect, "builder");
+    await user.click(await screen.findByRole("button", { name: /^Apply$/i }));
     expect(await within(kbrainSection).findByRole("button", { name: /Record Memory Fact/i })).toBeEnabled();
     expect(
       await within(kbrainSection).findByRole("button", { name: /Resolve Conflict \(P-10 Approve\)/i }),
     ).toBeDisabled();
 
     await user.selectOptions(rbacSelect, "admin");
+    await user.click(await screen.findByRole("button", { name: /^Apply$/i }));
     expect(await within(kbrainSection).findByRole("button", { name: /Record Memory Fact/i })).toBeEnabled();
     expect(
       await within(kbrainSection).findByRole("button", { name: /Resolve Conflict \(P-10 Approve\)/i }),
@@ -142,12 +144,12 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
       name: /KHub air-gapped skill registry and mirror verifier/i,
     }));
 
-    expect(await within(khubSection).findByText(/kstack_builtin · 8 Verified/i)).toBeInTheDocument();
-    expect(await within(khubSection).findByText("air_gap_compliant")).toBeInTheDocument();
+    expect(await within(khubSection).findByText(/kstack_builtin · local fixture/i)).toBeInTheDocument();
+    expect(await within(khubSection).findByText("local fixture — compliance unverified")).toBeInTheDocument();
     expect(await within(khubSection).findByText("kstack.investigate")).toBeInTheDocument();
     expect(await within(khubSection).findByText("kstack.security")).toBeInTheDocument();
 
-    const catalogDigestEl = (await within(khubSection).findAllByText(/^sha256:[0-9a-f]+/i))[0]!;
+    const catalogDigestEl = (await within(khubSection).findAllByText(/^fnv1a:[0-9a-f]+/i))[0]!;
     expect(catalogDigestEl).toHaveClass("max-w-[240px]", "truncate");
 
     const verifyBtn = await within(khubSection).findByRole("button", {
@@ -291,7 +293,7 @@ describe("Phase 10C — KBrain Scope-Governed Memory Graph & KHub Air-Gapped Mir
     // Documentation -> KBrain resolve + HTTP 400 DLP error propagation
     await user.click(await within(platformNav).findByRole("button", { name: /^Documentation$/i }));
     const kbrainSection = (await screen.findByRole("region", {
-      name: /KBrain scope-governed memory graph and hybrid BM25 search/i,
+      name: /KBrain Memory Graph/i,
     }));
     const resolveBtn = await within(kbrainSection).findByRole("button", {
       name: /Resolve Conflict \(P-10 Approve\)/i,

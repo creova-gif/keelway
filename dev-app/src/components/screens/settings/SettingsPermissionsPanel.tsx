@@ -87,8 +87,8 @@ export function allowDescriptionForTool(toolName: string): string {
   );
 }
 
-function formatGrantedAt(epoch: number): string {
-  if (!Number.isFinite(epoch) || epoch <= 0) return "unknown date";
+function formatGrantedAt(epoch: number | null): string {
+  if (epoch === null || !Number.isFinite(epoch) || epoch <= 0) return "unreported";
   return new Date(epoch * 1000).toLocaleDateString(undefined, {
     year: "numeric",
     month: "short",
@@ -379,11 +379,11 @@ export function SettingsPermissionsPanel({
   };
 
   const handleToggleManifest = async (item: AgentManifestItem) => {
-    if (togglingSetRef.current.has(item.id)) return;
+    if (item.enabled === null || togglingSetRef.current.has(item.id)) return;
     togglingSetRef.current.add(item.id);
     setTogglingIds((prev) => ({ ...prev, [item.id]: true }));
     try {
-      const updated = await toggleManifestFn(item.id, !item.enabled);
+      const updated = await toggleManifestFn(item.id, item.enabled === null ? true : !item.enabled);
       if (!mountedRef.current) return;
       setManifests((prev) =>
         prev.map((m) => (m.id === item.id ? { ...m, enabled: updated.enabled } : m)),
@@ -419,7 +419,7 @@ export function SettingsPermissionsPanel({
         setInspectResult({
           valid: false,
           schemaVersion: "keelway.agent/v1",
-          riskLevel: "high",
+          clientRiskHint: "high",
           requiresHumanP10: true,
           capabilities: [],
           warnings: [],
@@ -438,7 +438,9 @@ export function SettingsPermissionsPanel({
         ? { dot: "bg-ok", text: "text-fg-muted", label: "Verified" }
         : status === "unsigned"
           ? { dot: "bg-warning", text: "text-warning", label: "Unsigned" }
-          : { dot: "bg-danger", text: "text-danger", label: "Invalid" };
+          : status === "invalid"
+            ? { dot: "bg-danger", text: "text-danger", label: "Invalid" }
+            : { dot: "bg-fg-dim", text: "text-fg-muted", label: "Unreported" };
     return (
       <span className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${spec.text}`}>
         <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${spec.dot}`} />
@@ -522,7 +524,7 @@ export function SettingsPermissionsPanel({
             {scopedRules.length > 0 ? (
               <Button
                 size="sm"
-                variant={armedRevokeAll ? "primary" : "danger-ghost"}
+                variant={armedRevokeAll ? "danger" : "danger-ghost"}
                 disabled={rulesBusy}
                 onClick={() => void handleRevokeAll()}
               >
@@ -548,7 +550,7 @@ export function SettingsPermissionsPanel({
           <form className="mt-2.5 space-y-2.5" onSubmit={(e) => void handleGrantRule(e)}>
             <div className="flex flex-wrap items-end gap-2.5">
               <label className="space-y-1">
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-fg-muted">
+                <span className="block text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
                   Capability
                 </span>
                 <select
@@ -562,7 +564,7 @@ export function SettingsPermissionsPanel({
                 </select>
               </label>
               <label className="min-w-56 flex-1 space-y-1">
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-fg-muted">
+                <span className="block text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
                   {grantTool === "run_command" ? "Exact command" : "Path pattern"}
                 </span>
                 <input
@@ -576,7 +578,7 @@ export function SettingsPermissionsPanel({
                 />
               </label>
               <label className="space-y-1">
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-fg-muted">
+                <span className="block text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
                   Expires
                 </span>
                 <select
@@ -592,7 +594,7 @@ export function SettingsPermissionsPanel({
               </label>
               <Button
                 size="sm"
-                variant="primary"
+                variant="secondary"
                 type="submit"
                 disabled={grantBusy || !grantPreview.ok}
               >
@@ -650,7 +652,7 @@ export function SettingsPermissionsPanel({
                   return (
                     <tr key={rule.id} className="min-h-table-row hover:bg-surface-elevated">
                       <td className="px-3 py-2">
-                        <div className="text-[10px] font-semibold uppercase tracking-wide text-fg-muted">
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-fg-muted">
                           {categoryLabelForTool(rule.toolName)}
                         </div>
                         <div className="font-medium text-fg">{capabilityLabelForTool(rule.toolName)}</div>
@@ -717,13 +719,16 @@ export function SettingsPermissionsPanel({
                         </details>
                       </td>
                       <td className="px-3 py-2">
-                        {rule.expired ? (
-                          <SemanticBadge kind="failed" labelOverride="Expired" />
-                        ) : drifted ? (
-                          <SemanticBadge kind="reconfirm" />
-                        ) : (
-                          <SemanticBadge kind="ready" labelOverride="Active" />
-                        )}
+                        <div className="inline-flex items-center gap-1.5">
+                          {rule.expired ? (
+                            <SemanticBadge kind="failed" labelOverride="Expired" bare />
+                          ) : drifted ? (
+                            <SemanticBadge kind="reconfirm" bare />
+                          ) : (
+                            <SemanticBadge kind="ready" labelOverride="Active" bare />
+                          )}
+                          {rule.seeded ? <SemanticBadge kind="seeded" bare /> : null}
+                        </div>
                       </td>
                       <td className="px-3 py-2 text-end">
                         <div className="inline-flex items-center justify-end gap-1.5">
@@ -731,7 +736,7 @@ export function SettingsPermissionsPanel({
                             <Button
                               ref={attachRef ? firstReconfirmRef : undefined}
                               size="sm"
-                              variant="primary"
+                              variant="secondary"
                               disabled={rulesBusy}
                               onClick={() => void handleReconfirmOne(rule.id)}
                             >
@@ -740,7 +745,7 @@ export function SettingsPermissionsPanel({
                           ) : null}
                           <Button
                             size="sm"
-                            variant={armedRevokeId === rule.id ? "primary" : "danger-ghost"}
+                            variant={armedRevokeId === rule.id ? "danger" : "danger-ghost"}
                             disabled={rulesBusy}
                             onClick={() => void handleRevokeOne(rule.id)}
                           >
@@ -782,18 +787,17 @@ export function SettingsPermissionsPanel({
                 External sockets, git push, package publish, and cloud deployment commands require click-only Variant C confirmation.
               </div>
             </div>
-            <SemanticBadge kind="locked" labelOverride="Always ask" />
+            <SemanticBadge kind="locked" labelOverride="Always ask" bare />
           </li>
           <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
             <div>
-              <div className="font-semibold text-fg">
-                Domain-regulated actions CRE-231 / CRE-42
-              </div>
+              <div className="font-semibold text-fg">Domain-regulated actions</div>
               <div className="text-fg-muted">
-                Healthcare, financial ledger, and tenant boundary mutations never accept standing Allow always rules.
+                Healthcare, financial ledger, and tenant boundary mutations never accept standing Allow always rules.{" "}
+                <span className="font-mono text-fg-dim">Policy refs CRE-231 · CRE-42</span>
               </div>
             </div>
-            <SemanticBadge kind="locked" labelOverride="Always ask" />
+            <SemanticBadge kind="locked" labelOverride="Always ask" bare />
           </li>
           <li className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
             <div>
@@ -803,7 +807,7 @@ export function SettingsPermissionsPanel({
                 Agents and CLI scripts cannot approve P-10 gates; synthetic untrusted events are rejected.
               </div>
             </div>
-            <SemanticBadge kind="locked" />
+            <SemanticBadge kind="locked" bare />
           </li>
         </ul>
       </section>
@@ -867,8 +871,9 @@ export function SettingsPermissionsPanel({
                         </code>
                       </div>
                       <div className="text-[11px] text-fg-muted">{item.description}</div>
-                      <div className="mt-0.5 font-mono text-[10px] text-fg-muted">
-                        <code dir="ltr" className="unicode-bidi-isolate">{item.schemaVersion}</code>
+                      <div className="mt-0.5 font-mono text-[11px] text-fg-muted">
+                        <code dir="ltr" className="unicode-bidi-isolate">{item.schemaVersion ?? "unreported"}</code>
+                        {item.seeded ? <SemanticBadge kind="seeded" bare /> : null}
                       </div>
                       {item.securityWarnings && item.securityWarnings.length > 0 ? (
                         <details className="mt-1 text-[11px]">
@@ -891,7 +896,7 @@ export function SettingsPermissionsPanel({
                     <td className="px-3 py-2">{renderSignatureStatus(item.signatureStatus)}</td>
                     <td className="px-3 py-2">
                       <div className="flex flex-wrap items-baseline gap-x-1.5 font-mono text-[11px]">
-                        <span className="text-fg">{`Tier ${item.maxTier}`}</span>
+                        <span className="text-fg">{item.maxTier === null ? "Tier unreported" : `Tier ${item.maxTier}`}</span>
                         {item.networkAllowed ? (
                           <span className="inline-flex items-center gap-1 text-warning">
                             <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-warning" />
@@ -906,12 +911,13 @@ export function SettingsPermissionsPanel({
                       <Button
                         size="sm"
                         variant={item.enabled ? "secondary" : "danger-ghost"}
-                        aria-pressed={item.enabled}
-                        aria-label={`Kill-switch for ${item.name}@${item.version}: ${item.enabled ? "Enabled" : "Disabled"}`}
+                        aria-pressed={item.enabled === true}
+                        aria-label={`Kill-switch for ${item.name}@${item.version}: ${item.enabled === null ? "state unreported" : item.enabled ? "Enabled" : "Disabled"}`}
+                        disabled={item.enabled === null}
                         loading={Boolean(togglingIds[item.id])}
                         onClick={() => void handleToggleManifest(item)}
                       >
-                        {item.enabled ? "Enabled" : "Disabled"}
+                        {item.enabled === null ? "Unreported" : item.enabled ? "Enabled" : "Disabled"}
                       </Button>
                     </td>
                   </tr>
@@ -935,7 +941,7 @@ export function SettingsPermissionsPanel({
               >
                 Insert example manifest
               </Button>
-              <Button type="submit" size="sm" variant="primary" loading={inspecting}>
+              <Button type="submit" size="sm" variant="secondary" loading={inspecting}>
                 Validate manifest
               </Button>
             </div>
@@ -963,7 +969,7 @@ export function SettingsPermissionsPanel({
                   <SemanticBadge kind="failed" labelOverride="Invalid" />
                 )}
                 <span className="font-mono text-fg-muted">
-                  Risk: <strong className="uppercase text-fg">{inspectResult.riskLevel}</strong>
+                  Risk hint (client): <strong className="uppercase text-fg">{inspectResult.clientRiskHint}</strong>
                 </span>
                 <span className="font-mono text-fg-muted">
                   {inspectResult.requiresHumanP10

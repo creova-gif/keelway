@@ -13,7 +13,7 @@ export interface DocumentationWorkspaceViewProps {
   experienceMode: ExperienceMode;
   guides: DocGuideItem[];
   activePrdTitle?: string;
-  onSaveDoc?: (doc: DocGuideItem & { body: string }) => void;
+  onSaveDoc?: (doc: DocGuideItem & { body: string }) => Promise<boolean> | void;
   workspaceId?: string;
   activeRbacRole?: WorkspaceRbacRole;
 }
@@ -31,7 +31,7 @@ const SEED_DOC_BODIES: Record<string, string> = {
 function buildDefaultBody(guide: DocGuideItem): string {
   return (
     SEED_DOC_BODIES[guide.id] ??
-    `# ${guide.title}\n\n${guide.summary}\n\n- [x] Verified in workspace knowledge base\n- [ ] Link acceptance criteria and runbooks\n\n\`\`\`bash\nkeelway docs check --id ${guide.id}\n\`\`\``
+    `# ${guide.title}\n\n${guide.summary}\n\n- [ ] Verify in workspace knowledge base\n- [ ] Link acceptance criteria and runbooks\n\n\`\`\`bash\nkeelway docs check --id ${guide.id}\n\`\`\``
   );
 }
 
@@ -44,11 +44,11 @@ export function DocumentationWorkspaceView({
   activeRbacRole = "owner",
 }: DocumentationWorkspaceViewProps): React.JSX.Element {
   const [docs, setDocs] = useState<RichDocItem[]>(() =>
-    guides.map((g, i) => ({ ...g, body: buildDefaultBody(g), updatedAt: i === 0 ? "2m ago" : "14m ago" })),
+    guides.map((g) => ({ ...g, body: buildDefaultBody(g), updatedAt: g.updatedAt ?? "unreported" })),
   );
   const [quadrant, setQuadrant] = useState<"all" | DocGuideItem["quadrant"]>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedDocId, setSelectedDocId] = useState<string>(() => guides[0]?.id ?? "doc-1");
+  const [selectedDocId, setSelectedDocId] = useState<string>(() => guides[0]?.id ?? "");
   const [editorMode, setEditorMode] = useState<EditorViewMode>("split");
   const [savedDocId, setSavedDocId] = useState<string | null>(null);
   const [dirtyDocIds, setDirtyDocIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -59,7 +59,7 @@ export function DocumentationWorkspaceView({
       const existingIds = new Set(prev.map((d) => d.id));
       const incoming = guides
         .filter((g) => !existingIds.has(g.id))
-        .map((g) => ({ ...g, body: buildDefaultBody(g), updatedAt: "just now" }));
+        .map((g) => ({ ...g, body: buildDefaultBody(g), updatedAt: g.updatedAt ?? "unreported" }));
       return incoming.length > 0 ? [...prev, ...incoming] : prev;
     });
   }, [guides]);
@@ -99,7 +99,7 @@ export function DocumentationWorkspaceView({
       summary: "Workspace operational guide authored in Living Knowledge Base.",
       audience: "all",
       body: `# Untitled Runbook #${nextNum}\n\nDocument architecture decisions and verification steps.\n\n- [x] Scope workspace permissions\n- [ ] Run verification suite\n\n\`\`\`bash\n./scripts/verify_engineering_gates.sh\n\`\`\``,
-      updatedAt: "just now",
+      updatedAt: `Created ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`,
     };
     setDocs((prev) => [created, ...prev]);
     setSelectedDocId(newId);
@@ -108,24 +108,30 @@ export function DocumentationWorkspaceView({
   };
 
   const handleSyncFromPrd = () => {
-    const prdLabel = activePrdTitle?.trim() || "Security-Validated Marketplace & Unified Studio";
+    const prdLabel = activePrdTitle?.trim() || "unreported";
     const stamp = `${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC`;
     const newId = `doc-prd-sync-${Date.now()}`;
     const synced: RichDocItem = {
       id: newId,
       quadrant: "Tutorial",
       title: `Release & Onboarding Guide: ${prdLabel}`,
-      summary: `Auto-synchronized from active PRD (${stamp}).`,
+      summary: `Auto-drafted from active PRD (${stamp}).`,
       audience: "all",
-      linkedPrdId: "PRD-ACTIVE",
-      updatedAt: `Synced ${stamp}`,
-      body: `# Release & Onboarding Guide: ${prdLabel}\n\nSynchronized at ${stamp} from active workspace specifications.\n\n## Operator Checklist\n- [x] Validate PRD acceptance criteria and RICE scope\n- [x] Verify SHA-256 Record provenance and zero-CDN bundle\n- [ ] Complete P-10 human sign-off prior to rollout\n\n\`\`\`bash\nkeelway release verify --prd "${prdLabel}"\n\`\`\``,
+      linkedPrdId: undefined,
+      updatedAt: `Drafted ${stamp}`,
+      body: `# Release & Onboarding Guide: ${prdLabel}\n\nSynchronized at ${stamp} from active workspace specifications.\n\n## Operator Checklist\n- [ ] Validate PRD acceptance criteria and RICE scope\n- [ ] Verify SHA-256 Record provenance and zero-CDN bundle\n- [ ] Complete P-10 human sign-off prior to rollout\n\n\`\`\`bash\nkeelway release verify --prd "${prdLabel}"\n\`\`\``,
     };
     setDocs((prev) => [synced, ...prev]);
     setQuadrant("all");
     setSelectedDocId(newId);
-    setSavedDocId(newId);
-    onSaveDoc?.(synced);
+    void Promise.resolve(onSaveDoc?.(synced)).then((ok) => {
+      if (ok === true) {
+        setSavedDocId(newId);
+      } else {
+        if (ok === false) pushToast("danger", "Doc save rejected", synced.title);
+        setDirtyDocIds((prev) => new Set(prev).add(newId));
+      }
+    });
   };
 
   const handleSaveDocument = () => {
@@ -136,31 +142,35 @@ export function DocumentationWorkspaceView({
     const updated: RichDocItem = {
       ...activeDoc,
       summary: firstParagraph?.slice(0, 140) ?? activeDoc.summary,
-      updatedAt: "Saved just now",
+      updatedAt: "Unsaved local edit",
     };
     setDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
-    setSavedDocId(updated.id);
-    pushToast("ok", "Doc sealed to record", updated.title);
-    setDirtyDocIds((prev) => {
-      if (!prev.has(updated.id)) return prev;
-      const next = new Set(prev);
-      next.delete(updated.id);
-      return next;
+    void Promise.resolve(onSaveDoc?.(updated)).then((ok) => {
+      if (ok !== true) {
+        if (ok === false) pushToast("danger", "Doc save rejected", updated.title);
+        return;
+      }
+      setDocs((prev) => prev.map((d) => (d.id === updated.id ? { ...d, updatedAt: `Saved locally ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC` } : d)));
+      setSavedDocId(updated.id);
+      setDirtyDocIds((prev) => {
+        if (!prev.has(updated.id)) return prev;
+        const next = new Set(prev);
+        next.delete(updated.id);
+        return next;
+      });
+      pushToast("ok", "Doc saved", updated.title);
     });
-    onSaveDoc?.(updated);
   };
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">
-            Documentation Knowledge Base &amp; 9-Stage SDLC
-          </h1>
+          <h1 className="text-base font-semibold text-fg">Documentation</h1>
           <p className="text-xs text-fg-muted">
             {experienceMode === "non_coder"
-              ? "Guided tutorials and plain-language explanations synced with your live project."
-              : "Diataxis technical documentation + canonical cross-agent engineering contract (Antigravity · Claude Code · Devin · gstack)."}
+              ? "Tutorials and plain-language explanations synced with your live project."
+              : "Docs editor plus the canonical cross-agent engineering contract."}
           </p>
         </div>
       </div>
@@ -243,8 +253,8 @@ export function DocumentationWorkspaceView({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[10px] uppercase text-accent">{doc.quadrant}</span>
-                    <span className="font-mono text-[10px] text-fg-dim">{doc.updatedAt}</span>
+                    <span className="font-mono text-[11px] uppercase text-accent">{doc.quadrant}</span>
+                    <span className="font-mono text-[11px] text-fg-dim">{doc.updatedAt}</span>
                   </div>
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-fg">
                     {doc.title}
@@ -354,12 +364,12 @@ export function DocumentationWorkspaceView({
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono font-semibold text-accent">{`Stage ${st.stageNumber}`}</span>
                 <SemanticBadge
-                  kind={st.gateStatus === "p10_human_gate" ? "needs-approval" : "passed"}
-                  labelOverride={st.gateStatus === "p10_human_gate" ? "P-10 Gate" : "Verified"}
+                  kind={st.gateKind === "p10_human_gate" ? "needs-approval" : st.gateKind === "active" ? "live" : "unmeasured"}
+                  labelOverride={st.gateKind === "p10_human_gate" ? "P-10 Gate" : st.gateKind === "active" ? "Active" : "Stage Gate"}
                 />
               </div>
               <div className="mt-1 font-medium text-fg">{st.title}</div>
-              <div className="mt-0.5 font-mono text-[10px] text-fg-dim">{`${st.leadAgent} · ${st.crossAgentHarness}`}</div>
+              <div className="mt-0.5 font-mono text-[11px] text-fg-dim">{`${st.leadAgent} · ${st.crossAgentHarness}`}</div>
             </div>
           ))}
         </div>

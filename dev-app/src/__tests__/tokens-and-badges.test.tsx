@@ -528,7 +528,7 @@ describe("Tokens Rev 4 — SemanticBadge, Button & CalloutBanner primitives", ()
       expect(routeExplanation.decision).toBe("blocked_fail_closed");
       expect(routeExplanation.dataBoundary).toBe("external_vendor_api");
       expect(Array.isArray(routeExplanation.evaluatedCandidates)).toBe(true);
-      expect(routeExplanation.evaluatedCandidates.length).toBeGreaterThan(0);
+      expect(routeExplanation.evaluatedCandidates.length).toBe(0);
 
       // 5. mintScopedKey + fetchGitProposal + createGitCommit snake_case FastAPI responses
       fetchSpy.mockResolvedValueOnce(
@@ -546,7 +546,7 @@ describe("Tokens Rev 4 — SemanticBadge, Button & CalloutBanner primitives", ()
           { status: 201, headers: { "Content-Type": "application/json" } },
         ),
       );
-      const minted = await mintScopedKey("ci-runner", ["audit:read"], 25);
+      const minted = await mintScopedKey("ci-runner", ["audit:read"]);
       expect(minted.plaintextSecret).toBe("kw_live_001122_secretvalue");
       expect(minted.key.id).toBe("key_live_01");
       expect(minted.key.prefix).toBe("kw_live_0011");
@@ -653,7 +653,7 @@ describe("Tokens Rev 4 — SemanticBadge, Button & CalloutBanner primitives", ()
       checks: [{ id: "SC7-UNSPECIFIED", name: "Loopback check without passed boolean" }],
     });
     expect(camelFalse?.sc7Compliant).toBe(false);
-    expect(camelFalse?.sc7Checks?.[0]?.passed).toBe(false);
+    expect(camelFalse?.sc7Checks?.[0]?.passed).toBeNull();
 
     const omittedCompliance = decodeAirGapAudit({});
     expect(omittedCompliance).not.toBeNull();
@@ -677,7 +677,7 @@ describe("Tokens Rev 4 — SemanticBadge, Button & CalloutBanner primitives", ()
 
     const airGapLocked = decodeAirGapAudit({ air_gapped: true, egressBytes: 0 });
     expect(airGapLocked?.airGapLocked).toBe(true);
-    expect(airGapLocked?.mode).toBe("air_gapped_verified");
+    expect(airGapLocked?.mode).toBe("air_gapped_unverified");
   });
 });
 
@@ -687,7 +687,7 @@ describe("Agents view — live manifest registry overlay (KEEL-APP-048)", () => 
     agents: INITIAL_LIFECYCLE_AGENTS,
     teams: [],
     onCreateCustomAgent: () => {},
-    onDispatchTeam: () => {},
+    onDispatchTeam: async () => true,
     onUpdateAgentModel: () => {},
     onJumpToIdeTask: () => {},
   };

@@ -54,7 +54,8 @@ export function FlightTapeDebuggerPanel({
     () => tapes.find((t) => t.trace_id === selectedTraceId) ?? tapes[0] ?? null,
     [tapes, selectedTraceId],
   );
-  const totalDlpRedactions = useMemo(() => tapes.reduce((acc, t) => acc + t.dlp_redactions, 0), [tapes]);
+  const totalDlpRedactions = useMemo(() => tapes.reduce((acc, t) => acc + (t.dlp_redactions ?? 0), 0), [tapes]);
+  const dlpPartial = tapes.some((t) => t.dlp_redactions == null);
   const stepOptions = useMemo(() => {
     const count = Math.max(3, activeTape?.steps.length ?? 3);
     return Array.from({ length: count }, (_, idx) => {
@@ -128,20 +129,30 @@ export function FlightTapeDebuggerPanel({
   const evalBadgeId = promotedCase ? (promotedCase.case_id.startsWith("evalcase-") ? promotedCase.case_id : `evalcase-${promotedCase.case_id}`) : "";
 
   return (
-    <section aria-label="Flight-tape time-travel debugger and OTel trace evaluator" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
+    <section aria-labelledby="flight-tape-debugger-title" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
         <div className="space-y-1">
-          <h2 className="text-sm font-semibold text-fg">Flight-Tape Time-Travel Debugger &amp; OTel GenAI Trace Wedge</h2>
+          <h2 id="flight-tape-debugger-title" className="text-sm font-semibold text-fg">Flight-Tape Debugger</h2>
           <p className="text-xs text-fg-muted">
-            Ingest zero-cost OpenTelemetry GenAI traces into local SQLite WAL with automatic DLP secret scrubbing, fork counterfactual steps reusing cached upstream work at $0, and promote traces to Golden Evals.
+            Ingest OTel GenAI traces with DLP scrubbing, fork counterfactual steps reusing cached work, and promote to Golden Evals.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <SemanticBadge kind="opencore" labelOverride="$0 Local SQLite WAL Traces" />
-          <SemanticBadge kind={totalDlpRedactions > 0 ? "reconfirm" : "passed"} labelOverride={totalDlpRedactions > 0 ? `DLP Scrubbed · ${totalDlpRedactions}` : "DLP Verified Clean"} />
-          <SemanticBadge kind="live" labelOverride={`${tapes.length} Tapes · ${evalCases.length} Eval Cases`} />
+          <SemanticBadge kind="unmeasured" labelOverride="Local SQLite WAL traces · $0 declared" />
+          <SemanticBadge kind={dlpPartial ? "unmeasured" : totalDlpRedactions > 0 ? "reconfirm" : "passed"} labelOverride={dlpPartial ? `DLP unreported${totalDlpRedactions > 0 ? ` · ${totalDlpRedactions} (partial)` : ""}` : totalDlpRedactions > 0 ? `DLP Scrubbed · ${totalDlpRedactions}` : "DLP Verified Clean"} />
+          {listSource === "live" ? (
+            <SemanticBadge kind="live" labelOverride={`${tapes.length} Tapes · ${evalCases.length} Eval Cases`} />
+          ) : (
+            <SemanticBadge kind="simulated" labelOverride={`Local Fallback · ${tapes.length} Tapes · ${evalCases.length} Eval Cases`} />
+          )}
         </div>
       </div>
+
+      {listSource === "local_fallback" ? (
+        <div className="rounded-xs border border-warning/45 bg-warning-subtle px-3 py-1.5 font-mono text-xs text-fg">
+          DevX runtime unreachable — showing locally recorded tapes only (simulated).
+        </div>
+      ) : null}
 
       {!canMutate ? (
         <div className="rounded-xs border border-warning/45 bg-warning-subtle px-3 py-1.5 font-mono text-xs text-fg">
@@ -165,7 +176,7 @@ export function FlightTapeDebuggerPanel({
               <span>Active Flight-Tape</span>
               <select aria-label="Active flight-tape trace" value={activeTape?.trace_id ?? ""} onChange={(e) => setSelectedTraceId(e.target.value)} className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2 py-1 font-mono text-xs text-fg">
                 {tapes.map((t) => (
-                  <option key={t.trace_id} value={t.trace_id}>{`${t.trace_id} · ${t.title} ($${t.total_cost_usd.toFixed(4)})`}</option>
+                  <option key={t.trace_id} value={t.trace_id}>{`${t.trace_id} · ${t.title} (${t.total_cost_usd != null ? `$${t.total_cost_usd.toFixed(4)}` : "cost unmeasured"})${t.simulated ? " · simulated" : ""}`}</option>
                 ))}
               </select>
             </label>
@@ -173,8 +184,8 @@ export function FlightTapeDebuggerPanel({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {activeTape ? (
-            <code title={activeTape.tape_sha256} className="max-w-[240px] truncate rounded-xs border border-border bg-canvas px-2 py-0.5 font-mono text-[11px] text-accent">
-              {activeTape.tape_sha256}
+            <code title={activeTape.tape_sha256 ?? "unreported"} className="max-w-[240px] truncate rounded-xs border border-border bg-canvas px-2 py-0.5 font-mono text-[11px] text-accent">
+              {activeTape.tape_sha256 ?? "unreported"}
             </code>
           ) : null}
           <Button size="sm" variant="secondary" loading={busyAction === "promote"} disabled={!canMutate} onClick={() => { void handlePromoteEval(); }}>
@@ -196,14 +207,14 @@ export function FlightTapeDebuggerPanel({
         <div role="status" className="space-y-1.5 rounded-sm border border-ok/40 bg-ok-subtle px-3 py-2 font-mono text-xs text-fg">
           {replayReceipt ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>{`Counterfactual Fork Ready: ${forkBadgeId} · cached_steps_reused: ${replayReceipt.cached_steps_reused} · cost_delta_usd: ${replayReceipt.cost_delta_usd >= 0 ? "+" : ""}${replayReceipt.cost_delta_usd.toFixed(4)}`}</span>
+              <span>{`Counterfactual Fork Ready: ${forkBadgeId} · cached_steps_reused: ${replayReceipt.cached_steps_reused ?? "unreported"} · cost_delta_usd: ${replayReceipt.cost_delta_usd != null ? `${replayReceipt.cost_delta_usd >= 0 ? "+" : ""}${replayReceipt.cost_delta_usd.toFixed(4)}` : "unmeasured"}${replayReceipt.tape.simulated ? " · simulated" : ""}`}</span>
               <code className="max-w-[240px] truncate text-[11px] text-accent">{replayReceipt.tape_sha256}</code>
             </div>
           ) : null}
           {promotedCase ? (
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>{`Promoted Golden Eval Case: ${evalBadgeId} · source: ${promotedCase.trace_id} (${promotedCase.step_count} steps)`}</span>
-              <code className="max-w-[240px] truncate text-[11px] text-accent">{promotedCase.case_sha256}</code>
+              <span>{`Promoted Golden Eval Case: ${evalBadgeId} · source: ${promotedCase.trace_id ?? "unreported"} (${promotedCase.step_count != null ? `${promotedCase.step_count} steps` : "steps unreported"})${promotedCase.simulated ? " · simulated" : ""}`}</span>
+              <code className="max-w-[240px] truncate text-[11px] text-accent">{promotedCase.case_sha256 ?? "unreported"}</code>
             </div>
           ) : null}
         </div>
@@ -229,19 +240,19 @@ export function FlightTapeDebuggerPanel({
               <li key={`${activeTape?.trace_id}-${st.step_index}`} className="space-y-1 rounded-sm border border-border bg-chrome p-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <div className="flex flex-wrap items-center gap-1.5 font-mono">
-                    <span className="rounded-xs border border-border bg-canvas px-1.5 py-0.5 text-[10px] text-fg">{`#${st.step_index}`}</span>
+                    <span className="rounded-xs border border-border bg-canvas px-1.5 py-0.5 text-[11px] text-fg">{`#${st.step_index}`}</span>
                     <span className="font-semibold text-fg">{st.node_name}</span>
                     <span className="text-[11px] text-accent">{`${st.span_kind} · ${st.model_id}`}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
-                    {st.cached_reuse ? <SemanticBadge kind="passed" labelOverride="Cached Upstream · $0" /> : <span className="text-fg-muted">{`$${st.cost_usd.toFixed(4)}`}</span>}
+                    {st.cached_reuse ? <SemanticBadge kind="passed" labelOverride="Cached Upstream · $0" /> : <span className="text-fg-muted">{st.cost_usd != null ? `$${st.cost_usd.toFixed(4)}` : "cost unmeasured"}</span>}
                     {st.dlp_redacted ? <SemanticBadge kind="reconfirm" labelOverride="DLP Scrubbed" /> : null}
                   </div>
                 </div>
                 <p className="truncate font-mono text-[11px] text-fg-muted">{st.prompt}</p>
-                <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-fg-muted">
-                  <span>{`${st.duration_ms}ms · ${st.input_tokens + st.output_tokens} tok`}</span>
-                  <code title={st.step_sha256} className="max-w-[240px] truncate text-accent">{st.step_sha256}</code>
+                <div className="flex items-center justify-between gap-2 font-mono text-[11px] text-fg-muted">
+                  <span>{st.duration_ms != null ? `${st.duration_ms}ms` : "duration unmeasured"}{st.input_tokens != null || st.output_tokens != null ? ` · ${(st.input_tokens ?? 0) + (st.output_tokens ?? 0)} tok` : " · tokens unmeasured"}</span>
+                  <code title={st.step_sha256 ?? "unreported"} className="max-w-[240px] truncate text-accent">{st.step_sha256 ?? "unreported"}</code>
                 </div>
               </li>
             ))}
@@ -280,7 +291,7 @@ export function FlightTapeDebuggerPanel({
                 {evalCases.slice(0, 4).map((c) => (
                   <li key={c.case_id} className="flex items-center justify-between gap-2 rounded-xs border border-border bg-canvas px-2 py-1 text-fg">
                     <span className="truncate">{`${c.case_id} · ${c.title}`}</span>
-                    <code title={c.case_sha256} className="max-w-[240px] truncate text-[10px] text-accent">{c.case_sha256}</code>
+                    <code title={c.case_sha256 ?? "unreported"} className="max-w-[240px] truncate text-[11px] text-accent">{c.case_sha256 ?? "unreported"}</code>
                   </li>
                 ))}
               </ul>

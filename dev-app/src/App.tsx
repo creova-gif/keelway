@@ -4,9 +4,10 @@ import { GoldenThreadJourneyBar, isGoldenThreadScopedView } from "@/components/p
 import { PLATFORM_VIEWS, PlatformViewList } from "@/components/platform/PlatformViewList";
 import { useUnifiedPlatformState } from "@/components/platform/useUnifiedPlatformState";
 import { CommandPalette, type CommandPaletteSettingItem } from "@/components/shell/CommandPalette";
-import { DevAppShell, type CompanionTab, type LogsDrawerTab } from "@/components/shell/DevAppShell";
-import { OnboardingModal } from "@/components/shell/OnboardingModal";
+import { AgentsRailList, DevAppShell, type CompanionTab, type LogsDrawerTab, type RuntimeHealthState } from "@/components/shell/DevAppShell";
+import { FleetOverlay } from "@/components/shell/FleetOverlay";
 import { ToastViewport } from "@/components/shell/ToastViewport";
+import { OnboardingModal } from "@/components/shell/OnboardingModal";
 import {
   FilesExplorerSidebar, type FilesExplorerSidebarProps,
 } from "@/components/screens/FilesExplorerSidebar";
@@ -36,6 +37,8 @@ import { publishAirGapState, subscribeCrossTabState } from "@/lib/crossTabSync";
 import { ShellErrorFallback, ViewErrorBoundary } from "@/components/shell/ViewErrorBoundary";
 import { BrandLoader } from "@/components/ui/BrandLoader";
 import { SurfaceState } from "@/components/ui/StateKit";
+import { Button } from "@/components/ui/Button";
+import { OperatorHelpCenter } from "@/components/platform/OperatorHelpCenter";
 import { pushToast } from "@/lib/toasts";
 import type { NotificationTarget } from "@/lib/notifications";
 import {
@@ -48,8 +51,8 @@ import { isKnownWorkspaceId } from "@/lib/workspaceLinks";
 import type { TaskQueueFilters } from "@/components/screens/TaskQueueView";
 import type {
   CodeSymbolItem, ContrastMode, DensityMode, EgressTelemetryState, FileDiffHunk, LocaleCode,
-  OpenCoreWeightItem, P10ApprovalDecisionPayload, P10ApprovalReceipt, P10ScopedRuleSpec,
-  PlatformViewId, RailSection, ApprovalRuleItem, SettingsSubSection, SidebarTaskItem, ThemeMode,
+  OpenCoreWeightItem, P10ApprovalDecisionPayload, P10ApprovalReceipt, P10DecisionSubmitMeta, P10ScopedRuleSpec,
+  PlatformViewId, RailSection, ApprovalRuleItem, SettingsSubSection, SidebarTaskItem, TaskStatus, ThemeMode,
   WorkspaceFileNode,
 } from "@/lib/types";
 
@@ -121,6 +124,8 @@ export function App({
       : false,
   );
   const effectiveMobileCompanion = isMobileCompanion ?? (urlInit.companion || isNarrowViewport);
+  const [runtimeHealth, setRuntimeHealth] = useState<RuntimeHealthState>("checking");
+  const runtimeOffline = runtimeHealth === "unreachable";
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
@@ -182,6 +187,7 @@ export function App({
     } catch { /* private mode */ }
   }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [fleetOverlayOpen, setFleetOverlayOpen] = useState(false);
   // The palette opens programmatically (no Dialog.Trigger), so Radix cannot
   // restore focus on close — capture the invoker and return focus ourselves
   // (WCAG 2.4.3 focus order continuity).
@@ -209,6 +215,9 @@ export function App({
     return isTestEnv ? INITIAL_TASKS[0]!.id : "";
   });
   const [receiptsByProposalId, setReceiptsByProposalId] = useState<Record<string, P10ApprovalReceipt>>({});
+  // Boot-time task deep links can't be judged against the seed list in prod —
+  // the authoritative list arrives via listAgentRuns. Defer the verdict.
+  const pendingTaskIdRef = useRef<string | null>(null);
   // Level-1 task queue (NO_CODE_TASKS_V2 §2): the Tasks rail section contains
   // a queue surface and the Level-2 workspace. Unfrozen, the workspace stays
   // the default landing (legacy IA + deep-link contract); under the P4
@@ -279,11 +288,24 @@ export function App({
   const [activeModelId, setActiveModelId] = useState("keelway-core:7b");
   const [activeModelLabel, setActiveModelLabel] = useState("coder-7b v2.5.1");
 
-  const approvalHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const approvalHeadingNodeRef = useRef<HTMLHeadingElement | null>(null);
+  const approvalHeadingFocusPendingRef = useRef(false);
+  // Callback ref: when a jump-to-gate is pending, focus the heading the
+  // moment it mounts instead of racing a timer against the commit.
+  const approvalHeadingRef = useCallback((node: HTMLHeadingElement | null) => {
+    approvalHeadingNodeRef.current = node;
+    if (node && approvalHeadingFocusPendingRef.current) {
+      approvalHeadingFocusPendingRef.current = false;
+      // Defer past the palette's close/focus-restore so the gate heading wins.
+      setTimeout(() => node.focus(), 0);
+    }
+  }, []);
   const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const navNonceRef = useRef(0);
   const airGapLockedRef = useRef(egress.airGapLocked);
   airGapLockedRef.current = egress.airGapLocked;
+  const airGapModeRef = useRef(egress.mode);
+  airGapModeRef.current = egress.mode;
   const airGapReqSeqRef = useRef(0);
 
   // Server-authoritative task list: `/v1/agent/runs` merges live loops with
@@ -308,6 +330,14 @@ export function App({
               ? prev
               : (mapped[0]?.id ?? prev),
         );
+        const pendingTaskId = pendingTaskIdRef.current;
+        if (pendingTaskId) {
+          pendingTaskIdRef.current = null;
+          if (!mapped.some((t) => t.id === pendingTaskId)) {
+            recordDiagnostic("route-failure", "routing", "unknown task id — opened default task");
+            setPoliteAnnouncement("Unknown task in the URL — opened the default task.");
+          }
+        }
       });
     };
     hydrateRuns();
@@ -331,15 +361,6 @@ export function App({
       })
       .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const handleBumpRecordSeq = useCallback(() => {
-    let nextVal = 1284;
-    setRecordSeqLatest((prev) => {
-      nextVal = prev + 1;
-      return nextVal;
-    });
-    return nextVal;
   }, []);
 
   const handleJumpToIdeComposer = useCallback(
@@ -370,10 +391,19 @@ export function App({
     renderPlatformCanvas,
   } = useUnifiedPlatformState({
     onJumpToIdeComposer: handleJumpToIdeComposer,
-    onBumpRecordSeq: handleBumpRecordSeq,
     initialView: urlInit.view,
     initialWorkspaceId: urlInit.workspace,
   });
+
+  // Canonical gate count: task gates + agent-level P-10 holds. Every chrome
+  // surface (title, rail chip, Overview stat, queue) derives from this so the
+  // numbers can never disagree.
+  const pendingApprovalCount = useMemo(
+    () =>
+      tasks.filter((t) => t.status === "needs_approval").length +
+      agents.filter((a) => a.status === "needs_approval").length,
+    [tasks, agents],
+  );
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -424,46 +454,56 @@ export function App({
   }, []);
 
   const urlSyncMountedRef = useRef(false);
+  const urlNavSigRef = useRef("");
   useEffect(() => {
     if (typeof window === "undefined" || !window.history?.replaceState) return;
     try {
       const url = new URL(window.location.href);
+      const taskParam =
+        activeTaskId === NEW_RUN_DRAFT_ID
+          ? undefined
+          : platformView === "chat"
+            ? activeTaskId
+            : platformView === "ide" && (activeSection !== "tasks" || taskDetailOpen)
+              ? activeTaskId
+              : undefined;
+      const paneParam =
+        platformView === "ide" && activeSection === "tasks" && !taskDetailOpen && tasksPane === "approvals"
+          ? "approvals"
+          : undefined;
+      const agentParam =
+        platformView === "agents" && agents.some((a) => a.id === activeAgentProfileId)
+          ? (activeAgentProfileId ?? undefined)
+          : undefined;
+      const workspaceParam = activeWorkspaceId !== "default" ? activeWorkspaceId : undefined;
       applyRouteToUrl(url, {
         view: platformView,
         section: activeSection,
         settings: settingsSubSection,
-        task:
-          activeTaskId === NEW_RUN_DRAFT_ID
-            ? undefined
-            : platformView === "chat"
-              ? activeTaskId
-              : platformView === "ide" && (activeSection !== "tasks" || taskDetailOpen)
-                ? activeTaskId
-                : undefined,
+        task: taskParam,
         taskStatus: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.status || undefined : undefined,
         taskAgent: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.agent || undefined : undefined,
         taskPriority: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.priority || undefined : undefined,
         taskBranch: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.branch || undefined : undefined,
         taskQ: platformView === "ide" && activeSection === "tasks" ? taskQueueFilters.q || undefined : undefined,
-        pane:
-          platformView === "ide" && activeSection === "tasks" && !taskDetailOpen && tasksPane === "approvals"
-            ? "approvals"
-            : undefined,
+        pane: paneParam,
         seq: typeof recordSelectedSeq === "number" ? recordSelectedSeq : undefined,
-        agent:
-          platformView === "agents" && agents.some((a) => a.id === activeAgentProfileId)
-            ? (activeAgentProfileId ?? undefined)
-            : undefined,
-        workspace: activeWorkspaceId !== "default" ? activeWorkspaceId : undefined,
+        agent: agentParam,
+        workspace: workspaceParam,
       });
       const next = `${url.pathname}${url.search}${url.hash}`;
       const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
       if (next === current) return;
-      if (!urlSyncMountedRef.current) {
-        urlSyncMountedRef.current = true;
-        window.history.replaceState(window.history.state, "", next);
-      } else {
+      // Structural navigation pushes a history entry; transient filter/search
+      // params replace in place so typing doesn't bury the Back button.
+      const navSig = [platformView, activeSection, settingsSubSection ?? "", taskParam ?? "", paneParam ?? "", String(recordSelectedSeq ?? ""), agentParam ?? "", workspaceParam ?? ""].join("|");
+      const shouldPush = urlSyncMountedRef.current && urlNavSigRef.current !== navSig;
+      urlSyncMountedRef.current = true;
+      urlNavSigRef.current = navSig;
+      if (shouldPush) {
         window.history.pushState(window.history.state, "", next);
+      } else {
+        window.history.replaceState(window.history.state, "", next);
       }
     } catch {
       /* constrained env — URL sync is best-effort */
@@ -479,9 +519,10 @@ export function App({
           activeSection === "tasks" && !taskDetailOpen && tasksPane === "approvals"
             ? "approvals"
             : undefined,
+        pendingGates: pendingApprovalCount,
       });
     }
-  }, [platformView, activeSection, taskDetailOpen, tasksPane]);
+  }, [platformView, activeSection, taskDetailOpen, tasksPane, pendingApprovalCount]);
 
   useEffect(() => {
     if (urlInit.invalidView) {
@@ -491,8 +532,13 @@ export function App({
       recordDiagnostic("route-failure", "routing", "invalid seq param — ignored");
       setPoliteAnnouncement("Invalid record sequence in the URL — ignored.");
     } else if (urlInit.task && !INITIAL_TASKS.some((t) => t.id === urlInit.task)) {
-      recordDiagnostic("route-failure", "routing", "unknown task id — opened default task");
-      setPoliteAnnouncement("Unknown task in the URL — opened the default task.");
+      if (isTestEnv) {
+        recordDiagnostic("route-failure", "routing", "unknown task id — opened default task");
+        setPoliteAnnouncement("Unknown task in the URL — opened the default task.");
+      } else {
+        // Seed list is not authoritative in prod — wait for the runs fetch.
+        pendingTaskIdRef.current = urlInit.task;
+      }
     }
     if (urlInit.agent && !isKnownAgentId(urlInit.agent)) {
       recordDiagnostic("route-failure", "routing", "unknown agent id — opened agent registry");
@@ -643,6 +689,7 @@ export function App({
   const handleSelectSettingsSubSection = useCallback(
     (nextSub: SettingsSubSection) => {
       setPlatformView("ide");
+      setActiveSection("settings");
       setSettingsSubSection(nextSub);
     },
     [setPlatformView],
@@ -698,10 +745,11 @@ export function App({
     const desired = explicitNext ?? !previous;
     airGapLockedRef.current = desired;
     const reqSeq = ++airGapReqSeqRef.current;
+    const previousMode = airGapModeRef.current;
     setEgress((prev) => ({
       ...prev,
       airGapLocked: desired,
-      mode: desired ? "air_gapped_verified" : "unmeasured",
+      mode: desired ? "air_gapped_unverified" : "unmeasured",
     }));
     try {
       const res = await toggleAirGap(desired);
@@ -712,7 +760,7 @@ export function App({
     } catch {
       if (!mountedRef.current || reqSeq !== airGapReqSeqRef.current) return;
       airGapLockedRef.current = previous;
-      setEgress((curr) => ({ ...curr, airGapLocked: previous, mode: previous ? "air_gapped_verified" : "unmeasured" }));
+      setEgress((curr) => ({ ...curr, airGapLocked: previous, mode: previousMode }));
     }
   }, []);
 
@@ -720,7 +768,7 @@ export function App({
     if (typeof window === "undefined") return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      if (document.querySelector('[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]')) return;
       if (isEditableKeyboardTarget(event.target)) return;
       if (
         event.altKey &&
@@ -737,11 +785,35 @@ export function App({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [handleToggleAirGap]);
 
-  const handleJumpToApprovalHeading = useCallback(() => {
-    const pendingTask = tasks.find((t) => t.status === "needs_approval");
-    openTaskDetail(pendingTask?.id);
-    setTimeout(() => approvalHeadingRef.current?.focus(), 0);
-  }, [openTaskDetail, tasks]);
+  const handleJumpToApprovalHeading = useCallback((taskId?: string) => {
+    const pendingTask = taskId
+      ? tasks.find((t) => t.id === taskId)
+      : tasks.find((t) => t.status === "needs_approval");
+    if (pendingTask) {
+      openTaskDetail(pendingTask.id);
+    } else {
+      // All gates are held by agents — land on the approvals queue
+      // itself rather than a stale or empty task detail.
+      setTaskDetailOpen(false);
+      setTasksPane("approvals");
+      handleSelectSection("tasks");
+    }
+    // Flag a pending focus — the callback ref fires on mount. If the heading
+    // is already mounted (queue already open), focus directly.
+    approvalHeadingFocusPendingRef.current = true;
+    setTimeout(() => {
+      const node = approvalHeadingNodeRef.current;
+      if (node && approvalHeadingFocusPendingRef.current) {
+        approvalHeadingFocusPendingRef.current = false;
+        node.focus();
+      }
+    }, 0);
+    // If no gate card mounts within a few seconds, drop the pending flag so
+    // a later-unrelated mount doesn't steal focus.
+    setTimeout(() => {
+      approvalHeadingFocusPendingRef.current = false;
+    }, 4000);
+  }, [openTaskDetail, tasks, handleSelectSection]);
 
   const handleSelectActiveModel = useCallback(
     (nextModelId: string, nextModelLabel: string) => {
@@ -752,26 +824,44 @@ export function App({
   );
 
   const handleProposalDecision = useCallback(
-    (payload: P10ApprovalDecisionPayload): P10ApprovalReceipt => {
-      const nextSeq = recordSeqLatest + 1;
-      const receipt = buildApprovalReceipt(payload, nextSeq);
+    (payload: P10ApprovalDecisionPayload, meta?: P10DecisionSubmitMeta): P10ApprovalReceipt => {
+      const proposal = INITIAL_PROPOSALS.find((p) => p.id === payload.proposalId);
+      const recordSeq = meta?.recordSeq;
+      const receipt = buildApprovalReceipt(payload, recordSeq, meta?.proposalTitle ?? proposal?.title);
       setReceiptsByProposalId((prev) => ({ ...prev, [payload.proposalId]: receipt }));
-      setRecordSeqLatest(nextSeq);
+      if (meta?.recordSeq != null) {
+        setRecordSeqLatest((prev) => Math.max(prev, meta.recordSeq!));
+      }
+      const agentStatus = meta?.agentStatus;
+      const nextStatus: TaskStatus | null =
+        agentStatus === "awaiting_approval"
+          ? "needs_approval"
+          : agentStatus === "running"
+            ? "running"
+            : agentStatus === "completed"
+              ? "done"
+              : agentStatus === "failed"
+                ? "failed"
+                : null;
       setTasks((prev) =>
         prev.map((t) =>
           t.id === payload.taskId
-            ? { ...t, status: payload.decision === "deny" ? "ready" : "done", updatedAt: "just now" }
+            ? { ...t, status: nextStatus ?? t.status }
             : t,
         ),
       );
       pushToast(
         payload.decision === "deny" ? "danger" : "ok",
-        payload.decision === "deny" ? "P-10 denied — run aborted" : "P-10 approved — receipt sealed",
-        `seq ${nextSeq} · ${payload.decision}`,
+        payload.decision === "deny"
+          ? "P-10 denied — run aborted"
+          : recordSeq != null
+            ? "P-10 approved — receipt sealed"
+            : "P-10 approved — recorded",
+        recordSeq != null ? `seq ${recordSeq} · ${payload.decision}` : `${payload.decision} · local record`,
       );
       return receipt;
     },
-    [recordSeqLatest],
+    [],
   );
 
   const handleCreateScopedRule = useCallback(
@@ -929,6 +1019,14 @@ export function App({
   );
 
   const contextSidebarContent = useMemo(() => {
+    // F6: the queue view already renders the full run listbox in the canvas —
+    // the sidebar keeps only the agents rail there instead of a duplicate list.
+    if (activeSection === "tasks" && !taskDetailOpen && tasksPane === "queue") {
+      return <AgentsRailList agents={agents} onSelectAgent={(agentId) => {
+        setActiveAgentProfileId(agentId);
+        handleSelectPlatformView("agents");
+      }} />;
+    }
     if (activeSection === "files") {
       const effectiveProps: FilesExplorerSidebarProps = filesSidebarProps ?? {
         tree: workspaceFiles,
@@ -941,7 +1039,7 @@ export function App({
         onSelectFile: (path: string) =>
           setFilesNavTarget({ path, line: 1, nonce: ++navNonceRef.current }),
         onSelectSymbol: (sym: CodeSymbolItem) =>
-          setFilesNavTarget({ path: sym.path, line: sym.line, nonce: ++navNonceRef.current }),
+          setFilesNavTarget({ path: sym.path, line: sym.line ?? undefined, nonce: ++navNonceRef.current }),
       };
       return <FilesExplorerSidebar {...effectiveProps} />;
     }
@@ -956,8 +1054,9 @@ export function App({
     }
     return undefined;
   }, [
-    activeSection, driftedRulesCount, filesNavTarget?.path, filesSidebarProps,
-    handleSelectSettingsSubSection, settingsSubSection, workspaceFiles, workspaceSymbols,
+    activeSection, agents, driftedRulesCount, filesNavTarget?.path, filesSidebarProps,
+    handleSelectPlatformView, handleSelectSettingsSubSection, settingsSubSection,
+    taskDetailOpen, tasksPane, workspaceFiles, workspaceSymbols,
   ]);
 
   const contextSidebarLabel =
@@ -967,9 +1066,9 @@ export function App({
         ? "Settings navigation"
         : undefined;
 
-  const pendingApprovalCount = useMemo(
-    () => tasks.filter((t) => t.status === "needs_approval").length,
-    [tasks],
+  const activeWorkspaceName = useMemo(
+    () => workspaces.find((w) => w.id === activeWorkspaceId)?.name,
+    [workspaces, activeWorkspaceId],
   );
 
   const routePane =
@@ -982,6 +1081,23 @@ export function App({
     pane: routePane,
   });
   const mainAriaLabel = resolveMainAriaLabel(platformView, activeSection, routePane);
+
+  // The companion's current tab reflects where the user actually is — not
+  // the last tab tapped — so aria-current stays truthful after in-content
+  // navigation (e.g. an open → jump into a gate or the record ledger).
+  const activeGateTaskSelected = taskDetailOpen && tasks.some(
+    (t) => t.id === activeTaskId && t.status === "needs_approval",
+  );
+  const derivedCompanionTab: CompanionTab | null =
+    activeSection === "record"
+      ? "record"
+      : activeSection === "settings"
+        ? "status"
+        : activeSection === "tasks"
+          ? tasksPane === "approvals" || activeGateTaskSelected
+            ? "approvals"
+            : "tasks"
+          : null;
 
   const tasksWorkspaceEl = (
     <TasksWorkspace
@@ -998,6 +1114,7 @@ export function App({
       onToggleReview={setReviewOpen}
       renderReviewInShell={!effectiveMobileCompanion}
       isCompanion={effectiveMobileCompanion}
+      runtimeReachable={!runtimeOffline}
       onSelectActiveModel={handleSelectActiveModel}
       logsOpen={logsOpen}
       onToggleLogs={setLogsOpen}
@@ -1026,11 +1143,14 @@ export function App({
       onNewTask={handleNewTask}
       filters={taskQueueFilters}
       onFiltersChange={setTaskQueueFilters}
-      approvalsCount={pendingProposals.length}
+      approvalsCount={pendingApprovalCount}
       onOpenApprovals={() => {
         setTaskDetailOpen(false);
         setTasksPane("approvals");
       }}
+      onOpenFleet={() => setFleetOverlayOpen(true)}
+      isCompanion={effectiveMobileCompanion}
+      offline={runtimeOffline}
     />
   );
 
@@ -1039,10 +1159,18 @@ export function App({
       proposals={pendingProposals}
       receipts={receiptsByProposalId}
       tasks={tasks}
+      agents={agents}
       onSubmitDecision={handleProposalDecision}
       onCreateScopedRule={handleCreateScopedRule}
       onOpenTask={openTaskDetail}
+      onOpenAgent={(agentId) => {
+        setActiveAgentProfileId(agentId);
+        handleSelectPlatformView("agents");
+      }}
       onBackToQueue={() => setTasksPane("queue")}
+      externalHeadingRef={approvalHeadingRef}
+      offline={runtimeOffline}
+      isCompanion={effectiveMobileCompanion}
     />
   );
 
@@ -1076,7 +1204,10 @@ export function App({
           />
         }
         agents={agents}
-        onSelectAgent={() => handleSelectPlatformView("agents")}
+        onSelectAgent={(agentId) => {
+          setActiveAgentProfileId(agentId);
+          handleSelectPlatformView("agents");
+        }}
         sidebarHeader={
           <PlatformSidebarHeader
             activeView={platformView}
@@ -1141,8 +1272,8 @@ export function App({
                 setReviewStatus("reverted");
               }}
               onAskForChanges={(hunk) => {
-                const endLine = Math.max(hunk.newStart, hunk.newStart + Math.max(hunk.additions - 1, 0));
-                setComposerValue(`Please revise ${hunk.path}:${hunk.newStart}-${endLine} — `);
+                const endLine = hunk.newStart != null && hunk.additions != null ? Math.max(hunk.newStart, hunk.newStart + Math.max(hunk.additions - 1, 0)) : null;
+                setComposerValue(`Please revise ${hunk.path}${endLine != null ? `:${hunk.newStart}-${endLine}` : ""} — `);
                 openTaskDetail();
                 setTimeout(() => composerTextareaRef.current?.focus(), 0);
               }}
@@ -1169,7 +1300,10 @@ export function App({
         onSwitchToLocalModel={() => handleSelectActiveModel("keelway-core:7b", "coder-7b v2.5.1")}
         onGoOffline={() => void handleToggleAirGap(true)}
         onOpenCommandPalette={() => handlePaletteOpenChange(true)}
+        onRuntimeHealthChange={setRuntimeHealth}
+        onOpenFleetOverlay={() => setFleetOverlayOpen((v) => !v)}
         onOpenNotificationTarget={handleOpenNotificationTarget}
+        workspaceName={activeWorkspaceName}
         workspaceBranch={workspaceBranch}
         activeModelLabel={activeModelLabel}
         recordSeqLatest={recordSeqLatest}
@@ -1178,8 +1312,11 @@ export function App({
         politeAnnouncement={politeAnnouncement}
         isDesktopApp={isDesktopApp}
         isMobileCompanion={effectiveMobileCompanion}
-        activeCompanionTab={companionTab}
-        onSelectCompanionTab={setCompanionTab}
+        activeCompanionTab={derivedCompanionTab}
+        onSelectCompanionTab={(tab) => {
+          setCompanionTab(tab);
+          if (tab === "status") setSettingsSubSection("health");
+        }}
       >
         <ViewErrorBoundary
           boundaryName={`${platformView} view`}
@@ -1189,6 +1326,22 @@ export function App({
         <Suspense fallback={lazyScreenFallback}>
         {faultView === platformView ? (
           <FaultThrower view={platformView} />
+        ) : frozenViewsEnabled() && platformView === "docs" ? (
+          // The docs studio is frozen, but the operator Help center is a
+          // console facility — the route serves help-only under the freeze.
+          <div className="h-full overflow-y-auto">
+            <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+                <div className="space-y-1">
+                  <h1 className="text-base font-semibold text-fg">Help center</h1>
+                  <p className="text-xs text-fg-muted">
+                    Operator guides, recovery paths and the console's vocabulary. The legacy docs studio stays frozen.
+                  </p>
+                </div>
+              </div>
+              <OperatorHelpCenter />
+            </div>
+          </div>
         ) : frozenViewsEnabled() && isFrozenView(platformView) ? (
           // Frozen surface — route stays live; the P4 console hides it behind
           // an honest restricted state instead of a 404 or deleted code.
@@ -1197,6 +1350,11 @@ export function App({
               kind="restricted"
               title={`${PLATFORM_VIEWS.find((v) => v.id === platformView)?.label ?? platformView} is frozen in the P4 console`}
               body="This surface was frozen by the P4 information-architecture consolidation. Its route stays live for deep links and recovery — set VITE_KW_FROZEN_VIEWS=off or localStorage kw.frozen_views=off to unfreeze it."
+              action={
+                <Button size="sm" variant="secondary" onClick={() => handleSelectPlatformView("docs")}>
+                  Open Help center
+                </Button>
+              }
             />
           </div>
         ) : platformView === "home" ? (
@@ -1258,6 +1416,7 @@ export function App({
             onSelectSeq={setRecordSelectedSeq}
             verifyRequestNonce={recordVerifyNonce}
             onOpenDiffInReview={handleOpenDiffInReview}
+            onOpenHelp={() => handleSelectPlatformView("docs")}
           />
         ) : (
           <SettingsWorkspace
@@ -1287,11 +1446,45 @@ export function App({
             onOpenRecordAudit={() => handleOpenRecordAudit()}
             subscriptionTier={subscriptionTier}
             onChangeSubscriptionTier={setSubscriptionTier}
+            agentsPanel={renderPlatformCanvas({
+              selectedSeq: recordSelectedSeq,
+              onSelectSeq: setRecordSelectedSeq,
+              profiledAgentId: activeAgentProfileId,
+              onProfiledAgentChange: setActiveAgentProfileId,
+              verifyRequestNonce: recordVerifyNonce,
+              onOpenDiffInReview: handleOpenDiffInReview,
+              view: "agents",
+            })}
+            infrastructurePanel={renderPlatformCanvas({
+              selectedSeq: recordSelectedSeq,
+              onSelectSeq: setRecordSelectedSeq,
+              profiledAgentId: activeAgentProfileId,
+              onProfiledAgentChange: setActiveAgentProfileId,
+              verifyRequestNonce: recordVerifyNonce,
+              onOpenDiffInReview: handleOpenDiffInReview,
+              view: "operations",
+            })}
+            compliancePanel={renderPlatformCanvas({
+              selectedSeq: recordSelectedSeq,
+              onSelectSeq: setRecordSelectedSeq,
+              profiledAgentId: activeAgentProfileId,
+              onProfiledAgentChange: setActiveAgentProfileId,
+              verifyRequestNonce: recordVerifyNonce,
+              onOpenDiffInReview: handleOpenDiffInReview,
+              view: "security",
+            })}
           />
         )}
         </Suspense>
         </ViewErrorBoundary>
       </DevAppShell>
+
+      <FleetOverlay
+        open={fleetOverlayOpen}
+        onOpenChange={setFleetOverlayOpen}
+        tasks={tasks}
+        onSelectTask={openTaskDetail}
+      />
 
       <CommandPalette
         open={paletteOpen}
@@ -1311,11 +1504,13 @@ export function App({
           handleSelectSection("files");
         }}
         onSelectSymbol={(sym) => {
-          setFilesNavTarget({ path: sym.path, line: sym.line, nonce: ++navNonceRef.current });
+          setFilesNavTarget({ path: sym.path, line: sym.line ?? undefined, nonce: ++navNonceRef.current });
           handleSelectSection("files");
         }}
         onSelectSettingOrModel={handleSelectSettingOrModel}
       />
+
+      <ToastViewport />
 
       <OnboardingModal
         open={onboardingOpen}
@@ -1324,16 +1519,17 @@ export function App({
           setOnboardingOpen(next);
         }}
         defaultWorkspacePath={workspacePath}
-        onComplete={({ workspacePath: chosenPath, branch, firstTask }) => {
+        onComplete={({ workspacePath: chosenPath, branch, firstTask, routingPolicy, defaultModel, defaultModelLabel }) => {
           markOnboarded();
           setWorkspacePath(chosenPath);
           if (branch) setWorkspaceBranch(branch);
+          // Honor the step-2 choices — a routing pick that does nothing
+          // would be a dishonest safety affordance.
+          handleSelectActiveModel(defaultModel, defaultModelLabel);
+          if (routingPolicy === "local_only") void handleToggleAirGap(true);
           if (firstTask) {
             setComposerValue(firstTask);
-            setTaskDetailOpen(false);
-            setTasksPane("queue");
-            handleSelectSection("tasks");
-            setTimeout(() => composerTextareaRef.current?.focus(), 60);
+            handleNewTask();
           }
         }}
         onOpenSettingsLater={() => {
@@ -1341,8 +1537,6 @@ export function App({
           handleSelectSection("settings");
         }}
       />
-
-      <ToastViewport />
     </>
     </ViewErrorBoundary>
   );

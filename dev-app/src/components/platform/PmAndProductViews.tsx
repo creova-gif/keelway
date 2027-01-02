@@ -22,7 +22,7 @@ export interface ProjectManagerViewProps {
   onUpdateIssueDetails?: (
     issueId: string,
     updates: { description?: string; dependencies?: string[]; linkedPrdId?: string },
-  ) => void;
+  ) => Promise<boolean>;
   onOpenInIde?: (prefill: string) => void;
 }
 
@@ -62,11 +62,11 @@ export function ProjectManagerView({
 
   const [newTitle, setNewTitle] = useState("");
   const [newPriority, setNewPriority] = useState<PmIssuePriority>("high");
-  const [newAgent, setNewAgent] = useState(agents[0]?.id ?? "feature-coder");
+  const [newAgent, setNewAgent] = useState(agents[0]?.id ?? "");
 
   const [draftDesc, setDraftDesc] = useState("");
   const [draftDeps, setDraftDeps] = useState("");
-  const [draftPrd, setDraftPrd] = useState("PRD-01");
+  const [draftPrd, setDraftPrd] = useState("");
 
   useEffect(() => {
     setLocalIssues(issues);
@@ -80,7 +80,7 @@ export function ProjectManagerView({
           ...iss,
           dependencies: p?.dependencies ?? iss.dependencies,
           linkedPrdId: p?.linkedPrdId ?? iss.linkedPrdId,
-          description: p?.description ?? `Deliver ${iss.title} under Seatbelt isolation with SHA-256 Record provenance.`,
+          description: p?.description ?? iss.description,
         };
       }),
     [localIssues, patchesById],
@@ -94,6 +94,21 @@ export function ProjectManagerView({
   const doneCount = useMemo(() => enrichedIssues.filter((iss) => iss.status === "done").length, [enrichedIssues]);
   const totalCount = enrichedIssues.length;
   const velocityPct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+  const modalLabel = useMemo(
+    () =>
+      (key: "sprint" | "milestone") => {
+        const counts = new Map<string, number>();
+        for (const iss of enrichedIssues) {
+          const v = iss[key];
+          if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+        }
+        if (!counts.size) return null;
+        return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+      },
+    [enrichedIssues],
+  );
+  const sprintLabel = modalLabel("sprint") ?? "Sprint unreported";
+  const milestoneLabel = modalLabel("milestone");
   const inspectedIssue = useMemo(() => enrichedIssues.find((i) => i.id === inspectedIssueId) ?? null, [enrichedIssues, inspectedIssueId]);
 
   const knownPrdIds = useMemo(() => {
@@ -109,9 +124,9 @@ export function ProjectManagerView({
       return;
     }
     setInspectedIssueId(iss.id);
-    setDraftDesc(iss.description);
+    setDraftDesc(iss.description ?? "");
     setDraftDeps(iss.dependencies.join(", "));
-    setDraftPrd(iss.linkedPrdId ?? "PRD-01");
+    setDraftPrd(iss.linkedPrdId ?? "");
     setSavedInspectId(null);
   };
 
@@ -121,8 +136,9 @@ export function ProjectManagerView({
     const deps = draftDeps.split(",").map((d) => d.trim()).filter(Boolean);
     const updates: LocalIssuePatch = { description: draftDesc, dependencies: deps, linkedPrdId: draftPrd.trim() || undefined };
     setPatchesById((prev) => ({ ...prev, [inspectedIssue.id]: updates }));
-    setSavedInspectId(inspectedIssue.id);
-    onUpdateIssueDetails?.(inspectedIssue.id, updates);
+    void Promise.resolve(onUpdateIssueDetails?.(inspectedIssue.id, updates)).then((ok) => {
+      setSavedInspectId(ok === true ? inspectedIssue.id : null);
+    });
   };
 
   const handleSubmitIssue = (e: React.FormEvent) => {
@@ -135,10 +151,9 @@ export function ProjectManagerView({
         title: clean,
         status: "todo",
         priority: newPriority,
-        sprint: "Sprint 14 · Sovereign Platform",
-        milestone: "v1.1 Unified GA",
         dependencies: [],
         assignedAgentId: newAgent,
+        seeded: true,
       },
       ...prev,
     ]);
@@ -153,7 +168,7 @@ export function ProjectManagerView({
 
   const handleDelegate = (issueId: string) => {
     setLocalIssues((prev) =>
-      prev.map((iss) => (iss.id === issueId ? { ...iss, status: "in_progress", assignedAgentId: iss.assignedAgentId ?? "feature-coder" } : iss)),
+      prev.map((iss) => (iss.id === issueId ? { ...iss, status: "in_progress", assignedAgentId: iss.assignedAgentId } : iss)),
     );
     onDelegateIssueToAgent(issueId);
   };
@@ -162,16 +177,16 @@ export function ProjectManagerView({
     <div className="mx-auto max-w-6xl space-y-5 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">Project Manager · Linear-Style Issues &amp; Sprints</h1>
+          <h1 className="text-base font-semibold text-fg">Project Manager</h1>
           <p className="text-xs text-fg-muted">
             {experienceMode === "non_coder"
-              ? "Guided mode: Track every milestone in plain English and click 'Delegate to Agent' to assign work automatically."
-              : "Shared issue board synchronized with PRDs, git branches, lifecycle agents, and P-10 verification gates."}
+              ? "Track milestones in plain English — 'Delegate to Agent' assigns work."
+              : "Issue board synced with PRDs, branches, agents, and approval gates."}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-fg-muted">
-          <span className="rounded-xs border border-border bg-surface px-2 py-1">Sprint 14 · Sovereign Platform</span>
-          <span className="rounded-xs border border-accent/40 bg-accent-subtle px-2 py-1 text-accent">Milestone: v1.1 Unified GA</span>
+          <span className="rounded-xs border border-border bg-surface px-2 py-1">{sprintLabel}</span>
+          <span className="rounded-xs border border-accent/40 bg-accent-subtle px-2 py-1 text-accent">{milestoneLabel ? `Milestone: ${milestoneLabel}` : "Milestone unreported"}</span>
         </div>
       </div>
 
@@ -297,7 +312,7 @@ export function ProjectManagerView({
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs font-semibold text-accent">{issue.id}</span>
                   <h3 className="text-xs font-semibold text-fg">{issue.title}</h3>
-                  <span className="font-mono text-[10px] uppercase text-fg-muted">{issue.priority}</span>
+                  <span className="font-mono text-[11px] uppercase text-fg-muted">{issue.priority ?? "unreported"}</span>
                   {issue.seeded ? <SemanticBadge kind="seeded" /> : null}
                   {issue.status === "in_progress" ? (
                     <span className="inline-flex items-center gap-1.5 text-[11px] text-running">
@@ -307,13 +322,13 @@ export function ProjectManagerView({
                   ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-fg-muted">
-                  <span>{issue.sprint}</span>
+                  <span>{issue.sprint ?? "unassigned sprint"}</span>
                   <span aria-hidden="true">·</span>
-                  <span>{issue.milestone}</span>
+                  <span>{issue.milestone ?? "no milestone"}</span>
                   {issue.linkedPrdId ? <span className="text-accent">{`· ${issue.linkedPrdId}`}</span> : null}
                   {issue.assignedAgentId ? <span className="text-fg-muted">{`· Agent: ${issue.assignedAgentId}`}</span> : null}
                   {issue.dependencies.length > 0 ? (
-                    <span className="rounded-xs border border-warning/40 bg-warning-subtle px-1.5 py-0.5 text-[10px] text-warning">
+                    <span className="rounded-xs border border-warning/40 bg-warning-subtle px-1.5 py-0.5 text-[11px] text-warning">
                       {`Depends on ${issue.dependencies.join(", ")}`}
                     </span>
                   ) : null}
@@ -324,7 +339,8 @@ export function ProjectManagerView({
                 <Button size="sm" variant="ghost" aria-expanded={inspectedIssueId === issue.id} aria-label={`Inspect ${issue.id}`} onClick={() => openInspector(issue)}>
                   Inspect
                 </Button>
-                <select aria-label={`Status for ${issue.id}`} value={issue.status} onChange={(e) => handleStatusChange(issue.id, e.target.value as PmIssueStatus)} className={CTRL_CLS}>
+                <select aria-label={`Status for ${issue.id}`} value={issue.status ?? ""} onChange={(e) => handleStatusChange(issue.id, e.target.value as PmIssueStatus)} className={CTRL_CLS}>
+                  {!issue.status ? <option value="" disabled>Unreported</option> : null}
                   {KANBAN_COLUMNS.map((col) => <option key={col.id} value={col.id}>{col.label}</option>)}
                 </select>
                 <Button size="sm" variant="secondary" aria-label={`Delegate to Agent for ${issue.id}`} onClick={() => handleDelegate(issue.id)}>
@@ -336,13 +352,13 @@ export function ProjectManagerView({
         </section>
       ) : (
         <section aria-label="Kanban sprint board" className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
-          {KANBAN_COLUMNS.map((col) => {
-            const colIssues = visibleIssues.filter((iss) => iss.status === col.id);
+          {[...KANBAN_COLUMNS, ...(visibleIssues.some((iss) => !iss.status) ? [{ id: "unreported" as const, label: "Unreported" }] : [])].map((col) => {
+            const colIssues = visibleIssues.filter((iss) => (col.id === "unreported" ? !iss.status : iss.status === col.id));
             return (
               <div key={col.id} className="flex flex-col gap-2 rounded-md border border-border-strong bg-chrome p-2.5">
                 <div className="flex items-center justify-between border-b border-border pb-1.5">
                   <h2 className="text-xs font-semibold text-fg">{col.label}</h2>
-                  <span className="rounded-xs bg-surface px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">{colIssues.length}</span>
+                  <span className="rounded-xs bg-surface px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">{colIssues.length}</span>
                 </div>
                 <div className="space-y-2">
                   {colIssues.map((issue) => (
@@ -350,12 +366,13 @@ export function ProjectManagerView({
                       <div className="flex items-center justify-between gap-1">
                         <span className="font-mono font-semibold text-accent">{issue.id}</span>
                         <span className="flex items-center gap-1.5">
-                          <span className="font-mono text-[10px] uppercase text-fg-muted">{issue.priority}</span>
+                          <span className="font-mono text-[11px] uppercase text-fg-muted">{issue.priority ?? "unreported"}</span>
                           {issue.seeded ? <SemanticBadge kind="seeded" /> : null}
                         </span>
                       </div>
                       <h3 className="font-medium text-fg">{issue.title}</h3>
-                      <select aria-label={`Status for ${issue.id}`} value={issue.status} onChange={(e) => handleStatusChange(issue.id, e.target.value as PmIssueStatus)} className="min-h-ctrl-sm w-full rounded-xs border border-border-control bg-canvas px-1.5 py-0.5 text-[11px] text-fg">
+                      <select aria-label={`Status for ${issue.id}`} value={issue.status ?? ""} onChange={(e) => handleStatusChange(issue.id, e.target.value as PmIssueStatus)} className="min-h-ctrl-sm w-full rounded-xs border border-border-control bg-canvas px-1.5 py-0.5 text-[11px] text-fg">
+                        {!issue.status ? <option value="" disabled>Unreported</option> : null}
                         {KANBAN_COLUMNS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
                       </select>
                       <div className="flex items-center justify-between gap-1 pt-1">
@@ -382,7 +399,7 @@ export interface ProductWorkspaceViewProps {
   onJumpToPm: () => void;
   onCreatePrd?: (prd: ProductPrdItem) => void;
   onGenerateIssuesFromPrd?: (prd: ProductPrdItem) => void;
-  onCreateFeedback?: (entry: UserFeedbackItem) => void;
+  onCreateFeedback?: (entry: UserFeedbackItem) => Promise<boolean>;
 }
 
 export function ProductWorkspaceView({
@@ -397,7 +414,7 @@ export function ProductWorkspaceView({
 }: ProductWorkspaceViewProps): React.JSX.Element {
   const [localPrds, setLocalPrds] = useState<ProductPrdItem[]>(prds);
   const [localFeedback, setLocalFeedback] = useState<UserFeedbackItem[]>(feedback);
-  const [generatedIssuePrdIds, setGeneratedIssuePrdIds] = useState<Record<string, string[]>>({});
+  const [issueGenRequestedPrdIds, setIssueGenRequestedPrdIds] = useState<ReadonlySet<string>>(new Set());
 
   const [prdTitle, setPrdTitle] = useState("");
   const [prdProblem, setPrdProblem] = useState("");
@@ -411,7 +428,7 @@ export function ProductWorkspaceView({
   const [fbPersona, setFbPersona] = useState("");
   const [fbQuote, setFbQuote] = useState("");
   const [fbImpact, setFbImpact] = useState(9.2);
-  const [fbPrdId, setFbPrdId] = useState(prds[0]?.id ?? "PRD-01");
+  const [fbPrdId, setFbPrdId] = useState(prds[0]?.id ?? "");
 
   useEffect(() => {
     setLocalPrds((prev) => {
@@ -436,19 +453,21 @@ export function ProductWorkspaceView({
   const handleAuthorPrd = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanTitle = prdTitle.trim();
-    if (!cleanTitle) return;
+    const cleanProblem = prdProblem.trim();
+    if (!cleanTitle || !cleanProblem) return;
     const id = `PRD-0${localPrds.length + 1}`;
     const criteriaLines = prdCriteriaRaw.split(/\n|,/).map((s) => s.trim()).filter(Boolean);
     const created: ProductPrdItem = {
       id,
       title: cleanTitle,
-      problemStatement: prdProblem.trim() || `Deliver ${cleanTitle} with verified acceptance gates.`,
+      problemStatement: cleanProblem,
       riceScore: computedRice,
       releaseStage: prdStage,
-      linkedIssueIds: [`KEEL-${300 + localPrds.length}`],
-      acceptanceCriteria: (criteriaLines.length > 0 ? criteriaLines : [`Verify ${cleanTitle} end-to-end`]).map(
+      linkedIssueIds: [],
+      acceptanceCriteria: criteriaLines.map(
         (text, idx) => ({ id: `${id}-ac-${idx + 1}`, text, met: false }),
       ),
+      seeded: true,
     };
     setLocalPrds((prev) => [created, ...prev]);
     setFbPrdId(created.id);
@@ -469,8 +488,7 @@ export function ProductWorkspaceView({
   };
 
   const handleGenerateIssues = (prd: ProductPrdItem) => {
-    const nextId = `KEEL-${401 + Object.keys(generatedIssuePrdIds).length * 2}`;
-    setGeneratedIssuePrdIds((prev) => ({ ...prev, [prd.id]: [...(prev[prd.id] ?? []), nextId] }));
+    setIssueGenRequestedPrdIds((prev) => new Set(prev).add(prd.id));
     onGenerateIssuesFromPrd?.(prd);
   };
 
@@ -483,24 +501,26 @@ export function ProductWorkspaceView({
       id: `fb-local-${Date.now()}`,
       persona: cleanPersona,
       quote: cleanQuote,
-      impactScore: Number(fbImpact) || 9.0,
+      impactScore: Number.isFinite(fbImpact) ? fbImpact : undefined,
       linkedPrdId: fbPrdId,
     };
-    setLocalFeedback((prev) => [entry, ...prev]);
-    setFbPersona("");
-    setFbQuote("");
-    onCreateFeedback?.(entry);
+    void Promise.resolve(onCreateFeedback?.(entry) ?? true).then((ok) => {
+      if (!ok) return;
+      setLocalFeedback((prev) => [entry, ...prev]);
+      setFbPersona("");
+      setFbQuote("");
+    });
   };
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">Product Discovery, PRDs &amp; Release Plans</h1>
+          <h1 className="text-base font-semibold text-fg">Product</h1>
           <p className="text-xs text-fg-muted">
             {experienceMode === "non_coder"
-              ? "Guided mode: Review product goals, check off acceptance criteria, and see which sprint tasks deliver each feature."
-              : "Structured PRDs with RICE prioritization, executable acceptance criteria, user feedback evidence, and linked KEEL sprint issues."}
+              ? "Review product goals, check off acceptance criteria, and see which sprint tasks deliver each feature."
+              : "PRDs with prioritization scoring, acceptance criteria, feedback evidence, and linked issues."}
           </p>
         </div>
         <span className="font-mono text-[11px] text-fg-muted">{`${localPrds.length} Active PRDs`}</span>
@@ -561,16 +581,16 @@ export function ProductWorkspaceView({
       <section aria-label="Product requirement documents" className="grid gap-4 lg:grid-cols-2">
         <h2 className="sr-only">Structured PRDs</h2>
         {localPrds.map((prd) => {
-          const extraIssues = generatedIssuePrdIds[prd.id] ?? [];
-          const allIssueIds = Array.from(new Set([...prd.linkedIssueIds, ...extraIssues]));
+          const issueGenRequested = issueGenRequestedPrdIds.has(prd.id);
+          const allIssueIds = prd.linkedIssueIds;
           return (
             <article key={prd.id} className="flex flex-col justify-between gap-3 rounded-md border border-border-strong bg-surface p-4">
               <div className="space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-mono text-xs font-semibold text-accent">{prd.id}</span>
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg">{`RICE ${prd.riceScore}`}</span>
-                    <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 font-mono text-[10px] uppercase text-accent">
+                    <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg">{prd.riceScore !== undefined ? `RICE ${prd.riceScore}` : "RICE unscored"}</span>
+                    <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 font-mono text-[11px] uppercase text-accent">
                       {prd.releaseStage.replace("_", " ")}
                     </span>
                     {prd.seeded ? <SemanticBadge kind="seeded" /> : null}
@@ -593,13 +613,13 @@ export function ProductWorkspaceView({
                 <div className="flex flex-wrap items-center gap-1">
                   <span className="text-[11px] text-fg-muted">Linked issues:</span>
                   {allIssueIds.map((id) => (
-                    <button key={id} type="button" onClick={onJumpToPm} className="rounded-xs border border-border-control bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-accent hover:bg-surface-elevated">
+                    <button key={id} type="button" onClick={onJumpToPm} className="rounded-xs border border-border-control bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-accent hover:bg-surface-elevated">
                       {id}
                     </button>
                   ))}
                 </div>
                 <div className="flex items-center gap-2">
-                  {extraIssues.length > 0 ? <span role="status" className="font-mono text-[10px] text-ok">Sprint Issues Synced</span> : null}
+                  {issueGenRequested ? <span role="status" className="font-mono text-[11px] text-ok">Sprint issue creation requested</span> : null}
                   <Button size="sm" variant="secondary" aria-label={`Generate Sprint Issues for ${prd.id}`} onClick={() => handleGenerateIssues(prd)}>
                     Generate Sprint Issues
                   </Button>
@@ -643,10 +663,10 @@ export function ProductWorkspaceView({
             <article key={item.id} className="rounded-md border border-border bg-surface p-3">
               <div className="flex items-center justify-between text-xs">
                 <span className="flex items-center gap-1.5 font-semibold text-fg">
-                  {item.persona}
+                  {item.persona ?? "unreported"}
                   {item.seeded ? <SemanticBadge kind="seeded" /> : null}
                 </span>
-                <span className="font-mono text-[11px] text-accent">{`Impact ${item.impactScore}/10 · ${item.linkedPrdId}`}</span>
+                <span className="font-mono text-[11px] text-accent">{`${item.impactScore != null ? `Impact ${item.impactScore}/10` : "Impact unreported"}${item.linkedPrdId ? ` · ${item.linkedPrdId}` : ""}`}</span>
               </div>
               <p className="mt-1.5 text-xs text-fg-muted">{`“${item.quote}”`}</p>
             </article>

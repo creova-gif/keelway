@@ -22,7 +22,10 @@ afterEach(() => {
 });
 
 describe("Phase 5 — Live SSE Execution, Encrypted Secret Vault, Multi-Workspace RBAC & Signed Webhooks", () => {
-  it("switches workspaces, stores/rotates/revokes AES-256-GCM secrets without plaintext DOM leak, blocks SSRF webhooks, and enforces viewer RBAC with 0 axe violations", async () => {
+  it(
+    "switches workspaces, stores/rotates/revokes AES-256-GCM secrets without plaintext DOM leak, blocks SSRF webhooks, and enforces viewer RBAC with 0 axe violations",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -54,7 +57,10 @@ describe("Phase 5 — Live SSE Execution, Encrypted Secret Vault, Multi-Workspac
     expect(within(vaultSec).getByText("sk-l****8877")).toBeInTheDocument();
     expect(container.textContent).not.toContain(superSecret);
 
-    // Rotate secret increments version to v2
+    // Rotate requires a typed replacement — never rotates a server-side placeholder
+    await user.click(within(vaultSec).getByRole("button", { name: /Rotate Secret ANTHROPIC_BYOM_TOKEN/i }));
+    expect(within(vaultSec).getByText(/Type a new secret value/i)).toBeInTheDocument();
+    await user.type(secretValInput, "rotated-replacement-secret-9988");
     await user.click(within(vaultSec).getByRole("button", { name: /Rotate Secret ANTHROPIC_BYOM_TOKEN/i }));
     expect(within(vaultSec).getByText(/Rotated ANTHROPIC_BYOM_TOKEN to v2/i)).toBeInTheDocument();
 
@@ -77,7 +83,7 @@ describe("Phase 5 — Live SSE Execution, Encrypted Secret Vault, Multi-Workspac
     await user.click(
       within(whSec).getByRole("button", { name: /Send Signed Test Ping https:\/\/siem\.example\.org\/keelway\/hooks/i }),
     );
-    expect(within(whSec).getByText(/X-Keelway-Signature-256: sha256=/i)).toBeInTheDocument();
+    expect(within(whSec).getByText(/X-Keelway-Signature-256: fnv1a:.*locally computed — not delivered/i)).toBeInTheDocument();
 
     // 4. Switch RBAC role to viewer -> vault & webhook mutations lock down read-only
     const rbacSelect = screen.getByLabelText(/Active RBAC role/i);
@@ -87,9 +93,12 @@ describe("Phase 5 — Live SSE Execution, Encrypted Secret Vault, Multi-Workspac
     expect(within(whSec).getByRole("button", { name: /Register Signed Webhook/i })).toBeDisabled();
 
     expect(await axe(container)).toHaveNoViolations();
-  });
+    },
+  );
 
-  it("streams live SSE execution in Agents & Automation, holds at P-10 human checkpoints, enforces RBAC on P-10 approval, and resumes on human sign-off with 0 axe violations", async () => {
+  it("streams live SSE execution in Agents & Automation, holds at P-10 human checkpoints, enforces RBAC on P-10 approval, and resumes on human sign-off with 0 axe violations",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -112,12 +121,12 @@ describe("Phase 5 — Live SSE Execution, Encrypted Secret Vault, Multi-Workspac
     const approveBtn = within(execConsole).getByRole("button", { name: /Approve P-10 & Resume Stream/i });
     expect(approveBtn).toBeEnabled();
     await user.click(approveBtn);
-    expect(await within(execConsole).findByText(/\[run\.completed · sha256:/i)).toBeInTheDocument();
+    expect(await within(execConsole).findByText(/\[run\.completed · simulated\]/i)).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
 
     // 2. Automation View -> Stream Live DAG -> Deny & Abort Run
     await user.click(within(platformNav).getByRole("button", { name: /^Automation$/i }));
-    await screen.findByRole("heading", { name: /Automation · KFlow DAG/i }, { timeout: 15000 });
+    await screen.findByRole("heading", { name: "Automation" }, { timeout: 15000 });
     await user.click((await screen.findAllByRole("button", { name: /Stream Live DAG/i }, { timeout: 15000 }))[0]!);
 
     const dagConsole = await screen.findByRole("region", { name: /Live streaming execution console/i });

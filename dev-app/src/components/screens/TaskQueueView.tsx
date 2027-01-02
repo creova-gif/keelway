@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar, SearchField } from "@/components/ui/FilterBar";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
+import { pushToast } from "@/lib/toasts";
 import type { SidebarTaskItem, TaskStatus } from "@/lib/types";
 
 /* ==========================================================================
@@ -49,6 +50,10 @@ export interface TaskQueueViewProps {
   /** Pending P-10 gate count — shows the Approvals queue entry point. */
   approvalsCount?: number;
   onOpenApprovals?: () => void;
+  /** Shell direction A: suggested once >3 sessions run — opens the ⌘⇧O fleet overlay. */
+  onOpenFleet?: () => void;
+  /** Companion (touch) surface — keyboard-idiom footer hints don't apply. */
+  isCompanion?: boolean;
 }
 
 const ALL_STATUSES: TaskStatus[] = [
@@ -60,7 +65,7 @@ const ALL_STATUSES: TaskStatus[] = [
   "done",
 ];
 
-const STATUS_BADGE_KIND: Record<TaskStatus, "needs-approval" | "running" | "queued" | "ready" | "failed" | "done"> = {
+export const STATUS_BADGE_KIND: Record<TaskStatus, "needs-approval" | "running" | "queued" | "ready" | "failed" | "done"> = {
   needs_approval: "needs-approval",
   running: "running",
   queued: "queued",
@@ -70,13 +75,34 @@ const STATUS_BADGE_KIND: Record<TaskStatus, "needs-approval" | "running" | "queu
 };
 
 /** Attention-first ordering: gates and live work sort above history. */
-const STATUS_RANK: Record<TaskStatus, number> = {
+export const STATUS_RANK: Record<TaskStatus, number> = {
   needs_approval: 0,
   running: 1,
   queued: 2,
   ready: 3,
   failed: 4,
   done: 5,
+};
+
+/** U6 attention triage (Antigravity inbox / Devin board): the queue groups by
+ *  attention state, never recency. Groups render only with real members —
+ *  an empty group is never fabricated. */
+const ATTENTION_GROUPS: { id: string; label: string; statuses: TaskStatus[] }[] = [
+  { id: "needs-you", label: "Needs you", statuses: ["needs_approval", "failed"] },
+  { id: "working", label: "Working", statuses: ["running"] },
+  { id: "queued", label: "Queued", statuses: ["queued", "ready"] },
+  { id: "done", label: "Done", statuses: ["done"] },
+];
+
+/** Group index per status — the queue sorts group-first so the rendered DOM
+ *  order always equals the roving-index order (focus stays consistent). */
+const GROUP_RANK: Record<TaskStatus, number> = {
+  needs_approval: 0,
+  failed: 0,
+  running: 1,
+  queued: 2,
+  ready: 2,
+  done: 3,
 };
 
 const PRIORITY_RANK: Record<string, number> = { P1: 0, P2: 1, P3: 2 };
@@ -95,9 +121,13 @@ export function TaskQueueView({
   onFiltersChange,
   approvalsCount = 0,
   onOpenApprovals,
+  onOpenFleet,
+  isCompanion = false,
 }: TaskQueueViewProps): React.JSX.Element {
   const listRef = useRef<HTMLUListElement | null>(null);
   const [focusedIndex, setFocusedIndex] = useState(-1);
+  // Bulk triage: ids the operator checked for batched attention actions.
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
 
   const activeStatuses = useMemo(
     () => new Set(filters.status.split(",").filter((s): s is TaskStatus => (ALL_STATUSES as string[]).includes(s))),
@@ -139,10 +169,17 @@ export function TaskQueueView({
       .slice()
       .sort(
         (a, b) =>
+          GROUP_RANK[a.status] - GROUP_RANK[b.status] ||
           STATUS_RANK[a.status] - STATUS_RANK[b.status] ||
           (PRIORITY_RANK[a.priority ?? ""] ?? 9) - (PRIORITY_RANK[b.priority ?? ""] ?? 9),
       );
   }, [tasks, activeStatuses, filters.agent, filters.priority, filters.branch, filters.q]);
+
+  const visibleIndex = useMemo(() => {
+    const map = new Map<string, number>();
+    visible.forEach((t, i) => map.set(t.id, i));
+    return map;
+  }, [visible]);
 
   const toggleStatus = (status: TaskStatus) => {
     // Empty selection means "all" — seed from the full set so unchecking one
@@ -157,6 +194,31 @@ export function TaskQueueView({
 
   const setFilter = (patch: Partial<TaskQueueFilters>) => onFiltersChange({ ...filters, ...patch });
 
+  React.useEffect(() => {
+    // ⌘F / Ctrl+F — the footer advertises this globally, so it must work
+    // wherever focus sits while the queue view is mounted. Skipped while a
+    // modal dialog owns the interaction (palette, onboarding, gates).
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey) return;
+      if (event.key.toLowerCase() !== "f") return;
+      const active = document.activeElement;
+      if (
+        active instanceof Element &&
+        active.closest('[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]')
+      ) {
+        return;
+      }
+      event.preventDefault();
+      const searchInput = document.getElementById("task-queue-search");
+      if (searchInput instanceof HTMLInputElement) {
+        searchInput.focus();
+        searchInput.select();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   const handleListKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "j" || event.key === "ArrowDown") {
       event.preventDefault();
@@ -167,10 +229,31 @@ export function TaskQueueView({
     } else if (event.key === "Enter" && focusedIndex >= 0 && visible[focusedIndex]) {
       event.preventDefault();
       onSelectTask(visible[focusedIndex]!.id);
+    } else if ((event.key === "x" || event.key === "X") && focusedIndex >= 0 && visible[focusedIndex] && !offline) {
+      event.preventDefault();
+      toggleSelected(visible[focusedIndex]!.id);
+    } else if (event.key === "A" && event.shiftKey && !offline) {
+      // ⇧A — select every visible row; pressed again it clears the selection.
+      event.preventDefault();
+      setSelectedIds((prev) =>
+        prev.size === visible.length && visible.every((t) => prev.has(t.id))
+          ? new Set()
+          : new Set(visible.map((t) => t.id)),
+      );
     } else if (event.key === "Escape") {
       setFocusedIndex(-1);
+      setSelectedIds(new Set());
       listRef.current?.blur();
     }
+  };
+
+  const toggleSelected = (taskId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(taskId)) next.delete(taskId);
+      else next.add(taskId);
+      return next;
+    });
   };
 
   React.useEffect(() => {
@@ -182,24 +265,68 @@ export function TaskQueueView({
   }, [focusedIndex]);
 
   const filterActive =
-    filters.status.length > 0 || filters.agent.length > 0 || filters.priority.length > 0 || filters.q.trim().length > 0;
+    filters.status.length > 0 || filters.agent.length > 0 || filters.priority.length > 0 || filters.branch.length > 0 || filters.q.trim().length > 0;
+
+  const groups = useMemo(
+    () =>
+      ATTENTION_GROUPS.map((g) => ({
+        ...g,
+        tasks: visible.filter((t) => g.statuses.includes(t.status)),
+      })).filter((g) => g.tasks.length > 0),
+    [visible],
+  );
+
+  // Selected rows that still exist in the live task list — stale ids drop out
+  // automatically so the bulk bar only ever counts real runs.
+  const selectedTasks = useMemo(
+    () => tasks.filter((t) => selectedIds.has(t.id)),
+    [tasks, selectedIds],
+  );
+  const selectedGated = useMemo(
+    () => selectedTasks.filter((t) => t.pendingApprovalId).length,
+    [selectedTasks],
+  );
+
+  const copySelectedIds = () => {
+    const ids = selectedTasks.map((t) => t.id);
+    if (ids.length === 0) return;
+    const joined = ids.join("\n");
+    if (navigator.clipboard) {
+      void navigator.clipboard.writeText(joined).then(
+        () => pushToast("ok", `${ids.length} run ID${ids.length === 1 ? "" : "s"} copied`),
+        () => pushToast("info", `${ids.length} run IDs`, ids.join(", ")),
+      );
+    } else {
+      pushToast("info", `${ids.length} run IDs`, ids.join(", "));
+    }
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-task-queue-view="true">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-4">
         <div>
-          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
-            {`Runs · ${tasks.length} ${tasks.length === 1 ? "session" : "sessions"}`}
-          </p>
-          <h1 className="text-base font-semibold text-fg">Tasks</h1>
+          <h1 className="text-base font-semibold text-fg">Runs</h1>
           <p className="mt-0.5 font-mono text-[11px] text-fg-dim">
-            {visible.length} of {tasks.length} task{tasks.length === 1 ? "" : "s"}
+            {tasks.length > 0
+              ? `${visible.length} of ${tasks.length} run${tasks.length === 1 ? "" : "s"}`
+              : "No runs"}
             {offline ? " · offline — read-only" : ""}
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {onOpenFleet && tasks.filter((t) => t.status === "running").length > 3 ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              shortcutHint="⌘⇧O"
+              title="More than 3 sessions running — the fleet overlay triages them attention-first"
+              onClick={onOpenFleet}
+            >
+              Fleet
+            </Button>
+          ) : null}
           {onOpenApprovals ? (
-            <Button size="sm" variant="secondary" onClick={onOpenApprovals} disabled={offline}>
+            <Button size="sm" variant="secondary" onClick={onOpenApprovals}>
               Approvals{approvalsCount > 0 ? ` (${approvalsCount})` : ""}
             </Button>
           ) : null}
@@ -208,7 +335,7 @@ export function TaskQueueView({
           </Button>
           {onNewTask ? (
             <Button size="sm" variant="primary" onClick={onNewTask} disabled={offline}>
-              New task
+              New run
             </Button>
           ) : null}
         </div>
@@ -224,12 +351,13 @@ export function TaskQueueView({
       ) : null}
 
       <div className="flex min-h-0 flex-1">
+        {tasks.length > 0 ? (
         <aside
-          aria-label="Task filters"
+          aria-label="Run filters"
           className="w-52 shrink-0 space-y-4 overflow-y-auto border-r border-border px-4 py-4"
         >
           <fieldset>
-            <legend className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+            <legend className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
               Status
             </legend>
             <div className="mt-1.5 space-y-1">
@@ -249,7 +377,7 @@ export function TaskQueueView({
 
           {agentOptions.length > 0 ? (
             <label className="block">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
                 Agent
               </span>
               <select
@@ -267,7 +395,7 @@ export function TaskQueueView({
 
           {priorityOptions.length > 0 ? (
             <label className="block">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
                 Priority
               </span>
               <select
@@ -285,7 +413,7 @@ export function TaskQueueView({
 
           {branchOptions.length > 1 ? (
             <label className="block">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-dim">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim">
                 Workspace / branch
               </span>
               <select
@@ -301,17 +429,17 @@ export function TaskQueueView({
             </label>
           ) : null}
         </aside>
+        ) : null}
 
-        <section aria-label="Task list" className="flex min-w-0 flex-1 flex-col">
+        <section aria-label="Run list" className="flex min-w-0 flex-1 flex-col">
           <FilterBar className="border-b border-border px-5 py-3">
             <SearchField
-              label="Search tasks"
+              label="Search runs"
               labelClassName="sr-only"
               id="task-queue-search"
               placeholder="Search title, ID, agent, branch…"
               value={filters.q}
               onChange={(e) => setFilter({ q: e.target.value })}
-              disabled={offline}
               className="w-full max-w-sm"
             />
             {filterActive ? (
@@ -324,16 +452,17 @@ export function TaskQueueView({
           {visible.length === 0 ? (
             <EmptyState
               className="flex-1"
-              title={tasks.length === 0 ? "No tasks yet" : "No tasks match these filters"}
+              kicker={tasks.length === 0 ? "Queue · 0" : "Filtered · 0"}
+              title={tasks.length === 0 ? "No runs yet" : "No runs match these filters"}
               body={
                 tasks.length === 0
-                  ? "Describe an outcome and the planner will propose steps — or create a task manually."
+                  ? "Describe an outcome and the planner will propose steps — or start a run manually."
                   : "Adjust the status, agent, or search filters to widen the queue."
               }
               action={
                 tasks.length === 0 && onNewTask ? (
-                  <Button size="sm" variant="primary" onClick={onNewTask} disabled={offline}>
-                    Describe a task
+                  <Button size="sm" variant="secondary" onClick={onNewTask} disabled={offline}>
+                    Describe a run
                   </Button>
                 ) : undefined
               }
@@ -342,25 +471,41 @@ export function TaskQueueView({
             <ul
               ref={listRef}
               role="listbox"
-              aria-label="Tasks"
+              aria-label="Runs"
               tabIndex={0}
               onKeyDown={handleListKeyDown}
               className="min-h-0 flex-1 overflow-y-auto p-3"
             >
-              {visible.map((task, index) => {
-                const isAttention = task.status === "needs_approval";
-                const isFocused = index === focusedIndex;
-                return (
-                  <li key={task.id} role="presentation">
-                    <button
+              {groups.map((group) => (
+                <li key={group.id} role="presentation">
+                  <p
+                    className="px-1 pb-1 pt-2 font-mono text-[11px] font-semibold uppercase tracking-wider text-fg-dim first:pt-0"
+                    aria-hidden="true"
+                  >
+                    {`${group.label} · ${group.tasks.length}`}
+                  </p>
+                  <ul role="group" aria-label={`${group.label} — ${group.tasks.length}`}>
+                    {group.tasks.map((task) => {
+                      const index = visibleIndex.get(task.id) ?? -1;
+                      const isAttention = task.status === "needs_approval" || task.status === "failed";
+                      const isFocused = index === focusedIndex;
+                      const isSelected = selectedIds.has(task.id);
+                      return (
+                        <li key={task.id} role="presentation" className="group mb-1.5">
+                          <button
                       type="button"
                       role="option"
                       aria-selected={task.id === activeTaskId}
+                      aria-checked={isSelected}
+                      aria-current={task.id === activeTaskId ? "page" : undefined}
                       data-focused={isFocused || undefined}
-                      onClick={() => onSelectTask(task.id)}
+                      tabIndex={-1}
+                      onClick={(e) => {
+                        if (e.shiftKey || e.metaKey) toggleSelected(task.id);
+                        else onSelectTask(task.id);
+                      }}
                       onFocus={() => setFocusedIndex(index)}
-                      disabled={offline}
-                      className={`mb-1.5 flex w-full items-center gap-3 rounded-sm border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                      className={`flex w-full items-center gap-3 rounded-sm border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                         isAttention
                           ? "border-l-2 border-l-accent border-border bg-surface"
                           : "border-border bg-canvas hover:bg-surface"
@@ -368,20 +513,19 @@ export function TaskQueueView({
                         task.id === activeTaskId ? "border-accent/50" : ""
                       } disabled:cursor-not-allowed disabled:opacity-60`}
                     >
+                      {/* Triage-selection marker — decorative; the state lives on aria-checked. */}
                       <span
                         aria-hidden="true"
-                        className={`h-2 w-2 shrink-0 rounded-full ${
-                          task.status === "needs_approval"
-                            ? "bg-accent"
-                            : task.status === "running"
-                              ? "bg-running"
-                              : task.status === "failed"
-                                ? "bg-danger"
-                                : task.status === "done"
-                                  ? "bg-ok"
-                                  : "bg-fg-dim"
+                        className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-xs border transition-opacity ${
+                          isSelected
+                            ? "border-accent bg-accent text-accent-ink opacity-100"
+                            : selectedIds.size > 0
+                              ? "border-fg-dim opacity-100"
+                              : "border-fg-dim opacity-0 group-hover:opacity-100"
                         }`}
-                      />
+                      >
+                        {isSelected ? "✓" : ""}
+                      </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-xs font-medium text-fg">{task.title}</span>
                         <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-fg-dim">
@@ -394,27 +538,64 @@ export function TaskQueueView({
                       </span>
                       <span className="flex shrink-0 items-center gap-2">
                         {task.receiptSealed ? (
-                          <span className="font-mono text-[10px] text-ok" title="Receipt chain sealed">
+                          <span className="font-mono text-[11px] text-ok" title="Receipt chain sealed">
                             chain ✓
                           </span>
                         ) : null}
                         {task.pendingApprovalId ? (
-                          <span className="font-mono text-[10px] text-accent">gate pending</span>
+                          <span className="font-mono text-[11px] text-accent">gate pending</span>
                         ) : null}
-                        <SemanticBadge kind={STATUS_BADGE_KIND[task.status]} />
+                        <SemanticBadge kind={STATUS_BADGE_KIND[task.status]} bare />
+                        {task.status === "running" ? (
+                          <SemanticBadge kind="locked" bare />
+                        ) : null}
                       </span>
-                    </button>
-                  </li>
-                );
-              })}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </li>
+              ))}
             </ul>
           )}
+
+          {selectedTasks.length > 0 ? (
+            <div
+              role="toolbar"
+              aria-label="Selected runs actions"
+              className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-5 py-2"
+            >
+              <p className="font-mono text-[11px] text-fg-muted">
+                {`${selectedTasks.length} selected${selectedGated > 0 ? ` · ${selectedGated} gated` : ""}`}
+              </p>
+              <div className="flex items-center gap-2">
+                {selectedGated > 0 && onOpenApprovals ? (
+                  <Button size="sm" variant="secondary" onClick={onOpenApprovals}>
+                    {`Review ${selectedGated} gate${selectedGated === 1 ? "" : "s"}`}
+                  </Button>
+                ) : null}
+                <Button size="sm" variant="ghost" onClick={copySelectedIds}>
+                  {`Copy ID${selectedTasks.length === 1 ? "" : "s"}`}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setSelectedIds(new Set())}
+                >
+                  Clear
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </section>
       </div>
 
-      <footer className="border-t border-border px-5 py-2 font-mono text-[10px] text-fg-dim">
-        j/k move · Enter open · ⌘F search · Esc clear
-      </footer>
+      {!isCompanion ? (
+        <footer className="border-t border-border px-5 py-2 font-mono text-[11px] text-fg-dim">
+          j/k move · Enter open · x/⇧click select · ⇧A all · ⌘F search · Esc clear
+        </footer>
+      ) : null}
     </div>
   );
 }

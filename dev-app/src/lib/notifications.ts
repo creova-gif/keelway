@@ -28,6 +28,8 @@ export interface NotificationItem {
   timestamp: string;
   read: boolean;
   target?: NotificationTarget;
+  /** U9 dedup key — one unread wake per need, never one per event. */
+  group?: string;
 }
 
 export interface NotificationInput {
@@ -36,6 +38,8 @@ export interface NotificationInput {
   detail?: string;
   target?: NotificationTarget;
   timestamp?: string;
+  /** U9 dedup key — see NotificationItem.group. */
+  group?: string;
 }
 
 const MAX_ITEMS = 100;
@@ -176,12 +180,20 @@ export function pushNotification(input: NotificationInput): NotificationItem {
     timestamp: input.timestamp ?? new Date().toISOString(),
     read: false,
     target: input.target,
+    group: input.group,
   };
   items = [item, ...items].slice(0, MAX_ITEMS);
   persist();
   emit();
   fireOsNotification(item);
   return item;
+}
+
+/** U9 — true while an unread wake for this need still exists in the center;
+ *  callers skip pushing another notification for the same group. */
+export function hasUnreadNotificationGroup(group: string): boolean {
+  hydrate();
+  return items.some((n) => !n.read && n.group === group);
 }
 
 /** Bridge from the ephemeral toast system — every toast also lands in the

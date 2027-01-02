@@ -74,6 +74,7 @@ function stepToCompanionState(status: MultiAgentTeamStep["status"]): CompanionSt
     case "running": return "running";
     case "needs_approval": return "awaiting_approval";
     case "ready": return "planned";
+    case "unreported": return "planned";
     default: {
       const _exhaustive: never = status;
       return _exhaustive;
@@ -85,7 +86,8 @@ function agentToCompanionState(agent: LifecycleAgentItem): CompanionState {
   switch (agent.status) {
     case "needs_approval": return "awaiting_approval";
     case "running": return "running";
-    case "ready": return "idle";
+    case "ready":
+    case "unreported": return "idle";
     default: {
       const _exhaustive: never = agent.status;
       return _exhaustive;
@@ -99,6 +101,7 @@ function edgeStroke(status: MultiAgentTeamStep["status"]): string {
     case "running": return "var(--status-running)";
     case "needs_approval": return "var(--status-warning)";
     case "ready": return "var(--border-strong)";
+    case "unreported": return "var(--border-strong)";
     default: {
       const _exhaustive: never = status;
       return _exhaustive;
@@ -112,7 +115,8 @@ function agentCardTone(agent: LifecycleAgentItem): { border: string; bg: string 
   switch (agent.status) {
     case "running": return { border: "var(--status-running)", bg: "var(--status-running-subtle)" };
     case "needs_approval": return { border: "var(--status-warning)", bg: "var(--status-warning-subtle)" };
-    case "ready": return null;
+    case "ready":
+    case "unreported": return null;
     default: {
       const _exhaustive: never = agent.status;
       return _exhaustive;
@@ -293,7 +297,7 @@ export function OrchestrationMap({
             {COLUMN_LABELS.map((label, colIdx) => (
               <div
                 key={label}
-                className="absolute font-mono text-[10px] uppercase tracking-[0.14em] text-fg-dim"
+                className="absolute font-mono text-[11px] uppercase tracking-[0.14em] text-fg-dim"
                 style={{ left: PAD_X + colIdx * (NODE_W + COL_GAP), top: 16, width: NODE_W }}
               >
                 {label}
@@ -329,10 +333,10 @@ export function OrchestrationMap({
                   <Bosun state={state} variant="pip" animated={false} className="h-2 w-2 shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-mono text-[11px] font-semibold text-fg">{agent.name}</span>
-                    <span className="block truncate text-[10px] text-fg-muted">{agent.stage}</span>
+                    <span className="block truncate text-[11px] text-fg-muted">{agent.stage}</span>
                   </span>
                   {agent.requiresP10 ? (
-                    <span className="shrink-0 font-mono text-[9px] uppercase text-ochre">P10</span>
+                    <span className="shrink-0 font-mono text-[11px] uppercase text-ochre">P10</span>
                   ) : null}
                 </button>
               );
@@ -360,7 +364,7 @@ export function OrchestrationMap({
                   {to?.name ?? edge.toAgentId}
                 </button>
                 <span className="text-fg-muted">{edge.action}</span>
-                <span className="ml-auto flex items-center gap-2 font-mono text-[10px] text-fg-dim">
+                <span className="ml-auto flex items-center gap-2 font-mono text-[11px] text-fg-dim">
                   <span>{edge.teamName}</span>
                   <span className="uppercase">{edge.status.replace("_", " ")}</span>
                   {edge.envelopeTools.length > 0 ? <span>{edge.envelopeTools.length} tools</span> : null}
@@ -385,7 +389,7 @@ export function OrchestrationMap({
               <p className="text-xs text-fg-muted">{selectedAgent.roleTitle} · {selectedAgent.stage}</p>
             </div>
             <div className="flex items-center gap-2">
-              <SemanticBadge kind={selectedAgent.status === "needs_approval" ? "needs-approval" : "ready"} />
+              <SemanticBadge kind={selectedAgent.status === "needs_approval" ? "needs-approval" : selectedAgent.status === "unreported" ? "unmeasured" : "ready"} />
               {onOpenProfile ? (
                 <button
                   type="button"

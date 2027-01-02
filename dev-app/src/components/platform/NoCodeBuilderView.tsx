@@ -23,6 +23,7 @@ interface PreviewRecordItem {
   summary: string;
   extraMeta: string;
   approved: boolean;
+  seeded?: boolean;
 }
 
 const STARTER_TEMPLATES = [
@@ -50,6 +51,7 @@ const INITIAL_PREVIEW_RECORDS: PreviewRecordItem[] = [
     summary: "Q4 Sovereign GPU Cluster Renewal ($18,400)",
     extraMeta: "Cost Center: INFRA-04",
     approved: false,
+    seeded: true,
   },
 ];
 
@@ -90,8 +92,8 @@ export function NoCodeBuilderView({
 
   const handleSubmitPreviewEntry = (e: React.FormEvent) => {
     e.preventDefault();
-    const req = requestorName.trim() || "Workspace Operator";
-    const sum = requestSummary.trim() || "Standard governed workflow request";
+    const req = requestorName.trim() || "unreported";
+    const sum = requestSummary.trim() || "unreported";
     const metaParts: string[] = [];
     if (enableBudgetField && budgetCapValue.trim()) metaParts.push(`Cap: ${budgetCapValue.trim()}`);
     if (enableDeptField && deptValue.trim()) metaParts.push(`Dept: ${deptValue.trim()}`);
@@ -100,8 +102,9 @@ export function NoCodeBuilderView({
         id: `REQ-${901 + prev.length}`,
         requestor: req,
         summary: sum,
-        extraMeta: metaParts.join(" · ") || "Standard Scope",
+        extraMeta: metaParts.join(" · ") || "unreported",
         approved: false,
+        seeded: true,
       },
       ...prev,
     ]);
@@ -110,6 +113,7 @@ export function NoCodeBuilderView({
   };
 
   const handleApproveEntry = (id: string) => {
+    // Local preview simulation only — no wire call, nothing is recorded.
     setPreviewRecords((prev) => prev.map((rec) => (rec.id === id ? { ...rec, approved: true } : rec)));
   };
 
@@ -117,13 +121,11 @@ export function NoCodeBuilderView({
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">
-            No-Code Builder · Natural-Language Idea to Governed App
-          </h1>
+          <h1 className="text-base font-semibold text-fg">No-Code Builder</h1>
           <p className="text-xs text-fg-muted">
             {experienceMode === "non_coder"
-              ? "Describe what your business needs in plain English. Keelway builds the Product Spec, Sprint Tasks, Automation Workflow, and App Preview inside the exact same governed workspace your engineers use."
-              : "Fast-prototype structured PRDs, Linear-style sprint issues, KFlow DAGs, and multi-agent execution plans directly into the active workspace."}
+              ? "Describe what your business needs in plain English — Keelway drafts the spec, tasks, workflow, and preview in this workspace."
+              : "Draft PRDs, sprint issues, and workflow DAGs into the active workspace."}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -193,10 +195,16 @@ export function NoCodeBuilderView({
         <section aria-label="Generated project blueprint" className="space-y-4 rounded-md border border-accent/45 bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <div>
-              <span className="font-mono text-[11px] uppercase text-accent">Committed to Shared Workspace</span>
+              <span className="font-mono text-[11px] uppercase text-accent">
+                {latestBlueprint && !latestBlueprint.seeded ? "Committed to Shared Workspace" : "Drafted locally — not committed"}
+              </span>
               <h2 className="text-sm font-semibold text-fg">{activeBlueprint.prd.title}</h2>
             </div>
-            <SemanticBadge kind="passed" labelOverride="Synced to Product, PM, Automation & Agents" />
+            {latestBlueprint && !latestBlueprint.seeded ? (
+              <SemanticBadge kind="passed" labelOverride="Synced to Product, PM, Automation & Agents" />
+            ) : (
+              <SemanticBadge kind="seeded" labelOverride="Local draft — nothing synced" />
+            )}
           </div>
 
           <div className="grid gap-3 md:grid-cols-2">
@@ -235,16 +243,16 @@ export function NoCodeBuilderView({
               </div>
               <div className="text-xs text-fg">{activeBlueprint.assignedTeamName}</div>
               {activeBlueprint.teamRunStatus ? (
-                <div className="font-mono text-[10px] text-fg-muted">{`Team run: ${activeBlueprint.teamRunStatus}`}</div>
+                <div className="font-mono text-[11px] text-fg-muted">{`Team run: ${activeBlueprint.teamRunStatus}`}</div>
               ) : null}
               {activeBlueprint.previewUrl ? (
                 <div className="font-mono text-[11px] text-accent">{`Preview: ${activeBlueprint.previewUrl}`}</div>
               ) : (
-                <div className="font-mono text-[10px] text-fg-muted">
+                <div className="font-mono text-[11px] text-fg-muted">
                   No live preview yet — artifacts are committed to the workspace; managed deploy is gated by P-10 approval.
                 </div>
               )}
-              <div className="font-mono text-[10px] text-ochre">P-10 Human Approval Required before external production promotion</div>
+              <div className="font-mono text-[11px] text-ochre">P-10 Human Approval Required before external production promotion</div>
             </article>
           </div>
         </section>
@@ -258,7 +266,7 @@ export function NoCodeBuilderView({
                 {`Interactive Live App Preview · ${activeBlueprint?.prd.title ?? selectedTemplate}`}
               </h2>
               <p className="font-mono text-[11px] text-accent">
-                {activeBlueprint?.previewUrl ?? "http://127.0.0.1:7420/preview/starter-sandbox"}
+                {activeBlueprint?.previewUrl ?? "preview unreported"}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -328,7 +336,7 @@ export function NoCodeBuilderView({
           </form>
 
           <div className="overflow-x-auto rounded-xs border border-border">
-            <table aria-label="Live preview records" className="w-full border-collapse text-start text-xs">
+            <table aria-label="Simulated preview records" className="w-full border-collapse text-start text-xs">
               <thead className="border-b border-border bg-chrome text-fg-muted">
                 <tr>
                   <th scope="col" className="px-3 py-2 text-start font-semibold">ID</th>
@@ -345,7 +353,9 @@ export function NoCodeBuilderView({
                     <td className="px-3 py-2 text-fg">{rec.requestor}</td>
                     <td className="px-3 py-2 text-fg-muted">{`${rec.summary} (${rec.extraMeta})`}</td>
                     <td className="px-3 py-2 font-mono text-[11px]">
-                      {rec.approved ? <span className="text-ok">Approved · Record Logged</span> : <span className="text-ochre">Pending P-10 Approval</span>}
+                      {rec.approved
+                        ? <span className="text-ochre">Simulated approval — nothing recorded</span>
+                        : <span className="text-ochre">Pending P-10 Approval (preview)</span>}
                     </td>
                     <td className="px-3 py-2">
                       {!rec.approved ? (
@@ -353,7 +363,7 @@ export function NoCodeBuilderView({
                           Approve Entry
                         </Button>
                       ) : (
-                        <span className="font-mono text-[10px] text-fg-muted">Signed</span>
+                        <span className="font-mono text-[11px] text-fg-muted">Simulated</span>
                       )}
                     </td>
                   </tr>

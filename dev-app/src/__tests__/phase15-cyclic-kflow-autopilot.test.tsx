@@ -27,7 +27,7 @@ describe("Phase 15C — Bounded Cyclic KFlow Sub-Graphs, Saga Compensation & Cos
     render(<CyclicKflowAndAutopilotPanel workspaceId="default" workflowId="WF-CYCLIC-01" activeRbacRole="owner" />);
 
     const panel = screen.getByRole("region", {
-      name: "Bounded Cyclic KFlow and Cost Privacy Autopilot",
+      name: "Cyclic KFlow & Autopilot",
     });
     expect(panel).toHaveAttribute("id", "cyclic-kflow-autopilot-panel");
     expect(within(panel).getByText("BOUNDED")).toBeInTheDocument();
@@ -51,7 +51,7 @@ describe("Phase 15C — Bounded Cyclic KFlow Sub-Graphs, Saga Compensation & Cos
     expect(within(panel).queryByRole("list", { name: "Saga compensation rollback log" })).not.toBeInTheDocument();
 
     const runSha = within(panel).getByTestId("cyclic-run-sha256").textContent;
-    expect(runSha).toMatch(/^[0-9a-f]{64}$/);
+    expect(runSha).toMatch(/^fnv1a:[0-9a-f]+$/);
   });
 
   it("Test 2: triggers reverse-order Saga Compensation on timeout -> COMPENSATED badge and rollback handler entries", async () => {
@@ -59,7 +59,7 @@ describe("Phase 15C — Bounded Cyclic KFlow Sub-Graphs, Saga Compensation & Cos
     render(<CyclicKflowAndAutopilotPanel workspaceId="default" workflowId="WF-CYCLIC-01" activeRbacRole="owner" />);
 
     const panel = screen.getByRole("region", {
-      name: "Bounded Cyclic KFlow and Cost Privacy Autopilot",
+      name: "Cyclic KFlow & Autopilot",
     });
 
     await user.click(within(panel).getByRole("button", { name: "Trigger Saga Compensation" }));
@@ -76,7 +76,7 @@ describe("Phase 15C — Bounded Cyclic KFlow Sub-Graphs, Saga Compensation & Cos
     expect(items[1]).toHaveTextContent("draft_patch -> revert_worktree");
     expect(items[1]).toHaveTextContent("timeout_exceeded · ROLLED_BACK");
 
-    expect(within(panel).getByTestId("cyclic-run-sha256").textContent).toMatch(/^[0-9a-f]{64}$/);
+    expect(within(panel).getByTestId("cyclic-run-sha256").textContent).toMatch(/^fnv1a:[0-9a-f]+$/);
   });
 
   it("Test 3: simulates airgap_strict autopilot (keelway-core:7b rewrite + savings), applies route, and enforces 403 viewer RBAC + 422 bounds/DLP alerts", async () => {
@@ -86,7 +86,7 @@ describe("Phase 15C — Bounded Cyclic KFlow Sub-Graphs, Saga Compensation & Cos
     );
 
     const panel = screen.getByRole("region", {
-      name: "Bounded Cyclic KFlow and Cost Privacy Autopilot",
+      name: "Cyclic KFlow & Autopilot",
     });
 
     const policySelect = within(panel).getByLabelText("4D Privacy boundary policy");
@@ -102,7 +102,7 @@ describe("Phase 15C — Bounded Cyclic KFlow Sub-Graphs, Saga Compensation & Cos
     expect(within(planList).getAllByText(/local_metal_zero_egress · \$0\.00 egress/).length).toBe(3);
 
     const simSha = within(panel).getByTestId("autopilot-simulation-sha256").textContent;
-    expect(simSha).toMatch(/^[0-9a-f]{64}$/);
+    expect(simSha).toMatch(/^fnv1a:[0-9a-f]+$/);
 
     // Apply Autopilot Route & Run -> executes loop with zero-egress OpenCore checkpoints ($0.000 spend)
     await user.click(within(panel).getByRole("button", { name: "Apply Autopilot Route & Run" }));
@@ -213,7 +213,16 @@ describe("Phase 15C — Bounded Cyclic KFlow Sub-Graphs, Saga Compensation & Cos
     const { container } = render(
       <AutomationWorkspaceView
         experienceMode="builder"
-        workflows={[]}
+        workflows={[
+          {
+            id: "WF-CYCLIC-01",
+            name: "Cyclic reflection loop",
+            triggerKind: "manual",
+            triggerSpec: "manual",
+            lastRunStatus: "ready",
+            nodes: [],
+          },
+        ]}
         onCreateWorkflow={() => {}}
         onRunWorkflow={() => {}}
         onRetryFailedNode={() => {}}
@@ -223,7 +232,7 @@ describe("Phase 15C — Bounded Cyclic KFlow Sub-Graphs, Saga Compensation & Cos
     );
 
     const panel = await screen.findByRole("region", {
-      name: "Bounded Cyclic KFlow and Cost Privacy Autopilot",
+      name: "Cyclic KFlow & Autopilot",
     });
 
     await user.selectOptions(within(panel).getByLabelText("4D Privacy boundary policy"), "airgap_strict");

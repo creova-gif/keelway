@@ -11,7 +11,7 @@ export interface AgentBuilderTemplate {
   description: string;
   tools: string[];
   autonomy: string;
-  maxBudgetUsd: number;
+  maxBudgetUsd: number | null;
 }
 
 export interface AgentSpecInput {
@@ -22,9 +22,9 @@ export interface AgentSpecInput {
   tools: string[];
   routing: "local_first" | "local_only" | "cloud_only";
   autonomy: "confirm_all" | "confirm_mutation" | "autonomous";
-  maxUsdPerRun: number;
-  maxSteps: number;
-  testCommand: string;
+  maxUsdPerRun?: number;
+  maxSteps?: number;
+  testCommand?: string;
   maxLatencyMs: number;
   deploymentTarget: "local" | "worktree" | "container";
 }
@@ -96,16 +96,19 @@ export function buildAgentSpec(input: AgentSpecInput): AgentSpecJson {
       network: "none",
       network_allow: [],
     },
-    budget: { max_usd_per_run: input.maxUsdPerRun, max_steps: input.maxSteps },
+    budget: {
+      ...(input.maxUsdPerRun != null ? { max_usd_per_run: input.maxUsdPerRun } : {}),
+      ...(input.maxSteps != null ? { max_steps: input.maxSteps } : {}),
+    },
     state_contract: {
       initial_state: "CREATED",
       terminal_states: ["COMPLETED", "FAILED", "CANCELLED"],
       allowed_states: ["CREATED", "CONTEXT_LOADING", "PLANNING", "PLAN_READY", "AWAITING_APPROVAL", "EXECUTING", "VERIFYING", "COMPLETED", "PAUSED", "BLOCKED", "FAILED", "CANCELLED"],
     },
     evaluation: {
-      test_command: input.testCommand,
+      ...(input.testCommand ? { test_command: input.testCommand } : {}),
       max_latency_ms: input.maxLatencyMs,
-      max_usd_budget: input.maxUsdPerRun,
+      ...(input.maxUsdPerRun != null ? { max_usd_budget: input.maxUsdPerRun } : {}),
       pass_condition: "exit_code == 0",
     },
     deployment_target: input.deploymentTarget,
@@ -119,9 +122,9 @@ export async function fetchAgentBuilderTemplates(): Promise<AgentBuilderTemplate
       credentials: "same-origin",
       headers: builderHeaders(false),
     });
-    if (!res.ok) return [...BUILTIN_AGENT_TEMPLATES];
+    if (!res.ok) return [];
     const raw: unknown = await res.json();
-    if (!isRecord(raw) || !Array.isArray(raw.templates)) return [...BUILTIN_AGENT_TEMPLATES];
+    if (!isRecord(raw) || !Array.isArray(raw.templates)) return [];
     const templates = raw.templates.flatMap((t): AgentBuilderTemplate[] => {
       if (!isRecord(t)) return [];
       return [{
@@ -129,13 +132,13 @@ export async function fetchAgentBuilderTemplates(): Promise<AgentBuilderTemplate
         name: asString(t.name),
         description: asString(t.description),
         tools: Array.isArray(t.tools) ? t.tools.filter((x): x is string => typeof x === "string") : [],
-        autonomy: asString(t.autonomy, "confirm_mutation"),
-        maxBudgetUsd: asNumber(t.max_budget_usd, 0.5),
+        autonomy: asString(t.autonomy, "unreported"),
+        maxBudgetUsd: typeof t.max_budget_usd === "number" ? t.max_budget_usd : null,
       }];
     }).filter((t) => t.id.length > 0);
-    return templates.length > 0 ? templates : [...BUILTIN_AGENT_TEMPLATES];
+    return templates;
   } catch {
-    return [...BUILTIN_AGENT_TEMPLATES];
+    return [];
   }
 }
 

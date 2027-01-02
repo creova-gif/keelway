@@ -56,6 +56,9 @@ export interface AgentRunState {
   live?: boolean;
   ended?: boolean;
   resumable?: boolean;
+  /** Model the loop is bound to — absent when the run never bound one. */
+  model_id?: string | null;
+  prompt_version?: string | null;
 }
 
 export interface AgentRunSummary {
@@ -88,6 +91,8 @@ export interface AgentApproveResponse {
   approval_result: Record<string, unknown>;
   rule?: Record<string, unknown> | null;
   agent_state?: AgentRunState;
+  /** Committed audit-ledger seq for the decision row, when the runtime recorded one. */
+  audit_seq?: number;
 }
 
 export interface AgentApiResult<T> {
@@ -168,7 +173,8 @@ export async function runAgentTask(input: {
   modelId?: string;
   promptVersion?: string;
 }): Promise<AgentApiResult<AgentRunResponse>> {
-  const body: Record<string, unknown> = { goal: input.goal, policy: input.policy ?? "confirm_mutation" };
+  const body: Record<string, unknown> = { goal: input.goal };
+  if (input.policy) body.policy = input.policy;
   if (input.modelId) body.model_id = input.modelId;
   if (input.promptVersion) body.prompt_version = input.promptVersion;
   const res = await requestAgentJson<AgentRunResponse>("/v1/agent/run", { method: "POST", body: JSON.stringify(body) });
@@ -198,10 +204,19 @@ export async function stepAgentTool(
 
 export async function approveAgentStep(
   taskId: string,
-  decision: { approved: boolean; remember?: { scope?: string; model_id?: string; prompt_version?: string } },
+  decision: {
+    approved: boolean;
+    remember?: { scope?: string; model_id?: string; prompt_version?: string };
+    /** Reviewer-edited tool arguments (edit-then-approve). Re-checked server-side. */
+    arguments?: Record<string, unknown>;
+    /** Human deny reason, recorded verbatim on the approval_denied event. */
+    reason?: string;
+  },
 ): Promise<AgentApiResult<AgentApproveResponse>> {
   const body: Record<string, unknown> = { approved: decision.approved };
   if (decision.remember) body.remember = decision.remember;
+  if (decision.arguments) body.arguments = decision.arguments;
+  if (decision.reason) body.reason = decision.reason;
   const res = await requestAgentJson<AgentApproveResponse>(`/v1/agent/approve/${encodeURIComponent(taskId)}`, {
     method: "POST",
     body: JSON.stringify(body),
@@ -244,7 +259,7 @@ const TOOL_RECEIPT_KIND: Record<string, StepReceiptKind> = {
 
 function receiptTarget(args: Record<string, unknown>): string {
   const target = args.path ?? args.command ?? args.query ?? args.pattern;
-  return typeof target === "string" && target.trim() ? target.trim() : "workspace";
+  return typeof target === "string" && target.trim() ? target.trim() : "unreported";
 }
 
 /** Maps one agent-loop event to a receipts row. Returns null for non-tool events. */
@@ -254,7 +269,7 @@ export function mapEventToReceipt(ev: AgentLoopEvent, index: number): StepReceip
   if (ev.event_type === "tool_call" && tool) {
     return {
       id: `live-ev-${index}`,
-      kind: TOOL_RECEIPT_KIND[tool] ?? "command",
+      kind: TOOL_RECEIPT_KIND[tool] ?? "unreported",
       title: `Called ${tool}`,
       target: receiptTarget(args),
       status: "running",
@@ -268,10 +283,10 @@ export function mapEventToReceipt(ev: AgentLoopEvent, index: number): StepReceip
     const stdout = typeof result.stdout === "string" ? result.stdout : undefined;
     return {
       id: `live-ev-${index}`,
-      kind: TOOL_RECEIPT_KIND[tool] ?? "command",
+      kind: TOOL_RECEIPT_KIND[tool] ?? "unreported",
       title: `${tool} succeeded`,
       target: receiptTarget(args),
-      status: exitCode !== undefined && exitCode !== 0 ? "failed" : "passed",
+      status: exitCode === undefined ? "unreported" : exitCode !== 0 ? "failed" : "passed",
       durationMs: dur,
       exitCode,
       output: stdout ? stdout.slice(0, 400) : undefined,
@@ -281,7 +296,7 @@ export function mapEventToReceipt(ev: AgentLoopEvent, index: number): StepReceip
   if (ev.event_type === "tool_error" && tool) {
     return {
       id: `live-ev-${index}`,
-      kind: TOOL_RECEIPT_KIND[tool] ?? "command",
+      kind: TOOL_RECEIPT_KIND[tool] ?? "unreported",
       title: `${tool} failed`,
       target: receiptTarget(args),
       status: "failed",
@@ -312,7 +327,7 @@ export function pendingToProposal(
 ): P10ApprovalProposal {
   const args = pending.arguments;
   const target = receiptTarget(args);
-  const kind = LIVE_TOOL_P10_KIND[pending.tool_name] ?? "file_edit";
+  const kind = LIVE_TOOL_P10_KIND[pending.tool_name] ?? "unreported";
   return {
     id: `live-${pending.task_id}-${pending.tool_name}`,
     taskId: pending.task_id,
@@ -325,10 +340,10 @@ export function pendingToProposal(
     targetPath: typeof args.path === "string" ? args.path : undefined,
     command: typeof args.command === "string" ? args.command : undefined,
     previewStatus: "ready",
-    modelId: meta.modelId ?? "agent-loop",
-    modelVersion: meta.modelId ?? "unbound",
-    promptVersion: meta.promptVersion ?? "unbound",
-    createdAt: new Date().toISOString(),
+    modelId: meta.modelId ?? "unreported",
+    modelVersion: undefined,
+    promptVersion: meta.promptVersion ?? "unreported",
+    createdAt: "unreported",
   };
 }
 

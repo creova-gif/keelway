@@ -1,4 +1,5 @@
 import React from "react";
+import { frozenViewsEnabled } from "@/lib/console";
 import type { ExperienceMode, PlatformViewId } from "@/lib/types";
 
 export type GoldenStageId = "plan_import" | "build_sync" | "scrub_blast" | "govern_ship";
@@ -87,6 +88,24 @@ export function resolveGoldenStageId(view: PlatformViewId): GoldenStageId {
 }
 
 export function resolvePrimaryStageView(stageId: GoldenStageId, experienceMode: ExperienceMode): PlatformViewId {
+  // Under the destination freeze, every stage primary must land on a live
+  // surface — the legacy targets (product/automation/nocode) render restricted.
+  if (frozenViewsEnabled()) {
+    switch (stageId) {
+      case "plan_import":
+        return "home";
+      case "build_sync":
+        return "ide";
+      case "scrub_blast":
+        return "agents";
+      case "govern_ship":
+        return "security";
+      default: {
+        const _exhaustive: never = stageId;
+        return _exhaustive;
+      }
+    }
+  }
   switch (stageId) {
     case "plan_import":
       return experienceMode === "non_coder" ? "nocode" : "product";
@@ -119,7 +138,7 @@ export function GoldenThreadJourneyBar({
       aria-label="Golden-thread lifecycle journey"
       className="flex flex-wrap items-center gap-0.5"
     >
-      <span aria-hidden="true" className="me-0.5 font-mono text-[10px] text-fg-muted">
+      <span aria-hidden="true" className="me-0.5 font-mono text-[11px] text-fg-muted">
         ◈
       </span>
       {GOLDEN_STAGES.map((stage, idx) => {
@@ -142,7 +161,7 @@ export function GoldenThreadJourneyBar({
               aria-current={isActive ? "step" : undefined}
               title={`${stage.fullLabel} · ${stage.subtitle}`}
               onClick={() => onSelectView(resolvePrimaryStageView(stage.id, experienceMode))}
-              className={`inline-flex items-baseline gap-1 rounded-xs px-1 py-0.5 font-mono text-[10px] transition-colors duration-fast ease-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${tone}`}
+              className={`inline-flex items-baseline gap-1 rounded-xs px-1 py-0.5 font-mono text-[11px] transition-colors duration-fast ease-state focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent ${tone}`}
             >
               <span aria-hidden="true" className="text-fg-muted">
                 {isCompleted ? "✓" : stage.stepNumber}
@@ -153,7 +172,7 @@ export function GoldenThreadJourneyBar({
             {idx < GOLDEN_STAGES.length - 1 ? (
               <span
                 aria-hidden="true"
-                className={`px-0.5 font-mono text-[10px] select-none ${
+                className={`px-0.5 font-mono text-[11px] select-none ${
                   idx < resolvedIdx ? "text-accent" : "text-fg-muted"
                 }`}
               >
@@ -168,7 +187,7 @@ export function GoldenThreadJourneyBar({
         type="button"
         aria-label="Advance golden thread stage"
         onClick={() => onSelectView(resolvePrimaryStageView(nextStage.id, experienceMode))}
-        className="ms-1 inline-flex items-center gap-1 rounded-xs px-1 py-0.5 font-mono text-[10px] text-accent underline-offset-2 transition-colors duration-fast ease-state hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
+        className="ms-1 inline-flex items-center gap-1 rounded-xs px-1 py-0.5 font-mono text-[11px] text-accent underline-offset-2 transition-colors duration-fast ease-state hover:underline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent"
       >
         <span>{`Next in Golden Thread: ${nextStage.shortLabel} →`}</span>
       </button>

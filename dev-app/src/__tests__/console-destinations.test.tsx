@@ -29,13 +29,13 @@ describe("P4 console — five-destination information architecture", () => {
   it("renders exactly five destinations in IA order under WORKSPACE and zero frozen labels", async () => {
     render(<App />);
     const nav = await screen.findByRole("navigation", { name: "Unified platform views" });
-    expect(within(nav).getByText(/^WORKSPACE$/i)).toBeInTheDocument();
+    expect(within(nav).getByText(/^CONSOLE$/i)).toBeInTheDocument();
     expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual([
       "Overview",
       "Runs",
       "Approvals",
       "Evidence",
-      "Environment",
+      "Settings",
     ]);
     for (const frozenLabel of [
       "Chat",
@@ -57,7 +57,7 @@ describe("P4 console — five-destination information architecture", () => {
     }
     // Default landing is the Runs destination (level-1 task queue).
     expect(viewNav().getByRole("button", { name: "Runs" })).toHaveAttribute("aria-current", "page");
-    expect(document.title).toBe("Keelway — Runs");
+    expect(document.title).toBe("Keelway — Runs · 1 gate");
   });
 
   it("deep link: ?view=approvals renders the P-10 approvals queue and marks Approvals current", async () => {
@@ -70,7 +70,7 @@ describe("P4 console — five-destination information architecture", () => {
     expect(window.location.search).toContain("view=ide");
     expect(window.location.search).toContain("section=tasks");
     expect(window.location.search).toContain("pane=approvals");
-    expect(document.title).toBe("Keelway — Approvals");
+    expect(document.title).toBe("Keelway — Approvals · 1 gate");
   });
 
   it("deep link: ?view=evidence selects the record section", async () => {
@@ -81,7 +81,7 @@ describe("P4 console — five-destination information architecture", () => {
     await screen.findByRole("heading", { name: /EVIDENCE · \d+ records?/i });
     expect(viewNav().getByRole("button", { name: "Evidence" })).toHaveAttribute("aria-current", "page");
     expect(window.location.search).toContain("section=record");
-    expect(document.title).toBe("Keelway — Evidence");
+    expect(document.title).toBe("Keelway — Evidence · 1 gate");
   });
 
   it("deep link: ?view=pm renders the restricted surface state, never the PM content", async () => {
@@ -90,7 +90,7 @@ describe("P4 console — five-destination information architecture", () => {
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText(/Project Manager is frozen in the P4 console/i)).toBeInTheDocument();
     expect(within(alert).getByText(/kw\.frozen_views=off/i)).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /Linear-Style Issues & Sprints/i })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Project Manager" })).toBeNull();
     // Route stays live — the URL still names the frozen view.
     expect(window.location.search).toContain("view=pm");
   });
@@ -112,12 +112,12 @@ describe("P4 console — five-destination information architecture", () => {
     await user.click(viewNav().getByRole("button", { name: "Approvals" }));
     expect(window.location.search).toContain("pane=approvals");
     expect(viewNav().getByRole("button", { name: "Approvals" })).toHaveAttribute("aria-current", "page");
-    expect(document.title).toBe("Keelway — Approvals");
+    expect(document.title).toBe("Keelway — Approvals · 1 gate");
 
-    await user.click(viewNav().getByRole("button", { name: "Environment" }));
+    await user.click(viewNav().getByRole("button", { name: "Settings" }));
     expect(window.location.search).toContain("section=settings");
-    expect(viewNav().getByRole("button", { name: "Environment" })).toHaveAttribute("aria-current", "page");
-    expect(document.title).toBe("Keelway — Environment");
+    expect(viewNav().getByRole("button", { name: "Settings" })).toHaveAttribute("aria-current", "page");
+    expect(document.title).toBe("Keelway — Settings · 1 gate");
   });
 
   it("kw.frozen_views=off restores the legacy grouped 12-view nav and PM content", async () => {
@@ -130,10 +130,10 @@ describe("P4 console — five-destination information architecture", () => {
     expect(within(nav).getByRole("button", { name: /^Project Manager$/i })).toBeInTheDocument();
     expect(within(nav).getByRole("button", { name: /^Marketplace$/i })).toBeInTheDocument();
     // Frozen route renders the real surface, not the restricted state.
-    await screen.findByRole("heading", { name: /Linear-Style Issues & Sprints/i });
+    await screen.findByRole("heading", { name: "Project Manager" });
     expect(screen.queryByText(/is frozen in the P4 console/i)).toBeNull();
     await user.click(within(nav).getByRole("button", { name: /^Marketplace$/i }));
-    await screen.findByRole("heading", { name: /Keelway Marketplace & Security Validator/i });
+    await screen.findByRole("heading", { name: "Marketplace" });
   });
 
   it("posture chip is absent while egress telemetry is unmeasured", async () => {

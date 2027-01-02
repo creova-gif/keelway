@@ -13,12 +13,14 @@ import type { RbacRoleId } from "@/lib/platformRuntimeApi";
 
 export interface SecurityPostureBannerProps {
   installedPackagesCount: number;
+  verifiedPackagesCount?: number;
   retentionMode?: EnterpriseRetentionMode;
   onRetentionModeChange?: (mode: EnterpriseRetentionMode) => void;
 }
 
 export function SecurityPostureBanner({
   installedPackagesCount,
+  verifiedPackagesCount,
   retentionMode = "standard_30d",
   onRetentionModeChange,
 }: SecurityPostureBannerProps): React.JSX.Element {
@@ -37,16 +39,18 @@ export function SecurityPostureBanner({
     <section aria-label="Security governance posture summary" className="border-b border-border bg-chrome px-4 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-sm font-semibold text-fg">Security Governance &amp; Sovereign Posture</h1>
+          <h1 className="text-sm font-semibold text-fg">Security</h1>
           <p className="text-xs text-fg-muted">
-            Unified RBAC, SQLite WAL tenant isolation, Ed25519 + SHA-256 package signing, and hash-chained Record audit ledger.
+            Access control, tenant isolation, package signing, and the audit ledger.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
-          <span className="rounded-xs border border-ok/40 bg-ok-subtle px-2 py-0.5 text-ok">RBAC + Seatbelt Isolated</span>
-          <span className="rounded-xs border border-ok/40 bg-ok-subtle px-2 py-0.5 text-ok">
-            {`Ed25519 + SHA-256 Verified (${installedPackagesCount} pkgs)`}
-          </span>
+          <SemanticBadge kind="unmeasured" labelOverride="RBAC + Seatbelt isolation declared" />
+          {verifiedPackagesCount !== undefined && verifiedPackagesCount > 0 ? (
+            <SemanticBadge kind="passed" labelOverride={`Ed25519 + SHA-256 Verified (${verifiedPackagesCount} of ${installedPackagesCount} pkgs)`} />
+          ) : (
+            <SemanticBadge kind="unmeasured" labelOverride={`Ed25519 + SHA-256 signing declared · ${installedPackagesCount} pkgs unverified`} />
+          )}
           <label className="inline-flex items-center gap-1.5 rounded-xs border border-border-control bg-surface px-2 py-0.5 text-fg">
             <span className="text-fg-muted">Retention:</span>
             <select
@@ -62,7 +66,7 @@ export function SecurityPostureBanner({
             </select>
           </label>
           <span className="rounded-xs border border-ochre/40 bg-ochre-subtle px-2 py-0.5 text-ochre">
-            P-10 Human-Only Gate Active
+            P-10 human-only gate declared
           </span>
         </div>
       </div>
@@ -75,7 +79,7 @@ type ComplianceFrameworkId = "SOC2" | "HIPAA" | "ISO27001" | "GDPR";
 interface EvaluatedControlRow {
   id: string;
   title: string;
-  passed: boolean;
+  passed: boolean | null;
   remediation: string;
 }
 
@@ -102,8 +106,8 @@ function buildFrameworkControls(
     {
       id: c[0],
       title: `${c[0]} · Cryptographic Ed25519 Signing & SHA-256 Record Provenance`,
-      passed: true,
-      remediation: "Active by default in Seatbelt sovereign runtime.",
+      passed: null,
+      remediation: "Seatbelt runtime asserts signing by default — not verified against this workspace.",
     },
     {
       id: c[1],
@@ -141,6 +145,7 @@ function buildFrameworkControls(
 
 export interface SecurityWorkspaceViewProps {
   installedPackagesCount: number;
+  verifiedPackagesCount?: number;
   retentionMode?: EnterpriseRetentionMode;
   onRetentionModeChange?: (mode: EnterpriseRetentionMode) => void;
   selectedSeq?: number | null;
@@ -155,6 +160,7 @@ const SECRET_PREFIX_RE = /\b(?:sk-live-[a-zA-Z0-9_-]*|AKIA[0-9A-Z]{4,}|ghp_[a-zA
 
 export function SecurityWorkspaceView({
   installedPackagesCount,
+  verifiedPackagesCount,
   retentionMode = "standard_30d",
   onRetentionModeChange,
   selectedSeq,
@@ -196,10 +202,10 @@ export function SecurityWorkspaceView({
     [airGapSovereign, effectiveRetention, framework, piiRedaction, requireP10Webhooks],
   );
 
-  const complianceScore = useMemo(
-    () => Math.round((controls.filter((c) => c.passed).length / controls.length) * 100),
-    [controls],
-  );
+  const complianceScore = useMemo(() => {
+    const decided = controls.filter((c) => c.passed !== null);
+    return decided.length === 0 ? null : Math.round((decided.filter((c) => c.passed).length / decided.length) * 100);
+  }, [controls]);
 
   const handleRunLiveScan = (e: React.FormEvent) => {
     e.preventDefault();
@@ -232,6 +238,7 @@ export function SecurityWorkspaceView({
     <div className="space-y-0">
       <SecurityPostureBanner
         installedPackagesCount={installedPackagesCount}
+        verifiedPackagesCount={verifiedPackagesCount}
         retentionMode={effectiveRetention}
         onRetentionModeChange={handleRetentionChange}
       />
@@ -242,9 +249,9 @@ export function SecurityWorkspaceView({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-semibold text-fg">Interactive Compliance Framework Evaluator</h2>
-                <p className="text-xs text-fg-muted">Evaluate live workspace guardrails against regulated security standards.</p>
+                <p className="text-xs text-fg-muted">Self-assessment against regulated frameworks — toggle posture reflects assumptions, not wire-verified state.</p>
               </div>
-              <SemanticBadge kind={complianceScore === 100 ? "passed" : "reconfirm"} labelOverride={`Score: ${complianceScore}%`} />
+              <SemanticBadge kind={complianceScore === 100 ? "passed" : "reconfirm"} labelOverride={complianceScore === null ? "Score: unreported" : `Self-assessed ${complianceScore}%`} />
             </div>
 
             <div role="group" aria-label="Compliance frameworks" className="flex flex-wrap gap-1.5">
@@ -283,11 +290,11 @@ export function SecurityWorkspaceView({
                 <li key={ctrl.id} className="rounded-xs bg-canvas px-2.5 py-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-medium text-fg">{ctrl.title}</span>
-                    <span className={`font-mono text-[10px] font-semibold uppercase ${ctrl.passed ? "text-ok" : "text-danger"}`}>
-                      {ctrl.passed ? "PASS" : "FAIL"}
+                    <span className={`font-mono text-[11px] font-semibold uppercase ${ctrl.passed === null ? "text-fg-muted" : ctrl.passed ? "text-ok" : "text-danger"}`}>
+                      {ctrl.passed === null ? "UNVERIFIED" : ctrl.passed ? "PASS" : "FAIL"}
                     </span>
                   </div>
-                  {!ctrl.passed ? <p className="mt-1 font-mono text-[11px] text-warning">{ctrl.remediation}</p> : null}
+                  {ctrl.passed !== true ? <p className="mt-1 font-mono text-[11px] text-warning">{ctrl.remediation}</p> : null}
                 </li>
               ))}
             </ul>
@@ -331,7 +338,7 @@ export function SecurityWorkspaceView({
             {liveScanResult ? (
               liveScanResult.passed ? (
                 <div role="status" className="rounded-xs border border-ok/40 bg-ok-subtle px-3 py-2 text-xs text-fg">
-                  <span className="font-semibold text-ok">Risk Grade A · Zero Findings</span> — Verified digest{" "}
+                  <span className="font-semibold text-ok">Risk Grade A · Zero Findings</span> — client fingerprint (fnv1a, not verified){" "}
                   <code className="font-mono">{liveScanResult.manifestSha256}</code> for{" "}
                   <code className="font-mono">{scanTargetPath}</code>.
                 </div>

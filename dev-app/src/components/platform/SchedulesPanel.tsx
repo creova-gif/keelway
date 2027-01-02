@@ -116,7 +116,7 @@ export function SchedulesPanel({
                 : "Interval schedules for registered KFlow DAGs (minimum 60s)."}
           </p>
         </div>
-        {schedules ? <SemanticBadge kind="live" labelOverride={`${schedules.length} active`} /> : null}
+        {schedules ? <SemanticBadge kind="live" labelOverride={`${schedules.filter((s) => s.enabled === true).length} active · ${schedules.length} registered`} /> : null}
       </div>
 
       {!canManage ? (
@@ -144,21 +144,24 @@ export function SchedulesPanel({
               <div className="space-y-0.5 font-mono">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-fg">{sched.flow_id}</span>
-                  <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[10px] text-accent">
-                    {fmtInterval(sched.interval_seconds)}
+                  {sched.seeded ? <SemanticBadge kind="seeded" /> : null}
+                  <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent">
+                    {sched.interval_seconds != null ? fmtInterval(sched.interval_seconds) : "interval unreported"}
                   </span>
-                  {sched.enabled ? (
+                  {sched.enabled == null ? (
+                    <span className="rounded-xs border border-border px-1.5 py-0.5 text-[11px] text-fg-dim">status unreported</span>
+                  ) : sched.enabled ? (
                     <SemanticBadge kind="live" labelOverride="enabled" />
                   ) : (
-                    <span className="rounded-xs border border-border px-1.5 py-0.5 text-[10px] text-fg-dim">disabled</span>
+                    <span className="rounded-xs border border-border px-1.5 py-0.5 text-[11px] text-fg-dim">disabled</span>
                   )}
                 </div>
                 <div className="text-[11px] text-fg-muted">
-                  {`next ${fmtEpoch(sched.next_run_epoch)} · ${sched.runs_completed} run(s) · last ${sched.last_status ?? "never"}${sched.last_error ? ` · ${sched.last_error}` : ""}`}
+                  {`next ${fmtEpoch(sched.next_run_epoch)} · ${sched.runs_completed != null ? `${sched.runs_completed} run(s)` : "runs unreported"} · last ${sched.last_status ?? "never"}${sched.last_error ? ` · ${sched.last_error}` : ""}`}
                 </div>
               </div>
               {canManage ? (
-                <Button size="sm" variant="ghost" aria-label={`Delete schedule for ${sched.flow_id}`} onClick={() => { void handleDelete(sched); }}>
+                <Button size="sm" variant="ghost" disabled={!sched.schedule_id} aria-label={`Delete schedule for ${sched.flow_id}`} onClick={() => { void handleDelete(sched); }}>
                   Delete
                 </Button>
               ) : null}

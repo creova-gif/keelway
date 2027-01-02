@@ -262,7 +262,7 @@ function renderAgents(props: {
       teams={props.teams ?? []}
       agentRegistry={props.agentRegistry}
       onCreateCustomAgent={() => {}}
-      onDispatchTeam={() => {}}
+      onDispatchTeam={async () => true}
       onUpdateAgentModel={() => {}}
       onJumpToIdeTask={() => {}}
     />,

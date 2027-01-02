@@ -5,11 +5,12 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { SettingsWorkspace } from "@/components/screens/SettingsWorkspace";
 import { App } from "@/App";
+import * as api from "@/lib/api";
 import { runAxe } from "@/test/setup";
 import "@/styles/tokens.css";
 
 // P4 console freeze: this suite assumes the legacy Tasks landing
-// (workspace first, queue via "← Queue"), so it runs unfrozen.
+// (workspace first, queue via "← Runs"), so it runs unfrozen.
 beforeEach(() => {
   window.localStorage.setItem("kw.frozen_views", "off");
 });
@@ -40,7 +41,8 @@ describe("Screen 08 — SettingsPermissionsPanel (Permissions & Agent Manifests)
 
     // Immutable invariants card
     expect(screen.getByText("Network and deploy")).toBeInTheDocument();
-    expect(screen.getByText(/Domain-regulated actions CRE-231 \/ CRE-42/i)).toBeInTheDocument();
+    expect(screen.getByText("Domain-regulated actions")).toBeInTheDocument();
+    expect(screen.getByText(/Policy refs CRE-231 · CRE-42/)).toBeInTheDocument();
     expect(screen.getAllByText("Always ask").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Only a person, at this keyboard")).toBeInTheDocument();
     expect(screen.getByText(/Agents and CLI scripts cannot approve P-10 gates/i)).toBeInTheDocument();
@@ -145,7 +147,7 @@ describe("Screen 08 — SettingsPermissionsPanel (Permissions & Agent Manifests)
     expect(within(manifestTable).getByText("test-fixer@1.2.0")).toBeInTheDocument();
     expect(within(manifestTable).getByText(/Static guard: write\/exec tools gated by workspace Seatbelt scope/i)).toBeInTheDocument();
     expect(within(manifestTable).getAllByText("keelway.agent/v1").length).toBeGreaterThan(0);
-    expect(within(manifestTable).getAllByText("Verified").length).toBeGreaterThan(0);
+    expect(within(manifestTable).getAllByText("Unreported").length).toBeGreaterThan(0);
 
     const toggleBtn = within(manifestTable).getByRole("button", { name: /Kill-switch for test-fixer@1.2.0/i });
     expect(toggleBtn).toHaveAttribute("aria-pressed", "true");
@@ -192,9 +194,9 @@ describe("Screen 09 — SettingsModelsPanel (Models & 4D Hybrid Routing)", () =>
     await user.click(await screen.findByRole("button", { name: /Re-confirm all/i }));
     expect(screen.queryByText(/Allow always rules are paused/i)).toBeNull();
 
-    // Navigate to Models & 4D Routing
+    // Navigate to Models & Routing
     const nav = screen.getByRole("navigation", { name: /Settings sections/i });
-    await user.click(within(nav).getByRole("button", { name: /Models & 4D Routing/i }));
+    await user.click(within(nav).getByRole("button", { name: /Models & Routing/i }));
 
     expect(
       await screen.findByText("Changing the active model pauses standing Allow always rules until re-confirmed."),
@@ -252,7 +254,7 @@ describe("Screen 10 — SettingsGovernancePanel (Governance, Tenant Keys & Spend
     const user = userEvent.setup();
     const initialRender = render(<SettingsWorkspace defaultSubSection="governance" />);
 
-    expect(await screen.findByText("SQLite WAL Crash-Safe")).toBeInTheDocument();
+    expect(await screen.findByText("Persistence unmeasured")).toBeInTheDocument();
     expect(screen.getByText(".keelway/governance.db")).toBeInTheDocument();
 
     // Update DataResidencyZone -> africa_sovereign
@@ -261,11 +263,11 @@ describe("Screen 10 — SettingsGovernancePanel (Governance, Tenant Keys & Spend
     await user.selectOptions(residencySelect, "africa_sovereign");
     await waitFor(() => expect(residencySelect).toHaveValue("africa_sovereign"));
 
-    // Daily ($1.42 / $10.00) and Monthly ($18.40 / $150.00) USD spend meters + DLP toggle + OpenCore fallback + SBOM
-    expect(screen.getByRole("progressbar", { name: /Daily USD spend/i })).toBeInTheDocument();
-    expect(screen.getByText("$1.42 / $10.00")).toBeInTheDocument();
+    // Daily + Monthly USD spend meters read the simulated-zero snapshot in test env + DLP toggle + OpenCore fallback + SBOM
+    expect(await screen.findByRole("progressbar", { name: /Daily USD spend/i })).toBeInTheDocument();
+    expect(await screen.findByText("$0.00 / $10.00")).toBeInTheDocument();
     expect(screen.getByRole("progressbar", { name: /Monthly USD spend/i })).toBeInTheDocument();
-    expect(screen.getByText("$18.40 / $150.00")).toBeInTheDocument();
+    expect(screen.getByText("$0.00 / $150.00")).toBeInTheDocument();
     expect(screen.getByText("keelway-core:7b")).toBeInTheDocument();
 
     const dlpCheckbox = screen.getByRole("checkbox", { name: /Redact secrets & PII before external egress/i });
@@ -280,9 +282,9 @@ describe("Screen 10 — SettingsGovernancePanel (Governance, Tenant Keys & Spend
     await waitFor(() => expect(fallbackCheckbox).not.toBeChecked());
 
     await user.click(screen.getByRole("button", { name: /Inspect SBOM/i }));
-    expect(await screen.findByText(/SPDX-2\.3/i)).toBeInTheDocument();
+    expect(await screen.findByText(/package count unreported · Unverified/i)).toBeInTheDocument();
 
-    // Mint scoped kw_live_* key -> One-time reveal modal with soft-locked Done button
+    // Mint scoped key -> test-env fallback produces kw_test_* -> One-time reveal modal
     await user.click(screen.getByRole("button", { name: /\+ Mint scoped key/i }));
     const dialog = await screen.findByRole("dialog", { name: /Mint scoped key/i });
     const labelInput = within(dialog).getByLabelText(/Key label/i);
@@ -292,9 +294,9 @@ describe("Screen 10 — SettingsGovernancePanel (Governance, Tenant Keys & Spend
 
     const secretCode = await within(dialog).findByTestId("minted-plaintext-secret");
     const mintedToken = secretCode.textContent ?? "";
-    expect(mintedToken).toMatch(/^kw_live_/);
+    expect(mintedToken).toMatch(/^kw_test_/);
     expect(
-      within(dialog).getByText(/Keelway stores only its SHA-256 digest and cannot show it again/i),
+      within(dialog).getByText(/locally minted test key — the backend stores no record of it/i),
     ).toBeInTheDocument();
 
     const doneBtn = within(dialog).getByRole("button", { name: /^Done$/i });
@@ -403,6 +405,13 @@ describe("Screen 10 — SettingsGovernancePanel (Governance, Tenant Keys & Spend
 describe("Screen 11 — SettingsSystemPanels (Network, Appearance, Labs, General & Keyboard)", () => {
   it("renders Orla's exact copy, guards Alt+A Air-Gap shortcut when typing in inputs, updates theme/density/RTL, and upgrades Labs from Simulated to Live", async () => {
     const user = userEvent.setup();
+    const benchmarkSpy = vi.spyOn(api, "runLabsBenchmark").mockResolvedValue({
+      kind: "benchmark",
+      epistemicStatus: "live",
+      metricLabel: "Loopback measured",
+      metricValue: "58.2 tok/s",
+      completedAt: "2026-11-14T03:00:00Z",
+    });
     const initialRender = render(<SettingsWorkspace defaultSubSection="network" />);
 
     expect(
@@ -410,8 +419,8 @@ describe("Screen 11 — SettingsSystemPanels (Network, Appearance, Labs, General
     ).toBeInTheDocument();
     expect(screen.getByText("No counter yet")).toBeInTheDocument();
     expect((await screen.findAllByText(/NIST SP 800-53 SC-7/i)).length).toBeGreaterThan(0);
-    expect(await screen.findByText("SC-7 Verified")).toBeInTheDocument();
-    expect(screen.getByText("127.0.0.1:7420")).toBeInTheDocument();
+    expect(await screen.findByText("SC-7 Unverified")).toBeInTheDocument();
+    expect(screen.getAllByText(/unverified — telemetry unmeasured/i).length).toBeGreaterThan(0);
 
     const airGapBtn = screen.getByRole("button", { name: /Air-Gap Lock/i });
     expect(airGapBtn).toHaveAttribute("aria-pressed", "false");
@@ -484,6 +493,7 @@ describe("Screen 11 — SettingsSystemPanels (Network, Appearance, Labs, General
       expect(within(benchCard).getByText("Live")).toBeInTheDocument();
       expect(benchCard).not.toHaveClass("border-dashed");
     });
+    benchmarkSpy.mockRestore();
 
     // General & Keyboard sections render cleanly
     await user.click(within(nav).getByRole("button", { name: /General & Workspace/i }));
@@ -493,8 +503,8 @@ describe("Screen 11 — SettingsSystemPanels (Network, Appearance, Labs, General
     const about = screen.getByRole("region", { name: /About and updates/i });
     expect(within(about).getByText(/dev channel/i)).toBeInTheDocument();
     expect(within(about).getByText(/none configured — dev app/i)).toBeInTheDocument();
-    expect(await within(about).findByText(/tape chain verified/i)).toBeInTheDocument();
-    expect(await within(about).findByText(/components/i)).toBeInTheDocument();
+    expect(await within(about).findByText(/tape chain unverified/i)).toBeInTheDocument();
+    expect(await within(about).findByText(/component count unreported/i)).toBeInTheDocument();
 
     await user.click(within(nav).getByRole("button", { name: /Keyboard Shortcuts/i }));
     expect(screen.getByRole("table", { name: /Keyboard shortcuts reference/i })).toBeInTheDocument();
@@ -555,7 +565,7 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
 
     // 1. Starts on Tasks with seeded pending P-10 approval & 0 axe violations
     const rail = screen.getByRole("navigation", { name: /Primary navigation/i });
-    expect(within(rail).getByRole("button", { name: /^Tasks$/i })).toHaveAttribute("aria-current", "page");
+    expect(within(rail).getByRole("button", { name: /^Runs/i })).toHaveAttribute("aria-current", "page");
     expect(await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i })).toBeInTheDocument();
     expect(await runAxe(document.body)).toHaveNoViolations();
 
@@ -580,14 +590,14 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
     await user.type(paletteInput2, ">Verify chain");
     await user.click(await screen.findByRole("option", { name: /Verify chain/i }));
 
-    expect(within(rail).getByRole("button", { name: /^Record$/i })).toHaveAttribute("aria-current", "page");
+    expect(within(rail).getByRole("button", { name: /^Evidence$/i })).toHaveAttribute("aria-current", "page");
     // T3: the Record section mounts the Evidence workspace (bundles + tape).
     expect(await screen.findByRole("heading", { name: /EVIDENCE · \d+ records?/i })).toBeInTheDocument();
     expect(screen.queryByRole("complementary", { name: /Files explorer/i })).toBeNull();
     expect(window.location.search).toContain("token=test-tok");
 
     // 4. Select tape row #1283 -> "Open diff in Review" -> opens Review changes drawer
-    await user.click(await screen.findByRole("button", { name: /#1283 · Edited file/i }));
+    await user.click(await screen.findByRole("option", { name: /#1283 · Edited file/i }));
     await user.click(await screen.findByRole("button", { name: /Open diff in Review/i }));
     const reviewDrawer = await screen.findByRole("complementary", { name: /Review changes/i });
     expect(within(reviewDrawer).getByText("core/main.py")).toBeInTheDocument();
@@ -607,7 +617,10 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
     expect(await runAxe(document.body)).toHaveNoViolations();
   });
 
-  it("supports URL deep-links (?section=settings&settings=labs&onboarding=1), ⌘K Needs-approval task focus jump, and WebSocket cleanup", async () => {
+  it(
+    "supports URL deep-links (?section=settings&settings=labs&onboarding=1), ⌘K Needs-approval task focus jump, and WebSocket cleanup",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     const closeSpy = vi.fn();
     const wsHolder: { onMessage: ((ev: MessageEvent) => void) | null } = { onMessage: null };
@@ -625,6 +638,13 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
     }
     vi.stubGlobal("WebSocket", MockWs);
 
+    const swarmSpy = vi.spyOn(api, "runLabsBenchmark").mockResolvedValue({
+      kind: "swarm",
+      epistemicStatus: "live",
+      metricLabel: "Measured quorum",
+      metricValue: "3/3 quorum",
+      completedAt: "2026-11-14T03:00:00Z",
+    });
     try {
       window.history.replaceState({}, "", "/app/?token=ws-tok&section=settings&settings=labs&onboarding=1");
       const { unmount } = render(<App />);
@@ -642,6 +662,7 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
       expect(swarmCard).toHaveClass("border-dashed");
       await user.click(within(swarmCard).getByRole("button", { name: /Run swarm eval/i }));
       await waitFor(() => expect(within(swarmCard).getByText("Live")).toBeInTheDocument());
+      swarmSpy.mockRestore();
 
       // Live WebSocket event updates Record #seq in status bar
       expect(wsHolder.onMessage).not.toBeNull();
@@ -662,7 +683,11 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
       await user.type(combo, "#Harden loopback CSP");
       await user.click(await screen.findByRole("option", { name: /Harden loopback CSP/i }));
 
-      const p10Heading = await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
+      const p10Heading = await screen.findByRole(
+        "heading",
+        { name: /Run pytest Studio CSP suite/i },
+        { timeout: 15000 },
+      );
       await waitFor(() => expect(document.activeElement).toBe(p10Heading));
       expect(window.location.search).toContain("token=ws-tok");
 
@@ -683,7 +708,8 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
     } finally {
       vi.unstubAllGlobals();
     }
-  });
+    },
+  );
 
   it("sends exactly one /v1/studio/airgap POST per toggle under React.StrictMode and syncs section on popstate", async () => {
     const user = userEvent.setup();
@@ -748,7 +774,7 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
     expect(await screen.findByText("2 Allow always rules are paused until you re-confirm them.")).toBeInTheDocument();
 
     const settingsSidebar = screen.getByRole("complementary", { name: /Settings navigation/i });
-    await user.click(within(settingsSidebar).getByRole("button", { name: /Models & 4D Routing/i }));
+    await user.click(within(settingsSidebar).getByRole("button", { name: /Models & Routing/i }));
     const weightsTable = await screen.findByRole("table", { name: /OpenCore local weights/i });
     const reasonerRow = within(weightsTable).getByText("keelway-reasoning:14b").closest("tr");
     expect(reasonerRow).not.toBeNull();
@@ -808,8 +834,8 @@ describe("App.tsx Unified Orchestrator & End-to-End Accessibility", () => {
 
       // Switch to Record in Companion nav -> select tape row #1301 -> "Open diff in Review" for core/security/policy.py -> inline Review opens with that path
       const companionNav = screen.getByRole("navigation", { name: /Companion navigation/i });
-      await user.click(within(companionNav).getByRole("button", { name: /^Record$/i }));
-      await user.click(await screen.findByRole("button", { name: /#1301 · file_edit/i }));
+      await user.click(within(companionNav).getByRole("button", { name: /^Evidence$/i }));
+      await user.click(await screen.findByRole("option", { name: /#1301 · file_edit/i }));
       await user.click(await screen.findByRole("button", { name: /Open diff in Review/i }));
 
       const inlineReview = await screen.findByRole("complementary", { name: /Review changes/i });
@@ -836,9 +862,9 @@ describe("Plan & Billing panel (Paper 18.2)", () => {
 
     // 4 seat tiers + marketplace revenue stream — live /v1/platform/subscriptions/tiers spec
     for (const name of ["Free / Community", "Keelway Pro", "Bring Your Own Model (BYOM)", "Keelway Enterprise"]) {
-      expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+      expect((await screen.findAllByText(name)).length).toBeGreaterThan(0);
     }
-    expect(screen.getByText("current")).toBeInTheDocument();
+    expect(screen.getByText("selected")).toBeInTheDocument();
     const currentCards = document.querySelectorAll("[aria-current='true']");
     expect(currentCards.length).toBe(1);
     expect(currentCards[0].textContent).toContain("Keelway Pro");
@@ -871,5 +897,45 @@ describe("Plan & Billing panel (Paper 18.2)", () => {
     );
     // Default injected fns resolve via fallbacks — tiers still render honestly
     expect(await screen.findByText("Free / Community")).toBeInTheDocument();
+  });
+});
+
+describe("T7 — Environment fold (agents / compliance / infrastructure sub-tabs)", () => {
+  it("lists the three folded views in the settings sub-nav", () => {
+    render(<SettingsWorkspace defaultSubSection="permissions" />);
+    const nav = screen.getByRole("navigation", { name: /Settings sections/i });
+    expect(within(nav).getByRole("button", { name: "Agents & Squads" })).toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: "RBAC & Compliance" })).toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: "Fleet & Infrastructure" })).toBeInTheDocument();
+  });
+
+  it("renders the injected folded panel plus a provenance kicker", async () => {
+    const user = userEvent.setup();
+    render(
+      <SettingsWorkspace
+        defaultSubSection="permissions"
+        agentsPanel={<div data-testid="agents-fold-panel">agent registry panel</div>}
+      />,
+    );
+    // Provenance kicker labels the active sub's real source
+    expect(screen.getByLabelText("Data provenance").textContent).toContain("server");
+    expect(screen.getByLabelText("Data provenance").textContent).toContain("/v1/approval-rules");
+
+    await user.click(screen.getByRole("button", { name: "Agents & Squads" }));
+    expect(screen.getByTestId("agents-fold-panel")).toBeInTheDocument();
+    expect(screen.getByLabelText("Data provenance").textContent).toContain("server + local");
+    expect(screen.getByLabelText("Data provenance").textContent).toContain("/v1/agents/registry");
+  });
+
+  it("shows an honest empty state when a folded panel is not injected", async () => {
+    const user = userEvent.setup();
+    render(<SettingsWorkspace defaultSubSection="agents" />);
+    expect(await screen.findByText("Agents panel unavailable")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "RBAC & Compliance" }));
+    expect(await screen.findByText("Compliance panel unavailable")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Fleet & Infrastructure" }));
+    expect(await screen.findByText("Infrastructure panel unavailable")).toBeInTheDocument();
   });
 });

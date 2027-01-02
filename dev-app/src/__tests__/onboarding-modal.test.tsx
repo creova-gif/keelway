@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { OnboardingModal } from "@/components/shell/OnboardingModal";
-import type { DoctorCheckItem } from "@/lib/types";
+import type { DoctorCheckItem, OpenCoreWeightItem } from "@/lib/types";
 import { runAxe } from "@/test/setup";
 import "@/styles/tokens.css";
 
@@ -51,6 +51,24 @@ describe("OnboardingModal — 4-step first-launch flow (25.4)", () => {
       remediation: undefined,
     }));
 
+    const fixtureWeights: OpenCoreWeightItem[] = [
+      {
+        id: "coder-7b",
+        name: "coder-7b",
+        version: "2.5.1",
+        quantization: "Q4_K_M",
+        sizeGb: 4.2,
+        vramGb: 5.1,
+        status: "cached",
+        sha256: "abc123",
+        license: "apache-2.0",
+        localLoopback: true,
+      },
+    ];
+    const fetchWeightsSpy = vi
+      .fn<() => Promise<OpenCoreWeightItem[]>>()
+      .mockResolvedValue(fixtureWeights);
+
     const fetchDoctorSpy = vi
       .fn<() => Promise<DoctorCheckItem[]>>()
       .mockResolvedValueOnce(initialChecks)
@@ -63,13 +81,15 @@ describe("OnboardingModal — 4-step first-launch flow (25.4)", () => {
         defaultWorkspacePath="/Users/dev/keelway"
         openWorkspaceFn={openWorkspaceSpy}
         fetchDoctorFn={fetchDoctorSpy}
+        fetchWeightsFn={fetchWeightsSpy}
       />,
     );
 
     const dialog = screen.getByRole("dialog");
 
     // Step 1 — runtime verify: sovereign default cards + auto-run doctor
-    expect(within(dialog).getByText(/Local ·/i)).toBeInTheDocument();
+    // Model card resolves from the real weights fetch (findBy → resolved state)
+    expect(await within(dialog).findByText(/Local ·/i)).toBeInTheDocument();
     expect(within(dialog).getByText("coder-7b v2.5.1")).toBeInTheDocument();
     expect(within(dialog).getByText(/Runs on this machine via OpenCore/i)).toBeInTheDocument();
 
@@ -109,8 +129,9 @@ describe("OnboardingModal — 4-step first-launch flow (25.4)", () => {
 
     // Step 2 — provider & routing
     await user.click(within(dialog).getByRole("button", { name: "Continue to provider" }));
+    // The select carries the runtime's real weights — the fixture's coder-7b.
     expect(within(dialog).getByLabelText("Onboarding default model")).toHaveValue(
-      "keelway-reasoning:14b",
+      "coder-7b",
     );
     await user.click(within(dialog).getByRole("radio", { name: /Local only/ }));
     await user.click(within(dialog).getByRole("button", { name: "Continue to workspace" }));
@@ -144,7 +165,7 @@ describe("OnboardingModal — 4-step first-launch flow (25.4)", () => {
         workspacePath: "/Users/dev/keelway-repo",
         branch: "feat/custom-branch",
         routingPolicy: "local_only",
-        defaultModel: "keelway-reasoning:14b",
+        defaultModel: "coder-7b",
         firstTask: "Audit the migration runner",
       }),
     );
@@ -226,5 +247,24 @@ describe("OnboardingModal — 4-step first-launch flow (25.4)", () => {
       document.documentElement.setAttribute("dir", "ltr");
       document.documentElement.setAttribute("data-theme", "dark");
     }
+  });
+
+  it("frames the first run around evidence and verification (T8)", async () => {
+    const fetchDoctorSpy = vi.fn<() => Promise<DoctorCheckItem[]>>().mockResolvedValue([]);
+    render(
+      <OnboardingModal
+        open={true}
+        onComplete={() => {}}
+        fetchDoctorFn={fetchDoctorSpy}
+      />,
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText(/every check lands on the Evidence tape/i)).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(within(dialog).getByRole("button", { name: "Continue to provider" }));
+    await user.click(within(dialog).getByRole("button", { name: "Continue to workspace" }));
+    await user.click(within(dialog).getByRole("button", { name: "Continue to first task" }));
+    expect(within(dialog).getByText(/every step writes a verifiable receipt to Evidence/i)).toBeInTheDocument();
   });
 });

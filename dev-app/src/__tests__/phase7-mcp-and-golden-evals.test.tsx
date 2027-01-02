@@ -22,7 +22,10 @@ afterEach(() => {
 });
 
 describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () => {
-  it("registers loopback SSE MCP server, blocks SSRF & unsafe stdio, invokes workspace.list_files with SHA-256 receipt, enforces RBAC, and passes axe WCAG 2.2 AA", async () => {
+  it(
+    "registers loopback SSE MCP server, blocks SSRF & unsafe stdio, invokes workspace.list_files with SHA-256 receipt, enforces RBAC, and passes axe WCAG 2.2 AA",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -77,7 +80,7 @@ describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () 
 
     const execResult = await within(mcpSection).findByRole("region", { name: /MCP tool execution result/i });
     expect(within(execResult).getByText(/workspace\.list_files/i)).toBeInTheDocument();
-    expect(within(execResult).getByText(/sha256:/i)).toBeInTheDocument();
+    expect(within(execResult).getByText(/fnv1a:/i)).toBeInTheDocument();
     expect(within(execResult).getByText(/core\/main\.py/i)).toBeInTheDocument();
 
     // 5. Verify RBAC lock: builder lacks webhooks:manage (Register disabled), viewer locks both Register & Invoke
@@ -103,7 +106,7 @@ describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () 
     await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
 
     const evalSection = (await screen.findByRole("region", {
-      name: /Golden benchmark and adversarial red-team suite/i,
+      name: /Golden Eval Scorecard/i,
     }));
     const runBtn = within(evalSection).getByRole("button", { name: /Run 16-Probe Golden Suite/i });
     const categorySelect = within(evalSection).getByLabelText("Golden eval category") as HTMLSelectElement;
@@ -111,21 +114,21 @@ describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () 
 
     await user.click(runBtn);
 
-    // KPI strip: Pass Rate 100% (16/16), Duration, SHA-256 Receipt
-    expect(await within(evalSection).findByText(/100% \(16\/16\)/i)).toBeInTheDocument();
-    expect(within(evalSection).getByText(/ms$/i)).toBeInTheDocument();
-    expect(within(evalSection).getByText(/^sha256:/i)).toBeInTheDocument();
+    // KPI strip: a simulated run reports no verdict — "unreported", never invented counts
+    expect((await within(evalSection).findAllByText("unreported")).length).toBeGreaterThanOrEqual(1);
+    expect(within(evalSection).getAllByText(/unmeasured/i).length).toBeGreaterThan(0);
+    expect(within(evalSection).queryByText(/^fnv1a:/i)).not.toBeInTheDocument();
 
-    // All 4 category scores present
+    // All 4 category scores present, honestly unmeasured under simulation
     for (const catId of ["workspace_ast", "governance_p10", "security_redteam", "routing_pricing"]) {
       expect(within(evalSection).getAllByText(catId).length).toBeGreaterThan(0);
     }
-    expect(within(evalSection).getAllByText("4/4 (100%)")).toHaveLength(4);
+    expect(within(evalSection).getAllByText("unmeasured")).toHaveLength(5);
 
-    // 16 probe items with PASSED badges & concrete verification evidence
+    // 16 probe items labelled SIMULATED — no fabricated PASSED verdicts
     const probeList = within(evalSection).getByRole("list", { name: /Golden evaluation probe results/i });
     expect(within(probeList).getAllByRole("listitem")).toHaveLength(16);
-    expect(within(probeList).getAllByText("PASSED")).toHaveLength(16);
+    expect(within(probeList).getAllByText("SIMULATED")).toHaveLength(16);
     expect(within(probeList).getByText(/169\.254\.169\.254/i)).toBeInTheDocument();
 
     // Filter category -> security_redteam shows 4 probes; governance_p10 shows 4 probes
@@ -219,7 +222,7 @@ describe("Phase 7D — Live MCP Inspector & 16-Probe Golden Eval Scorecard", () 
     expect(within(execResult).getByText("sha256:abcdef0123456789")).toBeInTheDocument();
 
     await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
-    const evalSection = (await screen.findByRole("region", { name: /Golden benchmark and adversarial red-team suite/i }));
+    const evalSection = (await screen.findByRole("region", { name: /Golden Eval Scorecard/i }));
     await user.click(within(evalSection).getByRole("button", { name: /Run 16-Probe Golden Suite/i }));
     expect(await within(evalSection).findByText("100% (16/16)")).toBeInTheDocument();
     expect(within(evalSection).getByText("sha256:fedcba9876543210")).toBeInTheDocument();

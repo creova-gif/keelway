@@ -80,19 +80,10 @@ export function SettingsModelsPanel({
   const loadedWeight =
     weights.find((w) => w.id === activeModelId || `${w.name} v${w.version}` === activeModelId) ??
     weights.find((w) => w.status === "loaded");
-  const usedVramGb = loadedWeight ? loadedWeight.vramGb : 4.6;
-  const memoryPct = Math.min(100, Math.round((usedVramGb / HOST_TOTAL_MEMORY_GB) * 100));
+  const usedVramGb = loadedWeight?.vramGb ?? null;
+  const memoryPct = usedVramGb != null ? Math.min(100, Math.round((usedVramGb / HOST_TOTAL_MEMORY_GB) * 100)) : null;
 
   const handleSelectWeight = (weight: OpenCoreWeightItem) => {
-    setWeights((prev) =>
-      prev.map((w) =>
-        w.id === weight.id
-          ? { ...w, status: "loaded" }
-          : w.status === "loaded"
-            ? { ...w, status: "cached" }
-            : w,
-      ),
-    );
     onSelectActiveModel(weight.id, `${weight.name} v${weight.version}`);
   };
 
@@ -126,6 +117,9 @@ export function SettingsModelsPanel({
     }
     if (res.decision === "routed_cloud") {
       return <SemanticBadge kind="frontier" labelOverride="Routed cloud" />;
+    }
+    if (res.decision === "unreported") {
+      return <SemanticBadge kind="unmeasured" labelOverride="Route unreported" />;
     }
     return <SemanticBadge kind="opencore" labelOverride="Routed local" />;
   };
@@ -165,20 +159,20 @@ export function SettingsModelsPanel({
           <div className="flex items-center justify-between text-xs">
             <span className="font-medium text-fg">Host Unified Memory / VRAM</span>
             <span className="font-mono tabular-nums text-fg-muted">
-              {`${usedVramGb.toFixed(1)} GB / ${HOST_TOTAL_MEMORY_GB.toFixed(1)} GB · measured`}
+              {usedVramGb != null ? `${usedVramGb.toFixed(1)} GB reported / ~${HOST_TOTAL_MEMORY_GB.toFixed(1)} GB assumed host (unmeasured)` : "unmeasured"}
             </span>
           </div>
           <div
             role="progressbar"
             aria-label="Host unified memory utilization"
-            aria-valuenow={Number(usedVramGb.toFixed(1))}
+            aria-valuenow={usedVramGb != null ? Number(usedVramGb.toFixed(1)) : undefined}
             aria-valuemin={0}
             aria-valuemax={HOST_TOTAL_MEMORY_GB}
             className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
           >
             <div
               className="h-full bg-accent transition-all duration-base ease-settle"
-              style={{ width: `${memoryPct}%` }}
+              style={{ width: `${memoryPct ?? 0}%` }}
             />
           </div>
         </div>
@@ -239,16 +233,18 @@ export function SettingsModelsPanel({
                           {` · ${weight.license}`}
                         </div>
                         {weight.runtimeAlias ? (
-                          <SemanticBadge kind="live" labelOverride="Runtime alias — served via installed local model" />
+                          <SemanticBadge kind="live" labelOverride="Runtime alias — served via installed local model" bare />
                         ) : weight.simulated ? (
-                          <SemanticBadge kind="simulated" labelOverride="Simulated weights — not real model" />
+                          <SemanticBadge kind="simulated" labelOverride="Simulated weights — not real model" bare />
                         ) : null}
                       </td>
                       <td className="px-3 py-2 font-mono text-fg-muted">
                         <code dir="ltr" className="unicode-bidi-isolate">{weight.quantization}</code>
                       </td>
                       <td className="px-3 py-2 font-mono tabular-nums text-fg-muted">
-                        {`${weight.sizeGb.toFixed(1)} GB · ${weight.vramGb.toFixed(1)} GB VRAM`}
+                        {weight.sizeGb != null && weight.vramGb != null
+                          ? `${weight.sizeGb.toFixed(1)} GB · ${weight.vramGb.toFixed(1)} GB VRAM`
+                          : "unmeasured"}
                       </td>
                       <td className="px-3 py-2 font-mono text-fg-muted">
                         <code dir="ltr" className="unicode-bidi-isolate">
@@ -257,16 +253,19 @@ export function SettingsModelsPanel({
                       </td>
                       <td className="px-3 py-2">
                         {isActive ? (
-                          <SemanticBadge kind="opencore" labelOverride="Active" />
+                          <SemanticBadge kind="opencore" labelOverride="Active" bare />
                         ) : (
                           <SemanticBadge
+                            bare
                             kind="ready"
                             labelOverride={
                               weight.status === "loaded"
                                 ? "Loaded"
                                 : weight.status === "cached"
                                   ? "Cached"
-                                  : "Available"
+                                  : weight.status === "available"
+                                    ? "Available"
+                                    : "Unreported"
                             }
                           />
                         )}
@@ -328,7 +327,7 @@ export function SettingsModelsPanel({
           <div className="space-y-2 rounded-sm border border-border-strong bg-canvas p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-fg">Self-Hosted VPC</span>
-              <SemanticBadge kind="locked" labelOverride="Sovereign VPC" />
+              <SemanticBadge kind="unmeasured" labelOverride="Sovereign VPC — unconfigured" />
             </div>
             <p className="text-xs text-fg-muted">
               Customer-controlled mTLS enclave (<code dir="ltr" className="unicode-bidi-isolate font-mono">sovereign_vpc</code>)
@@ -430,14 +429,14 @@ export function SettingsModelsPanel({
                 <button
                   type="button"
                   onClick={() => setCandidateEndpoint("http://127.0.0.1:7420")}
-                  className="rounded-xs border border-border-control bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-fg-muted hover:text-fg"
+                  className="rounded-xs border border-border-control bg-surface-elevated px-1.5 py-0.5 font-mono text-[11px] text-fg-muted hover:text-fg"
                 >
                   Preset: 127.0.0.1:7420
                 </button>
                 <button
                   type="button"
                   onClick={() => setCandidateEndpoint("https://api.external-vendor.example/v1")}
-                  className="rounded-xs border border-border-control bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-fg-muted hover:text-fg"
+                  className="rounded-xs border border-border-control bg-surface-elevated px-1.5 py-0.5 font-mono text-[11px] text-fg-muted hover:text-fg"
                 >
                   Preset: external-vendor cloud
                 </button>
@@ -497,7 +496,9 @@ export function SettingsModelsPanel({
               <div className="flex flex-wrap items-center gap-2">
                 {renderDecisionBadge(explainResult)}
                 <span className="font-mono tabular-nums text-fg-muted">
-                  {`Est. $${explainResult.estimatedCostUsd.toFixed(3)} · ${explainResult.estimatedLatencyMs}ms`}
+                  {explainResult.estimatedCostUsd != null && explainResult.estimatedLatencyMs != null
+                    ? `Est. $${explainResult.estimatedCostUsd.toFixed(3)} · ${explainResult.estimatedLatencyMs}ms`
+                    : "Cost/latency unreported"}
                 </span>
               </div>
               <code dir="ltr" className="unicode-bidi-isolate rounded-xs border border-border-control bg-code px-1.5 py-0.5 font-mono text-[11px] text-fg">
@@ -511,16 +512,14 @@ export function SettingsModelsPanel({
                 framed={false}
                 label="License"
                 value={
-                  explainResult.license ??
-                  (explainResult.dataBoundary === "local_loopback" ? "Apache-2.0" : "Proprietary")
+                  explainResult.license ?? "unreported"
                 }
               />
               <StatCard
                 framed={false}
                 label="Hosting"
                 value={
-                  explainResult.hosting ??
-                  (explainResult.dataBoundary === "local_loopback" ? "Local Unified Memory" : "Managed Cloud")
+                  explainResult.hosting ?? "unreported"
                 }
               />
               <StatCard framed={false} label="Operator" value={explainResult.provider} />
@@ -554,10 +553,12 @@ export function SettingsModelsPanel({
                           <code dir="ltr" className="unicode-bidi-isolate">{cand.boundary}</code>
                         </td>
                         <td className="px-2.5 py-1.5">
-                          {cand.passed ? (
-                            <SemanticBadge kind="passed" labelOverride="Eligible" />
+                          {cand.passed === null ? (
+                            <SemanticBadge kind="unmeasured" labelOverride="Not evaluated" bare />
+                          ) : cand.passed ? (
+                            <SemanticBadge kind="passed" labelOverride="Eligible" bare />
                           ) : (
-                            <SemanticBadge kind="failed" labelOverride="Rejected" />
+                            <SemanticBadge kind="failed" labelOverride="Rejected" bare />
                           )}
                         </td>
                         <td className="px-2.5 py-1.5 text-fg-muted">{cand.reason}</td>

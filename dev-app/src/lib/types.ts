@@ -31,13 +31,17 @@ export type MarketplaceCategoryId =
   | "plugin_extension"
   | "automation_template"
   | "dev_tool"
-  | "industry_enterprise_solution";
+  | "industry_enterprise_solution"
+  | "uncategorized";
 
 export type SettingsSubSection =
   | "permissions"
   | "models"
   | "governance"
   | "network"
+  | "agents"
+  | "infrastructure"
+  | "compliance"
   | "appearance"
   | "labs"
   | "billing"
@@ -64,26 +68,27 @@ export type EgressBarMode =
   | "unmeasured"
   | "measured_offline"
   | "air_gapped_verified"
+  | "air_gapped_unverified"
   | "unknown_probe_failed"
   | "connected_warning";
 
 export interface EgressEndpointSummary {
   host: string;
   purpose: string;
-  calls: number;
+  calls: number | null;
   bytesSent: number | null;
   modelId?: string;
 }
 
 export interface EgressTelemetryState {
   mode: EgressBarMode;
-  cloudCallsCount: number;
+  cloudCallsCount: number | null;
   bytesSent: number | null;
   airGapLocked: boolean;
   endpoints: EgressEndpointSummary[];
   lastCheckedAt?: string;
   sc7Compliant?: boolean;
-  sc7Checks?: Array<{ id: string; label: string; passed: boolean; detail?: string }>;
+  sc7Checks?: Array<{ id: string; label: string; passed: boolean | null; detail?: string }>;
 }
 
 /* ==========================================================================
@@ -122,10 +127,10 @@ export interface SidebarAgentItem {
   id: string;
   name: string;
   roleTitle: string;
-  status: Extract<TaskStatus, "ready" | "running" | "needs_approval">;
+  status: Extract<TaskStatus, "ready" | "running" | "needs_approval"> | "unreported";
 }
 
-export type StepReceiptKind = "read" | "searched" | "edited" | "command" | "test";
+export type StepReceiptKind = "read" | "searched" | "edited" | "command" | "test" | "unreported";
 
 export interface StepReceiptItem {
   id: string;
@@ -134,12 +139,12 @@ export interface StepReceiptItem {
   target: string;
   detail?: string;
   output?: string;
-  status: "ready" | "running" | "passed" | "failed";
+  status: "ready" | "running" | "passed" | "failed" | "unreported";
   recordSeq?: number;
   durationMs?: number;
   linesAdded?: number;
   linesRemoved?: number;
-  exitCode?: number;
+  exitCode?: number | null;
   timestamp?: string;
 }
 
@@ -147,12 +152,12 @@ export interface StepReceiptItem {
    Inline P-10 Human-Only Gate (Screen 03)
    ========================================================================== */
 
-export type P10ApprovalKind = "file_edit" | "command" | "network_deploy";
+export type P10ApprovalKind = "file_edit" | "command" | "network_deploy" | "unreported";
 export type P10PreviewStatus = "loading" | "ready" | "failed";
 export type ProvisionalConfidence = "Low" | "Medium";
 
 export interface P10DiffLine {
-  type: "context" | "add" | "del" | "hunk";
+  type: "context" | "add" | "del" | "hunk" | "unreported";
   oldLine?: number;
   newLine?: number;
   content: string;
@@ -174,7 +179,8 @@ export interface P10ApprovalProposal {
   previewStatus: P10PreviewStatus;
   previewError?: string;
   modelId: string;
-  modelVersion: string;
+  /** Concrete version when the runtime exposes one; agent-loop bindings carry only modelId. */
+  modelVersion?: string;
   promptVersion: string;
   confidence?: ProvisionalConfidence;
   domainPolicyCode?: string;
@@ -206,9 +212,18 @@ export interface P10ApprovalDecisionPayload {
   decidedAt: string;
 }
 
+export interface P10DecisionSubmitMeta {
+  /** Committed audit-ledger seq for the decision row — present only when the runtime recorded one. */
+  recordSeq?: number;
+  /** Agent-loop status from the approve response; drives task status when present. */
+  agentStatus?: string;
+  /** Title of the gated proposal so the receipt names the real action. */
+  proposalTitle?: string;
+}
+
 export interface P10ApprovalReceipt {
   proposalId: string;
-  recordSeq: number;
+  recordSeq?: number;
   decision: P10DecisionAction;
   summary: string;
   modifiedByUser: boolean;
@@ -237,24 +252,24 @@ export interface WorkspaceFileNode {
 
 export interface CodeSymbolItem {
   name: string;
-  kind: "function" | "class" | "interface" | "variable" | "method" | "type";
+  kind: "function" | "class" | "interface" | "variable" | "method" | "type" | "unreported";
   path: string;
-  line: number;
+  line: number | null;
   signature?: string;
 }
 
 export interface FileDiffHunk {
   path: string;
-  oldStart: number;
-  newStart: number;
-  additions: number;
-  deletions: number;
+  oldStart: number | null;
+  newStart: number | null;
+  additions: number | null;
+  deletions: number | null;
   aiRecordSeq?: number;
   lines: P10DiffLine[];
 }
 
 export interface GitCommitProposal {
-  clean: boolean;
+  clean: boolean | null;
   branch: string;
   filesCount: number;
   files: Array<{ path: string; status: string }>;
@@ -270,21 +285,24 @@ export interface GitCommitResult {
   branch: string;
   message: string;
   author: string;
-  clean: boolean;
+  clean: boolean | null;
+  /** Present only on local test-path results — marks non-wire provenance. */
+  simulated?: boolean;
 }
 
 /* ==========================================================================
    Record SHA-256 Hash-Chained Audit Ledger (Screen 06)
    ========================================================================== */
 
-export type RecordActorKind = "human" | "agent" | "system" | "policy";
+export type RecordActorKind = "human" | "agent" | "system" | "policy" | "unreported";
 export type RecordOutcomeKind =
   | "passed"
   | "ready"
   | "allowed"
   | "denied"
   | "blocked"
-  | "failed";
+  | "failed"
+  | "unreported";
 
 export interface RecordFourDRouteReceipt {
   privacy: "private" | "internal" | "public";
@@ -298,19 +316,23 @@ export interface RecordFourDRouteReceipt {
 }
 
 export interface RecordLedgerEntry {
-  seq: number;
+  /** Present only on local test-path records — marks non-wire provenance. */
+  seeded?: boolean;
+  /** Wire-reported ledger seq; null when the runtime omits it — a fabricated
+   *  seq would produce false Merkle inclusion proofs. */
+  seq: number | null;
   timestampEt: string;
   isoTimestamp: string;
   actorKind: RecordActorKind;
   actorLabel: string;
   action: string;
   target: string;
-  modelId: string;
-  modelVersion: string;
-  promptVersion: string;
-  systemPromptHash: string;
-  approvalLabel: string;
-  approvedByHuman: boolean;
+  modelId?: string;
+  modelVersion?: string;
+  promptVersion?: string;
+  systemPromptHash?: string;
+  approvalLabel?: string;
+  approvedByHuman?: boolean;
   outcome: RecordOutcomeKind;
   hash: string;
   prevHash: string;
@@ -322,7 +344,7 @@ export interface RecordLedgerEntry {
 
 export interface ChainVerificationState {
   status: "verified" | "broken" | "checking" | "unverified";
-  totalEntries: number;
+  totalEntries: number | null;
   brokenAtSeq?: number;
   expectedPrevHash?: string;
   actualPrevHash?: string;
@@ -333,7 +355,7 @@ export interface ChainVerificationState {
 export interface AuditHeadAnchor {
   schema: string;
   anchoredAt: string;
-  entriesCount: number;
+  entriesCount: number | null;
   headHash: string;
   signature: string;
   gitNoteAnchored?: boolean;
@@ -344,7 +366,7 @@ export interface AuditMerkleProof {
   leafHash: string;
   merkleRoot: string;
   siblings: Array<{ position: "left" | "right"; hash: string }>;
-  verified: boolean;
+  verified: boolean | null;
 }
 
 /* ==========================================================================
@@ -403,7 +425,7 @@ export interface WhoamiPrincipal {
 /** `GET /v1/audit/merkle/root` — tape commitment (structural, unsigned). */
 export interface AuditMerkleRoot {
   merkleRoot: string;
-  totalEvents: number;
+  totalEvents: number | null;
   tipHash: string;
 }
 
@@ -417,11 +439,13 @@ export interface ApprovalRuleItem {
   toolName: string;
   scope: string;
   createdBy: string;
-  createdAtEpoch: number;
+  createdAtEpoch: number | null;
   boundModelId: string | null;
   boundPromptVersion: string | null;
   expiresAtEpoch: number | null;
   expired: boolean;
+  /** Present only on local test-path records — marks non-wire provenance. */
+  seeded?: boolean;
 }
 
 export interface ApprovalRulesListResponse {
@@ -443,15 +467,17 @@ export interface AgentManifestItem {
   id: string;
   name: string;
   version: string;
-  schemaVersion: "keelway.agent/v1";
+  schemaVersion: "keelway.agent/v1" | null;
   description: string;
-  enabled: boolean;
+  enabled: boolean | null;
   tools: string[];
   networkAllowed: boolean;
-  maxTier: 1 | 2 | 3;
-  signatureStatus: "verified" | "unsigned" | "invalid";
+  maxTier: 1 | 2 | 3 | null;
+  signatureStatus: "verified" | "unsigned" | "invalid" | "unreported";
   securityWarnings?: string[];
   rawJson?: string;
+  /** Present only on local test-path records — marks non-wire provenance. */
+  seeded?: boolean;
 }
 
 export interface ManifestInspectResult {
@@ -459,7 +485,7 @@ export interface ManifestInspectResult {
   schemaVersion: string;
   name?: string;
   version?: string;
-  riskLevel: "low" | "medium" | "high";
+  clientRiskHint: "low" | "medium" | "high";
   requiresHumanP10: boolean;
   errors: string[];
   warnings: string[];
@@ -471,9 +497,9 @@ export interface OpenCoreWeightItem {
   name: string;
   version: string;
   quantization: string;
-  sizeGb: number;
-  vramGb: number;
-  status: "loaded" | "cached" | "available";
+  sizeGb: number | null;
+  vramGb: number | null;
+  status: "loaded" | "cached" | "available" | "unreported";
   sha256: string;
   license: string;
   localLoopback: boolean;
@@ -493,21 +519,21 @@ export interface RoutingExplainRequest {
 
 export interface RoutingExplainResult {
   allowed: boolean;
-  decision: "routed_local" | "routed_cloud" | "blocked_fail_closed";
+  decision: "routed_local" | "routed_cloud" | "blocked_fail_closed" | "unreported";
   selectedModel: string;
   provider: string;
   license?: string;
   hosting?: string;
-  dataBoundary: "local_loopback" | "sovereign_vpc" | "external_vendor_api";
-  privacyClassification: "private" | "standard" | "internal" | "public";
-  estimatedCostUsd: number;
-  estimatedLatencyMs: number;
+  dataBoundary: "local_loopback" | "sovereign_vpc" | "external_vendor_api" | "unreported";
+  privacyClassification: "private" | "standard" | "internal" | "public" | "unreported";
+  estimatedCostUsd: number | null;
+  estimatedLatencyMs: number | null;
   rationale: string;
   blockedReason?: string;
   evaluatedCandidates: Array<{
     model: string;
     boundary: string;
-    passed: boolean;
+    passed: boolean | null;
     reason: string;
   }>;
 }
@@ -521,28 +547,43 @@ export type DataResidencyZone =
 export interface GovernancePersistenceInfo {
   engine: string;
   journalMode: string;
-  synchronous: string;
-  dbPath: string;
-  walBytes: number;
-  foreignKeys: boolean;
-  healthy: boolean;
+  synchronous: string | null;
+  dbPath: string | null;
+  walBytes: number | null;
+  foreignKeys: boolean | null;
+  healthy: boolean | null;
+  backend?: string;
+  tenantsCount?: number;
+  keysCount?: number;
+  auditEventsCount?: number;
+  chainHead?: string;
+  emergencyStopEngaged?: boolean;
 }
 
 export interface TenantGovernancePolicy {
   tenantId: string;
   name: string;
-  residencyZone: DataResidencyZone;
+  residencyZone: DataResidencyZone | "unreported";
   dlpEnabled?: boolean;
   dailyBudgetUsd?: number;
   dailySpendUsd?: number;
-  monthlyBudgetUsd: number;
-  currentSpendUsd: number;
-  warnThresholdPct: number;
-  hardCapEnforced: boolean;
-  fallbackToOpencoreOnBudgetExceeded: boolean;
+  monthlyBudgetUsd: number | null;
+  currentSpendUsd?: number;
+  warnThresholdPct: number | null;
+  hardCapEnforced: boolean | null;
+  fallbackToOpencoreOnBudgetExceeded: boolean | null;
   fallbackModelId: string;
-  requireHumanApprovalForNetwork: boolean;
+  requireHumanApprovalForNetwork: boolean | null;
   updatedAt: string;
+}
+
+export interface GovernanceSpendSnapshot {
+  tenantId: string;
+  dailySpentUsd: number;
+  monthlySpentUsd: number;
+  totalTokens: number;
+  dayUtc: string;
+  monthUtc: string;
 }
 
 export interface ScopedKeyVerifyResult {
@@ -557,10 +598,12 @@ export interface ScopedApiKeyItem {
   label: string;
   prefix: string;
   scopes: string[];
-  spendCapUsd: number;
-  spentUsd: number;
+  spendCapUsd: number | null;
+  spentUsd: number | null;
   createdAt: string;
   revokedAt?: string | null;
+  /** Present only on local test-path records — marks non-wire provenance. */
+  seeded?: boolean;
 }
 
 export interface MintedScopedApiKeyResult {
@@ -574,6 +617,7 @@ export interface DoctorCheckItem {
   label: string;
   status: "ok" | "warning" | "failed";
   detail: string;
+  seeded?: boolean;
   remediation?: string;
 }
 
@@ -646,10 +690,10 @@ export interface BackendTierSpec {
   monthlyPriceUsd: number | null;
   annualMonthlyPriceUsd: number | null;
   pricingLabel?: string;
-  dailyOpenWeightTokens: number;
-  rpmLimit: number;
-  maxConcurrentAgents: number;
-  maxActiveWorkflows: number;
+  dailyOpenWeightTokens: number | null;
+  rpmLimit: number | null;
+  maxConcurrentAgents: number | null;
+  maxActiveWorkflows: number | null;
   capabilities: string[];
   streamKind?: string;
   consumerSubscriptionNotice?: string;
@@ -657,9 +701,9 @@ export interface BackendTierSpec {
 
 /** Marketplace settlement ledger summary (`/v1/marketplace/settlements`). */
 export interface SettlementSummary {
-  count: number;
-  grossUsd: number;
-  creatorPayoutUsd: number;
-  platformFeeUsd: number;
+  count: number | null;
+  grossUsd: number | null;
+  creatorPayoutUsd: number | null;
+  platformFeeUsd: number | null;
   receiptSigned: boolean;
 }

@@ -187,6 +187,145 @@ describe("TasksWorkspace live agent run lane", () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it("editing the proposed command posts reviewer-modified arguments to approve", async () => {
+    const heldState = {
+      ...BASE_STATE,
+      status: "awaiting_approval",
+      pending_approval: {
+        task_id: "task-live-1",
+        tool_name: "run_command",
+        arguments: { command: "npm test", timeout: 30 },
+        is_mutation: true,
+      },
+    };
+    const approvedState = { ...heldState, status: "awaiting_steps", pending_approval: null };
+    const { fetchMock, calls } = mockAgentFetch({
+      "/v1/agent/run": { body: { task_id: "task-live-1", goal: "g", policy: "confirm_mutation", state: heldState } },
+      "/v1/agent/approve/task-live-1": { body: { approval_result: { status: "executed" }, agent_state: approvedState } },
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<TasksWorkspace taskId="task-ui" taskTitle="UI task" />);
+    await submitPrompt("Audit CSP headers");
+    await waitFor(() => expect(screen.getByRole("button", { name: /Allow once/i })).toBeInTheDocument());
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Edit request/i }));
+    const commandField = screen.getByLabelText(/Proposed command/i);
+    await user.clear(commandField);
+    await user.type(commandField, "npm run lint");
+    await user.click(screen.getByRole("button", { name: /Allow once/i }));
+
+    await waitFor(() => {
+      const approveCall = calls.find((c) => c.url.includes("/v1/agent/approve/"));
+      expect(approveCall).toBeDefined();
+      const body = approveCall!.body as Record<string, unknown>;
+      expect(body.approved).toBe(true);
+      // The server must receive the *edited* arguments — the card shows what it approves.
+      expect(body.arguments).toEqual({ command: "npm run lint", timeout: 30 });
+    });
+  });
+
+  it("Deny with a reason posts approved:false plus the verbatim reason", async () => {
+    const heldState = {
+      ...BASE_STATE,
+      status: "awaiting_approval",
+      pending_approval: {
+        task_id: "task-live-1",
+        tool_name: "write_file",
+        arguments: { path: "src/app.ts", content: "x" },
+        is_mutation: true,
+      },
+    };
+    const deniedState = { ...heldState, status: "awaiting_steps", pending_approval: null };
+    const { fetchMock, calls } = mockAgentFetch({
+      "/v1/agent/run": { body: { task_id: "task-live-1", goal: "g", policy: "confirm_mutation", state: heldState } },
+      "/v1/agent/approve/task-live-1": { body: { approval_result: { status: "denied" }, agent_state: deniedState } },
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<TasksWorkspace taskId="task-ui" taskTitle="UI task" />);
+    await submitPrompt("Audit CSP headers");
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Deny$/i })).toBeInTheDocument());
+
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Deny reason/i), "touches outside the worktree");
+    await user.click(screen.getByRole("button", { name: /^Deny$/i }));
+
+    await waitFor(() => {
+      const approveCall = calls.find((c) => c.url.includes("/v1/agent/approve/"));
+      expect(approveCall).toBeDefined();
+      const body = approveCall!.body as Record<string, unknown>;
+      expect(body.approved).toBe(false);
+      expect(body.reason).toBe("touches outside the worktree");
+    });
+  });
+
+  it("a runtime refusal keeps the gate pending and never seals a receipt", async () => {
+    const heldState = {
+      ...BASE_STATE,
+      status: "awaiting_approval",
+      pending_approval: {
+        task_id: "task-live-1",
+        tool_name: "write_file",
+        arguments: { path: "src/app.ts", content: "x" },
+        is_mutation: true,
+      },
+    };
+    const { fetchMock } = mockAgentFetch({
+      "/v1/agent/run": { body: { task_id: "task-live-1", goal: "g", policy: "confirm_mutation", state: heldState } },
+      // Runtime refused the edited arguments; pending is restored server-side.
+      "/v1/agent/approve/task-live-1": {
+        body: {
+          approval_result: { status: "arguments_rejected", reason: "Edited arguments refused by policy engine: ERR_POLICY_SENSITIVE_TARGET_FORBIDDEN" },
+          agent_state: heldState,
+        },
+      },
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<TasksWorkspace taskId="task-ui" taskTitle="UI task" />);
+    await submitPrompt("Audit CSP headers");
+    await waitFor(() => expect(screen.getByRole("button", { name: /Allow once/i })).toBeInTheDocument());
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Allow once/i }));
+
+    // The card must surface the refusal and stay pending — no decided receipt.
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    expect(screen.getByRole("alert")).toHaveTextContent(/refused|rejected/i);
+    expect(screen.getByRole("button", { name: /Allow once/i })).toBeInTheDocument();
+  });
+
+  it("an HTTP failure on approve keeps the gate pending and never seals a receipt", async () => {
+    const heldState = {
+      ...BASE_STATE,
+      status: "awaiting_approval",
+      pending_approval: {
+        task_id: "task-live-1",
+        tool_name: "edit_file",
+        arguments: { path: "core/main.py", target: "a", replacement: "b" },
+        is_mutation: true,
+      },
+    };
+    const { fetchMock } = mockAgentFetch({
+      "/v1/agent/run": { body: { task_id: "task-live-1", goal: "g", policy: "confirm_mutation", state: heldState } },
+      "/v1/agent/approve/task-live-1": { body: { detail: "RBAC: approve denied" }, status: 403 },
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<TasksWorkspace taskId="task-ui" taskTitle="UI task" />);
+    await submitPrompt("Audit CSP headers");
+    await waitFor(() => expect(screen.getByRole("button", { name: /Allow once/i })).toBeInTheDocument());
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Allow once/i }));
+
+    await waitFor(() => expect(screen.getByRole("alert")).toBeInTheDocument());
+    expect(screen.getByRole("alert")).toHaveTextContent(/rejected/i);
+    expect(screen.getByRole("button", { name: /Allow once/i })).toBeInTheDocument();
+  });
+
   it("Cancel run calls POST /v1/agent/cancel and reflects cancelled status", async () => {
     const cancelledState = { ...BASE_STATE, status: "cancelled" };
     const { fetchMock, calls } = mockAgentFetch({

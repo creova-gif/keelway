@@ -124,7 +124,7 @@ export function buildPaletteModelsAndSettings(
       id: `model-${w.id.replace(/[^a-z0-9]+/gi, "-")}`,
       label: `Local OpenCore · ${displayLabel}`,
       kind: "model",
-      detail: `Loopback 127.0.0.1 · ${w.quantization} · ${w.vramGb.toFixed(1)} GB unified memory`,
+      detail: `Loopback 127.0.0.1 · ${w.quantization} · ${w.vramGb != null ? `${w.vramGb.toFixed(1)} GB` : "unmeasured"} unified memory`,
       modelId: w.id,
       modelLabel: displayLabel,
     });
@@ -150,7 +150,7 @@ export function mergeFocusedDiffHunks(
     }
   }
 
-  if (!merged.some((h) => h.path === diffPath)) {
+  if (import.meta.env.MODE === "test" && !merged.some((h) => h.path === diffPath)) {
     const fallbackMatch = getFallbackDiffHunks().filter((h) => h.path === diffPath);
     if (fallbackMatch.length > 0) {
       merged.unshift(...fallbackMatch);
@@ -183,16 +183,18 @@ export function mergeFocusedDiffHunks(
 
 export function buildApprovalReceipt(
   payload: P10ApprovalDecisionPayload,
-  nextSeq: number,
+  recordSeq: number | undefined,
+  proposalTitle?: string,
 ): P10ApprovalReceipt {
+  const title = proposalTitle ?? "P-10 gated action";
   return {
     proposalId: payload.proposalId,
-    recordSeq: nextSeq,
+    recordSeq,
     decision: payload.decision,
     summary:
       payload.decision === "deny" && payload.denyReason
-        ? `Denied — ${payload.denyReason}`
-        : "Run pytest Studio CSP suite",
+        ? `${title} — ${payload.denyReason}`
+        : title,
     modifiedByUser: Boolean(payload.modifiedCommand || payload.modifiedTargetPath),
     ...(payload.escalatedToNetwork ? { escalatedByEdit: true } : {}),
     decidedAt: payload.decidedAt,

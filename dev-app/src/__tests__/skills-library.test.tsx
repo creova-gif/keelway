@@ -217,11 +217,11 @@ describe("fetchKstackSkills — registry decode + bundled fallback", () => {
     vi.unstubAllGlobals();
   });
 
-  it("falls back to the bundled catalog when the registry is unreachable", async () => {
+  it("reports the registry as unreachable instead of silently substituting the bundled catalog", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("err", { status: 500 })));
     const snap = await fetchKstackSkills();
-    expect(snap.source).toBe("bundled");
-    expect(snap.skills).toHaveLength(KSTACK_SKILLS_FIXTURE.length);
+    expect(snap.source).toBe("unreachable");
+    expect(snap.skills).toHaveLength(0);
     vi.unstubAllGlobals();
   });
 });
@@ -235,7 +235,7 @@ describe("AgentsWorkspaceView — skills pane", () => {
         agents={INITIAL_LIFECYCLE_AGENTS}
         teams={INITIAL_MULTI_AGENT_TEAMS}
         onCreateCustomAgent={() => {}}
-        onDispatchTeam={() => {}}
+        onDispatchTeam={async () => true}
         onUpdateAgentModel={() => {}}
         onJumpToIdeTask={() => {}}
         workspaceId="default"

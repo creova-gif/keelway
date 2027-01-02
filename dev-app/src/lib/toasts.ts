@@ -44,6 +44,23 @@ export function dismissToast(id: number): void {
   emit();
 }
 
+/** Pause all auto-dismiss timers (hover/focus) — WCAG 2.2.1 timing adjustable. */
+export function pauseToasts(): void {
+  dismissTimers.forEach((timer) => clearTimeout(timer));
+  dismissTimers.clear();
+}
+
+/** Resume auto-dismiss — re-arms every visible toast at the full duration. */
+export function resumeToasts(): void {
+  items.forEach((t) => {
+    if (dismissTimers.has(t.id)) return;
+    dismissTimers.set(
+      t.id,
+      setTimeout(() => dismissToast(t.id), AUTO_DISMISS_MS),
+    );
+  });
+}
+
 export function subscribeToasts(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);

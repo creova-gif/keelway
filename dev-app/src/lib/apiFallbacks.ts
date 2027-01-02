@@ -15,7 +15,7 @@ import type {
   GitCommitResult, GovernancePersistenceInfo, ManifestInspectResult,
   MintedScopedApiKeyResult, OpenCoreWeightItem, RecordLedgerEntry,
   RoutingExplainRequest, RoutingExplainResult, ScopedApiKeyItem, ScopedKeyVerifyResult,
-  TenantGovernancePolicy, WorkspaceFileNode,
+  TenantGovernancePolicy, GovernanceSpendSnapshot, WorkspaceFileNode,
   BackendTierSpec,
   SettlementSummary,
 } from "./types";
@@ -26,18 +26,21 @@ const INITIAL_DOCTOR_CHECKS: DoctorCheckItem[] = [
     label: "OS Sandbox Isolation (Seatbelt / Bubblewrap)",
     status: "ok",
     detail: "Active · filesystem write-scoped to workspace root",
+    seeded: true,
   },
   {
     id: "opencore-weights",
     label: "Local OpenCore Runtime (coder-7b v2.5.1)",
     status: "ok",
     detail: "Loaded on 127.0.0.1 · Q4_K_M · 4.6 GB unified memory",
+    seeded: true,
   },
   {
     id: "audit-sqlite-wal",
     label: "Append-Only Audit Ledger (SQLite WAL)",
     status: "ok",
-    detail: "SHA-256 chain intact · 1,283 entries verified",
+    detail: "SHA-256 chain unverified in fallback · entry count unreported",
+    seeded: true,
   },
 ];
 
@@ -113,7 +116,6 @@ const INITIAL_DIFF_HUNKS: FileDiffHunk[] = [
     newStart: 4,
     additions: 3,
     deletions: 1,
-    aiRecordSeq: 1283,
     lines: [
       { type: "hunk", content: "@@ -4,4 +4,6 @@" },
       { type: "context", oldLine: 4, newLine: 4, content: 'app = FastAPI(title="Keelway Sovereign Runtime", version="1.2.0")' },
@@ -134,6 +136,7 @@ const INITIAL_SYMBOLS: CodeSymbolItem[] = [
 const INITIAL_AUDIT_ENTRIES: RecordLedgerEntry[] = [
   {
     seq: 1283,
+    seeded: true,
     timestampEt: "2026-11-13 21:14:08 ET",
     isoTimestamp: "2026-11-14T02:14:08Z",
     actorKind: "agent",
@@ -165,6 +168,7 @@ const INITIAL_AUDIT_ENTRIES: RecordLedgerEntry[] = [
   },
   {
     seq: 1282,
+    seeded: true,
     timestampEt: "2026-11-13 21:11:42 ET",
     isoTimestamp: "2026-11-14T02:11:42Z",
     actorKind: "human",
@@ -195,6 +199,7 @@ const INITIAL_AUDIT_ENTRIES: RecordLedgerEntry[] = [
   },
   {
     seq: 1279,
+    seeded: true,
     timestampEt: "2026-11-13 20:58:19 ET",
     isoTimestamp: "2026-11-14T01:58:19Z",
     actorKind: "policy",
@@ -235,7 +240,8 @@ const INITIAL_MANIFESTS: AgentManifestItem[] = [
     tools: ["read_file", "search_code", "propose_patch", "run_pytest_sandbox"],
     networkAllowed: false,
     maxTier: 2,
-    signatureStatus: "verified",
+    signatureStatus: "unreported",
+    seeded: true,
     securityWarnings: [
       "Static guard: write/exec tools gated by workspace Seatbelt scope & P-10 approval.",
     ],
@@ -261,7 +267,8 @@ const INITIAL_MANIFESTS: AgentManifestItem[] = [
     tools: ["read_file", "verify_audit_chain", "inspect_sbom"],
     networkAllowed: false,
     maxTier: 1,
-    signatureStatus: "verified",
+    signatureStatus: "unreported",
+    seeded: true,
   },
 ];
 
@@ -331,12 +338,13 @@ const INITIAL_SCOPED_KEYS: ScopedApiKeyItem[] = [
   {
     id: "key_01j9sov7a",
     label: "ci-readonly-verifier",
-    prefix: "kw_live_91f2…",
+    prefix: "kw_test_91f2…",
     scopes: ["audit:read", "models:read"],
     spendCapUsd: 10.0,
     spentUsd: 1.25,
     createdAt: "2026-11-10T14:20:00Z",
     revokedAt: null,
+    seeded: true,
   },
 ];
 
@@ -387,6 +395,15 @@ export const getFallbackAuditEntries = (): RecordLedgerEntry[] => structuredClon
 export const getFallbackManifests = (): AgentManifestItem[] => structuredClone(manifestsState);
 export const getFallbackOpenCoreWeights = (): OpenCoreWeightItem[] => structuredClone(INITIAL_OPENCORE_WEIGHTS);
 export const getFallbackGovernancePolicy = (): TenantGovernancePolicy => structuredClone(governancePolicyState);
+// Simulated spend snapshot for test-mode offline fallback (labeled simulated boundary).
+export const getFallbackGovernanceSpend = (): GovernanceSpendSnapshot => ({
+  tenantId: "default",
+  dailySpentUsd: 0,
+  monthlySpentUsd: 0,
+  totalTokens: 0,
+  dayUtc: "",
+  monthUtc: "",
+});
 export const getFallbackScopedKeys = (): ScopedApiKeyItem[] => structuredClone(scopedKeysState);
 
 export function getFallbackFileContent(path: string): {
@@ -404,7 +421,7 @@ export function getFallbackFileContent(path: string): {
 export function saveFallbackFileContent(
   path: string,
   content: string,
-): { ok: boolean; path: string; bytesWritten: number } {
+): { ok: boolean; path: string; bytesWritten: number | null } {
   const prev = fileContentsState[path];
   fileContentsState[path] = {
     content,
@@ -438,6 +455,7 @@ export function createFallbackGitCommit(message: string): GitCommitResult {
     message: message.trim() || "chore(workspace): local checkpoint",
     author: "Keelway Developer <dev@keelway.local>",
     clean: true,
+    simulated: true,
   };
 }
 
@@ -448,36 +466,35 @@ export function getFallbackAirGapAudit(): EgressTelemetryState {
     bytesSent: null,
     airGapLocked: false,
     endpoints: [],
-    sc7Compliant: true,
+    sc7Compliant: undefined,
     sc7Checks: [
-      { id: "AIRGAP-01-CREDS", label: "Zero Cloud API Keys in Environment", passed: true, detail: "0 cloud API keys exposed" },
-      { id: "AIRGAP-02-ORIGIN", label: "Loopback HTTP/WS Origin Binding", passed: true, detail: "127.0.0.1:7420" },
-      { id: "AIRGAP-03-CSP", label: "Strict Self-Hosted Content-Security-Policy", passed: true, detail: "default-src 'self'; object-src 'none'" },
-      { id: "AIRGAP-04-CDN", label: "External Font & Script CDNs", passed: true, detail: "0 external CDNs" },
+      { id: "AIRGAP-01-CREDS", label: "Zero Cloud API Keys in Environment", passed: null, detail: "unverified — telemetry unmeasured" },
+      { id: "AIRGAP-02-ORIGIN", label: "Loopback HTTP/WS Origin Binding", passed: null, detail: "unverified — telemetry unmeasured" },
+      { id: "AIRGAP-03-CSP", label: "Strict Self-Hosted Content-Security-Policy", passed: null, detail: "unverified — telemetry unmeasured" },
+      { id: "AIRGAP-04-CDN", label: "External Font & Script CDNs", passed: null, detail: "unverified — telemetry unmeasured" },
     ],
   };
 }
 
 export function getFallbackChainVerification(): ChainVerificationState {
   return {
-    status: "verified",
+    status: "unverified",
     totalEntries: INITIAL_AUDIT_ENTRIES.length,
-    merkleRoot: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    verifiedAt: "2026-11-14T02:15:00Z",
   };
 }
 
 export function getFallbackMerkleProof(seq: number): AuditMerkleProof {
   const entry = INITIAL_AUDIT_ENTRIES.find((item) => item.seq === seq);
+  if (!entry) {
+    // No ledger entry exists for this seq — an unverifiable proof, not a passing one.
+    return { seq, leafHash: "unreported", merkleRoot: "unreported", siblings: [], verified: null };
+  }
   return {
     seq,
-    leafHash: entry?.hash ?? "8f3d9a12c4e7b0516a98e2d3f4c5b6a7182930415263748596a7b8c9d0e1f2a3",
-    merkleRoot: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    siblings: [
-      { position: "left", hash: "4c1e8b72a9d0f35162738495a6b7c8d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f" },
-      { position: "right", hash: "7f6e5d4c3b2a1908f7e6d5c4b3a291807f6e5d4c3b2a1908f7e6d5c4b3a29180" },
-    ],
-    verified: true,
+    leafHash: entry.hash,
+    merkleRoot: "unreported",
+    siblings: [],
+    verified: null,
   };
 }
 
@@ -487,21 +504,21 @@ export function buildAuditBundleFromEntries(entries: RecordLedgerEntry[]): {
   jsonl: string;
   csv: string;
   verifierScript: string;
-  chainStatus: "verified" | "broken";
+  chainStatus: "verified" | "broken" | "unverified";
 } {
   return {
     format: "keelway-record-bundle/v1",
-    generatedAt: "2026-11-14T02:15:00Z",
+    generatedAt: new Date().toISOString(),
     jsonl: entries.map((e) => JSON.stringify(e)).join("\n"),
     csv: [
       "seq,timestamp_et,actor,action,model,prompt_version,approval,outcome,hash,prev_hash",
       ...entries.map(
         (e) =>
-          `${e.seq},"${e.timestampEt}","${e.actorLabel}","${e.action}","${e.modelId}@${e.modelVersion}",${e.promptVersion},"${e.approvalLabel}",${e.outcome},${e.hash},${e.prevHash}`,
+          `${e.seq ?? ""},"${e.timestampEt}","${e.actorLabel}","${e.action}","${e.modelId}@${e.modelVersion}",${e.promptVersion},"${e.approvalLabel}",${e.outcome},${e.hash},${e.prevHash}`,
       ),
     ].join("\n"),
-    verifierScript: "#!/usr/bin/env python3\n# Standalone SHA-256 chain verifier\n",
-    chainStatus: "verified",
+    verifierScript: "#!/usr/bin/env python3\n# No verifier script was provided by the runtime for this bundle.\n",
+    chainStatus: "unverified",
   };
 }
 
@@ -512,18 +529,19 @@ export function toggleFallbackManifest(id: string, enabled: boolean): AgentManif
   const updated = manifestsState.find((item) => item.id === id || item.name === id);
   if (updated) return structuredClone(updated);
   const name = id.split("@")[0] ?? "agent";
-  const version = id.split("@")[1] ?? "1.0.0";
+  const version = id.split("@")[1] ?? "unreported";
   return {
     id,
     name,
     version,
-    schemaVersion: "keelway.agent/v1",
-    description: "Custom workspace agent manifest",
+    schemaVersion: null,
+    description: "Locally tracked manifest — registry details unreported.",
     enabled,
     tools: [],
     networkAllowed: false,
-    maxTier: 2,
+    maxTier: null,
     signatureStatus: "unsigned",
+    seeded: true,
   };
 }
 
@@ -555,7 +573,7 @@ export function inspectManifestLocally(parsed: Record<string, unknown>): Manifes
     schemaVersion: schemaVersion || "unknown",
     name: typeof parsed.name === "string" ? parsed.name : undefined,
     version: typeof parsed.version === "string" ? parsed.version : undefined,
-    riskLevel: networkAllowed ? "high" : tools.length > 3 ? "medium" : "low",
+    clientRiskHint: networkAllowed ? "high" : tools.length > 3 ? "medium" : "low",
     requiresHumanP10: true,
     errors,
     warnings,
@@ -596,8 +614,8 @@ export function getFallbackRoutingExplanation(req: RoutingExplainRequest): Routi
     hosting: isExt ? "Managed Public Cloud" : "Local Unified Memory (127.0.0.1)",
     dataBoundary: isExt ? "external_vendor_api" : "local_loopback",
     privacyClassification: req.privacy,
-    estimatedCostUsd: isExt ? Math.min(0.018, req.maxCostUsd) : 0,
-    estimatedLatencyMs: isExt ? 620 : 185,
+    estimatedCostUsd: null,
+    estimatedLatencyMs: null,
     rationale: isExt
       ? `Allowed for privacy="${req.privacy}" within $${req.maxCostUsd.toFixed(2)} cap.`
       : `Pinned to local loopback OpenCore ${requestedModel} ($0.00 egress).`,
@@ -608,7 +626,7 @@ export function getFallbackRoutingExplanation(req: RoutingExplainRequest): Routi
 }
 
 export function getFallbackGovernancePersistence(): GovernancePersistenceInfo {
-  return { engine: "SQLite 3", journalMode: "WAL", synchronous: "NORMAL", dbPath: ".keelway/governance.db", walBytes: 32768, foreignKeys: true, healthy: true };
+  return { engine: "SQLite 3", journalMode: "WAL", synchronous: null, dbPath: ".keelway/governance.db", walBytes: null, foreignKeys: true, healthy: null };
 }
 
 export function updateFallbackGovernancePolicy(patch: Partial<TenantGovernancePolicy>): TenantGovernancePolicy {
@@ -616,32 +634,33 @@ export function updateFallbackGovernancePolicy(patch: Partial<TenantGovernancePo
   return structuredClone(governancePolicyState);
 }
 
-export function mintFallbackScopedKey(label: string, scopes: string[], capUsd: number): MintedScopedApiKeyResult {
+export function mintFallbackScopedKey(label: string, scopes: string[]): MintedScopedApiKeyResult {
   const hexSeq = (keySeqCounter++).toString(16).padStart(6, "0");
-  const plaintextSecret = `kw_live_${hexSeq}_94c8e21b7d03f6a51122334455667788`;
+  const plaintextSecret = `kw_test_${hexSeq}_94c8e21b7d03f6a51122334455667788`;
   const created: ScopedApiKeyItem = {
     id: `key_${hexSeq}`,
     label: label.trim() || "scoped-agent-key",
-    prefix: `kw_live_${hexSeq.slice(0, 4)}…`,
+    prefix: `kw_test_${hexSeq.slice(0, 4)}…`,
     scopes: [...scopes],
-    spendCapUsd: capUsd,
+    spendCapUsd: null,
     spentUsd: 0,
     createdAt: new Date().toISOString(),
     revokedAt: null,
+    seeded: true,
   };
   scopedKeysState = [created, ...scopedKeysState];
   mintedDigestsState[hashFallbackSecret(plaintextSecret)] = created.id;
   return {
     key: structuredClone(created),
     plaintextSecret,
-    oneTimeWarning: "Copy this secret now. Keelway stores only its SHA-256 digest and cannot show it again.",
+    oneTimeWarning: "Copy this secret now. This is a locally minted test key — the backend stores no record of it.",
   };
 }
 
 export function verifyFallbackScopedKey(apiKey: string): ScopedKeyVerifyResult {
   const trimmed = apiKey.trim();
-  if (!trimmed.startsWith("kw_live_")) {
-    return { valid: false, scopes: [], reason: "Invalid key prefix: expected kw_live_*" };
+  if (!trimmed.startsWith("kw_live_") && !trimmed.startsWith("kw_test_")) {
+    return { valid: false, scopes: [], reason: "Invalid key prefix: expected kw_live_* or kw_test_*" };
   }
   const exactId = mintedDigestsState[hashFallbackSecret(trimmed)];
   const matched = scopedKeysState.find(
@@ -664,6 +683,7 @@ const FALLBACK_APPROVAL_RULES: ApprovalRuleItem[] = [
     boundPromptVersion: "p-13",
     expiresAtEpoch: null,
     expired: false,
+    seeded: true,
   },
   {
     id: "rule-edit-devapp",
@@ -675,6 +695,7 @@ const FALLBACK_APPROVAL_RULES: ApprovalRuleItem[] = [
     boundPromptVersion: "p-13",
     expiresAtEpoch: null,
     expired: false,
+    seeded: true,
   },
 ];
 
@@ -734,5 +755,5 @@ export function getFallbackSubscriptionTiers(): BackendTierSpec[] {
 }
 
 export function getFallbackSettlementSummary(): SettlementSummary {
-  return { count: 0, grossUsd: 0, creatorPayoutUsd: 0, platformFeeUsd: 0, receiptSigned: true };
+  return { count: 0, grossUsd: 0, creatorPayoutUsd: 0, platformFeeUsd: 0, receiptSigned: false };
 }

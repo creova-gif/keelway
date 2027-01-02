@@ -4,6 +4,7 @@ import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import { StatCard } from "@/components/ui/StatCard";
 import {
   fetchGovernancePolicy,
+  fetchGovernanceSpend,
   fetchSettlementSummary,
   fetchSubscriptionTiers,
 } from "@/lib/api";
@@ -35,6 +36,7 @@ export interface SettingsBillingPanelProps {
   onChangeSubscriptionTier?: (tier: SubscriptionTierId) => void;
   fetchTiersFn?: () => Promise<BackendTierSpec[]>;
   fetchPolicyFn?: () => Promise<TenantGovernancePolicy>;
+  fetchSpendFn?: typeof fetchGovernanceSpend;
   fetchSettlementFn?: () => Promise<SettlementSummary>;
 }
 
@@ -43,6 +45,7 @@ export function SettingsBillingPanel({
   onChangeSubscriptionTier,
   fetchTiersFn = fetchSubscriptionTiers,
   fetchPolicyFn = fetchGovernancePolicy,
+  fetchSpendFn = fetchGovernanceSpend,
   fetchSettlementFn = fetchSettlementSummary,
 }: SettingsBillingPanelProps) {
   const [tiers, setTiers] = useState<BackendTierSpec[] | null>(null);
@@ -52,11 +55,22 @@ export function SettingsBillingPanel({
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
-    Promise.allSettled([fetchTiersFn(), fetchPolicyFn(), fetchSettlementFn()]).then(
-      ([tiersRes, policyRes, settlementRes]) => {
+    Promise.allSettled([fetchTiersFn(), fetchPolicyFn(), fetchSpendFn(), fetchSettlementFn()]).then(
+      ([tiersRes, policyRes, spendRes, settlementRes]) => {
         if (!mountedRef.current) return;
         if (tiersRes.status === "fulfilled") setTiers(tiersRes.value);
-        if (policyRes.status === "fulfilled") setPolicy(policyRes.value);
+        if (policyRes.status === "fulfilled") {
+          const spend = spendRes.status === "fulfilled" ? spendRes.value : null;
+          setPolicy(
+            spend
+              ? {
+                  ...policyRes.value,
+                  dailySpendUsd: spend.dailySpentUsd,
+                  currentSpendUsd: spend.monthlySpentUsd,
+                }
+              : policyRes.value,
+          );
+        }
         if (settlementRes.status === "fulfilled") setSettlement(settlementRes.value);
         if (tiersRes.status === "rejected" && policyRes.status === "rejected") {
           setLoadError("Billing sources unreachable — showing cached tier specs only.");
@@ -66,23 +80,26 @@ export function SettingsBillingPanel({
     return () => {
       mountedRef.current = false;
     };
-  }, [fetchTiersFn, fetchPolicyFn, fetchSettlementFn]);
+  }, [fetchTiersFn, fetchPolicyFn, fetchSpendFn, fetchSettlementFn]);
 
   const currentMeta = SUBSCRIPTION_TIERS[subscriptionTier];
   const currentSpec = tiers?.find((t) => t.id === subscriptionTier);
   const monthlyPct =
-    policy && policy.monthlyBudgetUsd > 0
-      ? Math.min(100, Math.round((policy.currentSpendUsd / policy.monthlyBudgetUsd) * 100))
+    policy && policy.currentSpendUsd !== undefined && (policy.monthlyBudgetUsd ?? 0) > 0
+      ? Math.min(100, Math.round((policy.currentSpendUsd / (policy.monthlyBudgetUsd ?? 1)) * 100))
       : null;
   const isOverCap =
-    !!policy && policy.currentSpendUsd >= policy.monthlyBudgetUsd && policy.monthlyBudgetUsd > 0;
-  const isWarnSpend = !isOverCap && monthlyPct != null && monthlyPct >= (policy?.warnThresholdPct ?? 80);
+    !!policy &&
+    policy.currentSpendUsd !== undefined &&
+    (policy.monthlyBudgetUsd ?? 0) > 0 &&
+    policy.currentSpendUsd >= (policy.monthlyBudgetUsd ?? 0);
+  const isWarnSpend = !isOverCap && monthlyPct != null && policy?.warnThresholdPct != null && monthlyPct >= policy.warnThresholdPct;
 
   return (
     <div className="space-y-5 text-ui text-fg">
       <SettingsPanelHeader
         title="Plan & Billing"
-        status={`${currentMeta.badgeLabel} · active`}
+        status={`${currentMeta.badgeLabel} · locally selected ceiling`}
         purpose={
           <>
             Tiers map to governance ceilings, not marketing claims. Usage is measured from the
@@ -97,19 +114,19 @@ export function SettingsBillingPanel({
         </p>
       ) : null}
 
-      <section aria-label="Current plan" className="space-y-2">
+      <section aria-label="Selected plan ceiling" className="space-y-2">
         <div className="flex items-baseline justify-between">
-          <h3 className="text-[15px] font-medium text-fg">Current plan</h3>
+          <h3 className="text-[15px] font-medium text-fg">Selected plan ceiling</h3>
           <span className="font-mono text-[11px] text-fg-muted">{currentMeta.priceLabel}</span>
         </div>
         <div className="rounded-sm border border-border-strong bg-surface p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <span className="text-sm font-semibold text-fg">{currentMeta.title}</span>
-              <SemanticBadge kind="live" detail={currentMeta.badgeLabel} />
+              <SemanticBadge kind="estimated" detail={currentMeta.badgeLabel} />
             </div>
             {currentSpec?.streamKind ? (
-              <code dir="ltr" className="unicode-bidi-isolate font-mono text-[10px] text-fg-muted">
+              <code dir="ltr" className="unicode-bidi-isolate font-mono text-[11px] text-fg-muted">
                 {currentSpec.streamKind}
               </code>
             ) : null}
@@ -146,8 +163,8 @@ export function SettingsBillingPanel({
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-fg">{tier.name}</span>
                   {isCurrent ? (
-                    <span className="rounded-xs border border-accent/50 bg-accent-subtle px-1.5 py-0.5 font-mono text-[10px] text-accent">
-                      current
+                    <span className="rounded-xs border border-accent/50 bg-accent-subtle px-1.5 py-0.5 font-mono text-[11px] text-accent">
+                      selected
                     </span>
                   ) : null}
                 </div>
@@ -156,21 +173,21 @@ export function SettingsBillingPanel({
                   <div className="flex justify-between gap-1">
                     <dt>Daily tokens</dt>
                     <dd className="font-mono tabular-nums text-fg">
-                      {formatTokens(tier.dailyOpenWeightTokens)}
+                      {tier.dailyOpenWeightTokens === null ? "unreported" : formatTokens(tier.dailyOpenWeightTokens)}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-1">
                     <dt>RPM</dt>
-                    <dd className="font-mono tabular-nums text-fg">{tier.rpmLimit}</dd>
+                    <dd className="font-mono tabular-nums text-fg">{tier.rpmLimit ?? "unreported"}</dd>
                   </div>
                   <div className="flex justify-between gap-1">
                     <dt>Agents</dt>
-                    <dd className="font-mono tabular-nums text-fg">{tier.maxConcurrentAgents}</dd>
+                    <dd className="font-mono tabular-nums text-fg">{tier.maxConcurrentAgents ?? "unreported"}</dd>
                   </div>
                   <div className="flex justify-between gap-1">
                     <dt>Workflows</dt>
                     <dd className="font-mono tabular-nums text-fg">
-                      {formatTokens(tier.maxActiveWorkflows)}
+                      {tier.maxActiveWorkflows === null ? "unreported" : formatTokens(tier.maxActiveWorkflows)}
                     </dd>
                   </div>
                 </dl>
@@ -207,13 +224,17 @@ export function SettingsBillingPanel({
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-fg">Daily USD Spend</span>
                 <span className="font-mono font-semibold tabular-nums text-fg">
-                  {`$${(policy.dailySpendUsd ?? 0).toFixed(2)} / $${(policy.dailyBudgetUsd ?? 0).toFixed(2)}`}
+                  {policy.dailyBudgetUsd === undefined
+                    ? "budget unreported"
+                    : policy.dailySpendUsd === undefined
+                      ? `— / $${policy.dailyBudgetUsd.toFixed(2)}`
+                      : `$${policy.dailySpendUsd.toFixed(2)} / $${policy.dailyBudgetUsd.toFixed(2)}`}
                 </span>
               </div>
               <div
                 role="progressbar"
                 aria-label="Billing daily USD spend"
-                aria-valuenow={Number((policy.dailySpendUsd ?? 0).toFixed(2))}
+                aria-valuenow={policy.dailySpendUsd != null ? Number(policy.dailySpendUsd.toFixed(2)) : undefined}
                 aria-valuemin={0}
                 aria-valuemax={Math.max(1, policy.dailyBudgetUsd ?? 0)}
                 className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
@@ -233,15 +254,19 @@ export function SettingsBillingPanel({
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-fg">Monthly USD Spend</span>
                 <span className="font-mono font-semibold tabular-nums text-fg">
-                  {`$${policy.currentSpendUsd.toFixed(2)} / $${policy.monthlyBudgetUsd.toFixed(2)}`}
+                  {policy.monthlyBudgetUsd == null
+                    ? "budget unreported"
+                    : policy.currentSpendUsd === undefined
+                      ? `— / $${policy.monthlyBudgetUsd.toFixed(2)}`
+                      : `$${policy.currentSpendUsd.toFixed(2)} / $${policy.monthlyBudgetUsd.toFixed(2)}`}
                 </span>
               </div>
               <div
                 role="progressbar"
                 aria-label="Billing monthly USD spend"
-                aria-valuenow={Number(policy.currentSpendUsd.toFixed(2))}
+                aria-valuenow={policy.currentSpendUsd != null ? Number(policy.currentSpendUsd.toFixed(2)) : undefined}
                 aria-valuemin={0}
-                aria-valuemax={Math.max(1, policy.monthlyBudgetUsd)}
+                aria-valuemax={Math.max(1, policy.monthlyBudgetUsd ?? 1)}
                 className="h-2 w-full overflow-hidden rounded-xs border border-border bg-chrome"
               >
                 <div
@@ -271,18 +296,20 @@ export function SettingsBillingPanel({
             {settlement?.receiptSigned ? "receipt-signed" : "unsigned"}
           </span>
         </div>
-        {settlement && settlement.count > 0 ? (
+        {settlement && (settlement.count ?? 0) > 0 ? (
           <dl className="grid grid-cols-3 gap-2.5">
             {[
               { label: "Gross", value: settlement.grossUsd },
               { label: "Creator payout", value: settlement.creatorPayoutUsd },
               { label: "Platform fee", value: settlement.platformFeeUsd },
             ].map((row) => (
-              <StatCard key={row.label} label={row.label} value={`$${row.value.toFixed(2)}`} />
+              <StatCard key={row.label} label={row.label} value={row.value === null ? "unreported" : `$${row.value.toFixed(2)}`} />
             ))}
             <p className="col-span-3 text-[11px] leading-4 text-fg-muted">
-              {settlement.count} settlement{settlement.count === 1 ? "" : "s"} — SHA-256
-              receipt-verified, payout + fee reconciles to gross.
+              {settlement.count ?? "unreported"} settlement{settlement.count === 1 ? "" : "s"}
+              {settlement.receiptSigned
+                ? " — SHA-256 receipt-verified, payout + fee reconciles to gross."
+                : " — receipts unsigned; amounts unverified."}
             </p>
           </dl>
         ) : (

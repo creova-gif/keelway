@@ -108,13 +108,11 @@ export function NotificationCenterDrawer({
     closeRef.current?.focus();
   }, []);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const onDrawerKeyDown = (event: React.KeyboardEvent) => {
+    // Esc is scoped to the drawer — a window-global listener would steal the
+    // keypress from the composer or other surfaces while this panel sits open.
+    if (event.key === "Escape") onClose();
+  };
 
   const osDisabled = osApi === "unsupported" || osApi === "denied";
   const osLabel = osApi === "unsupported" ? "OS —" : osApi === "denied" ? "OS blocked" : osOn ? "OS on" : "OS off";
@@ -155,6 +153,7 @@ export function NotificationCenterDrawer({
       role="dialog"
       aria-modal="false"
       aria-label="Notification center"
+      onKeyDown={onDrawerKeyDown}
       className="flex w-[22rem] max-w-full shrink-0 flex-col overflow-hidden border-s border-border bg-surface"
     >
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2">
@@ -163,7 +162,7 @@ export function NotificationCenterDrawer({
           {unreadCount > 0 ? (
             <span
               aria-hidden="true"
-              className="rounded-full bg-ochre px-1.5 py-0.5 font-mono text-[10px] font-[640] leading-none text-ochre-ink"
+              className="rounded-full bg-ochre px-1.5 py-0.5 font-mono text-[11px] font-[640] leading-none text-ochre-ink"
             >
               {unreadCount}
             </span>
@@ -251,16 +250,21 @@ export function NotificationCenterDrawer({
                       <span className={`truncate text-xs ${item.read ? "text-fg-muted" : "font-semibold text-fg"}`}>
                         {item.title}
                       </span>
-                      <span className="shrink-0 font-mono text-[10px] text-fg-muted">
+                      <span className="shrink-0 font-mono text-[11px] text-fg-muted">
                         {formatTimestamp(item.timestamp)}
                       </span>
                     </span>
                     {item.detail ? (
-                      <span className="mt-0.5 block truncate text-[11px] text-fg-muted">{item.detail}</span>
+                      <span className="mt-0.5 block line-clamp-2 text-[11px] text-fg-muted">{item.detail}</span>
                     ) : null}
                   </span>
                   {!item.read ? (
                     <span aria-hidden="true" className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                  ) : null}
+                  {item.target ? (
+                    <span aria-hidden="true" className="mt-0.5 shrink-0 font-mono text-[11px] text-fg-dim">
+                      ↗
+                    </span>
                   ) : null}
                 </>
               );
@@ -283,8 +287,9 @@ export function NotificationCenterDrawer({
                   ) : (
                     <button
                       type="button"
+                      aria-label={`${item.title} — mark as read`}
                       onClick={() => markNotificationRead(item.id)}
-                      className={rowClass}
+                      className={`${rowClass} cursor-default`}
                     >
                       {body}
                     </button>
@@ -297,7 +302,7 @@ export function NotificationCenterDrawer({
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
-        <p className="text-[10px] leading-snug text-fg-muted">
+        <p className="text-[11px] leading-snug text-fg-muted">
           {osOn
             ? "Stored locally and mirrored to OS notifications — no server-side feed in this build."
             : "Stored locally in this browser — no server-side notification feed in this build."}

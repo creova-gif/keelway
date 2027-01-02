@@ -31,12 +31,13 @@ function resolveBlockBadge(kind: ContentBlockKind): { kind: SemanticBadgeKind; l
   }
 }
 
-function resolveStructuredStatusBadge(status: StructuredOutputStatus | "IDLE"): { kind: SemanticBadgeKind; labelOverride: string } {
+function resolveStructuredStatusBadge(status: StructuredOutputStatus | "IDLE" | "unreported"): { kind: SemanticBadgeKind; labelOverride: string } {
   switch (status) {
     case "VALID": return { kind: "passed", labelOverride: "VALID" };
     case "REPAIRED_VALID": return { kind: "opencore", labelOverride: "REPAIRED_VALID" };
     case "SCHEMA_REJECTED": return { kind: "failed", labelOverride: "SCHEMA_REJECTED" };
     case "IDLE": return { kind: "ready", labelOverride: "AWAITING_SCHEMA" };
+    case "unreported": return { kind: "unmeasured", labelOverride: "STATUS_UNREPORTED" };
     default: { const _exhaustive: never = status; return _exhaustive; }
   }
 }
@@ -52,11 +53,13 @@ function resolveFailureClassBadge(failureClass: FailureRootCauseClass): { kind: 
   }
 }
 
-function resolveHealingStatusBadge(status: SelfHealingStatus | "IDLE"): { kind: SemanticBadgeKind; labelOverride: string } {
+function resolveHealingStatusBadge(status: SelfHealingStatus | "IDLE" | "unreported"): { kind: SemanticBadgeKind; labelOverride: string } {
   switch (status) {
     case "DIAGNOSED": return { kind: "needs-approval", labelOverride: "DIAGNOSED" };
     case "VERIFIED_HEALED": return { kind: "passed", labelOverride: "VERIFIED_HEALED" };
+    case "SIMULATED_HEAL": return { kind: "unmeasured", labelOverride: "SIMULATED_HEAL · no replay executed" };
     case "IDLE": return { kind: "ready", labelOverride: "READY_TO_DIAGNOSE" };
+    case "unreported": return { kind: "unmeasured", labelOverride: "STATUS_UNREPORTED" };
     default: { const _exhaustive: never = status; return _exhaustive; }
   }
 }
@@ -73,7 +76,7 @@ function StructuredNormalizerColumn({
   providerSelectId, strictCheckboxId, providerFormat, strictMode, canMutate, busyAction,
   envelope, activeRun, onChangeProvider, onChangeStrictMode, onNormalize, onEnforceSchema,
 }: NormalizerColumnProps): React.JSX.Element {
-  const runBadge = resolveStructuredStatusBadge(activeRun?.status ?? "IDLE");
+  const runBadge = resolveStructuredStatusBadge(activeRun ? activeRun.status : "IDLE");
 
   return (
     <div className="space-y-3 rounded-sm border border-border bg-chrome p-3">
@@ -131,14 +134,14 @@ function StructuredNormalizerColumn({
               {envelope.content_blocks.map((blk) => {
                 const spec = resolveBlockBadge(blk.kind);
                 return (
-                  <li key={`${blk.index}-${blk.kind}`} className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-fg">
+                  <li key={`${blk.index}-${blk.kind}`} className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-fg">
                     <SemanticBadge kind={spec.kind} labelOverride={spec.labelOverride} />
                     <span className="max-w-[260px] truncate text-fg-muted">{blk.content}</span>
                   </li>
                 );
               })}
             </ul>
-            <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[10px]">
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[11px]">
               <span className="text-fg-muted">envelope_sha256:</span>
               <code data-testid="healing-envelope-sha256" title={envelope.envelope_sha256} className="max-w-[200px] truncate text-accent">
                 {envelope.envelope_sha256}
@@ -159,17 +162,17 @@ function StructuredNormalizerColumn({
             <SemanticBadge kind={runBadge.kind} labelOverride={runBadge.labelOverride} />
           </div>
           {activeRun.repair_actions.length > 0 ? (
-            <div className="text-[10px] text-accent">{`repair_actions: ${activeRun.repair_actions.join(", ")}`}</div>
+            <div className="text-[11px] text-accent">{`repair_actions: ${activeRun.repair_actions.join(", ")}`}</div>
           ) : null}
           {activeRun.validation_errors.length > 0 ? (
-            <div className="text-[10px] text-danger">{`validation_errors: ${activeRun.validation_errors.join(" | ")}`}</div>
+            <div className="text-[11px] text-danger">{`validation_errors: ${activeRun.validation_errors.join(" | ")}`}</div>
           ) : null}
           {activeRun.validated_data ? (
-            <pre aria-label="Validated JSON contract preview" className="overflow-x-auto rounded-xs border border-border bg-code p-2 text-[10px] text-fg">
+            <pre aria-label="Validated JSON contract preview" className="overflow-x-auto rounded-xs border border-border bg-code p-2 text-[11px] text-fg">
               <code>{JSON.stringify(activeRun.validated_data, null, 2)}</code>
             </pre>
           ) : null}
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[10px]">
+          <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[11px]">
             <span className="text-fg-muted">run_sha256:</span>
             <code data-testid="structured-run-sha256" title={activeRun.run_sha256} className="max-w-[200px] truncate text-accent">
               {activeRun.run_sha256}
@@ -193,7 +196,7 @@ function SelfHealingRootCauserColumn({
   scenarioSelectId, selectedScenario, canMutate, busyAction, diagnosis, applyReceipt,
   onChangeScenario, onDiagnose, onApplyAndPromote,
 }: RootCauserColumnProps): React.JSX.Element {
-  const statusBadge = resolveHealingStatusBadge(diagnosis?.status ?? "IDLE");
+  const statusBadge = resolveHealingStatusBadge(diagnosis ? diagnosis.status : "IDLE");
   const failureBadge = diagnosis ? resolveFailureClassBadge(diagnosis.failure_class) : null;
   const confidencePct = diagnosis ? (diagnosis.confidence <= 1 ? Math.round(diagnosis.confidence * 100) : Math.round(diagnosis.confidence)) : 0;
   const promotedCaseId = applyReceipt?.promoted_eval_case?.case_id ?? diagnosis?.promoted_eval_case_id ?? null;
@@ -240,15 +243,17 @@ function SelfHealingRootCauserColumn({
 
           <p className="font-sans text-xs text-fg">{diagnosis.summary}</p>
 
-          <pre aria-label="Proposed self-healing unified diff" className="overflow-x-auto rounded-xs border border-border bg-code p-2 text-[10px] text-fg">
+          <pre aria-label="Proposed self-healing unified diff" className="overflow-x-auto rounded-xs border border-border bg-code p-2 text-[11px] text-fg">
             <code>{diagnosis.proposed_patch.unified_diff}</code>
           </pre>
 
-          {diagnosis.status === "VERIFIED_HEALED" || applyReceipt ? (
-            <div role="status" className="space-y-1 rounded-xs border border-ok/40 bg-ok-subtle px-2.5 py-1.5 text-[10px] text-fg">
+          {diagnosis.status === "VERIFIED_HEALED" || diagnosis.status === "SIMULATED_HEAL" || applyReceipt ? (
+            <div role="status" className="space-y-1 rounded-xs border border-ok/40 bg-ok-subtle px-2.5 py-1.5 text-[11px] text-fg">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-ok">VERIFIED_HEALED · Counterfactual Replay Verified</span>
-                <span>{`$${(applyReceipt?.replay_cost_usd ?? 0).toFixed(2)} cached replay (${applyReceipt?.cached_steps_reused ?? 2} steps reused)`}</span>
+                <span className="font-semibold text-ok">{diagnosis?.status === "SIMULATED_HEAL" || applyReceipt?.simulated ? "SIMULATED_HEAL · no counterfactual replay executed" : "VERIFIED_HEALED · Counterfactual Replay Verified"}</span>
+                <span>{applyReceipt
+                  ? `${applyReceipt.replay_cost_usd != null ? `$${applyReceipt.replay_cost_usd.toFixed(2)}` : "cost unmeasured"} cached replay (${applyReceipt.cached_steps_reused != null ? `${applyReceipt.cached_steps_reused} steps reused` : "steps unmeasured"})`
+                  : "replay receipt not attached"}</span>
               </div>
               {promotedCaseId ? (
                 <div className="flex items-center justify-between gap-2">
@@ -259,7 +264,7 @@ function SelfHealingRootCauserColumn({
             </div>
           ) : null}
 
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[10px]">
+          <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[11px]">
             <span className="text-fg-muted">diagnosis_sha256:</span>
             <code data-testid="healing-diagnosis-sha256" title={diagnosis.diagnosis_sha256} className="max-w-[200px] truncate text-accent">
               {diagnosis.diagnosis_sha256}
@@ -360,20 +365,20 @@ export function StructuredOutputAndSelfHealingPanel({
   };
 
   return (
-    <section id="structured-output-self-healing-panel" aria-label="Structured-output normalizer and self-healing root-causer" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
+    <section id="structured-output-self-healing-panel" aria-labelledby="structured-output-healing-title" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold text-fg">Structured-Output Normalizer &amp; Self-Healing Root-Causer</h2>
-            <SemanticBadge kind="opencore" labelOverride="SQLite WAL · Zero-Egress Repair" />
+            <h2 id="structured-output-healing-title" className="text-sm font-semibold text-fg">Structured Output &amp; Self-Healing</h2>
+            <SemanticBadge kind="unmeasured" labelOverride="SQLite WAL · zero-egress repair declared" />
             {!canMutate ? (
-              <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+              <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
                 {`RBAC: ${activeRbacRole} (read-only)`}
               </span>
             ) : null}
           </div>
           <p className="text-xs text-fg-muted">
-            Normalize OpenCore, Anthropic, OpenAI, and Gemini wire payloads into DLP-scrubbed content blocks, enforce deterministic JSON-Schema contracts, and root-cause failed traces into verified Golden Evals.
+            Normalize provider wire payloads into scrubbed content blocks, enforce JSON-Schema contracts, and root-cause failed traces.
           </p>
         </div>
       </div>

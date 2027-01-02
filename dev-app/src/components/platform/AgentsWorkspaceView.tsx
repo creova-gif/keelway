@@ -34,7 +34,7 @@ export interface AgentsWorkspaceViewProps {
   fetchManifestsFn?: typeof fetchAgentManifests;
   teams: MultiAgentTeamItem[];
   onCreateCustomAgent: (agent: LifecycleAgentItem) => void;
-  onDispatchTeam: (teamId: string) => void;
+  onDispatchTeam: (teamId: string) => Promise<boolean>;
   onUpdateAgentModel: (agentId: string, modelId: string) => void;
   onJumpToIdeTask: (promptPrefill: string) => void;
   workspaceId?: string;
@@ -169,7 +169,7 @@ export function AgentsWorkspaceView({
     setLiveStreamSpec((prev) => ({
       targetId: picked.id,
       targetName: picked.name,
-      objective: dryRunObjective.trim() || "Execute scoped agent verification",
+      objective: dryRunObjective.trim(),
       requiresP10: picked.requiresP10,
       nonce: (prev?.nonce ?? 0) + 1,
     }));
@@ -185,7 +185,6 @@ export function AgentsWorkspaceView({
         tools: supervisedAgent.tools,
         requiresP10: supervisedAgent.requiresP10,
         promptVersion: supervisedAgent.promptVersion,
-        ed25519Verified: true,
       },
       null,
       2,
@@ -200,31 +199,31 @@ export function AgentsWorkspaceView({
   const handleRunDryRun = (e: React.FormEvent) => {
     e.preventDefault();
     if (!supervisedAgent) return;
-    const goal = dryRunObjective.trim() || "Execute scoped agent verification";
+    const goal = dryRunObjective.trim();
     setDryRunTrace([
       {
         id: "step-1",
-        label: "1. Inspect AST/Context [PASSED]",
-        detail: `Scoped tools [${supervisedAgent.tools.join(", ")}] bound to Seatbelt root for: "${goal}".`,
+        label: "1. Inspect AST/Context [simulated]",
+        detail: `Scoped tools [${supervisedAgent.tools.join(", ")}] bound to Seatbelt root for: "${goal || "unreported"}".`,
         heldForP10: false,
       },
       {
         id: "step-2",
-        label: "2. Synthesize Plan [PASSED]",
-        detail: `Generated deterministic plan on ${supervisedAgent.defaultModel}.`,
+        label: "2. Synthesize Plan [simulated]",
+        detail: `Deterministic plan would be generated on ${supervisedAgent.defaultModel}.`,
         heldForP10: false,
       },
       supervisedAgent.requiresP10
         ? {
             id: "step-3",
-            label: "3. Mutation Gate [HELD FOR HUMAN P-10]",
-            detail: "Paused prior to workspace mutation — explicit human P-10 sign-off required.",
+            label: "3. Mutation Gate [simulated — would hold for human P-10]",
+            detail: "Would pause prior to workspace mutation — explicit human P-10 sign-off required.",
             heldForP10: true,
           }
         : {
             id: "step-3",
-            label: "3. Read/Plan Scope Gate [PASSED]",
-            detail: "Zero-mutation read/plan envelope verified · SHA-256 Record receipt ready.",
+            label: "3. Read/Plan Scope Gate [simulated]",
+            detail: "Zero-mutation read/plan envelope — no Record receipt committed (simulated).",
             heldForP10: false,
           },
     ]);
@@ -245,7 +244,7 @@ export function AgentsWorkspaceView({
     setCustomRole(tpl.name);
     setCustomInstructions(tpl.description);
     setCustomTools(tpl.tools.join(", "));
-    setCustomBudgetUsd(String(tpl.maxBudgetUsd));
+    if (tpl.maxBudgetUsd != null) setCustomBudgetUsd(String(tpl.maxBudgetUsd));
   };
 
   const step1Complete = customName.trim().length > 0 && customRole.trim().length > 0;
@@ -262,9 +261,9 @@ export function AgentsWorkspaceView({
       tools: customTools.split(",").map((t) => t.trim()).filter(Boolean),
       routing: customRouting,
       autonomy: customP10 ? "confirm_mutation" : "autonomous",
-      maxUsdPerRun: Number.parseFloat(customBudgetUsd) || 0.5,
-      maxSteps: Number.parseInt(customMaxSteps, 10) || 50,
-      testCommand: customTestCommand.trim() || "pytest -q",
+      maxUsdPerRun: Number.isFinite(Number.parseFloat(customBudgetUsd)) ? Number.parseFloat(customBudgetUsd) : undefined,
+      maxSteps: Number.isFinite(Number.parseInt(customMaxSteps, 10)) ? Number.parseInt(customMaxSteps, 10) : undefined,
+      testCommand: customTestCommand.trim() || undefined,
       maxLatencyMs: 30000,
       deploymentTarget: customDeployTarget,
     });
@@ -288,8 +287,8 @@ export function AgentsWorkspaceView({
       defaultModel: customModel,
       tools: compiledSpec.tools as string[],
       requiresP10: customP10,
-      promptVersion: "p-14",
-      status: "ready",
+      promptVersion: "unreported",
+      status: outcome.registered ? "ready" : "unreported",
       isCustom: true,
       instructions: customInstructions.trim(),
       registration: outcome.registered ? "registered" : "draft",
@@ -307,19 +306,22 @@ export function AgentsWorkspaceView({
   };
 
   const handleTeamDispatch = (teamId: string) => {
-    setLocalTeams((prev) => prev.map((t) => (t.id === teamId ? { ...t, lastRunStatus: "running" } : t)));
-    onDispatchTeam(teamId);
+    void Promise.resolve(onDispatchTeam(teamId)).then((ok) => {
+      if (ok === true) {
+        setLocalTeams((prev) => prev.map((t) => (t.id === teamId ? { ...t, lastRunStatus: "running" } : t)));
+      }
+    });
   };
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">Specialized Lifecycle Agents &amp; Coordinated Teams</h1>
+          <h1 className="text-base font-semibold text-fg">Agents</h1>
           <p className="text-xs text-fg-muted">
             {experienceMode === "non_coder"
-              ? "Guided mode: Pick a ready-made specialist squad below to plan, build, test, and document your project with human approval safety."
-              : "Builder mode: 12 built-in keelway.agent/v1 lifecycle agents + coordinated multi-agent swarms with scoped tool envelopes and P-10 gates."}
+              ? "Pick a ready-made specialist squad to plan, build, test, and document your project — human approval stays on."
+              : "Lifecycle agents and coordinated squads, each with scoped tool envelopes."}
           </p>
         </div>
         <SemanticBadge
@@ -392,23 +394,24 @@ export function AgentsWorkspaceView({
             const reg = agentRegistry?.get(agent.id) ?? agentRegistry?.get(agent.name) ?? null;
             const manifest = manifests?.get(agent.name) ?? null;
             const grantTools = manifest?.tools?.length ? manifest.tools : agent.tools;
-            const autonomyTier = manifest?.maxTier ?? (agent.requiresP10 ? 3 : 2);
+            const autonomyTier = manifest?.maxTier ?? null;
             const registryVeto = agentRegistry !== null && reg !== null && !reg.enabled;
             const liveDetail = agent.manifestDigest
               ? `digest ${agent.manifestDigest.replace(/^sha256:/, "").slice(0, 8)}`
               : reg?.digest
                 ? `digest ${reg.digest.replace(/^sha256:/, "").slice(0, 8)}`
-                : reg?.version ?? "registry";
+                : reg?.version ?? "registry detail unreported";
             const registryLiveDetail = reg?.digest
               ? `digest ${reg.digest.replace(/^sha256:/, "").slice(0, 8)}`
-              : reg?.version ?? "registry";
+              : reg?.version ?? "registry detail unreported";
             return (
             <article key={agent.id} className="flex flex-col justify-between gap-2.5 rounded-md border border-border bg-surface p-3">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-mono text-xs font-semibold text-fg">{agent.name}</h3>
                   <div className="flex items-center gap-1.5">
-                    <SemanticBadge kind={agent.status === "needs_approval" ? "needs-approval" : "ready"} />
+                    <SemanticBadge kind={agent.status === "needs_approval" ? "needs-approval" : agent.status === "unreported" ? "unmeasured" : "ready"} />
+                    {agent.seeded ? <SemanticBadge kind="seeded" /> : null}
                     {agent.registration === "draft" ? (
                       <SemanticBadge kind="not-saved" labelOverride="Local draft" />
                     ) : registryVeto ? (
@@ -435,7 +438,7 @@ export function AgentsWorkspaceView({
                     {`${agent.stage} · prompt:${agent.promptVersion} · ${agent.tools.map((tool) => String(tool)).join(", ")}`}
                   </p>
                 ) : null}
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 font-mono text-[10px] text-fg-dim">
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5 font-mono text-[11px] text-fg-dim">
                   <span title={grantTools.join(", ")}>
                     {`grants:${grantTools.length} tool${grantTools.length === 1 ? "" : "s"}`}
                   </span>
@@ -454,7 +457,7 @@ export function AgentsWorkspaceView({
                         ? "egress:allowed"
                         : "egress:denied"}
                   </span>
-                  <span>{`tier:T${autonomyTier}`}</span>
+                  <span>{autonomyTier === null ? "tier:unreported" : `tier:T${autonomyTier}`}</span>
                 </p>
               </div>
 
@@ -474,9 +477,9 @@ export function AgentsWorkspaceView({
                   {agent.defaultModel === "keelway-nano:1.5b" ? (
                     <SemanticBadge kind="simulated" labelOverride="Simulated" />
                   ) : agent.defaultModel.startsWith("keelway-") ? (
-                    <SemanticBadge kind="live" labelOverride="Local alias" />
+                    <SemanticBadge kind="unmeasured" labelOverride="Local alias — declared" />
                   ) : null}
-                  <span className="font-mono text-[10px] text-fg-muted">
+                  <span className="font-mono text-[11px] text-fg-muted">
                     {agent.requiresP10 ? "P-10 Human Gate" : "Read/Plan Scope"}
                   </span>
                 </div>
@@ -546,7 +549,7 @@ export function AgentsWorkspaceView({
 
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="space-y-1">
-              <div className="font-mono text-[11px] text-accent">Canonical keelway.agent/v1 Manifest (Ed25519 Verified)</div>
+              <div className="font-mono text-[11px] text-accent">Canonical keelway.agent/v1 Manifest — signature unverified</div>
               <pre className="overflow-x-auto rounded-xs border border-border bg-code p-3 font-mono text-[11px] text-fg">
                 <code>{manifestJson}</code>
               </pre>
@@ -581,7 +584,8 @@ export function AgentsWorkspaceView({
               </form>
 
               {dryRunTrace ? (
-                <ol aria-label="Supervised dry-run execution trace" className="space-y-1.5 rounded-xs border border-border bg-chrome p-2.5 text-xs">
+                <ol aria-label="Supervised dry-run execution trace (simulated)" className="space-y-1.5 rounded-xs border border-border bg-chrome p-2.5 text-xs">
+                  <li className="font-mono text-[10px] uppercase tracking-wide text-ochre">simulated dry-run — no live execution, no receipts committed</li>
                   {dryRunTrace.map((st) => (
                     <li
                       key={st.id}
@@ -635,6 +639,7 @@ export function AgentsWorkspaceView({
                           : "ready"
                     }
                   />
+                  {team.seeded ? <SemanticBadge kind="seeded" /> : null}
                 </div>
                 <p className="text-xs text-fg-muted">{team.description}</p>
                 {experienceMode === "builder" ? (
@@ -644,18 +649,18 @@ export function AgentsWorkspaceView({
                 ) : (
                   <div className="flex flex-wrap gap-1">
                     {team.memberAgentIds.map((m) => (
-                      <span key={m} className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-accent">{m}</span>
+                      <span key={m} className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-accent">{m}</span>
                     ))}
                   </div>
                 )}
-                <div className="rounded-xs border border-ochre/35 bg-ochre-subtle/30 px-2 py-1 font-mono text-[10px] text-ochre">
+                <div className="rounded-xs border border-ochre/35 bg-ochre-subtle/30 px-2 py-1 font-mono text-[11px] text-ochre">
                   {team.p10CheckpointLabel}
                 </div>
                 <ol className="space-y-1 pt-1 text-[11px] text-fg-muted">
                   {team.executionSteps.map((step) => (
                     <li key={step.id} className="flex items-center justify-between gap-2">
                       <span className="truncate"><code className={`font-mono ${experienceMode === "builder" ? "text-fg-muted" : "text-fg"}`}>{step.agentId}</code>: {step.action}</span>
-                      <span className="shrink-0 font-mono text-[10px] uppercase text-fg-muted">{step.status.replace("_", " ")}</span>
+                      <span className="shrink-0 font-mono text-[11px] uppercase text-fg-muted">{step.status.replace("_", " ")}</span>
                     </li>
                   ))}
                 </ol>
@@ -789,7 +794,7 @@ export function AgentsWorkspaceView({
                 {customModel === "keelway-nano:1.5b" ? (
                   <SemanticBadge kind="simulated" labelOverride="Simulated weights" />
                 ) : customModel.startsWith("keelway-") ? (
-                  <SemanticBadge kind="live" labelOverride="Local runtime alias" />
+                  <SemanticBadge kind="unmeasured" labelOverride="Local runtime alias — declared" />
                 ) : null}
               </label>
               <label className="flex flex-col gap-1 text-xs text-fg-muted">
@@ -891,7 +896,7 @@ export function AgentsWorkspaceView({
                     <td className="py-1.5">
                       <span className="flex flex-wrap gap-1">
                         {customTools.split(",").map((t) => t.trim()).filter(Boolean).map((tool) => (
-                          <code key={tool} className="rounded-sm border border-border bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-fg">{tool}</code>
+                          <code key={tool} className="rounded-sm border border-border bg-canvas px-1.5 py-0.5 font-mono text-[11px] text-fg">{tool}</code>
                         ))}
                       </span>
                     </td>
@@ -905,7 +910,7 @@ export function AgentsWorkspaceView({
                   <tr className="border-b border-border">
                     <th scope="row" className="py-1.5 pr-3 font-medium text-fg-muted">Run bounds</th>
                     <td className="py-1.5 font-mono text-fg">
-                      ${customBudgetUsd} / run · {customMaxSteps} max steps · eval: {customTestCommand.trim() || "pytest -q"}
+                      ${customBudgetUsd} / run · {customMaxSteps} max steps · eval: {customTestCommand.trim() || "unconfigured"}
                     </td>
                   </tr>
                 </tbody>
@@ -913,7 +918,7 @@ export function AgentsWorkspaceView({
               {compiledSpec ? (
                 <details className="mt-1">
                   <summary className="cursor-pointer text-xs text-fg-muted">Preview compiled AgentSpec v1</summary>
-                  <pre className="mt-1.5 max-h-52 overflow-auto rounded-sm border border-border bg-canvas p-2 font-mono text-[10px] text-fg-muted">
+                  <pre className="mt-1.5 max-h-52 overflow-auto rounded-sm border border-border bg-canvas p-2 font-mono text-[11px] text-fg-muted">
                     {JSON.stringify(compiledSpec, null, 2)}
                   </pre>
                 </details>

@@ -126,23 +126,23 @@ export function EnterpriseIdentityAndQuorumPanel({
 
   const activeProposalKey = proposalId.trim();
   const activeQuorum = activeProposalKey ? quorumByProposal[activeProposalKey] ?? null : null;
-  const issuerDisplay = oidcConfig?.issuer ?? "https://idp.enterprise.example";
+  const issuerDisplay = oidcConfig?.issuer ?? "unreported";
   const progressLabel = activeQuorum
-    ? `${activeQuorum.approvals_count} / ${activeQuorum.required_approvals} · ${activeQuorum.status}`
-    : "0 / 2";
+    ? `${activeQuorum.approvals_count} / ${activeQuorum.required_approvals ?? "unreported"} · ${activeQuorum.status}`
+    : "unreported";
 
   return (
     <section
-      aria-label="Enterprise OIDC, SCIM 2.0 directory and dual-human P-10 quorum"
+      aria-labelledby="enterprise-identity-title"
       className="space-y-3 rounded-md border border-border-strong bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div>
-          <h2 className="text-sm font-semibold text-fg">
-            Enterprise OIDC Federation, SCIM 2.0 Directory &amp; Dual-Human P-10 Quorum
+          <h2 id="enterprise-identity-title" className="text-sm font-semibold text-fg">
+            Enterprise Identity &amp; Quorum
           </h2>
           <p className="text-xs text-fg-muted">
-            Federate enterprise OIDC + PKCE issuers, provision SCIM 2.0 IdP groups into least-privilege RBAC roles, and enforce 2-of-2 separation-of-duties on P-10 gates.
+            Federate OIDC issuers, provision SCIM groups into roles, and require two approvers on P-10 gates.
           </p>
         </div>
         <SemanticBadge kind="opencore" detail={`Workspace · ${workspaceId}`} />
@@ -195,7 +195,7 @@ export function EnterpriseIdentityAndQuorumPanel({
               </select>
             </label>
             <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
-              <span className="font-mono text-[10px] text-fg-muted">
+              <span className="font-mono text-[11px] text-fg-muted">
                 {canManageIdentity
                   ? `SCIM 2.0 directory (${scimUsers.length} Resources)`
                   : `RBAC Lock (${activeRbacRole}): owner or admin required for rbac:manage`}
@@ -214,7 +214,7 @@ export function EnterpriseIdentityAndQuorumPanel({
                 <li key={user.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-1 last:border-b-0 last:pb-0">
                   <span className="max-w-[220px] truncate text-fg" title={user.userName}>{user.userName}</span>
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[10px] text-accent">
+                    <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent">
                       {user.mapped_role}
                     </span>
                     <SemanticBadge
@@ -266,7 +266,7 @@ export function EnterpriseIdentityAndQuorumPanel({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-[10px] text-fg-muted">
+            <span className="font-mono text-[11px] text-fg-muted">
               {canSignQuorum
                 ? `Active signer role: ${activeRbacRole}`
                 : `RBAC Lock (${activeRbacRole}): Only owner or operator can sign P-10 quorum`}
@@ -299,7 +299,7 @@ export function EnterpriseIdentityAndQuorumPanel({
                 activeQuorum.approvers.map((signer) => (
                   <span
                     key={signer}
-                    className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[10px] text-accent"
+                    className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent"
                   >
                     {signer}
                   </span>
@@ -312,9 +312,9 @@ export function EnterpriseIdentityAndQuorumPanel({
                 <span className="text-fg-muted">Quorum Receipt:</span>
                 <code
                   className="max-w-[240px] truncate font-mono text-xs text-accent"
-                  title={activeQuorum.quorum_receipt_sha256}
+                  title={activeQuorum.quorum_receipt_sha256 ?? "quorum receipt unreported"}
                 >
-                  {activeQuorum.quorum_receipt_sha256}
+                  {activeQuorum.quorum_receipt_sha256 ?? "receipt unreported"}
                 </code>
               </div>
             ) : null}

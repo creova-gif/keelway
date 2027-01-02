@@ -23,10 +23,10 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
     render(<StepDebuggerAndBridgePanel workspaceId="default" activeRbacRole="owner" />);
 
     const panel = screen.getByRole("region", {
-      name: "Live Step-Through Debugger and VS Code Cursor Bridge",
+      name: "Step Debugger & IDE Bridge",
     });
     expect(panel).toHaveAttribute("id", "step-debugger-bridge-panel");
-    expect(within(panel).getByText("READY")).toBeInTheDocument();
+    expect(within(panel).getByText("unreported")).toBeInTheDocument();
 
     // Seeded default breakpoint is listed
     expect(await within(panel).findByText("Pause when step spend > $0.25")).toBeInTheDocument();
@@ -54,7 +54,7 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
     expect(within(stackList).getByText("finops-auditor")).toBeInTheDocument();
 
     const shaEl = within(panel).getByTestId("debugger-frame-sha256");
-    expect(shaEl.textContent).toMatch(/^[0-9a-f]{64}$/);
+    expect(shaEl.textContent).toMatch(/^fnv1a:[0-9a-f]+$/);
 
     // Removing the added breakpoint removes its pill cleanly
     await user.click(
@@ -68,13 +68,13 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
     render(<StepDebuggerAndBridgePanel workspaceId="default" activeRbacRole="owner" />);
 
     const panel = screen.getByRole("region", {
-      name: "Live Step-Through Debugger and VS Code Cursor Bridge",
+      name: "Step Debugger & IDE Bridge",
     });
 
     await user.click(within(panel).getByRole("button", { name: "Start Debug Session" }));
     expect(await within(panel).findByText("PAUSED")).toBeInTheDocument();
     const initialSha = within(panel).getByTestId("debugger-frame-sha256").textContent;
-    expect(initialSha).toMatch(/^[0-9a-f]{64}$/);
+    expect(initialSha).toMatch(/^fnv1a:[0-9a-f]+$/);
 
     // Step Into (F11) -> depth increases to 1
     await user.click(within(panel).getByRole("button", { name: "Step Into (F11)" }));
@@ -98,7 +98,7 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
     expect(await within(panel).findByText("Mutations: 1")).toBeInTheDocument();
     expect(within(panel).getByText(/"override_route": "keelway-core:7b"/)).toBeInTheDocument();
     const shaAfterPatch = within(panel).getByTestId("debugger-frame-sha256").textContent;
-    expect(shaAfterPatch).toMatch(/^[0-9a-f]{64}$/);
+    expect(shaAfterPatch).toMatch(/^fnv1a:[0-9a-f]+$/);
     expect(shaAfterPatch).not.toBe(shaAfterStepInto);
 
     // Step Over (F10) -> advances to Step 3/3 (approve_payout) at Depth 0
@@ -120,7 +120,7 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
     );
 
     const panel = screen.getByRole("region", {
-      name: "Live Step-Through Debugger and VS Code Cursor Bridge",
+      name: "Step Debugger & IDE Bridge",
     });
 
     await user.click(within(panel).getByRole("button", { name: "Start Debug Session" }));
@@ -244,7 +244,7 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
         agents={[]}
         teams={[]}
         onCreateCustomAgent={() => {}}
-        onDispatchTeam={() => {}}
+        onDispatchTeam={async () => true}
         onUpdateAgentModel={() => {}}
         onJumpToIdeTask={() => {}}
         workspaceId="default"
@@ -253,7 +253,7 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
     );
 
     const panel = await screen.findByRole("region", {
-      name: "Live Step-Through Debugger and VS Code Cursor Bridge",
+      name: "Step Debugger & IDE Bridge",
     });
 
     // Verify 4D Routing CodeLens items normalized from live FastAPI schema (p50_ms + bridge.*_attach_uri)
@@ -273,12 +273,12 @@ describe("Phase 14C — Live Step-Through Debugger, 4D CodeLens & VS Code / Curs
       "vscode://keelway.vscode-keelway/attach?port=7420&workspace=default&workflow=WF-STUDIO-01",
     );
 
-    // Start session -> normalizes live backend active_step & call_stack (defaulting tool_name + frame_index)
+    // Start session -> normalizes live backend active_step & call_stack (missing tool_name renders unreported)
     await user.click(within(panel).getByRole("button", { name: "Start Debug Session" }));
     expect(await within(panel).findByText("PAUSED")).toBeInTheDocument();
     expect(cursorLink.getAttribute("href")).toContain("session=dbg-live-backend-01");
     const stackList = within(panel).getByRole("list", { name: "Debugger call stack" });
-    expect(within(stackList).getByText(/\[depth 0\] verify_ledger \(shell_exec\)/)).toBeInTheDocument();
+    expect(within(stackList).getByText(/\[depth 0\] verify_ledger \(unreported\)/)).toBeInTheDocument();
     expect(within(stackList).getByText("shell-auditor")).toBeInTheDocument();
     expect(within(panel).getByTestId("debugger-frame-sha256").textContent).toBe("b".repeat(64));
 

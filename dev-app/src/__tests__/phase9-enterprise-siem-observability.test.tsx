@@ -33,9 +33,9 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
 
     const entSection = (await screen.findByRole("region", {
-      name: /Enterprise OIDC, SCIM 2.0 directory and dual-human P-10 quorum/i,
+      name: /Enterprise Identity & Quorum/i,
     }));
-    expect(within(entSection).getByText("https://idp.enterprise.example")).toBeInTheDocument();
+    expect(await within(entSection).findByText("https://idp.enterprise.example")).toBeInTheDocument();
 
     // Provision SCIM 2.0 user mapped to operator via keelway-operators group
     const emailInput = within(entSection).getByLabelText("SCIM user email") as HTMLInputElement;
@@ -59,7 +59,8 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
 
     expect(proposalInput.value).toBe("prop-prod-deploy-001");
     expect(approverInput.value).toBe("alice@keelway.local");
-    expect(within(entSection).getAllByText("0 / 2").length).toBeGreaterThan(0);
+    // No quorum recorded yet -> the progress label honestly renders "unreported".
+    expect(within(entSection).getAllByText("unreported").length).toBeGreaterThan(0);
 
     // 1st human signer: alice@keelway.local -> 1 / 2 · awaiting_quorum
     await user.click(signBtn);
@@ -79,10 +80,12 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     expect(within(entSection).getByRole("button", { name: /Sign P-10 Quorum Approval/i })).toBeDisabled();
 
     await user.selectOptions(rbacSelect, "builder");
+    await user.click(await screen.findByRole("button", { name: /^Apply$/i }));
     expect(within(entSection).getByRole("button", { name: /Provision SCIM 2\.0 User/i })).toBeDisabled();
     expect(within(entSection).getByRole("button", { name: /Sign P-10 Quorum Approval/i })).toBeDisabled();
 
     await user.selectOptions(rbacSelect, "admin");
+    await user.click(await screen.findByRole("button", { name: /^Apply$/i }));
     expect(within(entSection).getByRole("button", { name: /Provision SCIM 2\.0 User/i })).toBeEnabled();
     expect(within(entSection).getByRole("button", { name: /Sign P-10 Quorum Approval/i })).toBeDisabled();
 
@@ -98,7 +101,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
 
     expect((await within(entSection).findAllByText("2 / 2 · quorum_approved")).length).toBeGreaterThan(0);
     expect(within(entSection).getByText("bob@keelway.local")).toBeInTheDocument();
-    expect(within(entSection).getByText(/^sha256:[0-9a-f]+/i)).toBeInTheDocument();
+    expect(within(entSection).getByText(/^fnv1a:[0-9a-f]+/i)).toBeInTheDocument();
 
     const axeResults = await axe(container);
     expect(axeResults.violations).toHaveLength(0);
@@ -113,7 +116,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     await user.click(within(platformNav).getByRole("button", { name: /^Operations$/i }));
 
     const siemObsSection = (await screen.findByRole("region", {
-      name: /SIEM audit streaming and OpenTelemetry observability/i,
+      name: /SIEM Export & Observability/i,
     }));
 
     const formatSelect = within(siemObsSection).getByLabelText("SIEM export format") as HTMLSelectElement;
@@ -125,7 +128,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     expect(await within(siemObsSection).findByText(/OCSF · 3 events/i)).toBeInTheDocument();
     const ocsfPreview = within(siemObsSection).getByRole("region", { name: /Exported SIEM audit records preview/i });
     expect(ocsfPreview).toHaveTextContent(/"class_uid":6003/);
-    const ocsfSha = within(siemObsSection).getByText(/^sha256:[0-9a-f]+/i).textContent;
+    const ocsfSha = within(siemObsSection).getByText(/local digest fnv1a:[0-9a-f]+/i).textContent;
 
     // Export ArcSight CEF
     await user.selectOptions(formatSelect, "cef");
@@ -134,7 +137,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     expect(within(siemObsSection).getByRole("region", { name: /Exported SIEM audit records preview/i })).toHaveTextContent(
       /CEF:0\|Keelway\|SovereignCore\|1\.1/,
     );
-    const cefSha = within(siemObsSection).getByText(/^sha256:[0-9a-f]+/i).textContent;
+    const cefSha = within(siemObsSection).getByText(/local digest fnv1a:[0-9a-f]+/i).textContent;
     expect(cefSha).not.toBe(ocsfSha);
 
     // Refresh Telemetry Snapshot
@@ -149,7 +152,7 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     expect(within(siemObsSection).getByText("keelway_siem_exports_total")).toBeInTheDocument();
 
     const promPreview = within(siemObsSection).getByRole("region", { name: /Prometheus metrics exposition preview/i });
-    expect(promPreview).toHaveTextContent(/keelway_siem_exports_total\{workspace_id="default"\} 2/);
+    expect(promPreview).not.toHaveTextContent(/keelway_siem_exports_total\{workspace_id="default"\} \d/);
 
     const axeResults = await axe(container);
     expect(axeResults.violations).toHaveLength(0);
@@ -207,14 +210,14 @@ describe("Phase 9C — Enterprise OIDC/SCIM 2.0, Dual-Human P-10 Quorum, SIEM & 
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
 
     await user.click(within(platformNav).getByRole("button", { name: /^Operations$/i }));
-    const siemObsSection = (await screen.findByRole("region", { name: /SIEM audit streaming and OpenTelemetry observability/i }));
+    const siemObsSection = (await screen.findByRole("region", { name: /SIEM Export & Observability/i }));
     await user.click(within(siemObsSection).getByRole("button", { name: /Refresh Telemetry Snapshot/i }));
     expect(await within(siemObsSection).findByText(/keelway_kflow_runs_total\{workspace_id="default"\} 12/)).toBeInTheDocument();
 
     rejectQuorum = true;
     await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
     const entSection = (await screen.findByRole("region", {
-      name: /Enterprise OIDC, SCIM 2.0 directory and dual-human P-10 quorum/i,
+      name: /Enterprise Identity & Quorum/i,
     }));
     await user.click(within(entSection).getByRole("button", { name: /Sign P-10 Quorum Approval/i }));
     expect(await within(entSection).findByRole("alert")).toHaveTextContent(/Initiator cannot self-approve P-10 proposal/i);

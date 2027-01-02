@@ -78,7 +78,7 @@ describe("Phase 6D — Operations Quota, Calibrated Pricing & MiroFish 5-Persona
       expect(within(verdictList).getByText(personaName)).toBeInTheDocument();
     }
     expect(within(verdictList).getAllByText("Supportive")).toHaveLength(5);
-    expect(within(simSection).getByText(/MiroFish ReportAgent/i)).toBeInTheDocument();
+    expect(within(simSection).getByText(/Simulated preview \(backend unreachable\)/i)).toBeInTheDocument();
 
     expect(await axe(container)).toHaveNoViolations();
   });

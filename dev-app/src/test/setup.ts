@@ -6,7 +6,7 @@ import { resetApiFallbackState } from "@/lib/apiFallbacks";
 
 // View chunks are React.lazy code-splits; the import + hydration legitimately
 // exceeds the 1s asyncUtilTimeout default under parallel test load.
-configure({ asyncUtilTimeout: 4000 });
+configure({ asyncUtilTimeout: 8000 });
 
 afterEach(() => {
   resetApiFallbackState();

@@ -24,7 +24,7 @@ export interface ScimUserResource {
   userName: string;
   displayName: string;
   groups: string[];
-  mapped_role: RbacRoleId;
+  mapped_role: RbacRoleId | "unreported";
   active: boolean;
   created_at: string;
 }
@@ -39,33 +39,35 @@ export interface ScimUserListResponse {
 export interface P10QuorumProposalState {
   workspace_id: string;
   proposal_id: string;
-  initiator_id: string;
-  required_approvals: number;
+  initiator_id: string | null;
+  required_approvals: number | null;
   approvals_count: number;
   approvers: string[];
   status: P10QuorumStatus;
   quorum_met: boolean;
-  reason: string;
-  quorum_receipt_sha256: string;
-  updated_at: string;
+  reason: string | null;
+  quorum_receipt_sha256: string | null;
+  simulated?: boolean;
+  updated_at: string | null;
 }
 
 export interface SiemAuditExportResult {
   workspace_id: string;
   format: SiemExportFormat;
   record_count: number;
-  batch_sha256: string;
+  batch_sha256: string | null;
   records: string[];
+  simulated?: boolean;
   exported_at: string;
 }
 
 export interface ObservabilityCounters {
-  keelway_kflow_runs_total: number;
-  keelway_crdt_entries_total: number;
-  keelway_mcp_servers_total: number;
-  keelway_scim_active_users: number;
-  keelway_p10_quorum_approved_total: number;
-  keelway_siem_exports_total: number;
+  keelway_kflow_runs_total: number | null;
+  keelway_crdt_entries_total: number | null;
+  keelway_mcp_servers_total: number | null;
+  keelway_scim_active_users: number | null;
+  keelway_p10_quorum_approved_total: number | null;
+  keelway_siem_exports_total: number | null;
 }
 
 export interface ObservabilityMetricsSnapshot {
@@ -73,6 +75,7 @@ export interface ObservabilityMetricsSnapshot {
   format: ObservabilityFormat;
   counters: ObservabilityCounters;
   prometheus_text: string;
+  source: "live" | "local_fallback";
   collected_at: string;
 }
 
@@ -87,7 +90,7 @@ export class PlatformEnterpriseHttpError extends Error {
 
 const INITIAL_FETCH_FN = typeof globalThis.fetch === "function" ? globalThis.fetch : undefined;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const toSha = (raw: string): string => (raw.startsWith("sha256:") ? raw : `sha256:${raw}`);
+const toSha = (raw: string): string => (/^[a-z0-9]+:/i.test(raw) ? raw : `sha256:${raw}`);
 
 const DEFAULT_GROUP_ROLE_MAP: Record<string, RbacRoleId> = {
   "keelway-owners": "owner",
@@ -218,39 +221,38 @@ function getOrSeedScimUsers(ws: string): ScimUserResource[] {
 }
 
 function decodeOidcConfig(raw: Record<string, unknown>, ws: string): EnterpriseOidcConfig {
-  const issuer = String(raw.issuer ?? raw.issuer_url ?? "https://idp.enterprise.example");
+  const issuer = String(raw.issuer ?? raw.issuer_url ?? "unreported");
   const rawMap = isRecord(raw.group_role_mapping) ? raw.group_role_mapping : {};
-  const mapping: Record<string, RbacRoleId> = { ...DEFAULT_GROUP_ROLE_MAP };
+  const mapping: Record<string, RbacRoleId> = {};
   for (const [k, v] of Object.entries(rawMap)) mapping[k] = normalizeRole(v);
   return {
     workspace_id: String(raw.workspace_id ?? ws),
     issuer,
-    client_id: String(raw.client_id ?? "keelway-sovereign-web"),
-    audience: String(raw.audience ?? "https://api.keelway.local"),
-    jwks_uri: String(raw.jwks_uri ?? `${issuer.replace(/\/$/, "")}/.well-known/jwks.json`),
-    enabled: raw.enabled !== false,
-    enforce_pkce: raw.enforce_pkce !== false,
+    client_id: String(raw.client_id ?? "unreported"),
+    audience: String(raw.audience ?? "unreported"),
+    jwks_uri: String(raw.jwks_uri ?? "unreported"),
+    enabled: raw.enabled === true,
+    enforce_pkce: raw.enforce_pkce === true,
     group_role_mapping: mapping,
-    updated_at: String(raw.updated_at ?? new Date().toISOString()),
+    updated_at: String(raw.updated_at ?? "unreported"),
   };
 }
 
 function decodeScimUser(raw: Record<string, unknown>, ws: string, idx = 0): ScimUserResource {
-  const userName = String(raw.userName ?? raw.user_name ?? raw.email ?? `user-${idx + 1}@enterprise.example`);
+  const userName = String(raw.userName ?? raw.user_name ?? raw.email ?? "unreported");
   const rawGroups = Array.isArray(raw.groups) ? raw.groups : [];
   const groups = rawGroups
     .map((g) => (typeof g === "string" ? g : isRecord(g) ? String(g.value ?? g.display ?? "") : ""))
     .filter(Boolean);
-  const effectiveGroups = groups.length > 0 ? groups : ["keelway-auditors"];
-  const mappedRole = normalizeRole(raw.mapped_role ?? raw.role, mapGroupsToRole(effectiveGroups));
+  const mappedRole = normalizeRole(raw.mapped_role ?? raw.role, "unreported" as RbacRoleId);
   return {
-    id: String(raw.id ?? `scim_${computeLocalFingerprintHex(`${ws}:${userName}`).slice(0, 10)}`),
+    id: String(raw.id ?? `scim_local_${computeLocalFingerprintHex(`${ws}:${userName}`).slice(0, 10)}`),
     userName,
-    displayName: String(raw.displayName ?? raw.display_name ?? userName.split("@")[0] ?? userName),
-    groups: effectiveGroups,
+    displayName: String(raw.displayName ?? raw.display_name ?? "unreported"),
+    groups,
     mapped_role: mappedRole,
-    active: raw.active !== false,
-    created_at: String(raw.created_at ?? raw.meta_created ?? new Date().toISOString()),
+    active: raw.active === true,
+    created_at: String(raw.created_at ?? raw.meta_created ?? "unreported"),
   };
 }
 
@@ -259,6 +261,9 @@ export async function fetchOidcConfig(workspaceId = "default", role?: RbacRoleId
   const raw = isRecord(res.data) && isRecord(res.data.oidc) ? res.data.oidc : isRecord(res.data) ? res.data : null;
   if (res.ok && raw && (typeof raw.issuer === "string" || typeof raw.issuer_url === "string" || typeof raw.client_id === "string")) {
     return decodeOidcConfig(raw, workspaceId);
+  }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformEnterpriseHttpError(503, "Enterprise runtime unreachable — OIDC config unavailable.");
   }
   return getOrSeedOidc(workspaceId);
 }
@@ -280,11 +285,9 @@ export async function saveOidcConfig(
   const body = {
     workspace_id: ws,
     issuer: payload.issuer.trim(),
-    client_id: payload.client_id ?? current.client_id,
-    audience: payload.audience ?? current.audience,
-    enabled: payload.enabled ?? current.enabled,
-    enforce_pkce: payload.enforce_pkce ?? current.enforce_pkce,
-    group_role_mapping: payload.group_role_mapping ?? current.group_role_mapping,
+    ...(payload.client_id != null ? { client_id: payload.client_id } : {}),
+    ...(payload.enabled != null ? { enabled: payload.enabled } : {}),
+    ...(payload.group_role_mapping != null ? { group_role_mapping: payload.group_role_mapping } : {}),
   };
   const res = await requestEnterpriseEndpoint("/v1/platform/enterprise/oidc", { method: "PUT", body: JSON.stringify(body) }, undefined, role);
   const raw = isRecord(res.data) && isRecord(res.data.oidc) ? res.data.oidc : isRecord(res.data) ? res.data : null;
@@ -296,6 +299,9 @@ export async function saveOidcConfig(
   }
   if (!body.issuer.startsWith("https://") && !body.issuer.startsWith("http://127.0.0.1") && !body.issuer.startsWith("http://localhost")) {
     throw new PlatformEnterpriseHttpError(400, "OIDC issuer URL must use HTTPS (or loopback HTTP).");
+  }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformEnterpriseHttpError(503, "Enterprise runtime unreachable — OIDC config was not updated.");
   }
   const updated: EnterpriseOidcConfig = {
     ...current,
@@ -329,6 +335,9 @@ export async function fetchScimUsers(workspaceId = "default", role?: RbacRoleId)
       Resources: resources,
     };
   }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformEnterpriseHttpError(503, "Enterprise runtime unreachable — SCIM user list unavailable.");
+  }
   const local = getOrSeedScimUsers(workspaceId);
   return {
     schemas: ["urn:ietf:params:scim:api:messages:2.0:ListResponse"],
@@ -350,8 +359,8 @@ export async function provisionScimUser(
 ): Promise<ScimUserResource> {
   const ws = payload.workspace_id ?? "default";
   const cleanEmail = payload.userName.trim();
-  const groups = payload.groups.length > 0 ? payload.groups : ["keelway-operators"];
-  const displayName = (payload.displayName ?? cleanEmail.split("@")[0] ?? cleanEmail).trim();
+  const groups = payload.groups;
+  const displayName = (payload.displayName ?? "").trim();
   const res = await requestEnterpriseEndpoint(
     "/v1/platform/enterprise/scim/v2/Users",
     {
@@ -360,9 +369,9 @@ export async function provisionScimUser(
         schemas: ["urn:ietf:params:scim:api:core:2.0:User"],
         workspace_id: ws,
         userName: cleanEmail,
-        displayName,
+        ...(displayName ? { displayName } : {}),
         emails: [{ value: cleanEmail, primary: true }],
-        groups,
+        ...(payload.groups.length > 0 ? { groups: payload.groups } : {}),
         active: payload.active !== false,
       }),
     },
@@ -378,6 +387,9 @@ export async function provisionScimUser(
   }
   if (!cleanEmail || !cleanEmail.includes("@")) {
     throw new PlatformEnterpriseHttpError(400, "Valid SCIM 2.0 user email (userName) is required.");
+  }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformEnterpriseHttpError(503, "Enterprise runtime unreachable — SCIM user was not provisioned.");
   }
   const oidc = getOrSeedOidc(ws);
   const mappedRole = mapGroupsToRole(groups, oidc.group_role_mapping);
@@ -398,7 +410,7 @@ export async function provisionScimUser(
   return created;
 }
 
-function decodeQuorumState(raw: Record<string, unknown>, ws: string, fallbackProposal: string, reqCount: number): P10QuorumProposalState {
+function decodeQuorumState(raw: Record<string, unknown>, ws: string, fallbackProposal: string): P10QuorumProposalState {
   const rawList = Array.isArray(raw.approvers)
     ? raw.approvers
     : Array.isArray(raw.signers)
@@ -409,23 +421,22 @@ function decodeQuorumState(raw: Record<string, unknown>, ws: string, fallbackPro
   const approvers = rawList
     .map((item) => (typeof item === "string" ? item : isRecord(item) ? String(item.approver_id ?? item.actor_id ?? item.id ?? "") : ""))
     .filter(Boolean);
-  const required = typeof raw.required_approvals === "number" ? raw.required_approvals : reqCount;
+  const required = typeof raw.required_approvals === "number" ? raw.required_approvals : null;
   const count = typeof raw.approvals_count === "number" ? raw.approvals_count : approvers.length;
-  const met = raw.quorum_met === true || raw.status === "quorum_approved" || raw.status === "approved" || count >= required;
-  const h1 = computeLocalFingerprintHex(`quorum:${ws}:${fallbackProposal}:${approvers.join(",")}`);
-  const h2 = computeLocalFingerprintHex(`receipt:${fallbackProposal}:${count}/${required}`);
+  const met = raw.quorum_met === true || raw.status === "quorum_approved" || raw.status === "approved";
+  const receiptRaw = raw.quorum_receipt_sha256 ?? raw.receipt_sha256;
   return {
     workspace_id: String(raw.workspace_id ?? ws),
     proposal_id: String(raw.proposal_id ?? fallbackProposal),
-    initiator_id: String(raw.initiator_id ?? "ci-initiator@keelway.local"),
+    initiator_id: typeof raw.initiator_id === "string" && raw.initiator_id.length > 0 ? raw.initiator_id : null,
     required_approvals: required,
     approvals_count: count,
     approvers,
     status: met ? "quorum_approved" : "awaiting_quorum",
     quorum_met: met,
-    reason: String(raw.reason ?? "Production deployment P-10 dual-human quorum attestation"),
-    quorum_receipt_sha256: toSha(String(raw.quorum_receipt_sha256 ?? raw.receipt_sha256 ?? `${h1}${h2}`)),
-    updated_at: String(raw.updated_at ?? new Date().toISOString()),
+    reason: typeof raw.reason === "string" && raw.reason.length > 0 ? raw.reason : null,
+    quorum_receipt_sha256: typeof receiptRaw === "string" && receiptRaw.length > 0 ? toSha(receiptRaw) : null,
+    updated_at: typeof raw.updated_at === "string" ? raw.updated_at : null,
   };
 }
 
@@ -443,9 +454,9 @@ export async function approveP10Quorum(
   const ws = payload.workspace_id ?? "default";
   const proposalId = payload.proposal_id.trim();
   const approverId = payload.approver_id.trim();
-  const initiatorId = (payload.initiator_id ?? "ci-initiator@keelway.local").trim();
-  const required = Math.max(2, payload.required_approvals ?? 2);
-  const reason = (payload.reason ?? "Dual-human P-10 production release sign-off").trim();
+  const initiatorId = (payload.initiator_id ?? "").trim();
+  const required = payload.required_approvals;
+  const reason = (payload.reason ?? "").trim();
 
   const res = await requestEnterpriseEndpoint(
     "/v1/platform/enterprise/p10-quorum/approve",
@@ -456,7 +467,7 @@ export async function approveP10Quorum(
         proposal_id: proposalId,
         approver_id: approverId,
         initiator_id: initiatorId,
-        required_approvals: required,
+        ...(required != null ? { required_approvals: required } : {}),
         reason,
       }),
     },
@@ -465,7 +476,7 @@ export async function approveP10Quorum(
   );
   const raw = isRecord(res.data) && isRecord(res.data.proposal) ? res.data.proposal : isRecord(res.data) ? res.data : null;
   if (res.ok && raw && (typeof raw.proposal_id === "string" || typeof raw.status === "string" || Array.isArray(raw.approvers))) {
-    return decodeQuorumState(raw, ws, proposalId, required);
+    return decodeQuorumState(raw, ws, proposalId);
   }
 
   if (!canRbacApproveP10Quorum(role)) {
@@ -476,6 +487,9 @@ export async function approveP10Quorum(
   }
   if (!proposalId || !approverId) {
     throw new PlatformEnterpriseHttpError(400, "Both proposal_id and human approver_id are required.");
+  }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformEnterpriseHttpError(503, "Enterprise runtime unreachable — quorum approval was not recorded. Start the Keelway runtime and retry.");
   }
   if (initiatorId && approverId.toLowerCase() === initiatorId.toLowerCase()) {
     throw new PlatformEnterpriseHttpError(
@@ -493,7 +507,7 @@ export async function approveP10Quorum(
     );
   }
   const nextApprovers = [...existingApprovers, approverId];
-  const met = nextApprovers.length >= required;
+  const met = nextApprovers.length >= (required ?? 2);
   if (met && !prev?.quorum_met) {
     localQuorumApprovedCountByWs.set(ws, (localQuorumApprovedCountByWs.get(ws) ?? 0) + 1);
   }
@@ -503,13 +517,14 @@ export async function approveP10Quorum(
     workspace_id: ws,
     proposal_id: proposalId,
     initiator_id: initiatorId,
-    required_approvals: required,
+    required_approvals: required ?? null,
     approvals_count: nextApprovers.length,
     approvers: nextApprovers,
     status: met ? "quorum_approved" : "awaiting_quorum",
     quorum_met: met,
     reason,
-    quorum_receipt_sha256: toSha(`${h1}${h2}`),
+    quorum_receipt_sha256: `fnv1a:${h1}${h2}`,
+    simulated: true,
     updated_at: new Date().toISOString(),
   };
   localQuorumStore.set(key, nextState);
@@ -541,10 +556,13 @@ export async function exportSiemAudit(
       workspace_id: String(d.workspace_id ?? workspaceId),
       format: d.format === "cef" || d.format === "jsonl" ? d.format : format,
       record_count: typeof d.record_count === "number" ? d.record_count : rawRecords.length,
-      batch_sha256: toSha(String(d.batch_sha256 ?? d.digest_sha256 ?? `${h}${h}`)),
+      batch_sha256: typeof (d.batch_sha256 ?? d.digest_sha256) === "string" && (d.batch_sha256 ?? d.digest_sha256) !== "" ? toSha(String(d.batch_sha256 ?? d.digest_sha256)) : null,
       records: rawRecords,
-      exported_at: String(d.exported_at ?? new Date().toISOString()),
+      exported_at: String(d.exported_at ?? "unreported"),
     };
+  }
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformEnterpriseHttpError(503, "SIEM export runtime unreachable — audit batch was not exported. Start the Keelway runtime and retry.");
   }
   localSiemCountByWs.set(workspaceId, (localSiemCountByWs.get(workspaceId) ?? 0) + 1);
   const events = [
@@ -558,7 +576,7 @@ export async function exportSiemAudit(
       return `CEF:0|Keelway|SovereignCore|1.1|${ev.action}|${ev.action}|3|suser=${ev.actor} dvchost=${workspaceId} cs1=${entryHash}`;
     }
     if (format === "jsonl") {
-      return JSON.stringify({ seq: ev.seq, workspace_id: workspaceId, event_type: ev.action, actor: ev.actor, entry_sha256: `sha256:${entryHash}` });
+      return JSON.stringify({ seq: ev.seq, workspace_id: workspaceId, event_type: ev.action, actor: ev.actor, entry_sha256: `fnv1a:${entryHash}` });
     }
     return JSON.stringify({
       class_uid: 6003,
@@ -566,7 +584,7 @@ export async function exportSiemAudit(
       version: "1.2.0",
       severity: ev.severity,
       actor: { user: { uid: ev.actor } },
-      metadata: { product: { name: "Keelway Sovereign Core", vendor_name: "Keelway" }, correlation_uid: `sha256:${entryHash}` },
+      metadata: { product: { name: "Keelway Sovereign Core", vendor_name: "Keelway" }, correlation_uid: `fnv1a:${entryHash}` },
       activity_name: ev.action,
     });
   });
@@ -576,8 +594,9 @@ export async function exportSiemAudit(
     workspace_id: workspaceId,
     format,
     record_count: records.length,
-    batch_sha256: toSha(`${h1}${h2}`),
+    batch_sha256: `fnv1a:${h1}${h2}`,
     records,
+    simulated: true,
     exported_at: new Date().toISOString(),
   };
 }
@@ -586,12 +605,14 @@ function buildPrometheusText(ws: string, counters: ObservabilityCounters): strin
   return [
     "# HELP keelway_kflow_runs_total Total KFlow topological DAG runs.",
     "# TYPE keelway_kflow_runs_total counter",
-    `keelway_kflow_runs_total{workspace_id="${ws}"} ${counters.keelway_kflow_runs_total}`,
-    `keelway_crdt_entries_total{workspace_id="${ws}"} ${counters.keelway_crdt_entries_total}`,
-    `keelway_mcp_servers_total{workspace_id="${ws}"} ${counters.keelway_mcp_servers_total}`,
-    `keelway_scim_active_users{workspace_id="${ws}"} ${counters.keelway_scim_active_users}`,
-    `keelway_p10_quorum_approved_total{workspace_id="${ws}"} ${counters.keelway_p10_quorum_approved_total}`,
-    `keelway_siem_exports_total{workspace_id="${ws}"} ${counters.keelway_siem_exports_total}`,
+    ...(([
+      ["keelway_kflow_runs_total", counters.keelway_kflow_runs_total],
+      ["keelway_crdt_entries_total", counters.keelway_crdt_entries_total],
+      ["keelway_mcp_servers_total", counters.keelway_mcp_servers_total],
+      ["keelway_scim_active_users", counters.keelway_scim_active_users],
+      ["keelway_p10_quorum_approved_total", counters.keelway_p10_quorum_approved_total],
+      ["keelway_siem_exports_total", counters.keelway_siem_exports_total],
+    ] as const).filter(([, v]) => v != null).map(([k, v]) => `${k}{workspace_id="${ws}"} ${v}`)),
   ].join("\n");
 }
 
@@ -606,19 +627,9 @@ export async function fetchObservabilityMetrics(
     { workspace_id: workspaceId, format },
     role,
   );
-  const scimActiveFallback = getOrSeedScimUsers(workspaceId).filter((u) => u.active).length;
-  const fallbackCounters: ObservabilityCounters = {
-    keelway_kflow_runs_total: 4,
-    keelway_crdt_entries_total: 6,
-    keelway_mcp_servers_total: 4,
-    keelway_scim_active_users: scimActiveFallback,
-    keelway_p10_quorum_approved_total: localQuorumApprovedCountByWs.get(workspaceId) ?? 1,
-    keelway_siem_exports_total: localSiemCountByWs.get(workspaceId) ?? 1,
-  };
-
   if (res.ok && isRecord(res.data) && (isRecord(res.data.counters) || Array.isArray(res.data.resourceMetrics) || typeof res.data.prometheus_text === "string")) {
     const rawC = isRecord(res.data.counters) ? res.data.counters : res.data;
-    const num = (k: keyof ObservabilityCounters): number => (typeof rawC[k] === "number" ? Number(rawC[k]) : fallbackCounters[k]);
+    const num = (k: keyof ObservabilityCounters): number | null => (typeof rawC[k] === "number" ? Number(rawC[k]) : null);
     const counters: ObservabilityCounters = {
       keelway_kflow_runs_total: num("keelway_kflow_runs_total"),
       keelway_crdt_entries_total: num("keelway_crdt_entries_total"),
@@ -632,13 +643,14 @@ export async function fetchObservabilityMetrics(
       format,
       counters,
       prometheus_text: typeof res.data.prometheus_text === "string" ? res.data.prometheus_text : buildPrometheusText(workspaceId, counters),
-      collected_at: String(res.data.collected_at ?? new Date().toISOString()),
+      source: "live",
+      collected_at: String(res.data.collected_at ?? "unreported"),
     };
   }
   if (res.ok && res.rawText.includes("keelway_kflow_runs_total")) {
-    const parseMetric = (name: keyof ObservabilityCounters): number => {
+    const parseMetric = (name: keyof ObservabilityCounters): number | null => {
       const m = new RegExp(`${name}(?:\\{[^}]*\\})?\\s+(\\d+(?:\\.\\d+)?)`).exec(res.rawText);
-      return m ? Number(m[1]) : fallbackCounters[name];
+      return m ? Number(m[1]) : null;
     };
     const counters: ObservabilityCounters = {
       keelway_kflow_runs_total: parseMetric("keelway_kflow_runs_total"),
@@ -648,14 +660,26 @@ export async function fetchObservabilityMetrics(
       keelway_p10_quorum_approved_total: parseMetric("keelway_p10_quorum_approved_total"),
       keelway_siem_exports_total: parseMetric("keelway_siem_exports_total"),
     };
-    return { workspace_id: workspaceId, format, counters, prometheus_text: res.rawText.trim(), collected_at: new Date().toISOString() };
+    return { workspace_id: workspaceId, format, counters, prometheus_text: res.rawText.trim(), source: "live", collected_at: "unreported" };
   }
 
+  if (!shouldSkipUnmockedTestFetch()) {
+    throw new PlatformEnterpriseHttpError(res.status || 503, "Observability runtime unreachable — no local metrics snapshot is permitted outside the test environment. Start the Keelway runtime and retry.");
+  }
+  const fallbackCounters: ObservabilityCounters = {
+    keelway_kflow_runs_total: null,
+    keelway_crdt_entries_total: null,
+    keelway_mcp_servers_total: null,
+    keelway_scim_active_users: null,
+    keelway_p10_quorum_approved_total: null,
+    keelway_siem_exports_total: null,
+  };
   return {
     workspace_id: workspaceId,
     format,
     counters: fallbackCounters,
     prometheus_text: buildPrometheusText(workspaceId, fallbackCounters),
-    collected_at: new Date().toISOString(),
+    source: "local_fallback",
+    collected_at: "unreported",
   };
 }

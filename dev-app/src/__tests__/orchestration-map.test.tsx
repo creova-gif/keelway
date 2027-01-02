@@ -29,8 +29,10 @@ describe("OrchestrationMap — artboard 25.8 delegation graph", () => {
         within(section).getByRole("button", { name: new RegExp(agent.name) }),
       ).toBeInTheDocument();
     }
-    // Attention roll-up: devops-sre gated, security-release team held, 2 pending delegations
-    expect(within(section).getByText(/1 agent gated/)).toBeInTheDocument();
+    // Attention roll-up: no fixture agent is gated (devops-sre reports ready —
+    // a fixture must not fabricate a pending P-10), security-release team held,
+    // 2 pending delegations
+    expect(within(section).queryByText(/agent gated/)).not.toBeInTheDocument();
     expect(within(section).getByText(/1 team held/)).toBeInTheDocument();
     expect(within(section).getByText(/2 delegations pending/)).toBeInTheDocument();
     expect(within(section).getByText(/7 delegations across 3 teams/)).toBeInTheDocument();
@@ -94,8 +96,8 @@ describe("OrchestrationMap — artboard 25.8 delegation graph", () => {
     expect(
       screen.getByText(/No delegation edges — teams have no multi-agent handoffs yet/),
     ).toBeInTheDocument();
-    // Attention roll-up still reports the gated agent honestly
-    expect(screen.getByText(/1 agent gated/)).toBeInTheDocument();
+    // No fixture agent fabricates a gate — the roll-up omits the gated badge
+    expect(screen.queryByText(/agent gated/)).not.toBeInTheDocument();
   });
 
   it("is reachable from AgentsWorkspaceView via the Orchestration map pane toggle", async () => {
@@ -106,7 +108,7 @@ describe("OrchestrationMap — artboard 25.8 delegation graph", () => {
         agents={INITIAL_LIFECYCLE_AGENTS}
         teams={INITIAL_MULTI_AGENT_TEAMS}
         onCreateCustomAgent={() => {}}
-        onDispatchTeam={() => {}}
+        onDispatchTeam={async () => true}
         onUpdateAgentModel={() => {}}
         onJumpToIdeTask={() => {}}
         workspaceId="default"

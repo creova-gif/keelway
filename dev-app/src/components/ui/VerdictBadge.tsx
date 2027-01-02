@@ -29,12 +29,21 @@ export interface VerdictBadgeProps extends React.HTMLAttributes<HTMLSpanElement>
   /** Extra mono detail after the label (e.g. key id, hash prefix). */
   detail?: string;
   labelOverride?: string;
+  /** Kit "dot + word" form for dense rows (list rows, ledger, table cells):
+   *  leading status dot + word, no pill chrome, no glyph. */
+  bare?: boolean;
 }
 
 interface VerdictSpec {
   glyph: string;
   label: string;
-  classes: string;
+  /** 8px leading status dot. `bg-current` fills in the word's tone;
+   *  hollow/dashed variants mark absent or unchecked evidence. */
+  dot: string;
+  /** Text tone shared by the chip word and the bare dot+word form. */
+  text: string;
+  /** Chip chrome — subtle tint + hairline border (dropped in `bare` mode). */
+  chip: string;
 }
 
 const VERDICT_SPECS: Record<EvidenceVerdict, VerdictSpec> = {
@@ -42,51 +51,71 @@ const VERDICT_SPECS: Record<EvidenceVerdict, VerdictSpec> = {
   "signature-valid": {
     glyph: "✓",
     label: "Signature valid",
-    classes: "text-accent bg-accent-subtle border-accent/40",
+    dot: "bg-current",
+    text: "text-accent",
+    chip: "bg-accent-subtle border-accent/40",
   },
   "integrity-verified": {
     glyph: "▣",
     label: "Integrity verified",
-    classes: "text-accent bg-accent-subtle border-accent/40",
+    dot: "bg-current",
+    text: "text-accent",
+    chip: "bg-accent-subtle border-accent/40",
   },
   "signer-trusted": {
     glyph: "⚿",
     label: "Signer trusted",
-    classes: "text-accent bg-accent-subtle border-accent/40",
+    dot: "bg-current",
+    text: "text-accent",
+    chip: "bg-accent-subtle border-accent/40",
   },
   // Evidence-present verdicts — starboard green, "present" not "trusted".
   "confinement-evidence": {
     glyph: "▨",
     label: "Confinement evidence",
-    classes: "text-ok bg-ok-subtle border-ok/40",
+    dot: "bg-current",
+    text: "text-ok",
+    chip: "bg-ok-subtle border-ok/40",
   },
   "policy-evidence": {
     glyph: "§",
     label: "Policy evidence",
-    classes: "text-ok bg-ok-subtle border-ok/40",
+    dot: "bg-current",
+    text: "text-ok",
+    chip: "bg-ok-subtle border-ok/40",
   },
-  // Non-verified outcomes — muted, never accent/ok.
+  // Non-verified outcomes — muted, never accent/ok; hollow dots mark the
+  // absence/uncertainty the same way the glyph does.
   unverified: {
     glyph: "?",
     label: "Unverified",
-    classes: "text-fg-muted bg-surface-elevated border-border-control/60",
+    dot: "border border-current bg-transparent",
+    text: "text-fg-muted",
+    chip: "bg-surface-elevated border-border-control/60",
   },
   unsigned: {
     glyph: "○",
     label: "Unsigned",
-    classes: "text-fg-muted bg-surface-elevated border-border-strong",
+    dot: "border border-current bg-transparent",
+    text: "text-fg-muted",
+    chip: "bg-surface-elevated border-border-strong",
   },
   // `missing` is deliberately hollow + dashed: absent evidence must never
-  // read as verified — no fill, no status color, open diamond glyph.
+  // read as verified — no fill, no status color, open diamond glyph. The
+  // leading dot inherits the same dashed-hollow treatment.
   missing: {
     glyph: "◇",
     label: "Missing",
-    classes: "text-fg-muted bg-transparent border-dashed border-border-control",
+    dot: "border border-dashed border-current bg-transparent",
+    text: "text-fg-muted",
+    chip: "bg-transparent border-dashed border-border-control",
   },
   failed: {
     glyph: "✗",
     label: "Verification failed",
-    classes: "text-danger bg-danger-subtle border-danger/45",
+    dot: "bg-current",
+    text: "text-danger",
+    chip: "bg-danger-subtle border-danger/45",
   },
 };
 
@@ -96,23 +125,50 @@ const VERDICT_SPECS: Record<EvidenceVerdict, VerdictSpec> = {
  * redundant reinforcement, never the sole carrier. `missing` renders a
  * dashed hollow chip so absent evidence can never look verified, and no
  * non-verified verdict may borrow the accent or ok tones.
+ *
+ * Kit grammar (U1): every form leads with an 8px status dot; `bare` renders
+ * dot + word with no pill chrome for list rows, ledgers, and table cells.
  */
 export function VerdictBadge({
   verdict,
   detail,
   labelOverride,
+  bare = false,
   className = "",
   ...rest
 }: VerdictBadgeProps): React.JSX.Element {
   const spec = VERDICT_SPECS[verdict];
   const label = labelOverride ?? spec.label;
 
+  const dot = (
+    <span
+      aria-hidden="true"
+      data-status-dot=""
+      className={`inline-block h-2 w-2 shrink-0 rounded-full ${spec.dot}`}
+    />
+  );
+
+  if (bare) {
+    return (
+      <span
+        data-verdict={verdict}
+        data-verdict-bare=""
+        className={`inline-flex items-center gap-1.5 font-mono text-badge font-medium whitespace-nowrap select-none ${spec.text} ${className}`.trim()}
+        {...rest}
+      >
+        {dot}
+        <span>{detail ? `${label} · ${detail}` : label}</span>
+      </span>
+    );
+  }
+
   return (
     <span
       data-verdict={verdict}
-      className={`inline-flex items-center gap-1 rounded-xs border px-1.5 py-0.5 font-mono text-badge font-medium whitespace-nowrap select-none ${spec.classes} ${className}`.trim()}
+      className={`inline-flex items-center gap-1 rounded-xs border px-1.5 py-0.5 font-mono text-badge font-medium whitespace-nowrap select-none ${spec.text} ${spec.chip} ${className}`.trim()}
       {...rest}
     >
+      {dot}
       <span aria-hidden="true" className="leading-none">
         {spec.glyph}
       </span>

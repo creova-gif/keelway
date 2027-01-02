@@ -182,7 +182,7 @@ describe("MarketplaceWorkspaceView — honest-state alignment (25.24)", () => {
         packages={INITIAL_MARKETPLACE_PACKAGES}
         installedPackageIds={installedIds}
         onToggleInstallPackage={() => {}}
-        onPublishVerifiedPackage={() => {}}
+        onPublishVerifiedPackage={async () => ({ ok: true })}
       />,
     );
   }

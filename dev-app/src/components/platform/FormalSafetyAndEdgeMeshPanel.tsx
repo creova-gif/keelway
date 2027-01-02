@@ -28,11 +28,12 @@ function formatDigestPrefix(digest: string): string {
   return normalized.slice(0, 23);
 }
 
-function resolveSafetyStatusBadge(status: SafetyVerificationStatus | "IDLE"): { kind: SemanticBadgeKind; labelOverride: string } {
+function resolveSafetyStatusBadge(status: SafetyVerificationStatus | "IDLE" | "unreported"): { kind: SemanticBadgeKind; labelOverride: string } {
   switch (status) {
     case "VERIFIED_SAFE": return { kind: "passed", labelOverride: "VERIFIED_SAFE" };
     case "VIOLATION_FOUND": return { kind: "failed", labelOverride: "VIOLATION_FOUND" };
     case "IDLE": return { kind: "ready", labelOverride: "AWAITING_PROOF" };
+    case "unreported": return { kind: "unmeasured", labelOverride: "STATUS_UNREPORTED" };
     default: { const _exhaustive: never = status; return _exhaustive; }
   }
 }
@@ -52,11 +53,12 @@ function resolveHalBadge(hal: MeshHardwareHal | string): { kind: SemanticBadgeKi
   return { kind: "ready", labelOverride: hal };
 }
 
-function resolveHandoffStatusBadge(status: MeshHandoffStatus | "IDLE"): { kind: SemanticBadgeKind; labelOverride: string } {
+function resolveHandoffStatusBadge(status: MeshHandoffStatus | "IDLE" | "unreported"): { kind: SemanticBadgeKind; labelOverride: string } {
   switch (status) {
     case "ATTESTED_COMPLETE": return { kind: "passed", labelOverride: "ATTESTED_COMPLETE" };
     case "PINNED_EDGE_ONLY": return { kind: "locked", labelOverride: "PINNED_EDGE_ONLY" };
     case "IDLE": return { kind: "ready", labelOverride: "MESH_READY" };
+    case "unreported": return { kind: "unmeasured", labelOverride: "STATUS_UNREPORTED" };
     default: { const _exhaustive: never = status; return _exhaustive; }
   }
 }
@@ -73,7 +75,7 @@ function SafetyVerifierSubCard({
   workflowSelectId, airgapCheckboxId, selectedWorkflowName, airgapMode,
   canMutate, busyAction, verification, onChangeWorkflow, onChangeAirgap, onVerify,
 }: SafetyVerifierCardProps): React.JSX.Element {
-  const statusSpec = resolveSafetyStatusBadge(verification?.status ?? "IDLE");
+  const statusSpec = resolveSafetyStatusBadge(verification ? verification.status : "IDLE");
 
   return (
     <div className="space-y-3 rounded-sm border border-border bg-chrome p-3">
@@ -127,7 +129,7 @@ function SafetyVerifierSubCard({
 
           <ul aria-label="Formal safety invariants" className="space-y-1 border-t border-border pt-1.5">
             {verification.invariants_checked.map((inv) => (
-              <li key={inv.invariant_id} className="flex items-center justify-between gap-2 text-[10px]">
+              <li key={inv.invariant_id} className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="text-fg">{inv.invariant_id}</span>
                 <span className={`font-semibold uppercase ${inv.passed ? "text-ok" : "text-danger"}`}>{inv.passed ? "PASS" : "FAIL"}</span>
               </li>
@@ -135,7 +137,7 @@ function SafetyVerifierSubCard({
           </ul>
 
           {verification.violations.length > 0 ? (
-            <div className="space-y-1.5 rounded-xs border border-danger/50 bg-danger-subtle p-2 text-[10px] text-fg">
+            <div className="space-y-1.5 rounded-xs border border-danger/50 bg-danger-subtle p-2 text-[11px] text-fg">
               {verification.violations.map((v, idx) => (
                 <div key={`${v.invariant_id}-${v.offending_node}-${idx}`} className="space-y-0.5">
                   <div className="font-semibold text-danger">{`${v.severity} · ${v.invariant_id} (${v.offending_node})`}</div>
@@ -145,15 +147,15 @@ function SafetyVerifierSubCard({
               ))}
             </div>
           ) : (
-            <div role="status" className="rounded-xs border border-ok/40 bg-ok-subtle px-2.5 py-1.5 text-[10px] text-fg">
-              <div className="font-semibold text-ok">VERIFIED_SAFE · Bounded Reachability Proof Complete</div>
+            <div role="status" className="rounded-xs border border-ok/40 bg-ok-subtle px-2.5 py-1.5 text-[11px] text-fg">
+              <div className="font-semibold text-ok">VERIFIED_SAFE · Bounded Reachability Proof Complete{verification.simulated ? " · simulated preview — not a real proof" : ""}</div>
               {verification.p10_guards_injected.length > 0 ? (
                 <div className="text-fg">{`p10_guards_injected: ${verification.p10_guards_injected.join(", ")}`}</div>
               ) : null}
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[10px]">
+          <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[11px]">
             <span className="text-fg-muted">proof_sha256:</span>
             <code data-testid="safety-proof-sha256" title={verification.proof_sha256} className="max-w-[220px] truncate text-accent">
               {formatDigestPrefix(verification.proof_sha256)}
@@ -183,7 +185,7 @@ function FederatedEdgeMeshSubCard({
   allowSanitizedBurst, canMutate, busyAction, handoff,
   onChangeDataClassification, onChangeAllowBurst, onDispatch,
 }: EdgeMeshCardProps): React.JSX.Element {
-  const handoffBadge = resolveHandoffStatusBadge(handoff?.status ?? "IDLE");
+  const handoffBadge = resolveHandoffStatusBadge(handoff ? handoff.status : "IDLE");
   const allZeroRawPii = handoff ? handoff.stages.every((s) => s.zero_raw_pii_egress) : true;
 
   return (
@@ -193,7 +195,7 @@ function FederatedEdgeMeshSubCard({
         <SemanticBadge kind={handoffBadge.kind} labelOverride={handoffBadge.labelOverride} />
       </div>
 
-      <ul aria-label="Attested mesh nodes" className="space-y-1.5 rounded-xs border border-border bg-canvas p-2 font-mono text-[10px]">
+      <ul aria-label="Attested mesh nodes" className="space-y-1.5 rounded-xs border border-border bg-canvas p-2 font-mono text-[11px]">
         {meshNodes.map((node) => {
           const tierSpec = resolveMeshTierBadge(node.tier);
           const halSpec = resolveHalBadge(node.hardware_hal);
@@ -256,7 +258,7 @@ function FederatedEdgeMeshSubCard({
             <span className="font-semibold text-accent">{`total_cost_usd: $${handoff.total_cost_usd.toFixed(2)}`}</span>
           </div>
 
-          <ul aria-label="Mesh handoff stage placements" className="space-y-1 border-t border-border pt-1.5 text-[10px]">
+          <ul aria-label="Mesh handoff stage placements" className="space-y-1 border-t border-border pt-1.5 text-[11px]">
             {handoff.stages.map((stage, idx) => {
               const stTier = resolveMeshTierBadge(stage.target_tier);
               return (
@@ -271,7 +273,7 @@ function FederatedEdgeMeshSubCard({
             })}
           </ul>
 
-          <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[10px]">
+          <div className="flex items-center justify-between gap-2 border-t border-border pt-1.5 text-[11px]">
             <span className="text-fg-muted">attestation_sha256:</span>
             <code data-testid="mesh-handoff-attestation-sha256" title={handoff.attestation_sha256} className="max-w-[220px] truncate text-accent">
               {formatDigestPrefix(handoff.attestation_sha256)}
@@ -333,20 +335,20 @@ export function FormalSafetyAndEdgeMeshPanel({
   };
 
   return (
-    <section id="formal-safety-edge-mesh-panel" aria-label="Formal safety state-machine verifier and federated edge mesh" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
+    <section id="formal-safety-edge-mesh-panel" aria-labelledby="formal-safety-edge-mesh-title" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-3">
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold text-fg">Formal Safety State-Machine Verifier &amp; Federated Edge Mesh</h2>
-            <SemanticBadge kind="opencore" labelOverride="SQLite WAL · Hardware Attested" />
+            <h2 id="formal-safety-edge-mesh-title" className="text-sm font-semibold text-fg">Safety Verifier &amp; Edge Mesh</h2>
+            <SemanticBadge kind="unmeasured" labelOverride="SQLite WAL · hardware attestation declared" />
             {!canMutate ? (
-              <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+              <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
                 {`RBAC: ${activeRbacRole} (read-only)`}
               </span>
             ) : null}
           </div>
           <p className="text-xs text-fg-muted">
-            Prove bounded state-machine safety invariants before execution and orchestrate zero-raw-PII workloads across Apple Metal Secure Enclave and Confidential Compute clusters.
+            Prove state-machine invariants before execution; run zero-raw-PII workloads on attested hardware.
           </p>
         </div>
       </div>

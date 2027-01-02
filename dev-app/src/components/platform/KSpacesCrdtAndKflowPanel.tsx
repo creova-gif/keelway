@@ -46,9 +46,9 @@ export function KSpacesCrdtAndKflowPanel({
   const [crdtBusy, setCrdtBusy] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
-  const workflowId = activeWorkflow?.id ?? "WF-01";
-  const tokenBudget = activeWorkflow?.tokenBudget ?? 25_000;
-  const triggerLabel = activeWorkflow ? `${activeWorkflow.triggerKind}:${activeWorkflow.triggerSpec}` : "cron:0 2 * * *";
+  const workflowId = activeWorkflow?.id ?? "";
+  const tokenBudget = activeWorkflow?.tokenBudget;
+  const triggerLabel = activeWorkflow ? `${activeWorkflow.triggerKind}:${activeWorkflow.triggerSpec}` : undefined;
 
   useEffect(() => {
     setRequireFinalP10(Boolean(baseNodes[baseNodes.length - 1]?.requires_p10 ?? true));
@@ -57,7 +57,7 @@ export function KSpacesCrdtAndKflowPanel({
   useEffect(() => {
     let cancelled = false;
     void fetchKspacesState(workspaceId, activeRbacRole).then((s) => { if (!cancelled) setCrdtState(s); }).catch((err) => { if (!cancelled) setErrorBanner(err instanceof Error ? err.message : "Failed to load KSpaces CRDT state."); });
-    void fetchKflowRuns(workspaceId, workflowId, activeRbacRole).then((r) => { if (!cancelled && r[0]) setDagRun(r[0]); }).catch((err) => { if (!cancelled) setErrorBanner(err instanceof Error ? err.message : "Failed to load KFlow DAG runs."); });
+    if (workflowId) void fetchKflowRuns(workspaceId, workflowId, activeRbacRole).then((r) => { if (!cancelled && r[0]) setDagRun(r[0]); }).catch((err) => { if (!cancelled) setErrorBanner(err instanceof Error ? err.message : "Failed to load KFlow DAG runs."); });
     return () => { cancelled = true; };
   }, [activeRbacRole, workflowId, workspaceId]);
 
@@ -90,7 +90,7 @@ export function KSpacesCrdtAndKflowPanel({
     setErrorBanner(null);
     try {
       const res = await postSyncKspacesCrdt({
-        workspaceId, peerId: peerId.trim() || "peer-local-ide", role: activeRbacRole,
+        workspaceId, peerId: peerId.trim(), role: activeRbacRole,
         operations: [{ op: opKind, namespace: "workspace", key: entryKey.trim(), value: opKind === "remove" ? null : entryValue }],
       });
       setCrdtState(res);
@@ -104,12 +104,12 @@ export function KSpacesCrdtAndKflowPanel({
   const vectorEntries = Object.entries(crdtState?.vector_clock ?? {});
 
   return (
-    <section aria-label="Topological KFlow DAG runner and KSpaces CRDT sync" className="space-y-3 rounded-md border border-border-strong bg-surface p-4">
+    <section aria-labelledby="kspaces-kflow-title" className="space-y-3 rounded-md border border-border-strong bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div>
-          <h2 className="text-sm font-semibold text-fg">Live KFlow Topological DAG Runner &amp; KSpaces CRDT Sync</h2>
+          <h2 id="kspaces-kflow-title" className="text-sm font-semibold text-fg">KFlow DAG Runner &amp; KSpaces Sync</h2>
           <p className="text-xs text-fg-muted">
-            Execute dependency-ordered wave graphs with P-10 human-only gates alongside multi-peer LWW-Element-Set CRDT state replication.
+            Dependency-ordered wave execution with P-10 gates and multi-peer state replication.
           </p>
         </div>
         <SemanticBadge kind="opencore" detail={`Workspace · ${workspaceId}`} />
@@ -123,13 +123,13 @@ export function KSpacesCrdtAndKflowPanel({
         <div className="space-y-3 rounded-sm border border-border bg-chrome p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-xs font-semibold text-fg">{`Topological KFlow Execution (${workflowId})`}</h3>
-              <p className="font-mono text-[11px] text-fg-muted">{`${effectiveNodes.length} DAG nodes · Budget ${tokenBudget} tok`}</p>
+              <h3 className="text-xs font-semibold text-fg">{`Topological KFlow Execution (${workflowId || "unreported"})`}</h3>
+              <p className="font-mono text-[11px] text-fg-muted">{`${effectiveNodes.length} DAG nodes · ${tokenBudget != null ? `Budget ${tokenBudget} tok` : "budget unreported"}`}</p>
             </div>
             {dagRun ? (
               <SemanticBadge
-                kind={dagRun.status === "completed" ? "passed" : dagRun.status === "awaiting_p10" ? "needs-approval" : "failed"}
-                labelOverride={dagRun.status}
+                kind={dagRun.status === "completed" ? "passed" : dagRun.status === "awaiting_p10" ? "needs-approval" : dagRun.status === "failed" ? "failed" : "unmeasured"}
+                labelOverride={dagRun.simulated ? `${dagRun.status} · simulated` : dagRun.status}
               />
             ) : null}
           </div>
@@ -139,7 +139,7 @@ export function KSpacesCrdtAndKflowPanel({
               <input type="checkbox" aria-label="Require P-10 gate on final DAG step" checked={requireFinalP10} onChange={(e) => setRequireFinalP10(e.target.checked)} />
               <span>Require P-10 gate on final DAG step</span>
             </label>
-            <Button size="sm" variant="primary" loading={dagBusy} disabled={!canMutate} onClick={() => { void runDagWithApprovals([]); }}>
+            <Button size="sm" variant="primary" loading={dagBusy} disabled={!canMutate || !workflowId} onClick={() => { void runDagWithApprovals([]); }}>
               Execute Topological DAG
             </Button>
           </div>
@@ -148,11 +148,11 @@ export function KSpacesCrdtAndKflowPanel({
             <div className="space-y-2.5 rounded-xs border border-border bg-canvas p-2.5 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
                 <span className="text-fg">{dagRun.waves.map((_, idx) => `Wave ${idx}`).join(" -> ")}</span>
-                <span className="text-fg-muted">{`${dagRun.tokens_used} / ${dagRun.token_budget}`}</span>
+                <span className="text-fg-muted">{dagRun.tokens_used != null ? `${dagRun.tokens_used} / ${dagRun.token_budget ?? "unreported budget"}` : `tokens unmeasured${dagRun.token_budget != null ? ` · budget ${dagRun.token_budget}` : ""}`}</span>
               </div>
               <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
                 <span className="text-fg-muted">Receipt:</span>
-                <code className="max-w-[240px] truncate font-mono text-xs text-accent">{dagRun.receipt_sha256}</code>
+                <code className="max-w-[240px] truncate font-mono text-xs text-accent">{dagRun.receipt_sha256 ?? "none — run not ledger-committed"}</code>
               </div>
 
               {dagRun.status === "awaiting_p10" && dagRun.held_node_id ? (
@@ -180,7 +180,7 @@ export function KSpacesCrdtAndKflowPanel({
         <div role="region" aria-label="KSpaces CRDT state synchronization" className="space-y-3 rounded-sm border border-border bg-chrome p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-xs font-semibold text-fg">KSpaces Multi-Peer CRDT State Sync</h3>
-            <span className="font-mono text-[11px] text-accent">{`Active CRDT Keys: ${crdtState?.active_keys_count ?? 0}`}</span>
+            <span className="font-mono text-[11px] text-accent">{`Active CRDT Keys: ${crdtState?.active_keys_count ?? "unreported"}`}</span>
           </div>
 
           <form onSubmit={(e) => { void handleSyncCrdt(e); }} className="grid gap-2 sm:grid-cols-2">
@@ -215,20 +215,20 @@ export function KSpacesCrdtAndKflowPanel({
                 <span className="font-mono text-[11px] text-fg-muted">0 peers synced</span>
               ) : (
                 vectorEntries.map(([peer, lamport]) => (
-                  <span key={peer} className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 font-mono text-[10px] text-accent">{`${peer}: ${lamport}`}</span>
+                  <span key={peer} className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 font-mono text-[11px] text-accent">{`${peer}: ${lamport}`}</span>
                 ))
               )}
             </div>
             <div className="flex items-center justify-between gap-2 font-mono text-[11px]">
               <span className="text-fg-muted">State Digest:</span>
-              <code className="max-w-[240px] truncate font-mono text-xs text-accent">{crdtState?.state_digest_sha256 ?? "sha256:pending"}</code>
+              <code className="max-w-[240px] truncate font-mono text-xs text-accent">{crdtState?.state_digest_sha256 ?? (crdtState ? "digest unreported" : "pending")}</code>
             </div>
             {crdtState && crdtState.entries.length > 0 ? (
               <ul aria-label="Synced CRDT entries" className="space-y-1 border-t border-border pt-1.5 font-mono text-[11px]">
                 {crdtState.entries.map((entry) => (
                   <li key={`${entry.namespace}:${entry.key}`} className="flex items-center justify-between gap-2 text-fg">
                     <span className="truncate">{`${entry.key} = ${entry.tombstone ? "[TOMBSTONE]" : String(entry.value ?? "")}`}</span>
-                    <span className="shrink-0 text-[10px] text-fg-muted">{`${entry.peer_id}@L${entry.lamport_ts}`}</span>
+                    <span className="shrink-0 text-[11px] text-fg-muted">{entry.lamport_ts != null ? `${entry.peer_id}@L${entry.lamport_ts}` : `${entry.peer_id} · ts unreported`}</span>
                   </li>
                 ))}
               </ul>

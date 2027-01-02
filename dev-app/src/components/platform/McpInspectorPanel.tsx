@@ -79,10 +79,15 @@ export function McpInspectorPanel({
     setEndpoint("");
   };
 
-  const handleRemoveServer = (srv: McpServerItem) => {
+  const handleRemoveServer = async (srv: McpServerItem) => {
     if (!canManageServers || srv.builtin) return;
     setServers((prev) => prev.filter((s) => s.id !== srv.id));
-    void deleteMcpServer(srv.id, workspaceId, activeRbacRole);
+    setMcpAlert(null);
+    const res = await deleteMcpServer(srv.id, workspaceId, activeRbacRole);
+    if (!res.ok) {
+      setServers((prev) => (prev.some((s) => s.id === srv.id) ? prev : [...prev, srv]));
+      setMcpAlert(`MCP runtime unreachable — server "${srv.name ?? srv.id}" was not deleted.`);
+    }
   };
 
   const handleInvokeTool = async () => {
@@ -118,7 +123,7 @@ export function McpInspectorPanel({
         <div>
           <h2 className="text-sm font-semibold text-fg">Model Context Protocol (MCP) Server &amp; Tool Inspector</h2>
           <p className="text-xs text-fg-muted">
-            {`Scoped SSE & stdio MCP registry (protocol: ${protocolVersion}) with cloud-metadata SSRF guard, DLP redaction, and SHA-256 call receipts.`}
+            {`Scoped SSE & stdio MCP registry (protocol: ${protocolVersion}) with cloud-metadata SSRF guard, DLP redaction, and recorded call receipt digests.`}
           </p>
         </div>
         <SemanticBadge kind="opencore" labelOverride={`protocol: ${protocolVersion}`} />
@@ -145,17 +150,18 @@ export function McpInspectorPanel({
                 <div className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2 font-mono">
                     <span className="font-semibold text-fg">{srv.name}</span>
-                    {srv.id !== srv.name ? <code className="text-[10px] text-fg-muted">{srv.id}</code> : null}
-                    <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[10px] text-accent">
+                    {srv.seeded ? <SemanticBadge kind="seeded" /> : null}
+                    {srv.id !== srv.name ? <code className="text-[11px] text-fg-muted">{srv.id}</code> : null}
+                    <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent">
                       {`${srv.transport} · protocol: ${srv.protocol_version ?? protocolVersion}`}
                     </span>
                   </div>
                   <div className="font-mono text-[11px] text-fg-muted">
-                    {`${srv.endpoint} · ${srv.tools_count} tools · ${srv.builtin ? "Built-in" : srv.status}`}
+                    {`${srv.endpoint} · ${srv.tools_count ?? "unreported"} tools · ${srv.builtin ? "Built-in" : srv.status}`}
                   </div>
                 </div>
                 {!srv.builtin ? (
-                  <Button size="sm" variant="ghost" disabled={!canManageServers} aria-label={`Remove MCP server ${srv.name}`} onClick={() => handleRemoveServer(srv)}>
+                  <Button size="sm" variant="ghost" disabled={!canManageServers} aria-label={`Remove MCP server ${srv.name}`} onClick={() => { void handleRemoveServer(srv); }}>
                     Remove
                   </Button>
                 ) : (
@@ -204,7 +210,7 @@ export function McpInspectorPanel({
               <input type="text" aria-label="MCP tool JSON arguments" value={rawJsonArgs} onChange={(e) => setRawJsonArgs(e.target.value)} disabled={!canInvokeTools} className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2.5 py-1 font-mono text-xs text-fg" />
             </label>
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] text-fg-muted">Seatbelt confined · Record SHA-256 receipt logged</span>
+              <span className="font-mono text-[11px] text-fg-muted">Seatbelt confined · Record receipt digest logged</span>
               <Button size="sm" variant="primary" loading={invoking} disabled={!canInvokeTools} onClick={() => { void handleInvokeTool(); }}>Invoke MCP Tool</Button>
             </div>
           </div>
@@ -212,8 +218,9 @@ export function McpInspectorPanel({
           {callResult ? (
             <div role="region" aria-label="MCP tool execution result" className="space-y-2 rounded-sm border border-ok/40 bg-canvas p-3 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px]">
-                <span className="font-semibold text-ok">{`${callResult.tool_name} · ${callResult.duration_ms}ms`}</span>
+                <span className="font-semibold text-ok">{`${callResult.tool_name} · ${callResult.duration_ms != null ? `${callResult.duration_ms}ms` : "duration unmeasured"}`}</span>
                 <div className="flex flex-wrap items-center gap-1.5">
+                  {callResult.simulated ? <SemanticBadge kind="simulated" labelOverride="simulated" /> : null}
                   {callResult.redacted ? <SemanticBadge kind="reconfirm" labelOverride="DLP Redacted" /> : null}
                   <code title={callResult.receipt_sha256} className="max-w-[260px] truncate rounded-xs border border-border bg-chrome px-1.5 py-0.5 text-fg">{callResult.receipt_sha256}</code>
                 </div>
@@ -229,9 +236,9 @@ export function McpInspectorPanel({
       <div className="space-y-2 border-t border-border pt-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-xs font-semibold text-fg">{`Tool grants (${tools.length})`}</h3>
-          <span className="font-mono text-[10px] text-fg-dim">
+          <span className="font-mono text-[11px] text-fg-dim">
             {canInvokeTools
-              ? "invoke gated by RBAC role · mutating calls emit SHA-256 receipts"
+              ? "invoke gated by RBAC role · mutating calls emit receipt digests"
               : `invoke disabled for ${activeRbacRole} role`}
           </span>
         </div>

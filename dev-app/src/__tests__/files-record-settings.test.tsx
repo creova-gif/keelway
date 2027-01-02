@@ -104,7 +104,7 @@ describe("FilesWorkspace (Screen 05)", () => {
     expect(await screen.findByText(/Ln 14/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Open in VS Code/i }));
-    expect(openInEditorFn).toHaveBeenCalledWith("core/security/policy.py", 14);
+    expect(openInEditorFn).toHaveBeenCalledWith("core/security/policy.py");
 
     // Dirty edit in policy.py must survive external selectedPath/selectedLine navigation
     const policyEditor = await screen.findByRole("textbox", { name: /Code editor for core\/security\/policy\.py/i });
@@ -262,9 +262,10 @@ describe("FilesWorkspace (Screen 05)", () => {
     );
     (window as unknown as Record<string, unknown>).require = amdRequire;
     try {
+      document.documentElement.style.setProperty("--bg-code", "#123456");
       const mounted = render(<FilesWorkspace initialActiveLine={5} fetchTreeFn={async () => SAMPLE_TREE} fetchContentFn={async (path) => ({ path, language: "python", content: "app = FastAPI()\n" })} />);
-      await waitFor(() => expect(defineThemeSpy).toHaveBeenCalledWith("keelway-dark", expect.objectContaining({ colors: { "editor.background": "#09090b" } })));
-      expect(defineThemeSpy).toHaveBeenCalledWith("keelway-light", expect.objectContaining({ colors: { "editor.background": "#f8fafc" } }));
+      await waitFor(() => expect(defineThemeSpy).toHaveBeenCalledWith("keelway-dark", expect.objectContaining({ colors: { "editor.background": "#123456" } })));
+      expect(defineThemeSpy).toHaveBeenCalledWith("keelway-light", expect.objectContaining({ colors: { "editor.background": "#123456" } }));
       expect(requireConfigSpy).toHaveBeenCalledWith({ paths: { vs: "/studio/assets/monaco/vs" } });
       expect(document.head.querySelector('link[href="/studio/assets/monaco/vs/editor/editor.main.css"]')).not.toBeNull();
       await waitFor(() => expect(currentVal).toBe("app = FastAPI()\n"));
@@ -281,6 +282,7 @@ describe("FilesWorkspace (Screen 05)", () => {
       expect(disposeSpy).toHaveBeenCalledTimes(1);
     } finally {
       document.head.querySelectorAll("[data-keelway-monaco-css], [data-keelway-monaco]").forEach((el) => el.remove());
+      document.documentElement.style.removeProperty("--bg-code");
       delete (window as unknown as Record<string, unknown>).monaco;
       delete (window as unknown as Record<string, unknown>).require;
     }
@@ -549,8 +551,8 @@ describe("RecordAuditLedger (Screen 06)", () => {
     expect(within(inspector).getByText(/local_loopback/i)).toBeInTheDocument();
     expect(within(inspector).getByText(/opencore-local/i)).toBeInTheDocument();
     expect(within(inspector).getByText(/8f3d9a12c4e7b0516a98e2d3f4c5b6a7/i)).toBeInTheDocument();
-    expect(await within(inspector).findByText(/Verified/i)).toBeInTheDocument();
-    expect(within(inspector).getByText(/2 sibling hashes/i)).toBeInTheDocument();
+    expect(await within(inspector).findByText(/Verification unavailable/i)).toBeInTheDocument();
+    expect(within(inspector).getByText(/0 sibling hashes/i)).toBeInTheDocument();
 
     await user.click(within(inspector).getByRole("button", { name: /Open diff in Review/i }));
     expect(onOpenDiffInReview).toHaveBeenCalledWith("core/main.py", 1283);

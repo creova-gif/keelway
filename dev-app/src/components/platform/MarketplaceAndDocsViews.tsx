@@ -5,6 +5,7 @@ import { McpLockfileAndBenchPanel } from "@/components/platform/McpLockfileAndBe
 import { Button } from "@/components/ui/Button";
 import { FilterBar, FilterChips, SearchField } from "@/components/ui/FilterBar";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
+import { persistPackageConfig, readPersistedPackageConfigs } from "@/lib/packageConfigs";
 import type { MarketplacePublishPayload } from "@/lib/platformApi";
 import {
   MARKETPLACE_CATEGORIES,
@@ -33,7 +34,7 @@ export interface MarketplaceWorkspaceViewProps {
   onPublishVerifiedPackage: (
     pkg: MarketplacePackageItem,
     publishPayload: MarketplacePublishPayload,
-  ) => void;
+  ) => Promise<{ ok: boolean; manifestSha256?: string; securityVerified?: boolean }>;
   workspaceId?: string;
   activeRbacRole?: WorkspaceRbacRole;
 }
@@ -67,7 +68,14 @@ export function MarketplaceWorkspaceView({
   const [localInstalledIds, setLocalInstalledIds] = useState<string[]>(installedPackageIds);
   const [localPublished, setLocalPublished] = useState<MarketplacePackageItem[]>([]);
   const [openConfigPkgId, setOpenConfigPkgId] = useState<string | null>(null);
-  const [configsByPkgId, setConfigsByPkgId] = useState<Record<string, PackageRuntimeConfig>>({});
+  const [configsByPkgId, setConfigsByPkgId] = useState<Record<string, PackageRuntimeConfig>>(() => {
+    const persisted = readPersistedPackageConfigs();
+    const out: Record<string, PackageRuntimeConfig> = {};
+    for (const [pkgId, cfg] of Object.entries(persisted)) {
+      out[pkgId] = { ...cfg, saved: true };
+    }
+    return out;
+  });
 
   const [pkgName, setPkgName] = useState("");
   const [pkgCategory, setPkgCategory] = useState<MarketplaceCategoryId>("agent_skill");
@@ -78,6 +86,7 @@ export function MarketplaceWorkspaceView({
   const [pkgPriceUsd, setPkgPriceUsd] = useState("14");
   const [scanReport, setScanReport] = useState<MarketplaceScanReport | null>(null);
   const [publishedCurrentScan, setPublishedCurrentScan] = useState(false);
+  const [publishing, setPublishing] = useState(false);
 
   useEffect(() => {
     setLocalInstalledIds(installedPackageIds);
@@ -118,12 +127,17 @@ export function MarketplaceWorkspaceView({
     setConfigsByPkgId((prev) => ({ ...prev, [pkgId]: { ...getPkgConfig(pkgId), ...patch } }));
   };
 
+  const savePkgConfig = (pkgId: string) => {
+    const cfg = getPkgConfig(pkgId);
+    const persisted = persistPackageConfig(pkgId, { writeScope: cfg.writeScope, envSecretRef: cfg.envSecretRef });
+    updatePkgConfig(pkgId, { saved: persisted });
+  };
+
   const evaluateCandidate = () => {
     const cleanName = pkgName.trim() || "Untitled Extension";
     const report = scanMarketplacePackageClient({
       name: cleanName,
       category: pkgCategory,
-      publisherTier: "verified_third_party",
       instructions: pkgInstructions,
       writePaths: pkgWritePaths,
       networkFull: false,
@@ -138,20 +152,17 @@ export function MarketplaceWorkspaceView({
       name: cleanName,
       category: pkgCategory,
       publisher: "Workspace Creator",
-      publisherTier: "verified_third_party",
       revenueSplitLabel: report.revenueSplitLabel,
       priceLabel: priceUsd <= 0 ? "Free" : `$${priceUsd} / mo`,
       summary: pkgInstructions.trim().slice(0, 140),
       manifestSha256: report.manifestSha256,
-      securityVerified: true,
+      securityVerified: false,
     };
     const publishPayload: MarketplacePublishPayload = {
       id,
       name: cleanName,
       kind: pkgCategory,
-      version: "1.0.0",
       publisher: "Workspace Creator",
-      publisher_tier: "verified_third_party",
       pricing_model: "monthly",
       price_usd: priceUsd,
       description: pkgInstructions.trim(),
@@ -171,28 +182,50 @@ export function MarketplaceWorkspaceView({
   };
 
   const handlePublishScanned = () => {
+    if (publishing) return;
     const { report, pkg, publishPayload } = evaluateCandidate();
     setScanReport(report);
     if (!report.passed) {
       setPublishedCurrentScan(false);
       return;
     }
+    setPublishing(true);
     setLocalPublished((prev) => [pkg, ...prev]);
     setLocalInstalledIds((prev) => (prev.includes(pkg.id) ? prev : [...prev, pkg.id]));
-    onPublishVerifiedPackage(pkg, publishPayload);
-    setPublishedCurrentScan(true);
+    void onPublishVerifiedPackage(pkg, publishPayload)
+      .then((res) => {
+        if (!res.ok) {
+          setLocalPublished((prev) => prev.filter((p) => p.id !== pkg.id));
+          setLocalInstalledIds((prev) => prev.filter((id) => id !== pkg.id));
+          setPublishedCurrentScan(false);
+          return;
+        }
+        setLocalPublished((prev) =>
+          prev.map((p) =>
+            p.id === pkg.id
+              ? {
+                  ...p,
+                  ...(res.manifestSha256 ? { manifestSha256: res.manifestSha256 } : {}),
+                  securityVerified: res.securityVerified === true,
+                }
+              : p,
+          ),
+        );
+        setPublishedCurrentScan(true);
+      })
+      .finally(() => setPublishing(false));
   };
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">Keelway Marketplace &amp; Security Validator</h1>
+          <h1 className="text-base font-semibold text-fg">Marketplace</h1>
           <p className="text-xs text-fg-muted">
-            Discover 1st-party and verified 3rd-party agents, multi-agent teams, skills, plugins, workflows, dev tools, and enterprise packs—every listing gated by deterministic pre-publish security scanning.
+            First-party and verified third-party packages — every listing passes a pre-publish security scan.
           </p>
         </div>
-        <SemanticBadge kind="passed" labelOverride={`${localInstalledIds.length} Installed`} />
+        <SemanticBadge kind="opencore" labelOverride={`${localInstalledIds.length} Installed`} />
       </div>
 
       <KHubAirgapMirrorPanel workspaceId={workspaceId} activeRbacRole={activeRbacRole} />
@@ -240,10 +273,13 @@ export function MarketplaceWorkspaceView({
                   <span className="font-mono text-xs font-semibold text-accent">{pkg.priceLabel}</span>
                 </div>
                 <p className="text-xs text-fg-muted">{pkg.summary}</p>
-                <div className="flex flex-wrap items-center gap-1.5 pt-1 font-mono text-[10px]">
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 font-mono text-[11px]">
+                  {pkg.seeded ? <SemanticBadge kind="seeded" /> : null}
                   {pkg.securityVerified ? (
                     <span className="rounded-xs border border-ok/40 bg-ok-subtle px-1.5 py-0.5 text-ok">
-                      SHA-256 + Prompt-Injection Verified
+                      {pkg.manifestSha256.startsWith("sha256:")
+                        ? "SHA-256 + Prompt-Injection Verified"
+                        : "Prompt-Injection Verified"}
                     </span>
                   ) : (
                     <span className="rounded-xs border border-danger/40 bg-danger-subtle px-1.5 py-0.5 text-danger">
@@ -253,11 +289,15 @@ export function MarketplaceWorkspaceView({
                   <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 text-fg-muted">
                     {pkg.revenueSplitLabel}
                   </span>
-                  <code className="text-fg-muted">{pkg.manifestSha256}</code>
+                  {pkg.manifestSha256 ? (
+                    <code className="text-fg-muted">{pkg.manifestSha256}</code>
+                  ) : (
+                    <span className="text-fg-muted">manifest hash not published</span>
+                  )}
                 </div>
                 {isInstalled ? (
-                  <div className="mt-1.5 rounded-xs border border-accent/35 bg-accent-subtle px-2 py-1 font-mono text-[10px] text-accent">
-                    {`Installed · manifest ${pkg.manifestSha256} · scoped writes editable via Configure`}
+                  <div className="mt-1.5 rounded-xs border border-accent/35 bg-accent-subtle px-2 py-1 font-mono text-[11px] text-accent">
+                    {`Installed · ${pkg.manifestSha256 ? `manifest ${pkg.manifestSha256}` : "manifest unsigned"} · scoped writes editable via Configure`}
                   </div>
                 ) : null}
               </div>
@@ -287,10 +327,10 @@ export function MarketplaceWorkspaceView({
                     </label>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <Button size="sm" variant="primary" onClick={() => updatePkgConfig(pkg.id, { saved: true })}>
+                    <Button size="sm" variant="primary" onClick={() => savePkgConfig(pkg.id)}>
                       Save Config
                     </Button>
-                    {cfg.saved ? <span role="status" className="font-mono text-[10px] text-ok">Config Saved to Seatbelt</span> : null}
+                    {cfg.saved ? <span role="status" className="font-mono text-[11px] text-ok">Config saved locally</span> : null}
                   </div>
                 </div>
               ) : null}
@@ -339,7 +379,7 @@ export function MarketplaceWorkspaceView({
             </p>
           </div>
           <span className="rounded-xs border border-accent/40 bg-accent-subtle px-2 py-0.5 font-mono text-[11px] text-accent">
-            Verified Split: 85% Creator / 15% Platform
+            Declared Split: 85% Creator / 15% Platform
           </span>
         </div>
 
@@ -402,15 +442,15 @@ export function MarketplaceWorkspaceView({
           </label>
           <div className="flex flex-wrap items-center gap-2 md:col-span-3">
             <Button type="button" size="sm" variant="secondary" onClick={handleScanOnly}>Run Security Scan</Button>
-            <Button type="submit" size="sm" variant="primary">Scan &amp; Publish Package</Button>
+            <Button type="submit" size="sm" variant="primary" loading={publishing}>Scan &amp; Publish Package</Button>
             <Button
               type="button"
               size="sm"
               variant="primary"
-              disabled={!scanReport || !scanReport.passed || publishedCurrentScan}
+              disabled={publishing || !scanReport || !scanReport.passed || publishedCurrentScan}
               onClick={handlePublishScanned}
             >
-              Publish Verified Package to Workspace
+              {publishing ? "Publishing…" : "Publish Verified Package to Workspace"}
             </Button>
           </div>
         </form>

@@ -2376,6 +2376,14 @@ async def approve_agent_action(task_id: str, payload: dict, principal: Principal
             detail="Explicit boolean 'approved' is required (true or false). Omitting it is not an approval.",
         )
     approved = payload["approved"]
+    overridden_arguments = payload.get("arguments")
+    if overridden_arguments is not None and not isinstance(overridden_arguments, dict):
+        raise HTTPException(status_code=400, detail="'arguments' must be an object when present (reviewer-edited tool arguments).")
+    if not approved and overridden_arguments is not None:
+        raise HTTPException(status_code=400, detail="'arguments' only applies when approving an edited call; deny takes no arguments.")
+    deny_reason = payload.get("reason")
+    if deny_reason is not None and not isinstance(deny_reason, str):
+        raise HTTPException(status_code=400, detail="'reason' must be a string when present.")
     if task_id not in _active_agent_loops:
         raise HTTPException(status_code=404, detail=f"Agent loop for task '{task_id}' not found.")
     agent = _active_agent_loops[task_id]
@@ -2386,7 +2394,7 @@ async def approve_agent_action(task_id: str, payload: dict, principal: Principal
         raise HTTPException(status_code=403, detail="A paired phone approves one step at a time; 'Allow always' needs Studio.")
     if approved and remember is not None and agent.pending_approval:
         pending = agent.pending_approval
-        args = pending.get("arguments") or {}
+        args = overridden_arguments or pending.get("arguments") or {}
         requested = (remember or {}).get("scope") if isinstance(remember, dict) else None
         try:
             default = args.get("path") or args.get("command")
@@ -2405,12 +2413,23 @@ async def approve_agent_action(task_id: str, payload: dict, principal: Principal
 
     from core.api.messaging_routes import relay
     relay.forget_task(task_id)
-    res = await agent.approve_pending(approved=approved)
+    res = await agent.approve_pending(
+        approved=approved,
+        overridden_arguments=overridden_arguments,
+        deny_reason=deny_reason,
+    )
+    audit_seq = await record_audit(
+        principal,
+        "agent_step_approve" if approved else "agent_step_deny",
+        f"task {task_id} result={res.get('status', 'unknown')}",
+        True,
+    )
     return {
         "task_id": task_id,
         "approval_result": res,
         "rule": rule.to_dict() if rule else None,
         "agent_state": await _publish_agent(agent),
+        "audit_seq": audit_seq,
     }
 
 

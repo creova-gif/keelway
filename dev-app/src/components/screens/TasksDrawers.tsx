@@ -11,13 +11,16 @@ export interface TerminalExecEntry {
   command: string;
   stdout: string;
   stderr: string;
-  exitCode: number;
+  exitCode: number | null;
   durationMs: number;
 }
 
 export interface ReviewChangesContentProps {
   hunks: FileDiffHunk[];
   reviewStatus: "pending" | "kept" | "reverted";
+  /** U10 — true while a live run owns the workspace: keep/revert/ask stay
+   *  read-only until the run finishes. */
+  sessionLocked?: boolean;
   onKeepChanges: () => void;
   onRevertAll: () => void;
   onAskForChanges: (hunk: FileDiffHunk) => void;
@@ -26,12 +29,15 @@ export interface ReviewChangesContentProps {
 export function ReviewChangesContent({
   hunks,
   reviewStatus,
+  sessionLocked = false,
   onKeepChanges,
   onRevertAll,
   onAskForChanges,
 }: ReviewChangesContentProps): React.JSX.Element {
-  const totalAdded = hunks.reduce((sum, h) => sum + h.additions, 0);
-  const totalDeleted = hunks.reduce((sum, h) => sum + h.deletions, 0);
+  const totalAdded = hunks.reduce((sum, h) => sum + (h.additions ?? 0), 0);
+  const totalDeleted = hunks.reduce((sum, h) => sum + (h.deletions ?? 0), 0);
+  const addsPartial = hunks.some((h) => h.additions == null);
+  const delsPartial = hunks.some((h) => h.deletions == null);
   const agentWrote = hunks.some((h) => typeof h.aiRecordSeq === "number");
   const [openDiffs, setOpenDiffs] = useState<Record<string, boolean>>({});
   const fileCount = `${hunks.length} ${hunks.length === 1 ? "file" : "files"}`;
@@ -43,9 +49,9 @@ export function ReviewChangesContent({
           {`${fileCount}${agentWrote ? " · agent wrote" : ""}`}
         </span>
         <span className="font-mono tabular-nums text-fg-muted">
-          <span className="text-ok">{`+${totalAdded}`}</span>
+          <span className="text-ok">{`+${totalAdded}${addsPartial ? " (partial)" : ""}`}</span>
           <span aria-hidden="true" className="mx-1 text-fg-muted">/</span>
-          <span className="text-danger">{`-${totalDeleted}`}</span>
+          <span className="text-danger">{`-${totalDeleted}${delsPartial ? " (partial)" : ""}`}</span>
         </span>
       </div>
 
@@ -75,13 +81,13 @@ export function ReviewChangesContent({
                       {hunk.path}
                     </code>
                     {typeof hunk.aiRecordSeq === "number" ? (
-                      <SemanticBadge kind="ai" detail={`#${hunk.aiRecordSeq}`} />
+                      <SemanticBadge kind="ai" detail={`#${hunk.aiRecordSeq}`} bare />
                     ) : null}
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
                     <span className="font-mono tabular-nums text-fg-muted">
-                      <span className="text-ok">{`+${hunk.additions}`}</span>{" "}
-                      <span className="text-danger">{`-${hunk.deletions}`}</span>
+                      <span className="text-ok">{`+${hunk.additions ?? "unreported"}`}</span>{" "}
+                      <span className="text-danger">{`-${hunk.deletions ?? "unreported"}`}</span>
                     </span>
                     <button
                       type="button"
@@ -93,7 +99,12 @@ export function ReviewChangesContent({
                     >
                       {isOpen ? "hide diff" : "view diff"}
                     </button>
-                    <Button size="sm" variant="ghost" onClick={() => onAskForChanges(hunk)}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={sessionLocked}
+                      onClick={() => onAskForChanges(hunk)}
+                    >
                       Ask for changes
                     </Button>
                   </div>
@@ -111,13 +122,15 @@ export function ReviewChangesContent({
 
       <div className="mt-auto space-y-2 border-t border-border pt-2.5">
         <p className="text-[11px] text-fg-muted">
-          keep/revert writes a receipt — reviewed changes are audited, not silent
+          {sessionLocked
+            ? "session running — review unlocks when the run finishes"
+            : "keep/revert writes a receipt — reviewed changes are audited, not silent"}
         </p>
         <div className="flex items-center justify-between gap-2">
-          <Button size="sm" variant="ghost" onClick={onRevertAll}>
+          <Button size="sm" variant="ghost" disabled={sessionLocked} onClick={onRevertAll}>
             Revert all
           </Button>
-          <Button size="sm" variant="primary" onClick={onKeepChanges}>
+          <Button size="sm" variant="primary" disabled={sessionLocked} onClick={onKeepChanges}>
             Keep all
           </Button>
         </div>
@@ -226,11 +239,13 @@ export function buildLogsDrawerTabPanels(
             <span>
               {egressMode === "air_gapped_verified"
                 ? "Air-gapped · verified"
-                : "Network · unmeasured"}
+                : egressMode === "air_gapped_unverified"
+                  ? "Air-gap enabled · unverified"
+                  : "Network · unmeasured"}
             </span>
             <span aria-hidden="true" className="text-fg-muted">·</span>
             <span className="font-mono text-fg-muted">sent: unmeasured</span>
-            <SemanticBadge kind={egressMode === "air_gapped_verified" ? "locked" : "unmeasured"} />
+            <SemanticBadge kind={egressMode === "air_gapped_verified" || egressMode === "air_gapped_unverified" ? "locked" : "unmeasured"} />
           </div>
           <p className="text-[11px] text-fg-muted">
             Loopback byte counter is not active yet. Enable Air-Gap to block all outbound sockets at the runtime gate.
@@ -238,7 +253,7 @@ export function buildLogsDrawerTabPanels(
         </div>
         <Button
           size="sm"
-          variant={airGapEnabled ? "primary" : "secondary"}
+          variant={airGapEnabled ? "secondary" : "primary"}
           aria-pressed={airGapEnabled}
           onClick={onToggleAirGap}
         >

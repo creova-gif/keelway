@@ -154,7 +154,7 @@ export function SettingsDangerPanel({
           <div className="flex flex-wrap items-center gap-3">
             <Button
               size="sm"
-              variant={armedRevokeAll ? "primary" : "danger-ghost"}
+              variant={armedRevokeAll ? "danger" : "danger-ghost"}
               disabled={rulesBusy || rulesLoading || scopedRules.length === 0}
               onClick={() => void handleRevokeAll()}
             >
@@ -194,7 +194,7 @@ export function SettingsDangerPanel({
           <div className="flex flex-wrap items-center gap-3">
             <Button
               size="sm"
-              variant={armedReset ? "primary" : "danger-ghost"}
+              variant={armedReset ? "danger" : "danger-ghost"}
               onClick={handleResetPreferences}
             >
               {armedReset ? "Confirm reset" : "Reset preferences"}

@@ -1,11 +1,11 @@
 import { getStudioToken } from "@/lib/api";
 import { KSTACK_SKILLS_FIXTURE, type KstackSkillFixture } from "@/lib/kstackSkillsFixture";
 
-export type KstackSkillSource = "registry" | "bundled";
+export type KstackSkillSource = "registry" | "bundled" | "unreachable";
 
 export interface KstackSkillItem extends KstackSkillFixture {
   digestSha256: string | null;
-  pinned: boolean;
+  pinned: boolean | null;
   revoked: boolean;
   source: KstackSkillSource;
 }
@@ -39,8 +39,6 @@ function buildKstackUrl(path: string, query?: Record<string, string | undefined>
       if (v) search.set(k, v);
     }
   }
-  const token = getStudioToken();
-  if (token) search.set("token", token);
   const qs = search.toString();
   return qs ? `${path}?${qs}` : path;
 }
@@ -59,14 +57,14 @@ function decodeRegistrySkill(raw: unknown): KstackSkillItem | null {
   return {
     id: name.includes("/") ? name.split("/").pop()! : name,
     name,
-    version: String(raw.version ?? "0.0.0"),
-    role: String(raw.role ?? "general"),
+    version: String(raw.version ?? "unreported"),
+    role: String(raw.role ?? "unreported"),
     description: String(raw.description ?? ""),
     permissions: Array.isArray(raw.permissions) ? raw.permissions.map(String) : [],
     inputs: toStringMap(contract.inputs),
     outputs: toStringMap(contract.outputs),
     digestSha256: typeof raw.digest_sha256 === "string" ? raw.digest_sha256 : null,
-    pinned: raw.pinned !== false,
+    pinned: typeof raw.pinned === "boolean" ? raw.pinned : null,
     revoked: raw.revoked === true,
     source: "registry",
   };
@@ -78,7 +76,7 @@ function bundledCatalog(): KstackSkillsSnapshot {
     skills: KSTACK_SKILLS_FIXTURE.map((s) => ({
       ...s,
       digestSha256: null,
-      pinned: true,
+      pinned: null,
       revoked: false,
       source: "bundled" as const,
     })),
@@ -170,15 +168,14 @@ export async function fetchKstackSkills(
       headers.set("X-Keelway-Token", token);
     }
     const res = await fetch(url, { credentials: "same-origin", headers });
-    if (!res.ok) return bundledCatalog();
+    if (!res.ok) return shouldSkipUnmockedTestFetch() ? bundledCatalog() : { source: "unreachable", skills: [] };
     const data: unknown = await res.json();
-    if (!Array.isArray(data)) return bundledCatalog();
+    if (!Array.isArray(data)) return shouldSkipUnmockedTestFetch() ? bundledCatalog() : { source: "unreachable", skills: [] };
     const skills = data
       .map(decodeRegistrySkill)
       .filter((s): s is KstackSkillItem => s !== null && !s.revoked);
-    if (skills.length === 0) return bundledCatalog();
     return { source: "registry", skills };
   } catch {
-    return bundledCatalog();
+    return shouldSkipUnmockedTestFetch() ? bundledCatalog() : { source: "unreachable", skills: [] };
   }
 }

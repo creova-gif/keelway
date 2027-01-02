@@ -2,7 +2,7 @@ import React, { useId } from "react";
 import * as Popover from "@radix-ui/react-popover";
 import { Button } from "@/components/ui/Button";
 import { SemanticBadge, type SemanticBadgeKind } from "@/components/ui/SemanticBadge";
-import type { ApiRequestError } from "@/lib/api";
+import { describeApiFailure, type ApiRequestError } from "@/lib/api";
 import type { EgressTelemetryState } from "@/lib/types";
 
 export function formatEgressBytes(bytes: number): string {
@@ -44,6 +44,15 @@ export function resolveEgressDisplay(
     return {
       primaryLabel: `Air-gapped · verified${suffix}`,
       primaryToneClass: "text-accent",
+      bytesLabel: measuredBytesLabel,
+      badgeKind: "locked",
+      showCloudDetails: false,
+    };
+  }
+  if (egress.mode === "air_gapped_unverified") {
+    return {
+      primaryLabel: `Air-gap enabled · unverified${suffix}`,
+      primaryToneClass: "text-warning",
       bytesLabel: measuredBytesLabel,
       badgeKind: "locked",
       showCloudDetails: false,
@@ -111,7 +120,7 @@ export function StatusBarEgress({
       {display.showCloudDetails ? (
         <>
           <span aria-hidden="true" className="text-fg-muted">·</span>
-          <span className="font-medium text-warning">{`Cloud used (${egress.cloudCallsCount})`}</span>
+          <span className="font-medium text-warning">{`Cloud used (${egress.cloudCallsCount ?? "unreported"})`}</span>
         </>
       ) : null}
       <span aria-hidden="true" className="text-fg-muted">·</span>
@@ -124,15 +133,15 @@ export function StatusBarEgress({
           <span
             role="status"
             aria-live="polite"
-            className="font-mono text-[11px] text-danger"
+            className="max-w-64 truncate font-mono text-[11px] text-danger"
             title={`${apiError.message} — check the local API is running, then retry the action.`}
           >
-            {`API error: ${apiError.path}${apiError.kind === "http" && apiError.status ? ` (${apiError.status})` : ` (${apiError.kind})`}`}
+            {`API error: ${describeApiFailure(apiError).sentence} · ${apiError.path}`}
           </span>
           {apiError.kind === "network" ? (
             <span
               role="status"
-              className="rounded-xs border border-danger/40 bg-danger-subtle px-1.5 py-0.5 font-mono text-[10px] text-danger"
+              className="rounded-xs border border-danger/40 bg-danger-subtle px-1.5 py-0.5 font-mono text-[11px] text-danger"
               title="Local API unreachable — writes are inert until it responds."
             >
               offline — read-only
@@ -151,7 +160,7 @@ export function StatusBarEgress({
           </span>
         </>
       ) : null}
-      <SemanticBadge kind={display.badgeKind} />
+      <SemanticBadge kind={display.badgeKind} bare />
       {display.showCloudDetails ? (
         <Popover.Root>
           <Popover.Trigger asChild>
@@ -175,7 +184,7 @@ export function StatusBarEgress({
                   <h2 id={egressPopoverHeadingId} className="text-xs font-semibold text-fg">
                     Data sent this session
                   </h2>
-                  <SemanticBadge kind={display.badgeKind} />
+                  <SemanticBadge kind={display.badgeKind} bare />
                 </div>
                 {egress.endpoints.length > 0 ? (
                   <ul className="divide-y divide-border rounded-sm border border-border bg-canvas/60">
@@ -199,7 +208,7 @@ export function StatusBarEgress({
                           </div>
                         </div>
                         <div className="shrink-0 text-end font-mono text-[11px] tabular-nums text-fg-muted">
-                          <div>{`${ep.calls} ${ep.calls === 1 ? "call" : "calls"}`}</div>
+                          <div>{ep.calls === null ? "calls unreported" : `${ep.calls} ${ep.calls === 1 ? "call" : "calls"}`}</div>
                           <div>{ep.bytesSent !== null ? formatEgressBytes(ep.bytesSent) : "unmeasured"}</div>
                         </div>
                       </li>

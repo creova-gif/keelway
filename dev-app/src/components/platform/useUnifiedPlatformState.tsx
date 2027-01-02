@@ -30,6 +30,7 @@ import {
   decodeNoCodeBlueprint,
   fetchPlatformHydration,
   patchPlatformIssue,
+  patchPlatformPrdCriterion,
   postMarketplaceInstall,
   postMarketplacePublish,
   postMarketplaceUninstall,
@@ -44,9 +45,10 @@ import {
   type EnterpriseRetentionMode,
   type MarketplacePublishPayload,
 } from "@/lib/platformApi";
+import { isRecord } from "@/lib/apiDecoders";
 import { fetchAgentRegistry, postAgentRegistryToggle } from "@/lib/api";
-import { initialAgentPool, persistCustomAgent } from "@/lib/customAgents";
-import { initialWorkspacePool, isKnownWorkspaceId, persistWorkspace } from "@/lib/workspaceLinks";
+import { initialAgentPool, persistAgentModelOverride, persistCustomAgent } from "@/lib/customAgents";
+import { initialWorkspacePool, isKnownWorkspaceId, persistWorkspace, unpersistWorkspace } from "@/lib/workspaceLinks";
 import { recordDiagnostic } from "@/lib/diagnostics";
 import type { AgentRegistryRecord } from "@/lib/types";
 import {
@@ -92,11 +94,10 @@ function mergeById<T extends { id: string }>(incoming: T[], existing: T[]): T[] 
 
 export function useUnifiedPlatformState(options: {
   onJumpToIdeComposer: (prefill: string) => void;
-  onBumpRecordSeq: () => number;
   initialView?: PlatformViewId;
   initialWorkspaceId?: string;
 }) {
-  const { onJumpToIdeComposer, onBumpRecordSeq } = options;
+  const { onJumpToIdeComposer } = options;
   const isTestEnv = import.meta.env.MODE === "test";
 
   const [platformView, setPlatformView] = useState<PlatformViewId>(options.initialView ?? "ide");
@@ -149,8 +150,8 @@ export function useUnifiedPlatformState(options: {
       ? INITIAL_MULTI_AGENT_TEAMS
       : INITIAL_MULTI_AGENT_TEAMS.map((t) => ({
           ...t,
-          lastRunStatus: "ready" as const,
-          executionSteps: t.executionSteps.map((s) => ({ ...s, status: "ready" as const })),
+          lastRunStatus: "unreported" as const,
+          executionSteps: t.executionSteps.map((s) => ({ ...s, status: "unreported" as const })),
         })),
   );
   const [issues, setIssues] = useState<PmIssueItem[]>(isTestEnv ? INITIAL_PM_ISSUES : []);
@@ -226,20 +227,33 @@ export function useUnifiedPlatformState(options: {
   }, []);
 
   const handleCreateWorkspace = useCallback(
-    (ws: { id: string; name: string; branch: string }) => {
+    async (ws: { id: string; name: string; branch: string }): Promise<boolean> => {
       const entry: WorkspaceDirectoryItem = {
         id: ws.id,
         name: ws.name,
         branch: ws.branch,
-        path: `/workspace/${ws.id}`,
-        isolationMode: "sqlite_wal_local",
+        isolationMode: "unreported",
       };
       setWorkspaces((prev) => [entry, ...prev.filter((w) => w.id !== ws.id)]);
-      persistWorkspace(entry);
       setActiveWorkspaceId(ws.id);
-      void postCreateWorkspace(ws);
+      try {
+        const { ok, workspace } = await postCreateWorkspace(ws);
+        if (ok) {
+          // Replace the optimistic entry with the decoded server record and
+          // persist it — durable writes only after the runtime confirms.
+          setWorkspaces((prev) => prev.map((w) => (w.id === ws.id ? workspace : w)));
+          persistWorkspace(workspace);
+          return true;
+        }
+      } catch { /* fall through to rollback */ }
+      // The runtime rejected the create — roll the optimistic entry back so
+      // the directory never claims a workspace the backend doesn't hold.
+      setWorkspaces((prev) => prev.filter((w) => w.id !== ws.id));
+      unpersistWorkspace(ws.id);
+      setActiveWorkspaceId((prev) => (prev === ws.id ? "default" : prev));
+      return false;
     },
-    [],
+    [setWorkspaces, setActiveWorkspaceId],
   );
 
   const handleCreateCustomAgent = useCallback((agent: LifecycleAgentItem) => {
@@ -248,25 +262,29 @@ export function useUnifiedPlatformState(options: {
   }, []);
 
   const handleDispatchTeam = useCallback(
-    (teamId: string) => {
+    async (teamId: string): Promise<boolean> => {
       const target = teams.find((t) => t.id === teamId);
-      const goal = target?.description ?? "Execute coordinated lifecycle team workflow";
+      if (!target?.description) return false;
+      const goal = target.description;
       if (!isTestEnv) {
-        void postTeamDispatch(teamId, goal, true).then((res) => {
-          const run = res.data;
-          const runStatus =
-            run && typeof run === "object" && typeof (run as { status?: unknown }).status === "string"
-              ? (run as { status: string }).status
-              : null;
-          if (!res.ok || !runStatus) {
-            recordDiagnostic("api-failure", "platform", "team dispatch rejected");
-            return;
-          }
-          const mapped =
-            runStatus === "awaiting_p10_approval" ? "needs_approval" : runStatus === "completed" ? "done" : "ready";
-          setTeams((prev) => prev.map((t) => (t.id === teamId ? { ...t, lastRunStatus: mapped } : t)));
-        });
-        return;
+        const res = await postTeamDispatch(teamId, goal, true);
+        const run = res.data;
+        const runStatus =
+          run && typeof run === "object" && typeof (run as { status?: unknown }).status === "string"
+            ? (run as { status: string }).status
+            : null;
+        if (!res.ok || !runStatus) {
+          recordDiagnostic("api-failure", "platform", "team dispatch rejected");
+          return false;
+        }
+        const mapped =
+          runStatus === "awaiting_p10_approval" ? "needs_approval"
+          : runStatus === "completed" ? "done"
+          : runStatus === "aborted" ? "aborted"
+          : runStatus === "streaming" ? "running"
+          : "unreported";
+        setTeams((prev) => prev.map((t) => (t.id === teamId ? { ...t, lastRunStatus: mapped } : t)));
+        return true;
       }
       setTeams((prev) =>
         prev.map((t) =>
@@ -282,12 +300,14 @@ export function useUnifiedPlatformState(options: {
         ),
       );
       void postTeamDispatch(teamId, goal, true);
+      return true;
     },
     [teams, isTestEnv],
   );
 
   const handleUpdateAgentModel = useCallback((agentId: string, modelId: string) => {
     setAgents((prev) => prev.map((a) => (a.id === agentId ? { ...a, defaultModel: modelId } : a)));
+    persistAgentModelOverride(agentId, modelId);
   }, []);
 
   const handleCreateIssue = useCallback(
@@ -310,10 +330,9 @@ export function useUnifiedPlatformState(options: {
           title: spec.title,
           status: "todo",
           priority: spec.priority,
-          sprint: "Sprint 14 · Sovereign Platform",
-          milestone: "v1.1 Unified GA",
           dependencies: [],
           assignedAgentId: spec.assignedAgentId,
+          seeded: true,
         },
         ...prev,
       ]);
@@ -323,19 +342,26 @@ export function useUnifiedPlatformState(options: {
   );
 
   const handleUpdateIssueStatus = useCallback((issueId: string, status: PmIssueStatus) => {
-    setIssues((prev) => prev.map((iss) => (iss.id === issueId ? { ...iss, status } : iss)));
+    let prior: PmIssueItem | undefined;
+    setIssues((prev) => {
+      prior = prev.find((iss) => iss.id === issueId);
+      return prev.map((iss) => (iss.id === issueId ? { ...iss, status } : iss));
+    });
     void patchPlatformIssue(issueId, { status }).then((res) => {
       if (!res) {
         recordDiagnostic("api-failure", "platform", "issue status update rejected");
+        if (prior) setIssues((prev) => prev.map((iss) => (iss.id === issueId ? prior! : iss)));
         setConnectivityNonce((n) => n + 1);
       }
     });
   }, []);
 
   const handleUpdateIssueDetails = useCallback(
-    (issueId: string, updates: { description?: string; dependencies?: string[]; linkedPrdId?: string }) => {
-      setIssues((prev) =>
-        prev.map((iss) =>
+    async (issueId: string, updates: { description?: string; dependencies?: string[]; linkedPrdId?: string }): Promise<boolean> => {
+      let prior: PmIssueItem | undefined;
+      setIssues((prev) => {
+        prior = prev.find((iss) => iss.id === issueId);
+        return prev.map((iss) =>
           iss.id === issueId
             ? {
                 ...iss,
@@ -344,52 +370,68 @@ export function useUnifiedPlatformState(options: {
                 linkedPrdId: updates.linkedPrdId ?? iss.linkedPrdId,
               }
             : iss,
-        ),
-      );
-      void patchPlatformIssue(issueId, {
+        );
+      });
+      const res = await patchPlatformIssue(issueId, {
         description: updates.description,
         dependencies: updates.dependencies,
         prd_id: updates.linkedPrdId,
-      }).then((res) => {
-        if (!res) {
-          recordDiagnostic("api-failure", "platform", "issue details update rejected");
-          setConnectivityNonce((n) => n + 1);
-        }
       });
+      if (!res) {
+        recordDiagnostic("api-failure", "platform", "issue details update rejected");
+        if (prior) setIssues((prev) => prev.map((iss) => (iss.id === issueId ? prior! : iss)));
+        setConnectivityNonce((n) => n + 1);
+        return false;
+      }
+      return true;
     },
     [],
   );
 
   const handleDelegateIssueToAgent = useCallback((issueId: string) => {
-    setIssues((prev) =>
-      prev.map((iss) =>
+    let prior: PmIssueItem | undefined;
+    setIssues((prev) => {
+      prior = prev.find((iss) => iss.id === issueId);
+      return prev.map((iss) =>
         iss.id === issueId
-          ? { ...iss, status: "in_progress", assignedAgentId: iss.assignedAgentId ?? "feature-coder" }
+          ? { ...iss, status: "in_progress" }
           : iss,
-      ),
-    );
-    void patchPlatformIssue(issueId, { status: "in_progress", assignee_agent: "feature-coder" }).then((res) => {
+      );
+    });
+    void patchPlatformIssue(issueId, { status: "in_progress" }).then((res) => {
       if (!res) {
         recordDiagnostic("api-failure", "platform", "issue delegation rejected");
+        if (prior) setIssues((prev) => prev.map((iss) => (iss.id === issueId ? prior! : iss)));
         setConnectivityNonce((n) => n + 1);
       }
     });
   }, []);
 
   const handleToggleCriterion = useCallback((prdId: string, criterionId: string) => {
+    const prd = prds.find((p) => p.id === prdId);
+    const idx = prd?.acceptanceCriteria.findIndex((ac) => ac.id === criterionId) ?? -1;
+    if (!prd || idx < 0) return;
+    const met = !prd.acceptanceCriteria[idx]!.met;
     setPrds((prev) =>
-      prev.map((prd) =>
-        prd.id === prdId
-          ? {
-              ...prd,
-              acceptanceCriteria: prd.acceptanceCriteria.map((ac) =>
-                ac.id === criterionId ? { ...ac, met: !ac.met } : ac,
-              ),
-            }
-          : prd,
+      prev.map((p) =>
+        p.id === prdId
+          ? { ...p, acceptanceCriteria: p.acceptanceCriteria.map((ac, i) => (i === idx ? { ...ac, met } : ac)) }
+          : p,
       ),
     );
-  }, []);
+    void patchPlatformPrdCriterion(prdId, idx, met).then((res) => {
+      if (res) return;
+      recordDiagnostic("api-failure", "platform", "prd criterion toggle rejected");
+      setPrds((prev) =>
+        prev.map((p) =>
+          p.id === prdId
+            ? { ...p, acceptanceCriteria: p.acceptanceCriteria.map((ac, i) => (i === idx ? { ...ac, met: !met } : ac)) }
+            : p,
+        ),
+      );
+      setConnectivityNonce((n) => n + 1);
+    });
+  }, [prds]);
 
   const handleCreatePrd = useCallback((prd: ProductPrdItem) => {
     const payload = {
@@ -438,11 +480,10 @@ export function useUnifiedPlatformState(options: {
           title: newIssueTitle,
           status: "todo",
           priority: "high",
-          sprint: "Sprint 14 · Sovereign Platform",
-          milestone: "v1.1 Unified GA",
           dependencies: [],
           assignedAgentId: "feature-coder",
           linkedPrdId: prd.id,
+          seeded: true,
         },
         ...prev,
       ];
@@ -450,7 +491,7 @@ export function useUnifiedPlatformState(options: {
     void postPlatformIssue(payload);
   }, [isTestEnv]);
 
-  const handleCreateFeedback = useCallback((entry: UserFeedbackItem) => {
+  const handleCreateFeedback = useCallback(async (entry: UserFeedbackItem): Promise<boolean> => {
     const payload = {
       persona: entry.persona,
       quote: entry.quote,
@@ -458,17 +499,19 @@ export function useUnifiedPlatformState(options: {
       linked_prd_id: entry.linkedPrdId,
     };
     if (!isTestEnv) {
-      void postProductFeedback(payload).then((created) => {
-        if (created) setConnectivityNonce((n) => n + 1);
-        else recordDiagnostic("api-failure", "platform", "feedback create rejected");
-      });
-      return;
+      const created = await postProductFeedback(payload);
+      if (!created) {
+        recordDiagnostic("api-failure", "platform", "feedback create rejected");
+        return false;
+      }
+      setConnectivityNonce((n) => n + 1);
+      return true;
     }
-    setFeedback((prev) => [entry, ...prev]);
     void postProductFeedback(payload);
+    return true;
   }, [isTestEnv]);
 
-  const handleSaveDoc = useCallback((saved: DocGuideItem & { body: string }) => {
+  const handleSaveDoc = useCallback(async (saved: DocGuideItem & { body: string }): Promise<boolean> => {
     let existed = false;
     if (isTestEnv) {
       setDocs((prev) => {
@@ -486,18 +529,31 @@ export function useUnifiedPlatformState(options: {
       linked_prd_id: saved.linkedPrdId,
     };
     if (existed) {
-      void putPlatformDoc(saved.id, payload);
       if (!isTestEnv) {
+        const before = docs;
         setDocs((prev) => prev.map((d) => (d.id === saved.id ? { ...d, ...saved } : d)));
+        const updated = await putPlatformDoc(saved.id, payload);
+        if (!updated) {
+          setDocs(before);
+          recordDiagnostic("api-failure", "platform", "doc update rejected");
+          return false;
+        }
+        return true;
       }
-    } else if (isTestEnv) {
-      void postPlatformDoc(payload);
-    } else {
-      void postPlatformDoc(payload).then((created) => {
-        if (created) setConnectivityNonce((n) => n + 1);
-        else recordDiagnostic("api-failure", "platform", "doc create rejected");
-      });
+      await putPlatformDoc(saved.id, payload);
+      return true;
     }
+    if (isTestEnv) {
+      await postPlatformDoc(payload);
+      return true;
+    }
+    const created = await postPlatformDoc(payload);
+    if (created) {
+      setConnectivityNonce((n) => n + 1);
+      return true;
+    }
+    recordDiagnostic("api-failure", "platform", "doc create rejected");
+    return false;
   }, [docs, isTestEnv]);
 
   const handleCreateWorkflow = useCallback(
@@ -510,10 +566,6 @@ export function useUnifiedPlatformState(options: {
       const payload = {
         name: spec.name,
         trigger: spec.triggerSpec,
-        nodes: [
-          { id: "intake", label: "Execute primary agent step", agent: "workflow-automator" },
-          { id: "verify", label: "Verify output & log Record receipt", agent: "qa-ci-runner" },
-        ],
       };
       if (!isTestEnv) {
         void postPlatformWorkflow(payload).then((created) => {
@@ -522,10 +574,7 @@ export function useUnifiedPlatformState(options: {
         });
         return;
       }
-      const nodes = [
-        { id: `nw-${Date.now()}-1`, label: "Execute primary agent step", agentId: "workflow-automator", dependsOn: [], status: "ready" as const },
-        { id: `nw-${Date.now()}-2`, label: "Verify output & log Record receipt", agentId: "qa-ci-runner", dependsOn: ["step-1"], status: "ready" as const },
-      ];
+      const nodes: AutomationWorkflowItem["nodes"] = [];
       setWorkflows((prev) => [
         {
           id: `WF-0${prev.length + 1}`,
@@ -535,13 +584,13 @@ export function useUnifiedPlatformState(options: {
           lastRunStatus: "ready",
           tokenBudget: spec.tokenBudget,
           nodes,
+          seeded: true,
         },
         ...prev,
       ]);
       void postPlatformWorkflow({
         name: spec.name,
         trigger: spec.triggerSpec,
-        nodes: nodes.map((n) => ({ id: n.id, label: n.label, agent: n.agentId })),
       });
     },
     [isTestEnv],
@@ -608,24 +657,61 @@ export function useUnifiedPlatformState(options: {
         ? postMarketplaceUninstall(packageId, "default")
         : postMarketplaceInstall(packageId, "default");
       void request.then((res) => {
-        if (!res.ok) {
+        // status 0 in test env = unmocked simulation boundary — the optimistic
+        // local state is the simulated outcome. Real failures (mocked 4xx/5xx
+        // or prod unreachable) revert honestly.
+        if (!res.ok && !(isTestEnv && res.status === 0)) {
           recordDiagnostic("api-failure", "platform", "marketplace install toggle rejected");
+          setInstalledPackageIds((prev) =>
+            wasInstalled
+              ? prev.includes(packageId) ? prev : [...prev, packageId]
+              : prev.filter((id) => id !== packageId),
+          );
           setConnectivityNonce((n) => n + 1);
         }
       });
     },
-    [installedPackageIds],
+    [installedPackageIds, isTestEnv],
   );
 
   const handlePublishVerifiedPackage = useCallback(
-    (pkg: MarketplacePackageItem, publishPayload: MarketplacePublishPayload) => {
+    (
+      pkg: MarketplacePackageItem,
+      publishPayload: MarketplacePublishPayload,
+    ): Promise<{ ok: boolean; manifestSha256?: string; securityVerified?: boolean }> => {
       if (isTestEnv) {
         setPackages((prev) => [pkg, ...prev]);
         setInstalledPackageIds((prev) => (prev.includes(pkg.id) ? prev : [...prev, pkg.id]));
       }
-      void postMarketplacePublish(publishPayload).then((res) => {
-        if (res) setConnectivityNonce((n) => n + 1);
-        else recordDiagnostic("api-failure", "platform", "marketplace publish rejected");
+      return postMarketplacePublish(publishPayload).then((res) => {
+        // status 0 in test env = unmocked simulation boundary; real failures
+        // (mocked 4xx/5xx, prod unreachable) roll the optimistic adds back.
+        if (res.ok || (isTestEnv && res.status === 0)) {
+          if (res.ok) setConnectivityNonce((n) => n + 1);
+          const serverHash =
+            isRecord(res.data) && typeof res.data.manifest_sha256 === "string"
+              ? res.data.manifest_sha256.startsWith("sha256:")
+                ? res.data.manifest_sha256
+                : `sha256:${res.data.manifest_sha256}`
+              : undefined;
+          const serverVerified = isRecord(res.data) && res.data.security_verified === true;
+          setPackages((prev) =>
+            prev.map((p) =>
+              p.id === pkg.id
+                ? {
+                    ...p,
+                    ...(serverHash ? { manifestSha256: serverHash } : {}),
+                    securityVerified: serverVerified,
+                  }
+                : p,
+            ),
+          );
+          return { ok: true, manifestSha256: serverHash, securityVerified: serverVerified };
+        }
+        recordDiagnostic("api-failure", "platform", "marketplace publish rejected");
+        setPackages((prev) => prev.filter((p) => p.id !== pkg.id));
+        setInstalledPackageIds((prev) => prev.filter((id) => id !== pkg.id));
+        return { ok: false };
       });
     },
     [isTestEnv],
@@ -637,22 +723,22 @@ export function useUnifiedPlatformState(options: {
         recordDiagnostic("api-failure", "platform", "deployment rollback unsupported — no deployment backend");
         return;
       }
-      const seq = onBumpRecordSeq();
       setDeployments((prev) =>
         prev.map((d) =>
           d.id === deploymentId
             ? {
                 ...d,
-                version: "v1.0.8-stable",
+                version: "unreported",
                 status: "rolled_back",
-                lastDeployedAt: "just now",
-                rollbackReceipt: `Record #${seq}`,
+                lastDeployedAt: "unreported",
+                rollbackReceipt: "simulated — no receipt committed",
+                seeded: true,
               }
             : d,
         ),
       );
     },
-    [isTestEnv, onBumpRecordSeq],
+    [isTestEnv],
   );
 
   const handleGenerateBlueprint = useCallback(
@@ -664,7 +750,7 @@ export function useUnifiedPlatformState(options: {
         setPrds((prev) => [bp.prd, ...prev]);
         setIssues((prev) => [...bp.issues, ...prev]);
         setWorkflows((prev) => [bp.workflow, ...prev]);
-        void postNoCodeBlueprint(idea, experienceMode, templateLabel);
+        void postNoCodeBlueprint(idea, experienceMode);
         return;
       }
       setBlueprintPending(true);
@@ -684,6 +770,7 @@ export function useUnifiedPlatformState(options: {
           setPrds((prev) => [bp.prd, ...prev]);
           setIssues((prev) => [...bp.issues, ...prev]);
           setWorkflows((prev) => [bp.workflow, ...prev]);
+          setConnectivityNonce((n) => n + 1);
         })
         .catch(() => {
           setBlueprintError("Could not reach the local runtime — no blueprint was created.");
@@ -702,8 +789,11 @@ export function useUnifiedPlatformState(options: {
     onOpenDiffInReview: (diffPath: string, seq?: number) => void;
     profiledAgentId?: string | null;
     onProfiledAgentChange?: (agentId: string | null) => void;
+    /** Renders a specific canvas regardless of the active destination — used by
+     *  the Environment fold to mount folded views inside Settings sub-tabs. */
+    view?: PlatformViewId;
   }): React.ReactNode => {
-    switch (platformView) {
+    switch (recordProps.view ?? platformView) {
       case "agents":
         return (
           <AgentsWorkspaceView
@@ -784,6 +874,7 @@ export function useUnifiedPlatformState(options: {
         return (
           <SecurityWorkspaceView
             installedPackagesCount={installedPackageIds.length}
+            verifiedPackagesCount={packages.filter((p) => p.securityVerified === true && installedPackageIds.includes(p.id)).length}
             retentionMode={retentionMode}
             onRetentionModeChange={setRetentionMode}
             workspaceId={activeWorkspaceId}

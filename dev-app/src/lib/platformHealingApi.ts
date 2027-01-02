@@ -7,16 +7,16 @@ export type ContentBlockKind = "reasoning" | "text" | "tool_call" | "citation" |
 export type StructuredOutputStatus = "VALID" | "REPAIRED_VALID" | "SCHEMA_REJECTED";
 export type FailureRootCauseClass = "schema_mismatch" | "context_truncation" | "prompt_ambiguity" | "kbrain_conflict" | "airgap_egress_blocked";
 export type FailureScenarioKey = "schema_mismatch" | "context_truncation" | "kbrain_conflict" | "airgap_egress_blocked";
-export type SelfHealingStatus = "DIAGNOSED" | "VERIFIED_HEALED";
+export type SelfHealingStatus = "DIAGNOSED" | "VERIFIED_HEALED" | "SIMULATED_HEAL";
 export type HealingTargetSurface = "json_schema" | "system_prompt" | "routing_policy" | "kbrain_memory";
 
 export interface NormalizedContentBlock { index: number; kind: ContentBlockKind; content: string; tool_name?: string | null; tool_call_id?: string | null; tool_args?: Record<string, unknown> | null; source_uri?: string | null; structured_data?: Record<string, unknown> | null; }
-export interface NormalizedContentEnvelope { workspace_id: string; provider_format: ProviderWireFormat; model_id: string; block_count: number; content_blocks: NormalizedContentBlock[]; dlp_redactions: number; envelope_sha256: string; }
-export interface StructuredOutputRunRecord { run_id: string; workspace_id: string; schema_name: string; provider_format: string; model_id: string; status: StructuredOutputStatus; repair_applied: boolean; repair_actions: string[]; validated_data: Record<string, unknown> | null; validation_errors: string[]; dlp_redactions: number; run_sha256: string; created_at: string; }
+export interface NormalizedContentEnvelope { workspace_id: string; provider_format: ProviderWireFormat; model_id: string; block_count: number; content_blocks: NormalizedContentBlock[]; dlp_redactions: number; envelope_sha256: string; simulated?: boolean; }
+export interface StructuredOutputRunRecord { run_id: string; workspace_id: string; schema_name: string; provider_format: string; model_id: string; status: StructuredOutputStatus; repair_applied: boolean; repair_actions: string[]; validated_data: Record<string, unknown> | null; validation_errors: string[]; dlp_redactions: number; run_sha256: string; created_at: string; simulated?: boolean; }
 export interface ProposedHealingPatch { target_surface: HealingTargetSurface; recommended_model: string; unified_diff: string; patched_prompt: string; }
-export interface SelfHealingDiagnosisRecord { diagnosis_id: string; workspace_id: string; trace_id: string | null; workflow_name: string; failure_class: FailureRootCauseClass; status: SelfHealingStatus; confidence: number; failed_node: string; diagnostic_model: string; summary: string; root_cause_evidence: string[]; proposed_patch: ProposedHealingPatch; verification_replay_trace_id: string | null; promoted_eval_case_id: string | null; dlp_redactions: number; diagnosis_sha256: string; created_at: string; }
+export interface SelfHealingDiagnosisRecord { diagnosis_id: string; workspace_id: string; trace_id: string | null; workflow_name: string; failure_class: FailureRootCauseClass; status: SelfHealingStatus; confidence: number; failed_node: string; diagnostic_model: string; summary: string; root_cause_evidence: string[]; proposed_patch: ProposedHealingPatch; verification_replay_trace_id: string | null; promoted_eval_case_id: string | null; dlp_redactions: number; diagnosis_sha256: string; created_at: string; simulated?: boolean; }
 export interface PromotedHealingEvalCase { case_id: string; title: string; case_sha256: string; }
-export interface ApplySelfHealingResponse { diagnosis: SelfHealingDiagnosisRecord; verified_healed: boolean; cached_steps_reused: number; replay_cost_usd: number; promoted_eval_case: PromotedHealingEvalCase | null; }
+export interface ApplySelfHealingResponse { diagnosis: SelfHealingDiagnosisRecord; verified_healed: boolean; cached_steps_reused: number | null; replay_cost_usd: number | null; promoted_eval_case: PromotedHealingEvalCase | null; simulated?: boolean; }
 export interface NormalizeContentBlocksRequest { workspace_id?: string; provider_format: ProviderWireFormat; model_id?: string; raw_payload: Record<string, unknown> | string; }
 export interface EnforceStructuredOutputRequest { workspace_id?: string; schema_name?: string; provider_format?: string; model_id?: string; json_schema: Record<string, unknown>; raw_output: string | Record<string, unknown>; strict_mode?: boolean; fail_closed?: boolean; }
 export interface FailedStepInput { step_index?: number; node_name?: string; model_id?: string; prompt_text?: string; output_text?: string; error_message?: string; expected_schema?: Record<string, unknown> | null; }
@@ -61,7 +61,13 @@ const INITIAL_FETCH_FN = typeof globalThis.fetch === "function" ? globalThis.fet
 const VALID_PROVIDERS = new Set<ProviderWireFormat>(["deepseek_opencore", "openai", "anthropic", "gemini"]);
 const DLP_PATTERNS = [/Bearer\s+[^\s)",]+/gi, /sk-[A-Za-z0-9_-]{10,}/g, /AKIA[0-9A-Z]{12,}/g, /ghp_[A-Za-z0-9]{12,}/g, /-----BEGIN [A-Z ]*PRIVATE KEY-----/g];
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const shaHex = (seed: string): string => [1, 2, 3, 4].map((i) => computeLocalFingerprintHex(`heal:${i}:${seed}`)).join("");
+const wireHas = (raw: Record<string, unknown>, fields: readonly string[]): boolean => fields.every((k) => raw[k] !== undefined);
+const WIRE_RUN_FIELDS = ["run_id", "workspace_id", "schema_name", "provider_format", "model_id", "status", "repair_applied", "repair_actions", "validated_data", "validation_errors", "dlp_redactions", "run_sha256", "created_at"] as const;
+const WIRE_ENVELOPE_FIELDS = ["workspace_id", "provider_format", "model_id", "block_count", "content_blocks", "dlp_redactions", "envelope_sha256"] as const;
+const WIRE_DIAG_FIELDS = ["diagnosis_id", "workspace_id", "trace_id", "workflow_name", "failure_class", "status", "confidence", "failed_node", "diagnostic_model", "summary", "root_cause_evidence", "proposed_patch", "verification_replay_trace_id", "promoted_eval_case_id", "dlp_redactions", "diagnosis_sha256", "created_at"] as const;
+const WIRE_EVALCASE_FIELDS = ["case_id", "title", "case_sha256"] as const;
+// Locally computed digests are FNV-1a fingerprints, never SHA-256 — label them fnv1a:.
+const shaHex = (seed: string): string => `fnv1a:${computeLocalFingerprintHex(seed)}`;
 const skipTestFetch = (): boolean => import.meta.env.MODE === "test" && (typeof globalThis.fetch !== "function" || (!("mock" in (globalThis.fetch as unknown as Record<string, unknown>)) && globalThis.fetch === INITIAL_FETCH_FN));
 const runsByWs = new Map<string, StructuredOutputRunRecord[]>();
 const diagsByWs = new Map<string, SelfHealingDiagnosisRecord[]>();
@@ -93,7 +99,7 @@ async function apiRequest(path: string, init: RequestInit, query?: Record<string
   if (text) { try { data = JSON.parse(text) as unknown; } catch { data = null; } }
   if (!res.ok && res.status >= 400) {
     const detail = isRecord(data) && typeof (data.detail ?? data.error ?? data.message) === "string" ? String(data.detail ?? data.error ?? data.message) : `Healing request failed with HTTP ${res.status}.`;
-    const maybeRun = isRecord(data) && isRecord(data.run) && typeof data.run.run_id === "string" ? (data.run as unknown as StructuredOutputRunRecord) : undefined;
+    const maybeRun = isRecord(data) && isRecord(data.run) && wireHas(data.run, WIRE_RUN_FIELDS) ? (data.run as unknown as StructuredOutputRunRecord) : undefined;
     throw new PlatformHealingHttpError(res.status, detail, maybeRun);
   }
   return { ok: res.ok, status: res.status, data };
@@ -106,8 +112,9 @@ function assertMutateRbac(role: HealingRbacRole): void {
 export async function normalizeContentBlocks(req: NormalizeContentBlocksRequest, role: HealingRbacRole = "owner"): Promise<NormalizedContentEnvelope> {
   const ws = req.workspace_id ?? "default"; const fmt = req.provider_format;
   const model = req.model_id ?? PROVIDER_WIRE_FIXTURES[fmt]?.model_id ?? "keelway-core:7b";
-  const res = await apiRequest("/v1/platform/healing/content-blocks/normalize", { method: "POST", body: JSON.stringify({ workspace_id: ws, provider_format: fmt, model_id: model, raw_payload: req.raw_payload }) }, undefined, role);
-  if (res.ok && isRecord(res.data) && Array.isArray(res.data.content_blocks)) return res.data as unknown as NormalizedContentEnvelope;
+  const res = await apiRequest("/v1/platform/healing/content-blocks/normalize", { method: "POST", body: JSON.stringify({ workspace_id: ws, provider_format: fmt, ...(req.model_id ? { model_id: req.model_id } : {}), raw_payload: req.raw_payload }) }, undefined, role);
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_ENVELOPE_FIELDS)) return res.data as unknown as NormalizedContentEnvelope;
+  if (!skipTestFetch()) throw new PlatformHealingHttpError(503, "Healing runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   if (!VALID_PROVIDERS.has(fmt)) throw new PlatformHealingHttpError(422, `Unsupported provider_format '${String(fmt)}'.`);
   let dlp = 0; const blocks: NormalizedContentBlock[] = [];
   const push = (kind: ContentBlockKind, content: string, extra: Partial<NormalizedContentBlock> = {}) => {
@@ -157,15 +164,16 @@ export async function normalizeContentBlocks(req: NormalizeContentBlocksRequest,
     }
     default: { const _exhaustive: never = fmt; return _exhaustive; }
   }
-  return { workspace_id: ws, provider_format: fmt, model_id: model, block_count: blocks.length, content_blocks: blocks, dlp_redactions: dlp, envelope_sha256: shaHex(`${ws}:${fmt}:${JSON.stringify(blocks)}`) };
+  return { workspace_id: ws, provider_format: fmt, model_id: model, block_count: blocks.length, content_blocks: blocks, dlp_redactions: dlp, envelope_sha256: shaHex(`${ws}:${fmt}:${JSON.stringify(blocks)}`), simulated: true };
 }
 
 export async function enforceStructuredOutput(req: EnforceStructuredOutputRequest, role: HealingRbacRole = "owner"): Promise<StructuredOutputRunRecord> {
   const ws = req.workspace_id ?? "default"; const schemaName = req.schema_name ?? "AgentDecisionContract";
   const fmt = req.provider_format ?? "deepseek_opencore"; const model = req.model_id ?? "keelway-core:7b";
   const strict = req.strict_mode ?? false; const failClosed = req.fail_closed ?? true;
-  const res = await apiRequest("/v1/platform/healing/structured/enforce", { method: "POST", body: JSON.stringify({ workspace_id: ws, schema_name: schemaName, provider_format: fmt, model_id: model, json_schema: req.json_schema, raw_output: req.raw_output, strict_mode: strict, fail_closed: failClosed }) }, undefined, role);
-  if (res.ok && isRecord(res.data) && typeof res.data.run_id === "string") return res.data as unknown as StructuredOutputRunRecord;
+  const res = await apiRequest("/v1/platform/healing/structured/enforce", { method: "POST", body: JSON.stringify({ workspace_id: ws, ...(req.schema_name ? { schema_name: req.schema_name } : {}), ...(req.provider_format ? { provider_format: req.provider_format } : {}), ...(req.model_id ? { model_id: req.model_id } : {}), json_schema: req.json_schema, raw_output: req.raw_output, ...(req.strict_mode !== undefined ? { strict_mode: req.strict_mode } : {}), ...(req.fail_closed !== undefined ? { fail_closed: req.fail_closed } : {}) }) }, undefined, role);
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_RUN_FIELDS)) return res.data as unknown as StructuredOutputRunRecord;
+  if (!skipTestFetch()) throw new PlatformHealingHttpError(503, "Healing runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const scrubbed = scrubSecrets(typeof req.raw_output === "string" ? req.raw_output : JSON.stringify(req.raw_output));
   let candidate = scrubbed.text.trim(); const actions: string[] = [];
@@ -199,7 +207,7 @@ export async function enforceStructuredOutput(req: EnforceStructuredOutputReques
   localSeq += 1; const runId = `srun-${computeLocalFingerprintHex(`${ws}:${schemaName}:${localSeq}`).slice(0, 12)}`;
   const ok = errors.length === 0 && parsed !== null;
   const status: StructuredOutputStatus = ok ? (actions.length > 0 ? "REPAIRED_VALID" : "VALID") : "SCHEMA_REJECTED";
-  const record: StructuredOutputRunRecord = { run_id: runId, workspace_id: ws, schema_name: schemaName, provider_format: fmt, model_id: model, status, repair_applied: actions.length > 0, repair_actions: actions, validated_data: ok ? parsed : null, validation_errors: errors, dlp_redactions: scrubbed.count, run_sha256: shaHex(`${runId}:${status}:${JSON.stringify(parsed)}:${actions.join(",")}`), created_at: new Date().toISOString() };
+  const record: StructuredOutputRunRecord = { run_id: runId, workspace_id: ws, schema_name: schemaName, provider_format: fmt, model_id: model, status, repair_applied: actions.length > 0, repair_actions: actions, validated_data: ok ? parsed : null, validation_errors: errors, dlp_redactions: scrubbed.count, run_sha256: shaHex(`${runId}:${status}:${JSON.stringify(parsed)}:${actions.join(",")}`), created_at: new Date().toISOString(), simulated: true };
   runsByWs.set(ws, [record, ...(runsByWs.get(ws) ?? [])]);
   if (!ok && failClosed) throw new PlatformHealingHttpError(422, errors.join(" "), record);
   return record;
@@ -207,7 +215,8 @@ export async function enforceStructuredOutput(req: EnforceStructuredOutputReques
 
 export async function fetchStructuredOutputRuns(workspaceId = "default", limit = 25, role: HealingRbacRole = "owner"): Promise<StructuredOutputRunRecord[]> {
   const res = await apiRequest("/v1/platform/healing/structured/runs", { method: "GET" }, { workspace_id: workspaceId, limit: String(limit) }, role);
-  if (res.ok && isRecord(res.data) && Array.isArray(res.data.runs)) return res.data.runs as StructuredOutputRunRecord[];
+  if (res.ok && isRecord(res.data) && Array.isArray(res.data.runs) && res.data.runs.every((r: unknown) => isRecord(r) && wireHas(r, WIRE_RUN_FIELDS))) return res.data.runs as StructuredOutputRunRecord[];
+  if (!skipTestFetch()) throw new PlatformHealingHttpError(503, "Healing runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   return (runsByWs.get(workspaceId) ?? []).slice(0, limit);
 }
 
@@ -221,14 +230,15 @@ function classifyScenario(step?: FailedStepInput | null): FailureScenarioKey {
 
 export async function diagnoseFailureRootCause(req: DiagnoseFailureRootCauseRequest = {}, role: HealingRbacRole = "owner"): Promise<SelfHealingDiagnosisRecord> {
   const ws = req.workspace_id ?? "default";
-  const res = await apiRequest("/v1/platform/healing/root-cause/diagnose", { method: "POST", body: JSON.stringify({ workspace_id: ws, trace_id: req.trace_id ?? null, workflow_name: req.workflow_name ?? "invoice-triage-agent", failed_step: req.failed_step ?? null }) }, undefined, role);
-  if (res.ok && isRecord(res.data) && typeof res.data.diagnosis_id === "string") return res.data as unknown as SelfHealingDiagnosisRecord;
+  const res = await apiRequest("/v1/platform/healing/root-cause/diagnose", { method: "POST", body: JSON.stringify({ workspace_id: ws, trace_id: req.trace_id ?? null, ...(req.workflow_name ? { workflow_name: req.workflow_name } : {}), failed_step: req.failed_step ?? null }) }, undefined, role);
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_DIAG_FIELDS)) return res.data as unknown as SelfHealingDiagnosisRecord;
+  if (!skipTestFetch()) throw new PlatformHealingHttpError(503, "Healing runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   if (req.trace_id && !req.failed_step) throw new PlatformHealingHttpError(404, `Flight-tape '${req.trace_id}' not found in workspace '${ws}'.`);
   const key = classifyScenario(req.failed_step); const fx = FAILURE_SCENARIO_FIXTURES[key];
   const scrubbed = scrubSecrets(JSON.stringify(req.failed_step ?? fx.failed_step));
   localSeq += 1; const diagId = `diag-${computeLocalFingerprintHex(`${ws}:${key}:${localSeq}`).slice(0, 12)}`;
-  const rec: SelfHealingDiagnosisRecord = { diagnosis_id: diagId, workspace_id: ws, trace_id: req.trace_id ?? `trace-${key}-01`, workflow_name: req.workflow_name ?? fx.workflow_name, failure_class: key, status: "DIAGNOSED", confidence: fx.confidence, failed_node: req.failed_step?.node_name ?? fx.failed_step.node_name ?? "agent_step", diagnostic_model: "keelway-reasoning:14b", summary: fx.summary, root_cause_evidence: [...fx.evidence], proposed_patch: { ...fx.patch }, verification_replay_trace_id: null, promoted_eval_case_id: null, dlp_redactions: scrubbed.count, diagnosis_sha256: shaHex(`${diagId}:${key}:${fx.patch.unified_diff}`), created_at: new Date().toISOString() };
+  const rec: SelfHealingDiagnosisRecord = { diagnosis_id: diagId, workspace_id: ws, trace_id: req.trace_id ?? `trace-${key}-01`, workflow_name: req.workflow_name ?? fx.workflow_name, failure_class: key, status: "DIAGNOSED", confidence: fx.confidence, failed_node: req.failed_step?.node_name ?? fx.failed_step.node_name ?? "agent_step", diagnostic_model: "keelway-reasoning:14b", summary: fx.summary, root_cause_evidence: [...fx.evidence], proposed_patch: { ...fx.patch }, verification_replay_trace_id: null, promoted_eval_case_id: null, dlp_redactions: scrubbed.count, diagnosis_sha256: shaHex(`${diagId}:${key}:${fx.patch.unified_diff}`), created_at: new Date().toISOString(), simulated: true };
   diagsByWs.set(ws, [rec, ...(diagsByWs.get(ws) ?? [])]);
   return rec;
 }
@@ -236,19 +246,30 @@ export async function diagnoseFailureRootCause(req: DiagnoseFailureRootCauseRequ
 export async function applySelfHealingPatch(diagnosisId: string, req: ApplySelfHealingPatchRequest = {}, role: HealingRbacRole = "owner"): Promise<ApplySelfHealingResponse> {
   const ws = req.workspace_id ?? "default"; const promote = req.promote_to_eval ?? true;
   const res = await apiRequest(`/v1/platform/healing/root-cause/${encodeURIComponent(diagnosisId)}/apply`, { method: "POST", body: JSON.stringify({ workspace_id: ws, promote_to_eval: promote, eval_title: req.eval_title ?? null }) }, undefined, role);
-  if (res.ok && isRecord(res.data) && isRecord(res.data.diagnosis)) return res.data as unknown as ApplySelfHealingResponse;
+  if (res.ok && isRecord(res.data) && isRecord(res.data.diagnosis) && wireHas(res.data.diagnosis, WIRE_DIAG_FIELDS)) {
+    const d = res.data;
+    return {
+      diagnosis: d.diagnosis as unknown as SelfHealingDiagnosisRecord,
+      verified_healed: d.verified_healed === true,
+      cached_steps_reused: typeof d.cached_steps_reused === "number" ? d.cached_steps_reused : null,
+      replay_cost_usd: typeof d.replay_cost_usd === "number" ? d.replay_cost_usd : null,
+      promoted_eval_case: isRecord(d.promoted_eval_case) && wireHas(d.promoted_eval_case, WIRE_EVALCASE_FIELDS) ? d.promoted_eval_case as unknown as PromotedHealingEvalCase : null,
+    };
+  }
+  if (!skipTestFetch()) throw new PlatformHealingHttpError(503, "Healing runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertMutateRbac(role);
   const list = diagsByWs.get(ws) ?? []; const target = list.find((d) => d.diagnosis_id === diagnosisId);
   if (!target) throw new PlatformHealingHttpError(404, `Diagnosis '${diagnosisId}' not found in workspace '${ws}'.`);
   localSeq += 1; const replayId = `fork-heal-${computeLocalFingerprintHex(`${diagnosisId}:${localSeq}`).slice(0, 10)}`;
   const evalCase: PromotedHealingEvalCase | null = promote ? { case_id: `evalcase-heal-${computeLocalFingerprintHex(`${ws}:${diagnosisId}`).slice(0, 10)}`, title: req.eval_title ?? `Self-Healed Regression · ${target.failure_class}`, case_sha256: shaHex(`${ws}:${diagnosisId}:eval`) } : null;
-  const updated: SelfHealingDiagnosisRecord = { ...target, status: "VERIFIED_HEALED", verification_replay_trace_id: replayId, promoted_eval_case_id: evalCase?.case_id ?? null, diagnosis_sha256: shaHex(`${target.diagnosis_id}:VERIFIED_HEALED:${replayId}:${evalCase?.case_id ?? "none"}`) };
+  const updated: SelfHealingDiagnosisRecord = { ...target, status: "SIMULATED_HEAL", verification_replay_trace_id: replayId, promoted_eval_case_id: evalCase?.case_id ?? null, diagnosis_sha256: shaHex(`${target.diagnosis_id}:SIMULATED_HEAL:${replayId}:${evalCase?.case_id ?? "none"}`) };
   diagsByWs.set(ws, list.map((d) => (d.diagnosis_id === diagnosisId ? updated : d)));
-  return { diagnosis: updated, verified_healed: true, cached_steps_reused: 2, replay_cost_usd: 0, promoted_eval_case: evalCase };
+  return { diagnosis: updated, verified_healed: false, cached_steps_reused: null, replay_cost_usd: null, promoted_eval_case: evalCase, simulated: true };
 }
 
 export async function fetchSelfHealingDiagnoses(workspaceId = "default", limit = 25, role: HealingRbacRole = "owner"): Promise<SelfHealingDiagnosisRecord[]> {
   const res = await apiRequest("/v1/platform/healing/root-cause/diagnoses", { method: "GET" }, { workspace_id: workspaceId, limit: String(limit) }, role);
-  if (res.ok && isRecord(res.data) && Array.isArray(res.data.diagnoses)) return res.data.diagnoses as SelfHealingDiagnosisRecord[];
+  if (res.ok && isRecord(res.data) && Array.isArray(res.data.diagnoses) && res.data.diagnoses.every((d: unknown) => isRecord(d) && wireHas(d, WIRE_DIAG_FIELDS))) return res.data.diagnoses as SelfHealingDiagnosisRecord[];
+  if (!skipTestFetch()) throw new PlatformHealingHttpError(503, "Healing runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   return (diagsByWs.get(workspaceId) ?? []).slice(0, limit);
 }

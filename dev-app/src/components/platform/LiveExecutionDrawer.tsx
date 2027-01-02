@@ -24,7 +24,8 @@ export interface LiveExecutionDrawerProps {
 
 function formatEventTag(ev: LiveExecutionEvent): string {
   if (ev.type === "run.completed") {
-    return `[run.completed · ${ev.receiptSha256 ?? "sha256:verified"}]`;
+    if (ev.receiptSha256) return `[run.completed · ${ev.receiptSha256}]`;
+    return ev.simulated ? "[run.completed · simulated]" : "[run.completed · no receipt recorded]";
   }
   return `[${ev.type}]`;
 }
@@ -77,7 +78,7 @@ export function LiveExecutionDrawer({
   }, [launchStream, runNonce]);
 
   const handleP10Decision = async (decision: "approve" | "deny") => {
-    if (!canApprove || !runId || status !== "awaiting_p10_approval") return;
+    if (!canApprove || !runId || !held) return;
     setResolvingP10(true);
     try {
       const outcome = await postExecutionP10Decision({
@@ -87,14 +88,24 @@ export function LiveExecutionDrawer({
         role: activeRbacRole,
       });
       setEvents((prev) => {
-        const seen = new Set(prev.map((p) => p.seq));
-        return [...prev, ...outcome.events.filter((e) => !seen.has(e.seq))];
+        const key = (e: LiveExecutionEvent) => e.seq != null ? `s:${e.seq}` : `e:${e.runId}:${e.type}:${e.timestamp}:${e.label}`;
+        const seen = new Set(prev.map(key));
+        return [...prev, ...outcome.events.filter((e) => !seen.has(key(e)))];
       });
-      setStatus(outcome.status);
+      // A failed decision leaves the run held — keep the gate active for retry.
+      setStatus(outcome.ok ? outcome.status : "awaiting_p10_approval");
     } finally {
       setResolvingP10(false);
     }
   };
+
+  // A hold is real to the operator whenever the stream emitted p10.held and no
+  // later event closed it — independent of the aggregate status, which reports
+  // "unreachable" for a fully-simulated preview.
+  const held = events.some((ev) => ev.type === "p10.held")
+    && !events.some((ev) => ev.type === "p10.approved" || ev.type === "p10.denied" || ev.type === "run.completed" || ev.type === "run.aborted");
+
+  const hasSimulated = events.some((ev) => ev.simulated);
 
   const badgeKind =
     status === "awaiting_p10_approval"
@@ -103,16 +114,24 @@ export function LiveExecutionDrawer({
         ? "passed"
         : status === "aborted"
           ? "failed"
-          : "running";
+          : status === "unreachable"
+            ? "simulated"
+            : status === "incomplete"
+              ? "needs-approval"
+              : "running";
 
   const badgeLabel =
     status === "awaiting_p10_approval"
-      ? "Held · P-10 Human Gate"
+      ? hasSimulated ? "Held · simulated (runtime unreachable)" : "Held · P-10 Human Gate"
       : status === "completed"
-        ? "Completed · Receipt Signed"
+        ? hasSimulated ? "Completed · simulated (nothing committed)" : "Completed · Receipt Signed"
         : status === "aborted"
-          ? "Aborted by Operator"
-          : "Streaming SSE";
+          ? hasSimulated ? "Aborted · simulated" : "Aborted by Operator"
+          : status === "unreachable"
+            ? "Runtime unreachable · simulated"
+            : status === "incomplete"
+              ? "Stream ended — no terminal event reported"
+              : "Streaming SSE";
 
   return (
     <section
@@ -144,7 +163,7 @@ export function LiveExecutionDrawer({
         </div>
       </div>
 
-      {status === "awaiting_p10_approval" ? (
+      {held ? (
         <div className="sticky top-0 z-sticky space-y-2 rounded-sm border border-ochre/45 bg-ochre-subtle p-3">
           <div className="text-xs font-semibold text-fg">
             P-10 Human-Only Checkpoint Active — Explicit pointer/touch confirmation required to mutate workspace or resume DAG.
@@ -191,18 +210,22 @@ export function LiveExecutionDrawer({
             const isP10Held = ev.type === "p10.held";
             const isApprovedOrDone = ev.type === "p10.approved" || ev.type === "run.completed";
             const isAborted = ev.type === "p10.denied" || ev.type === "run.aborted";
+            const isUnreachable = ev.type === "runtime.unreachable";
             const tagTone = isP10Held
               ? "text-accent"
               : isApprovedOrDone
                 ? "text-ok"
                 : isAborted
                   ? "text-danger"
-                  : "text-fg-muted";
+                  : isUnreachable
+                    ? "text-warning"
+                    : "text-fg-muted";
             return (
               <li key={`${ev.runId}-${ev.seq}-${idx}`} className="py-1.5">
                 <div className="flex items-baseline gap-2.5">
                   <span className="shrink-0 tabular-nums text-fg-muted">{ev.timestamp}</span>
                   <span className="min-w-0">
+                    {ev.simulated ? <span className="text-fg-dim">[simulated]</span> : null}{" "}
                     <span className={tagTone}>{formatEventTag(ev)}</span>{" "}
                     <span className={isP10Held ? "font-semibold text-accent" : "text-fg"}>
                       {ev.label}
@@ -215,7 +238,9 @@ export function LiveExecutionDrawer({
           })}
         </ol>
         <p className="border-t border-border py-2 font-sans text-[11px] text-fg-muted">
-          same tape as Record — this drawer is a lens on the ledger, not a second log
+          {hasSimulated
+            ? "simulated preview — runtime unreachable, nothing executed or committed to the ledger"
+            : "same tape as Record — this drawer is a lens on the ledger, not a second log"}
         </p>
       </div>
     </section>

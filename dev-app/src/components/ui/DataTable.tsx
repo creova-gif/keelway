@@ -1,5 +1,6 @@
 import React from "react";
 import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
 
 export interface DataTableColumn<T> {
   /** Field on `T` rendered when `render` is absent; also the React key for the column. */
@@ -142,11 +143,7 @@ export function DataTable<T>({
           ) : rows.length === 0 ? (
             <tr>
               <td colSpan={span}>
-                {empty ?? (
-                  <p role="status" className="py-8 text-center text-xs text-fg-muted">
-                    No rows to display.
-                  </p>
-                )}
+                {empty ?? <EmptyState className="py-8" kicker="Empty" title="No rows to display." />}
               </td>
             </tr>
           ) : (

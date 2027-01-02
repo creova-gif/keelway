@@ -265,6 +265,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
         decision: "deny",
         denyReason: "Preview unavailable; rerun diff first",
       }),
+      expect.objectContaining({ proposalTitle: "Run Vitest unit suite in Seatbelt" }),
     );
 
     // Fresh ready proposal MUST reject untrusted synthetic click & keydown events, then accept trusted Cmd+Shift+Y
@@ -293,6 +294,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
     expect(onSubmitDecision).toHaveBeenCalledTimes(1);
     expect(onSubmitDecision).toHaveBeenLastCalledWith(
       expect.objectContaining({ proposalId: "prop-ready-untrusted", decision: "allow_once" }),
+      expect.objectContaining({ proposalTitle: "Run Vitest unit suite in Seatbelt" }),
     );
     readyView.unmount();
   });
@@ -317,15 +319,15 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
       />,
     );
 
-    // Allow always (scoped) and Cmd+Shift+Y / Cmd+Shift+N hints MUST be completely absent
+    // Allow always (scoped) and Cmd+Shift+Y hint MUST be completely absent;
+    // Cmd+Shift+N stays advertised — deny is fail-safe even on Variant C.
     expect(screen.queryByRole("button", { name: /Allow always/i })).toBeNull();
     expect(screen.queryByText("⌘⇧Y")).toBeNull();
-    expect(screen.queryByText("⌘⇧N")).toBeNull();
+    expect(screen.getByText("⌘⇧N")).toBeInTheDocument();
     expect(screen.getByText(/CRE-231/)).toBeInTheDocument();
 
-    // Keyboard chords Cmd+Shift+Y / Cmd+Shift+N MUST do nothing on Variant C / domain-regulated
+    // Cmd+Shift+Y MUST do nothing on Variant C / domain-regulated
     fireEvent.keyDown(window, { key: "Y", metaKey: true, shiftKey: true });
-    fireEvent.keyDown(window, { key: "N", metaKey: true, shiftKey: true });
     expect(onSubmitDecision).not.toHaveBeenCalled();
 
     // Keyboard activation (detail === 0 while activeElement === allowOnceButton) opens untimed 2-step confirm
@@ -361,8 +363,32 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
         decision: "allow_once",
         confirmedExternalSend: true,
       }),
+      expect.objectContaining({ proposalTitle: "POST bundle to staging.creova.example" }),
     );
     unmountNet();
+
+    // Cmd+Shift+N denies on a fresh Variant C gate — the fail-safe direction
+    // stays keyboard-reachable where pointer Deny already worked.
+    onSubmitDecision.mockClear();
+    const denyView = render(
+      <P10ApprovalCard
+        proposal={makeProposal({
+          id: "prop-net-deny",
+          kind: "network_deploy",
+          title: "POST bundle to edge.creova.example",
+          destinationHost: "edge.creova.example",
+          payloadBytesEstimate: 1024,
+        })}
+        onSubmitDecision={onSubmitDecision}
+      />,
+    );
+    fireEvent.keyDown(window, { key: "N", metaKey: true, shiftKey: true });
+    expect(onSubmitDecision).toHaveBeenCalledWith(
+      expect.objectContaining({ proposalId: "prop-net-deny", decision: "deny" }),
+      expect.objectContaining({ proposalTitle: "POST bundle to edge.creova.example" }),
+    );
+    denyView.unmount();
+    onSubmitDecision.mockClear();
 
     // Verify CRE-42 domain policy on a standard command ALSO strips Allow always & shortcuts
     const cre42View = render(
@@ -407,6 +433,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
           promptVersion: "p-14",
         }),
       }),
+      expect.objectContaining({ proposalTitle: "Run Vitest unit suite in Seatbelt" }),
     );
     scopedView.unmount();
 
@@ -472,7 +499,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
     expect(receiptRow).toHaveTextContent(/Allowed/i);
     expect(receiptRow).toHaveTextContent("modified by you");
     expect(receiptRow).toHaveTextContent(/escalated by edit/i);
-    expect(receiptRow).toHaveTextContent("Record #1299");
+    expect(receiptRow).toHaveTextContent("recorded — see tape");
   });
 
   it("Gate 5: renders TasksWorkspace Plan auto-collapse, epistemic receipts, 520px Review Changes, 300px Logs/Terminal/Network, Stop Cmd+., and passes Dark/Light/RTL/Popover axe-core", async () => {
@@ -662,6 +689,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
     expect(onSubmitDecision).toHaveBeenCalledTimes(1);
     expect(onSubmitDecision).toHaveBeenLastCalledWith(
       expect.objectContaining({ proposalId: "prop-multi-1", decision: "allow_once" }),
+      expect.objectContaining({ proposalTitle: "Card One pytest" }),
     );
     expect(screen.getByTestId("p10-receipt-prop-multi-1")).toBeInTheDocument();
 
@@ -676,6 +704,7 @@ describe("Task 3 — Inline P-10 Human-Only Gate & TasksWorkspace Safety Invaria
     expect(onSubmitDecision).toHaveBeenCalledTimes(2);
     expect(onSubmitDecision).toHaveBeenLastCalledWith(
       expect.objectContaining({ proposalId: "prop-multi-3", decision: "deny" }),
+      expect.objectContaining({ proposalTitle: "Card Three ruff" }),
     );
     expect(screen.getByTestId("p10-receipt-prop-multi-3")).toBeInTheDocument();
 

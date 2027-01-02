@@ -129,7 +129,7 @@ export function companionAnnouncement(state: CompanionState, rawStatus?: string)
     case "verifying":
       return "Bosun: verifying results.";
     case "completed":
-      return "Bosun: task completed. Receipt sealed.";
+      return "Bosun: task completed.";
     case "failed":
       return "Bosun: task failed. Review the error and recovery options.";
     case "blocked":

@@ -5,6 +5,7 @@ import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import {
   isTrustedUserEvent,
   type P10ApprovalDecisionPayload,
+  type P10DecisionSubmitMeta,
   type P10ApprovalProposal,
   type P10ApprovalReceipt,
   type P10DecisionAction,
@@ -26,9 +27,9 @@ export const NETWORK_ESCALATION_PATTERN =
 export interface P10ApprovalCardActions {
   /** allow_once, or opens the external-send confirm region for click-only gates. */
   allowOnce: () => void;
-  /** Opens the scoped-rule popover when scoped grants are permitted. */
-  openScopedRule: () => void;
-  /** deny; no-op for click-only gates (mirrors the ⌘⇧N guard). */
+  /** Opens the scoped-rule popover; returns false when scoped grants aren't offered (click-only gates). */
+  openScopedRule: () => boolean;
+  /** deny — fail-safe, so it fires on every gate including click-only. */
   deny: () => void;
 }
 
@@ -42,6 +43,7 @@ export interface P10ApprovalCardProps {
   onFocusCapture?: React.FocusEventHandler<HTMLElement>;
   onSubmitDecision?: (
     payload: P10ApprovalDecisionPayload,
+    meta?: P10DecisionSubmitMeta,
   ) => Promise<P10ApprovalReceipt | void> | P10ApprovalReceipt | void;
   onRetryPreview?: (proposalId: string) => void;
   onCreateScopedRule?: (rule: P10ScopedRuleSpec) => void;
@@ -62,8 +64,8 @@ function isPromiseLike<T>(value: unknown): value is PromiseLike<T> {
 }
 
 function defaultScopeForProposal(proposal: P10ApprovalProposal): string {
-  if (proposal.kind === "command") return proposal.command?.trim() || "npm test";
-  if (proposal.kind === "file_edit") return proposal.targetPath?.trim() || "src/**";
+  if (proposal.kind === "command") return proposal.command?.trim() || "";
+  if (proposal.kind === "file_edit") return proposal.targetPath?.trim() || "";
   return "";
 }
 
@@ -140,7 +142,7 @@ function ProposalPreviewBox({
         <div>
           <span className="text-fg-muted">Destination: </span>
           <code dir="ltr" className="unicode-bidi-isolate">
-            {proposal.destinationHost ?? "external-endpoint"}
+            {proposal.destinationHost ?? "host unreported"}
           </code>
         </div>
         {typeof proposal.payloadBytesEstimate === "number" ? (
@@ -367,7 +369,27 @@ export function P10ApprovalCard({
       ? "External network / deploy"
       : proposal.kind === "command"
         ? "Run workspace command"
-        : "Edit workspace file";
+        : proposal.kind === "unreported"
+          ? "Action kind unreported"
+          : "Edit workspace file";
+
+  const blastRadiusLabel = (() => {
+    const parts: string[] = [];
+    if (proposal.diffLines?.length) {
+      parts.push(`${proposal.diffLines.length} diff line${proposal.diffLines.length === 1 ? "" : "s"}`);
+    }
+    const effectiveTarget = editedTargetPath || proposal.targetPath;
+    if (effectiveTarget) parts.push(effectiveTarget);
+    if (proposal.kind === "command") {
+      parts.push(proposal.workingDir ? `shell · ${proposal.workingDir}` : "shell · workspace");
+    }
+    if (proposal.destinationHost) parts.push(`egress → ${proposal.destinationHost}`);
+    return parts.length > 0 ? parts.join(" · ") : null;
+  })();
+  const budgetLabel =
+    typeof proposal.payloadBytesEstimate === "number"
+      ? `≤ ${proposal.payloadBytesEstimate.toLocaleString("en-US")} B outbound`
+      : null;
 
   const dispatchDecision = useCallback(
     (
@@ -395,7 +417,6 @@ export function P10ApprovalCard({
 
       const fallback: P10ApprovalReceipt = {
         proposalId: proposal.id,
-        recordSeq: proposal.recordSeqCandidate ?? 1284,
         decision,
         summary: decision === "deny" && trimmedDeny ? `${proposal.title} — ${trimmedDeny}` : proposal.title,
         modifiedByUser: isModified,
@@ -406,7 +427,7 @@ export function P10ApprovalCard({
 
       setSubmitError(null);
       try {
-        const result = onSubmitDecision?.(payload);
+        const result = onSubmitDecision?.(payload, { proposalTitle: proposal.title });
         if (isPromiseLike<P10ApprovalReceipt | void>(result)) {
           setSubmitting(true);
           Promise.resolve(result)
@@ -435,10 +456,10 @@ export function P10ApprovalCard({
   );
 
   useEffect(() => {
-    if (!enableKeyboardShortcuts || activeReceipt || isClickOnlyGate) return;
+    if (!enableKeyboardShortcuts || activeReceipt) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || document.querySelector('[role="dialog"]')) return;
+      if (event.defaultPrevented || document.querySelector('[role="dialog"]:not([aria-modal="false"])')) return;
       if (!isTrustedUserEvent(event)) return;
       if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey) return;
       const focusedCard = document.activeElement?.closest("[data-p10-card]");
@@ -446,9 +467,13 @@ export function P10ApprovalCard({
 
       const lower = event.key.toLowerCase();
       if (lower === "y") {
+        // Allow stays pointer-gated on click-only (external-send) gates.
+        if (isClickOnlyGate) return;
         event.preventDefault();
         if (!isPreviewLocked) dispatchDecision("allow_once");
       } else if (lower === "n") {
+        // Deny is fail-safe — it can never leak — so it stays keyboard-
+        // reachable even on click-only gates, mirroring pointer Deny.
         event.preventDefault();
         dispatchDecision("deny");
       }
@@ -470,11 +495,12 @@ export function P10ApprovalCard({
         dispatchDecision("allow_once");
       },
       openScopedRule: () => {
-        if (activeReceipt || isPreviewLocked || isClickOnlyGate || submitting) return;
+        if (activeReceipt || isPreviewLocked || isClickOnlyGate || submitting) return false;
         setScopeOpen(true);
+        return true;
       },
       deny: () => {
-        if (activeReceipt || isClickOnlyGate || submitting) return;
+        if (activeReceipt || submitting) return;
         dispatchDecision("deny");
       },
     };
@@ -507,19 +533,23 @@ export function P10ApprovalCard({
           ) : null}
         </div>
         <span className="flex shrink-0 items-center gap-2">
-          {onOpenEvidenceSeq ? (
-            <button
-              type="button"
-              onClick={() => onOpenEvidenceSeq(activeReceipt.recordSeq)}
-              title={`Open Record #${activeReceipt.recordSeq} in Evidence`}
-              className="rounded-xs px-1 py-0.5 font-mono tabular-nums text-fg-muted hover:bg-canvas hover:text-accent hover:underline"
-            >
-              {`Record #${activeReceipt.recordSeq}`}
-            </button>
+          {typeof activeReceipt.recordSeq === "number" ? (
+            onOpenEvidenceSeq ? (
+              <button
+                type="button"
+                onClick={() => onOpenEvidenceSeq(activeReceipt.recordSeq!)}
+                title={`Open Record #${activeReceipt.recordSeq} in Evidence`}
+                className="rounded-xs px-1 py-0.5 font-mono tabular-nums text-fg-muted hover:bg-canvas hover:text-accent hover:underline"
+              >
+                {`Record #${activeReceipt.recordSeq}`}
+              </button>
+            ) : (
+              <span className="font-mono tabular-nums text-fg-muted">
+                {`Record #${activeReceipt.recordSeq}`}
+              </span>
+            )
           ) : (
-            <span className="font-mono tabular-nums text-fg-muted">
-              {`Record #${activeReceipt.recordSeq}`}
-            </span>
+            <span className="font-mono text-[11px] text-fg-dim">recorded — see tape</span>
           )}
           {onInspect ? (
             <Button size="sm" variant="ghost" onClick={onInspect}>
@@ -592,7 +622,7 @@ export function P10ApprovalCard({
         <span className="flex shrink-0 items-center gap-2">
           <span className="font-mono text-[11px] text-fg-muted">
             <code dir="ltr" className="unicode-bidi-isolate">
-              {`${proposal.modelId}@${proposal.modelVersion} · ${proposal.promptVersion}`}
+              {`${proposal.modelId}${proposal.modelVersion ? `@${proposal.modelVersion}` : ""} · ${proposal.promptVersion}`}
             </code>
           </span>
           {onInspect ? (
@@ -612,6 +642,27 @@ export function P10ApprovalCard({
           <dt className="font-medium text-fg-muted">Why</dt>
           <dd className="text-fg">{proposal.whyReason}</dd>
         </div>
+        {blastRadiusLabel ? (
+          <div>
+            <dt className="font-medium text-fg-muted">Blast radius</dt>
+            <dd className="break-all font-mono text-fg" dir="ltr">{blastRadiusLabel}</dd>
+          </div>
+        ) : null}
+        {budgetLabel ? (
+          <div>
+            <dt className="font-medium text-fg-muted">Budget</dt>
+            <dd className="tabular-nums text-fg">{budgetLabel}</dd>
+          </div>
+        ) : null}
+        {typeof proposal.recordSeqCandidate === "number" ? (
+          <div>
+            <dt className="font-medium text-fg-muted">Record plan</dt>
+            <dd className="text-fg">
+              Decision → platform tape{" "}
+              <span className="font-mono tabular-nums">{`#${proposal.recordSeqCandidate}`}</span>
+            </dd>
+          </div>
+        ) : null}
       </dl>
 
       <ProposalPreviewBox
@@ -735,8 +786,10 @@ export function P10ApprovalCard({
               lockReasonId={lockReasonId}
               onSave={(e) => {
                 if (!guardTrusted(e) || isPreviewLocked || isClickOnlyGate) return;
+                const trimmedScope = scopePattern.trim();
+                if (!trimmedScope) return;
                 const rule: P10ScopedRuleSpec = {
-                  scopePattern: scopePattern.trim() || defaultScopeForProposal(proposal),
+                  scopePattern: trimmedScope,
                   actionKind: proposal.kind,
                   modelId: proposal.modelId,
                   promptVersion: proposal.promptVersion,
@@ -757,8 +810,7 @@ export function P10ApprovalCard({
         <Button
           size="md"
           variant="danger-ghost"
-          clickOnly={isClickOnlyGate}
-          shortcutHint={showShortcuts ? "⌘⇧N" : undefined}
+          shortcutHint={enableKeyboardShortcuts ? "⌘⇧N" : undefined}
           onClick={(e) => {
             if (guardTrusted(e)) dispatchDecision("deny");
           }}

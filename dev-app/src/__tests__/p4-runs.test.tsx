@@ -89,7 +89,7 @@ describe("T4 Runs — receipt → evidence deep links", () => {
 
     // Real seq → deep link (row + session-stream tape row + LAST RECEIPT card).
     const row = screen.getByTestId("step-receipt-step-read-1");
-    await user.click(within(row).getByRole("button", { name: "#1280" }));
+    await user.click(within(row).getByRole("button", { name: "Open Record #1280 in Evidence" }));
     expect(onOpenEvidenceSeq).toHaveBeenCalledWith(1280);
 
     const lastReceipt = screen.getByTestId("session-last-receipt");
@@ -222,7 +222,7 @@ describe("T4 Runs — receipt inspector drawer", () => {
       />,
     );
 
-    const stream = screen.getByRole("region", { name: "Session event stream" });
+    const stream = screen.getByRole("region", { name: "Run event stream" });
     await user.click(within(stream).getByRole("button", { name: /command · pytest tests\/test_studio\.py -q/ }));
 
     const drawer = await screen.findByRole("dialog");
@@ -250,8 +250,8 @@ describe("T4 — record-audit routes to Evidence, never the frozen Security view
     expect(window.location.search).toContain("seq=1283");
     expect(window.location.search).not.toContain("view=security");
     // The deep link lands selected on the matching platform tape row.
-    const tapeRow = await screen.findByRole("button", { name: /#1283 · Edited file/ });
-    expect(tapeRow).toHaveAttribute("aria-pressed", "true");
+    const tapeRow = await screen.findByRole("option", { name: /#1283 · Edited file/ });
+    expect(tapeRow).toHaveAttribute("aria-selected", "true");
   });
 
   it("status bar chain affordance opens Evidence", async () => {
@@ -260,7 +260,7 @@ describe("T4 — record-audit routes to Evidence, never the frozen Security view
     await screen.findByRole("main");
 
     const statusBar = screen.getByRole("contentinfo", { name: /Workspace status bar/i });
-    await user.click(within(statusBar).getByRole("button", { name: /chain (verified|unverified|broken|checking)/i }));
+    await user.click(within(statusBar).getByRole("button", { name: /chain (verified|unverified|broken|checking|not checked|unreachable)/i }));
 
     await screen.findByRole("heading", { name: /EVIDENCE · \d+ records?/i });
     expect(viewNav().getByRole("button", { name: "Evidence" })).toHaveAttribute("aria-current", "page");
@@ -292,7 +292,7 @@ describe("T4 — record-audit routes to Evidence, never the frozen Security view
 
     await screen.findByRole("heading", { name: /EVIDENCE · \d+ records?/i });
     expect(window.location.search).toContain("seq=1279");
-    const tapeRow = await screen.findByRole("button", { name: /#1279 · Blocked external egress/ });
-    expect(tapeRow).toHaveAttribute("aria-pressed", "true");
+    const tapeRow = await screen.findByRole("option", { name: /#1279 · Blocked external egress/ });
+    expect(tapeRow).toHaveAttribute("aria-selected", "true");
   });
 });

@@ -577,7 +577,26 @@ def test_platform_api_end_to_end_routes(isolated_platform_client: TestClient) ->
         },
     )
     assert prd_create.status_code == 201
+    prd_id = prd_create.json()["id"]
     assert len(client.get("/v1/platform/product/prds").json()["prds"]) >= 1
+
+    criterion_patch = client.patch(
+        f"/v1/platform/product/prds/{prd_id}",
+        json={"workspace_id": "default", "criterion_index": 0, "met": True},
+    )
+    assert criterion_patch.status_code == 200
+    assert criterion_patch.json()["criteria_met"]["0"] is True
+    prds_after = client.get("/v1/platform/product/prds").json()["prds"]
+    assert next(p for p in prds_after if p["id"] == prd_id)["criteria_met"]["0"] is True
+
+    assert client.patch(
+        f"/v1/platform/product/prds/{prd_id}",
+        json={"workspace_id": "default", "criterion_index": 99, "met": True},
+    ).status_code == 422
+    assert client.patch(
+        "/v1/platform/product/prds/PRD-nonexistent",
+        json={"workspace_id": "default", "criterion_index": 0, "met": True},
+    ).status_code == 404
 
     issue_create = client.post(
         "/v1/platform/pm/issues",

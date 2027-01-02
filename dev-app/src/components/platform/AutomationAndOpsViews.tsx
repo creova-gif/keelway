@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { AgentCoharnessAndCiGatePanel } from "@/components/platform/AgentCoharnessAndCiGatePanel";
+import { initialAgentPool } from "@/lib/customAgents";
 import { BidirectionalKflowStudioPanel } from "@/components/platform/BidirectionalKflowStudioPanel";
 import { CostEconomicsPanel } from "@/components/platform/CostEconomicsPanel";
 import { CyclicKflowAndAutopilotPanel } from "@/components/platform/CyclicKflowAndAutopilotPanel";
@@ -25,19 +26,19 @@ import type { RbacRoleId } from "@/lib/platformRuntimeApi";
 import { recordDiagnostic } from "@/lib/diagnostics";
 
 const SEED_CLUSTER_NODES: ClusterNodeItem[] = [
-  { nodeId: "node-metal-local-01", runtime: "ollama_metal", runtimeLabel: "Apple Metal", region: "airgap_local", gpuModel: "Apple M-Series Metal Unified", totalVramGb: 32, freeVramGb: 32, status: "healthy", loadedModels: ["keelway-core:7b", "qwen2.5-coder:7b"] },
-  { nodeId: "node-vllm-us-01", runtime: "vllm", runtimeLabel: "vLLM", region: "us", gpuModel: "NVIDIA H100 80GB", totalVramGb: 160, freeVramGb: 160, status: "healthy", loadedModels: ["keelway-coder:14b-v2", "deepseek-r1:70b"] },
-  { nodeId: "node-vllm-eu-01", runtime: "vllm", runtimeLabel: "vLLM", region: "eu", gpuModel: "NVIDIA A100 80GB", totalVramGb: 80, freeVramGb: 80, status: "healthy", loadedModels: ["qwen2.5-coder:7b"] },
-  { nodeId: "node-ray-af-01", runtime: "ray_serve", runtimeLabel: "Ray Serve", region: "africa", gpuModel: "NVIDIA L40S 48GB", totalVramGb: 48, freeVramGb: 48, status: "healthy", loadedModels: ["keelway-core:7b"] },
+  { nodeId: "node-metal-local-01", runtime: "ollama_metal", runtimeLabel: "Apple Metal", region: "airgap_local", gpuModel: "Apple M-Series Metal Unified", totalVramGb: 32, freeVramGb: 32, status: "healthy", loadedModels: ["keelway-core:7b", "qwen2.5-coder:7b"], seeded: true },
+  { nodeId: "node-vllm-us-01", runtime: "vllm", runtimeLabel: "vLLM", region: "us", gpuModel: "NVIDIA H100 80GB", totalVramGb: 160, freeVramGb: 160, status: "healthy", loadedModels: ["keelway-coder:14b-v2", "deepseek-r1:70b"], seeded: true },
+  { nodeId: "node-vllm-eu-01", runtime: "vllm", runtimeLabel: "vLLM", region: "eu", gpuModel: "NVIDIA A100 80GB", totalVramGb: 80, freeVramGb: 80, status: "healthy", loadedModels: ["qwen2.5-coder:7b"], seeded: true },
+  { nodeId: "node-ray-af-01", runtime: "ray_serve", runtimeLabel: "Ray Serve", region: "africa", gpuModel: "NVIDIA L40S 48GB", totalVramGb: 48, freeVramGb: 48, status: "healthy", loadedModels: ["keelway-core:7b"], seeded: true },
 ];
 
 const SEED_MODEL_CANARIES: ModelCanaryItem[] = [
-  { modelId: "keelway-core:7b", stage: "stable", trafficWeightPct: 100 },
-  { modelId: "keelway-coder:14b-v2", stage: "canary", trafficWeightPct: 15 },
+  { modelId: "keelway-core:7b", stage: "stable", trafficWeightPct: 100, seeded: true },
+  { modelId: "keelway-coder:14b-v2", stage: "canary", trafficWeightPct: 15, seeded: true },
 ];
 
 const SEED_SETTLEMENT_SUMMARY: MarketplaceSettlementSummary = {
-  count: 14, grossUsd: 480.0, creatorPayoutUsd: 408.0, platformFeeUsd: 72.0, verifiedSplitLabel: "85% Creator / 15% Platform",
+  count: 14, grossUsd: 480.0, creatorPayoutUsd: 408.0, platformFeeUsd: 72.0, splitLabel: "85% Creator / 15% Platform", seeded: true,
 };
 
 const utcStamp = (): string => `${new Date().toISOString().slice(11, 19)} UTC`;
@@ -63,7 +64,7 @@ export function AutomationWorkspaceView({
   const [triggerSpec, setTriggerSpec] = useState("0 */6 * * *");
   const [tokenBudget, setTokenBudget] = useState(25000);
 
-  const [targetWfId, setTargetWfId] = useState<string>(workflows[0]?.id ?? "WF-01");
+  const [targetWfId, setTargetWfId] = useState<string>(workflows[0]?.id ?? "");
   const [stepLabel, setStepLabel] = useState("");
   const [stepAgentId, setStepAgentId] = useState("workflow-automator");
   const [stepRequiresP10, setStepRequiresP10] = useState(false);
@@ -113,18 +114,26 @@ export function AutomationWorkspaceView({
 
   const handleExecuteWorkflow = (wf: AutomationWorkflowItem) => {
     onRunWorkflow(wf.id);
+    if (!simulationEnabled) {
+      setTraceOpenByWf((prev) => ({ ...prev, [wf.id]: true }));
+      return;
+    }
     const ts = utcStamp();
     const entries = getEffectiveNodes(wf).map(
-      (n) => `[${ts}] [${n.id} · ${n.agentId}] ${n.label} -> PASSED${n.requiresP10 ? " (P-10 gate verified)" : ""} · ${n.lastOutput ?? "Receipt committed to Record."}`,
+      (n) => `[${ts}] [simulated] [${n.id} · ${n.agentId}] ${n.label} -> simulated${n.requiresP10 ? " (would hold for P-10 gate)" : ""} · ${n.lastOutput ?? "no receipt committed (simulated)."}`,
     );
-    setLocalStepsByWf((prev) => prev[wf.id] ? { ...prev, [wf.id]: prev[wf.id]!.map((n) => ({ ...n, status: "passed" })) } : prev);
+    setLocalStepsByWf((prev) => prev[wf.id] ? { ...prev, [wf.id]: prev[wf.id]!.map((n) => ({ ...n, status: "passed" as const, simulated: true })) } : prev);
     setTraceByWf((prev) => ({ ...prev, [wf.id]: [...(prev[wf.id] ?? []), ...entries] }));
     setTraceOpenByWf((prev) => ({ ...prev, [wf.id]: true }));
   };
 
   const handleRetryNode = (wf: AutomationWorkflowItem, node: WorkflowNodeItem) => {
     onRetryFailedNode(wf.id, node.id);
-    const line = `[${utcStamp()}] [${node.id} · ${node.agentId}] Retried "${node.label}" -> PASSED (allocated clean sandbox port & verified receipt)`;
+    if (!simulationEnabled) {
+      setTraceOpenByWf((prev) => ({ ...prev, [wf.id]: true }));
+      return;
+    }
+    const line = `[${utcStamp()}] [simulated] [${node.id} · ${node.agentId}] Retried "${node.label}" -> simulated (no sandbox allocated, no receipt committed)`;
     setTraceByWf((prev) => ({ ...prev, [wf.id]: [...(prev[wf.id] ?? []), line] }));
     setTraceOpenByWf((prev) => ({ ...prev, [wf.id]: true }));
   };
@@ -133,11 +142,11 @@ export function AutomationWorkspaceView({
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">Automation · KFlow DAG &amp; Scheduled Workflows</h1>
+          <h1 className="text-base font-semibold text-fg">Automation</h1>
           <p className="text-xs text-fg-muted">
             {experienceMode === "non_coder"
-              ? "Guided mode: Automate recurring business checks, notifications, and QA steps with visual progress and one-click retry."
-              : "Compile durable KFlow DAG specifications with node dependency graphs, cron/webhook triggers, and token budgets."}
+              ? "Automate recurring checks, notifications, and QA steps — visual progress and one-click retry."
+              : "Durable KFlow DAGs with dependency graphs, cron/webhook triggers, and token budgets."}
           </p>
         </div>
         <span className="font-mono text-[11px] text-fg-muted">{`${workflows.length} KFlow DAGs`}</span>
@@ -145,13 +154,13 @@ export function AutomationWorkspaceView({
 
       <BidirectionalKflowStudioPanel
         workspaceId={workspaceId}
-        workflowId={activeWorkflow?.id ?? "WF-01"}
+        workflowId={activeWorkflow?.id ?? ""}
         activeRbacRole={activeRbacRole}
       />
 
       <CyclicKflowAndAutopilotPanel
         workspaceId={workspaceId}
-        workflowId={activeWorkflow?.id ?? "WF-CYCLIC-01"}
+        workflowId={activeWorkflow?.id ?? ""}
         activeRbacRole={activeRbacRole}
       />
 
@@ -200,7 +209,7 @@ export function AutomationWorkspaceView({
         <label className="flex flex-col gap-1 text-xs text-fg-muted">
           <span>Lifecycle agent</span>
           <select aria-label="Lifecycle agent" value={stepAgentId} onChange={(e) => setStepAgentId(e.target.value)} className="min-h-ctrl-sm rounded-sm border border-border-control bg-canvas px-2 py-1 font-mono text-xs text-fg">
-            {INITIAL_LIFECYCLE_AGENTS.map((ag) => <option key={ag.id} value={ag.id}>{ag.id}</option>)}
+            {initialAgentPool().map((ag) => <option key={ag.id} value={ag.id}>{ag.id}</option>)}
           </select>
         </label>
         <label className="inline-flex min-h-ctrl-sm items-center gap-1.5 rounded-sm border border-border-control bg-canvas px-2.5 py-1 text-xs text-fg">
@@ -231,7 +240,9 @@ export function AutomationWorkspaceView({
               ? { dot: "bg-danger", text: "text-danger", label: "Failed" }
               : wf.lastRunStatus === "running"
                 ? { dot: "bg-running", text: "text-running", label: "Running" }
-                : { dot: "bg-fg-muted", text: "text-fg-muted", label: "Ready" };
+                : wf.lastRunStatus === "unreported"
+                  ? { dot: "bg-fg-muted", text: "text-fg-muted", label: "Unreported" }
+                  : { dot: "bg-fg-muted", text: "text-fg-muted", label: "Ready" };
           return (
             <article key={wf.id} className="space-y-3 rounded-md border border-border-strong bg-surface p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -246,7 +257,7 @@ export function AutomationWorkspaceView({
                     </span>
                   </div>
                   <div className="mt-0.5 font-mono text-[11px] text-fg-muted">
-                    {`Trigger: ${wf.triggerKind.toUpperCase()} (${wf.triggerSpec}) · Budget: ${wf.tokenBudget.toLocaleString()} tok`}
+                    {`Trigger: ${wf.triggerKind.toUpperCase()} (${wf.triggerSpec}) · ${wf.tokenBudget != null ? `Budget: ${wf.tokenBudget.toLocaleString()} tok` : "Budget unreported"}`}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -270,24 +281,24 @@ export function AutomationWorkspaceView({
                         <span className="font-medium text-fg">{node.label}</span>
                         <div className="flex items-center gap-1.5">
                           {node.requiresP10 ? (
-                            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-ochre">
+                            <span className="inline-flex items-center gap-1 font-mono text-[11px] text-ochre">
                               <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-ochre" />
                               P-10 Gate
                             </span>
                           ) : null}
-                          <span className={`inline-flex items-center gap-1 font-mono text-[10px] ${node.status === "failed" ? "text-danger" : node.status === "passed" ? "text-ok" : "text-fg-muted"}`}>
+                          <span className={`inline-flex items-center gap-1 font-mono text-[11px] ${node.status === "failed" ? "text-danger" : node.status === "passed" ? "text-ok" : "text-fg-muted"}`}>
                             <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${node.status === "failed" ? "bg-danger" : node.status === "passed" ? "bg-ok" : "bg-fg-muted"}`} />
-                            {node.status === "passed" ? "Passed" : node.status === "failed" ? "Failed" : "Ready"}
+                            {node.status === "passed" ? (node.simulated ? "Simulated" : "Passed") : node.status === "failed" ? "Failed" : node.status === "unreported" ? "Unreported" : "Ready"}
                           </span>
                         </div>
                       </div>
-                      <div className="font-mono text-[10px] text-fg-muted">
+                      <div className="font-mono text-[11px] text-fg-muted">
                         {`Agent: ${node.agentId}${node.dependsOn.length ? ` · after ${node.dependsOn.join(", ")}` : ""}`}
                       </div>
                       {node.errorDetail ? (
                         <p className="rounded-xs border border-danger/40 bg-danger-subtle px-2 py-1 text-[11px] text-danger">{node.errorDetail}</p>
                       ) : node.lastOutput ? (
-                        <p className="font-mono text-[10px] text-fg-muted">{node.lastOutput}</p>
+                        <p className="font-mono text-[11px] text-fg-muted">{node.lastOutput}</p>
                       ) : null}
                     </div>
                     {node.status === "failed" && simulationEnabled ? (
@@ -355,13 +366,12 @@ export function OperationsWorkspaceView({
   const handleToggleNodeDrain = (nodeId: string) => {
     const current = clusterNodes.find((n) => n.nodeId === nodeId);
     const action: "drain" | "restore" = current?.status === "drained" ? "restore" : "drain";
-    const previousStatus = current?.status;
-    setClusterNodes((prev) => prev.map((n) => (n.nodeId === nodeId ? { ...n, status: action === "drain" ? "drained" : "healthy" } : n)));
     void postClusterNodeAction(nodeId, action).then((res) => {
       if (!res.ok) {
         recordDiagnostic("api-failure", "platform", "cluster node action rejected");
-        setClusterNodes((prev) => prev.map((n) => (n.nodeId === nodeId && previousStatus ? { ...n, status: previousStatus } : n)));
+        return;
       }
+      setClusterNodes((prev) => prev.map((n) => (n.nodeId === nodeId ? { ...n, status: action === "drain" ? "drained" : "healthy" } : n)));
     });
   };
 
@@ -369,13 +379,13 @@ export function OperationsWorkspaceView({
     const privacyTier = schedRegion === "airgap_local" ? "air_gap" : "standard";
     if (isTestEnv) {
       const candidates = clusterNodes
-        .filter((n) => n.region === schedRegion && n.status === "healthy" && n.freeVramGb >= schedVramGb)
-        .sort((a, b) => (Number(b.loadedModels.includes(schedModel)) - Number(a.loadedModels.includes(schedModel))) || (b.freeVramGb - a.freeVramGb));
+        .filter((n) => n.region === schedRegion && n.status === "healthy" && (n.freeVramGb ?? 0) >= schedVramGb)
+        .sort((a, b) => (Number(b.loadedModels.includes(schedModel)) - Number(a.loadedModels.includes(schedModel))) || ((b.freeVramGb ?? 0) - (a.freeVramGb ?? 0)));
       if (candidates.length === 0) {
         setScheduleReceipt({ ok: false, message: `Fail-Closed: Insufficient VRAM / Drained — No healthy node in ${schedRegion} fits ${schedVramGb}GB VRAM for ${schedModel}.` });
       } else {
         const best = candidates[0]!;
-        setScheduleReceipt({ ok: true, message: `Scheduled on ${best.nodeId} (${best.runtimeLabel} · ${best.region} · ${schedVramGb}GB VRAM · ${privacyTier})` });
+        setScheduleReceipt({ ok: true, message: `[simulated] Placement preview on ${best.nodeId} (${best.runtimeLabel} · ${best.region ?? "region unreported"} · ${schedVramGb}GB VRAM · ${privacyTier}) — awaiting runtime confirmation` });
       }
     }
     void postClusterSchedule({ model_id: schedModel, required_vram_gb: schedVramGb, region: schedRegion, privacy_tier: privacyTier }).then((res) => {
@@ -388,7 +398,7 @@ export function OperationsWorkspaceView({
       const serverNodeId = typeof res.selected_node_id === "string" ? res.selected_node_id : null;
       const matching = serverNodeId ? clusterNodes.find((c) => c.nodeId === serverNodeId) : undefined;
       if (matching) {
-        setScheduleReceipt({ ok: true, message: `Scheduled on ${matching.nodeId} (${matching.runtimeLabel} · ${matching.region} · ${schedVramGb}GB VRAM · ${privacyTier})` });
+        setScheduleReceipt({ ok: true, message: `Scheduled on ${matching.nodeId} (${matching.runtimeLabel} · ${matching.region ?? "region unreported"} · ${schedVramGb}GB VRAM · ${privacyTier})` });
       } else if (!isTestEnv) {
         setScheduleReceipt({
           ok: true,
@@ -403,42 +413,43 @@ export function OperationsWorkspaceView({
   const handlePromoteCanary = () => {
     const target = modelCanaries.find((c) => c.stage === "canary") ?? modelCanaries.find((c) => c.modelId !== "keelway-core:7b") ?? modelCanaries[0];
     if (!target) return;
-    const previous = target;
-    setModelCanaries((prev) => prev.map((c) => (c.modelId === target.modelId ? { ...c, stage: "stable", trafficWeightPct: 100 } : c)));
     void postModelLifecycleAction("promote", { model_id: target.modelId, target_stage: "stable", traffic_weight_pct: 100 }).then((res) => {
       if (!res) {
         recordDiagnostic("api-failure", "platform", "canary promote rejected");
-        setModelCanaries((curr) => curr.map((c) => (c.modelId === previous.modelId ? previous : c)));
+        return;
       }
+      setModelCanaries((prev) => prev.map((c) => (c.modelId === target.modelId ? { ...c, stage: "stable", trafficWeightPct: 100 } : c)));
     });
   };
 
   const handleRollbackCanary = () => {
     const target = modelCanaries.find((c) => c.stage === "canary") ?? modelCanaries.find((c) => c.modelId !== "keelway-core:7b") ?? modelCanaries[modelCanaries.length - 1];
     if (!target) return;
-    const previous = target;
-    setModelCanaries((prev) => prev.map((c) => (c.modelId === target.modelId ? { ...c, stage: "deprecated", trafficWeightPct: 0 } : c)));
     void postModelLifecycleAction("rollback", { model_id: target.modelId, reason: "Operator canary rollback from Operations workspace" }).then((res) => {
       if (!res) {
         recordDiagnostic("api-failure", "platform", "canary rollback rejected");
-        setModelCanaries((curr) => curr.map((c) => (c.modelId === previous.modelId ? previous : c)));
+        return;
       }
+      setModelCanaries((prev) => prev.map((c) => (c.modelId === target.modelId ? { ...c, stage: "deprecated", trafficWeightPct: 0 } : c)));
     });
   };
 
   const tier = SUBSCRIPTION_TIERS[subscriptionTier];
   const dailyUsed = isTestEnv ? 42_000 : null;
-  const dailyCap = typeof tier.dailyOpenWeightTokens === "number" ? tier.dailyOpenWeightTokens : 2_500_000;
-  const quotaPct = dailyUsed === null ? null : Math.min(100, Math.round((dailyUsed / dailyCap) * 100));
+  const dailyCap = typeof tier.dailyOpenWeightTokens === "number" ? tier.dailyOpenWeightTokens : null;
+  const quotaPct =
+    dailyUsed === null || dailyCap === null || dailyCap === 0
+      ? null
+      : Math.min(100, Math.round((dailyUsed / dailyCap) * 100));
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-fg">Operations · Deployments, Cost Governance &amp; SLOs</h1>
-          <p className="text-xs text-fg-muted">Monitor managed deployments, P-10 human-confirmed rollbacks, OpenCore $0.00 local inference vs BYOM spend, and TTFT latency SLOs.</p>
+          <h1 className="text-base font-semibold text-fg">Operations</h1>
+          <p className="text-xs text-fg-muted">Deployments, spend, quotas, and latency SLOs for the fleet.</p>
         </div>
-        <span className="font-mono text-[11px] text-fg-muted">{`Active Tier · ${tier.badgeLabel}`}</span>
+        <span className="font-mono text-[11px] text-fg-muted">{`Quota ceiling · ${tier.badgeLabel} · local selection`}</span>
       </div>
 
       <CalloutBanner variant="spend-warn" title="BYOM Credential & Consumer-Subscription Compliance" description={BYOM_CONSUMER_COMPLIANCE_CALLOUT} safeStateNote="Keelway charges $0.00 token markup on authorized BYOM API keys and local OpenCore weights." />
@@ -448,18 +459,22 @@ export function OperationsWorkspaceView({
         <article className="space-y-2 rounded-md border border-border-strong bg-surface p-3.5">
           <h3 className="text-xs font-semibold text-fg">OpenCore vs BYOM Spend</h3>
           <div className="font-mono text-sm font-semibold text-accent">Local OpenCore: $0.00 / tok</div>
-          <div className="font-mono text-xs text-fg-muted">Authorized BYOM API: $4.18 vendor · $0.00 Keelway markup</div>
+          <div className="font-mono text-xs text-fg-muted">Authorized BYOM API: vendor spend unmetered — no ledger feed · $0.00 Keelway markup</div>
         </article>
         <article className="space-y-2 rounded-md border border-border-strong bg-surface p-3.5">
           <h3 className="text-xs font-semibold text-fg">Daily Open-Weight Pool Quota</h3>
           {dailyUsed === null ? (
-            <div className="font-mono text-xs text-fg-muted">{`Cap: ${dailyCap.toLocaleString()} tokens/day (${tier.rpmLimit} RPM) · live usage unavailable — no metering endpoint`}</div>
+            <div className="font-mono text-xs text-fg-muted">{`Cap: ${dailyCap === null ? "unlimited local" : `${dailyCap.toLocaleString()} tokens/day`} (${tier.rpmLimit} RPM) · live usage unavailable — no metering endpoint`}</div>
           ) : (
             <>
-              <div className="font-mono text-xs text-fg">{`${dailyUsed.toLocaleString()} / ${dailyCap.toLocaleString()} tokens (${tier.rpmLimit} RPM cap)`}</div>
-              <div role="progressbar" aria-label="Daily open-weight token quota" aria-valuenow={quotaPct ?? 0} aria-valuemin={0} aria-valuemax={100} className="h-2 w-full overflow-hidden rounded-xs bg-chrome">
-                <div className="h-full bg-accent" style={{ width: `${quotaPct ?? 0}%` }} />
-              </div>
+              <div className="font-mono text-xs text-fg">{`${dailyUsed.toLocaleString()} / ${dailyCap === null ? "unlimited local" : `${dailyCap.toLocaleString()} tokens`} (${tier.rpmLimit} RPM cap)`}</div>
+              {quotaPct === null ? (
+                <div className="font-mono text-xs text-fg-muted">Quota percentage unmeasurable — cap unreported</div>
+              ) : (
+                <div role="progressbar" aria-label="Daily open-weight token quota" aria-valuenow={quotaPct} aria-valuemin={0} aria-valuemax={100} className="h-2 w-full overflow-hidden rounded-xs bg-chrome">
+                  <div className="h-full bg-accent" style={{ width: `${quotaPct}%` }} />
+                </div>
+              )}
             </>
           )}
         </article>
@@ -528,9 +543,10 @@ export function OperationsWorkspaceView({
                   <div className="flex items-center gap-2">
                     <h3 className="text-xs font-semibold text-fg">{dep.environment}</h3>
                     <code className="font-mono text-xs text-accent">{dep.version}</code>
+                    {dep.seeded ? <SemanticBadge kind="seeded" /> : null}
                     <span className={`inline-flex items-center gap-1.5 text-[11px] ${dep.status === "rolled_back" ? "text-warning" : dep.status === "staging_ready" ? "text-ok" : "text-fg-muted"}`}>
                       <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${dep.status === "rolled_back" ? "bg-warning" : dep.status === "staging_ready" ? "bg-ok" : "bg-fg-muted"}`} />
-                      {dep.status === "rolled_back" ? "Rolled back with P-10 receipt" : dep.status === "staging_ready" ? "Staging Verified" : "Healthy"}
+                      {dep.status === "rolled_back" ? "Rolled back with P-10 receipt" : dep.status === "staging_ready" ? "Staging Ready" : "Healthy"}
                     </span>
                   </div>
                   <div className="font-mono text-[11px] text-fg-muted">{`${dep.url} · Last deploy: ${dep.lastDeployedAt}${dep.rollbackReceipt ? ` · ${dep.rollbackReceipt}` : ""}`}</div>
@@ -554,7 +570,7 @@ export function OperationsWorkspaceView({
       <section aria-label="Multi-node GPU cluster and model canary rollout" className="space-y-3 rounded-md border border-border-strong bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-fg">Multi-Node GPU Cluster &amp; Model Canary Rollout</h2>
-          <span className="font-mono text-[11px] text-fg-muted">{`${clusterNodes.filter((n) => n.status !== "drained").length}/${clusterNodes.length} Nodes Active`}</span>
+          <span className="font-mono text-[11px] text-fg-muted">{`${clusterNodes.filter((n) => n.status === "healthy").length}/${clusterNodes.length} Nodes Active`}</span>
         </div>
         {clusterNodes.length === 0 ? (
           <p className="rounded-sm border border-border bg-canvas px-3 py-2.5 text-xs text-fg-muted">
@@ -564,17 +580,19 @@ export function OperationsWorkspaceView({
         <div className="grid gap-2.5 md:grid-cols-2">
           {clusterNodes.map((node) => {
             const isDrained = node.status === "drained";
+            const isUnhealthy = node.status === "unhealthy";
             return (
               <article key={node.nodeId} className="flex flex-wrap items-center justify-between gap-2.5 rounded-sm bg-canvas p-3">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-mono text-xs font-semibold text-fg">{node.nodeId}</h3>
-                    <span className={`inline-flex items-center gap-1.5 text-[11px] ${isDrained ? "text-warning" : "text-fg-muted"}`}>
-                      <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${isDrained ? "bg-warning" : "bg-ok"}`} />
-                      {isDrained ? "Drained" : "Healthy"}
+                    {node.seeded ? <SemanticBadge kind="seeded" /> : null}
+                    <span className={`inline-flex items-center gap-1.5 text-[11px] ${isDrained ? "text-warning" : isUnhealthy ? "text-danger" : "text-fg-muted"}`}>
+                      <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${isDrained ? "bg-warning" : isUnhealthy ? "bg-danger" : node.status === "healthy" ? "bg-ok" : "bg-fg-muted"}`} />
+                      {isDrained ? "Drained" : isUnhealthy ? "Unhealthy" : node.status === "healthy" ? "Healthy" : "status unreported"}
                     </span>
                   </div>
-                  <div className="font-mono text-[11px] text-fg-muted">{`${node.runtimeLabel} · ${node.totalVramGb}GB · ${node.region}`}</div>
+                  <div className="font-mono text-[11px] text-fg-muted">{`${node.runtimeLabel} · ${node.totalVramGb !== undefined ? `${node.totalVramGb}GB` : "VRAM unreported"} · ${node.region ?? "region unreported"}`}</div>
                 </div>
                 <Button size="sm" variant={isDrained ? "warning-cta" : "secondary"} aria-label={`${isDrained ? "Restore Node" : "Drain Node"} ${node.nodeId}`} onClick={() => handleToggleNodeDrain(node.nodeId)}>
                   {isDrained ? "Restore Node" : "Drain Node"}
@@ -626,7 +644,8 @@ export function OperationsWorkspaceView({
             {modelCanaries.map((canary) => (
               <span key={canary.modelId} className="inline-flex items-center gap-1.5 rounded-xs border border-border-strong bg-chrome px-2.5 py-1 font-mono text-xs text-fg">
                 <span className="text-accent">{canary.modelId}</span>
-                <span className="text-fg-muted">{`${canary.trafficWeightPct}% ${canary.stage}`}</span>
+                <span className="text-fg-muted">{`${canary.trafficWeightPct !== undefined ? `${canary.trafficWeightPct}%` : "weight unreported"} ${canary.stage}`}</span>
+                {canary.seeded ? <SemanticBadge kind="seeded" /> : null}
               </span>
             ))}
           </div>
@@ -640,12 +659,15 @@ export function OperationsWorkspaceView({
       <section aria-label="Marketplace settlement and creator payout ledger" className="space-y-3 rounded-md border border-border-strong bg-surface p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-fg">Marketplace Settlement &amp; Creator Payout Ledger</h2>
-          {settlement ? (
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-ok">
-              <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-ok" />
-              {settlement.verifiedSplitLabel}
-            </span>
-          ) : null}
+          <span className="flex items-center gap-1.5">
+            {settlement?.seeded ? <SemanticBadge kind="seeded" /> : null}
+            {settlement?.splitLabel ? (
+              <span className="inline-flex items-center gap-1.5 text-[11px] text-ok">
+                <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-ok" />
+                {settlement.splitLabel}
+              </span>
+            ) : null}
+          </span>
         </div>
         {settlement === null ? (
           <p className="rounded-sm border border-border bg-chrome px-3 py-2.5 text-xs text-fg-muted">
@@ -654,16 +676,16 @@ export function OperationsWorkspaceView({
         ) : (
         <div className="grid gap-3 md:grid-cols-3">
           <div className="rounded-sm border border-border bg-chrome p-2.5">
-            <div className="text-[11px] text-fg-muted">Verified Gross Volume (USD)</div>
-            <div className="mt-0.5 font-mono text-sm font-semibold text-fg">{`$${settlement.grossUsd.toFixed(2)} USD`}</div>
+            <div className="text-[11px] text-fg-muted">Gross Volume (USD)</div>
+            <div className="mt-0.5 font-mono text-sm font-semibold text-fg">{settlement.grossUsd === null ? "unreported" : `$${settlement.grossUsd.toFixed(2)} USD`}</div>
           </div>
           <div className="rounded-sm border border-border bg-chrome p-2.5">
-            <div className="text-[11px] text-fg-muted">Creator Payout (85% Split)</div>
-            <div className="mt-0.5 font-mono text-sm font-semibold text-accent">{`$${settlement.creatorPayoutUsd.toFixed(2)} USD`}</div>
+            <div className="text-[11px] text-fg-muted">Creator Payout</div>
+            <div className="mt-0.5 font-mono text-sm font-semibold text-accent">{settlement.creatorPayoutUsd === null ? "unreported" : `$${settlement.creatorPayoutUsd.toFixed(2)} USD`}</div>
           </div>
           <div className="rounded-sm border border-border bg-chrome p-2.5">
-            <div className="text-[11px] text-fg-muted">Platform Fee (15% Split)</div>
-            <div className="mt-0.5 font-mono text-sm font-semibold text-fg">{`$${settlement.platformFeeUsd.toFixed(2)} USD`}</div>
+            <div className="text-[11px] text-fg-muted">Platform Fee</div>
+            <div className="mt-0.5 font-mono text-sm font-semibold text-fg">{settlement.platformFeeUsd === null ? "unreported" : `$${settlement.platformFeeUsd.toFixed(2)} USD`}</div>
           </div>
         </div>
         )}

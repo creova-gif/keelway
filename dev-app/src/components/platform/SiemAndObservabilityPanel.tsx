@@ -74,19 +74,19 @@ export function SiemAndObservabilityPanel({
 
   return (
     <section
-      aria-label="SIEM audit streaming and OpenTelemetry observability"
+      aria-labelledby="siem-observability-title"
       className="space-y-3 rounded-md border border-border-strong bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div>
-          <h2 className="text-sm font-semibold text-fg">
-            Tamper-Evident SIEM Audit Streaming &amp; OpenTelemetry Observability
+          <h2 id="siem-observability-title" className="text-sm font-semibold text-fg">
+            SIEM Export &amp; Observability
           </h2>
           <p className="text-xs text-fg-muted">
-            Export hash-chained Record audit events in OCSF v1.1, ArcSight CEF, or NDJSON alongside live Prometheus &amp; OTLP runtime counters.
+            Stream hash-chained audit events to SIEM formats alongside live runtime metrics.
           </p>
         </div>
-        <SemanticBadge kind="live" labelOverride={`Telemetry · ${workspaceId}`} />
+        <SemanticBadge kind={telemetry?.source === "live" ? "live" : "unmeasured"} labelOverride={`Telemetry · ${workspaceId}`} />
       </div>
 
       {errorBanner ? (
@@ -103,7 +103,7 @@ export function SiemAndObservabilityPanel({
               <p className="font-mono text-[11px] text-fg-muted">OCSF v1.1 · ArcSight CEF · NDJSON / JSONL</p>
             </div>
             {siemBatch ? (
-              <SemanticBadge kind="passed" labelOverride={`${siemBatch.format.toUpperCase()} · ${siemBatch.record_count} events`} />
+              <SemanticBadge kind={siemBatch.simulated ? "unmeasured" : "passed"} labelOverride={`${siemBatch.format.toUpperCase()} · ${siemBatch.record_count} events${siemBatch.simulated ? " · simulated" : ""}`} />
             ) : null}
           </div>
 
@@ -134,9 +134,9 @@ export function SiemAndObservabilityPanel({
                 </span>
                 <code
                   className="max-w-[240px] truncate font-mono text-xs text-accent"
-                  title={siemBatch.batch_sha256}
+                  title={siemBatch.simulated ? `local digest ${siemBatch.batch_sha256 ?? "unreported"}` : siemBatch.batch_sha256 ?? "unreported"}
                 >
-                  {siemBatch.batch_sha256}
+                  {siemBatch.simulated ? `local digest ${siemBatch.batch_sha256 ?? "unreported"}` : siemBatch.batch_sha256 ?? "unreported"}
                 </code>
               </div>
               <pre
@@ -158,7 +158,12 @@ export function SiemAndObservabilityPanel({
         <div className="space-y-3 rounded-sm border border-border bg-chrome p-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-xs font-semibold text-fg">Live Prometheus &amp; OpenTelemetry OTLP Metrics</h3>
+              <h3 className="text-xs font-semibold text-fg">
+                Prometheus &amp; OpenTelemetry OTLP Metrics
+                {telemetry?.source === "local_fallback" ? (
+                  <span className="ml-1.5 rounded-xs bg-ochre/15 px-1 py-0.5 text-[10px] font-medium text-ochre">simulated</span>
+                ) : null}
+              </h3>
               <p className="font-mono text-[11px] text-fg-muted">/v1/platform/observability/metrics</p>
             </div>
             <Button size="sm" variant="secondary" loading={telemetryBusy} onClick={() => { void handleRefreshTelemetry(); }}>
@@ -169,9 +174,9 @@ export function SiemAndObservabilityPanel({
           <div className="grid gap-2 sm:grid-cols-2">
             {METRIC_COUNTER_KEYS.map((metricKey) => (
               <div key={metricKey} className="rounded-xs border border-border bg-canvas px-2.5 py-1.5 font-mono">
-                <div className="truncate text-[10px] text-fg-muted" title={metricKey}>{metricKey}</div>
+                <div className="truncate text-[11px] text-fg-muted" title={metricKey}>{metricKey}</div>
                 <div className="mt-0.5 text-xs font-semibold text-accent">
-                  {telemetry ? telemetry.counters[metricKey] : 0}
+                  {telemetry?.counters[metricKey] ?? "unmeasured"}
                 </div>
               </div>
             ))}

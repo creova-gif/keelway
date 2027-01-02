@@ -9,13 +9,13 @@ import type {
   ProductPrdItem,
 } from "@/lib/platformData";
 
-function deterministicShortHash(text: string): string {
+function deterministicClientFingerprint(text: string): string {
   let h = 2166136261;
   for (let i = 0; i < text.length; i += 1) {
     h ^= text.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
-  return `sha256:${(h >>> 0).toString(16).padStart(8, "0")}e4b9`;
+  return `fnv1a:${(h >>> 0).toString(16).padStart(8, "0")}`;
 }
 
 export function scanMarketplacePackageClient(input: MarketplaceScanInput): MarketplaceScanReport {
@@ -66,7 +66,7 @@ export function scanMarketplacePackageClient(input: MarketplaceScanInput): Marke
   return {
     passed: findings.length === 0,
     riskGrade: findings.length > 0 ? "BLOCKED" : input.requiresP10Approval ? "A" : "B",
-    manifestSha256: deterministicShortHash(`${input.name}:${input.category}:${input.instructions}`),
+    manifestSha256: deterministicClientFingerprint(`${input.name}:${input.category}:${input.instructions}`),
     revenueSplitLabel,
     findings,
   };
@@ -92,8 +92,8 @@ export function validateByomCredentialClient(
   }
   return {
     valid: true,
-    code: "AUTHORIZED_BYOM_CREDENTIAL",
-    message: `Verified ${provider} ${credentialKind === "self_hosted_endpoint" ? "self-hosted endpoint" : "API credential"} · $0.00 Keelway token markup.`,
+    code: "FORMAT_CHECK_PASSED_NOT_PROVIDER_VERIFIED",
+    message: `Format check passed for ${provider} ${credentialKind === "self_hosted_endpoint" ? "self-hosted endpoint" : "API credential"} — not verified against the provider. $0.00 Keelway token markup.`,
   };
 }
 
@@ -102,7 +102,7 @@ export function generateLocalBlueprint(
   templateLabel = "Governed Full-Stack App",
   seqOffset = 0,
 ): GeneratedProjectBlueprint {
-  const cleanIdea = rawIdea.trim() || "Internal Operations Approval Portal";
+  const cleanIdea = rawIdea.trim() || "Untitled app idea";
   const slug = cleanIdea.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 28) || "app";
   const baseNum = 201 + seqOffset * 4;
   const prdId = `PRD-NC-${10 + seqOffset}`;
@@ -115,6 +115,7 @@ export function generateLocalBlueprint(
     riceScore: 89,
     releaseStage: "in_delivery",
     linkedIssueIds: issueIds,
+    seeded: true,
     acceptanceCriteria: [
       { id: `${prdId}-ac1`, text: `Scaffold responsive UI & typed API routes for ${cleanIdea}`, met: true },
       { id: `${prdId}-ac2`, text: "Enforce RBAC permissions & P-10 human approval on destructive actions", met: true },
@@ -123,9 +124,9 @@ export function generateLocalBlueprint(
   };
 
   const issues: PmIssueItem[] = [
-    { id: issueIds[0]!, title: `Design data schema & UI views for ${cleanIdea}`, status: "todo", priority: "high", sprint: "Sprint 15 · Blueprint Delivery", milestone: "Blueprint v1", dependencies: [], assignedAgentId: "nocode-app-builder", linkedPrdId: prdId },
-    { id: issueIds[1]!, title: `Wire KFlow notifications & RBAC rules for ${cleanIdea}`, status: "todo", priority: "high", sprint: "Sprint 15 · Blueprint Delivery", milestone: "Blueprint v1", dependencies: [issueIds[0]!], assignedAgentId: "workflow-automator", linkedPrdId: prdId },
-    { id: issueIds[2]!, title: `Run sandboxed QA & P-10 launch gate for ${cleanIdea}`, status: "backlog", priority: "medium", sprint: "Sprint 15 · Blueprint Delivery", milestone: "Blueprint v1", dependencies: [issueIds[1]!], assignedAgentId: "qa-ci-runner", linkedPrdId: prdId },
+    { id: issueIds[0]!, title: `Design data schema & UI views for ${cleanIdea}`, status: "todo", priority: "high", dependencies: [], assignedAgentId: "nocode-app-builder", linkedPrdId: prdId, seeded: true },
+    { id: issueIds[1]!, title: `Wire KFlow notifications & RBAC rules for ${cleanIdea}`, status: "todo", priority: "high", dependencies: [issueIds[0]!], assignedAgentId: "workflow-automator", linkedPrdId: prdId, seeded: true },
+    { id: issueIds[2]!, title: `Run sandboxed QA & P-10 launch gate for ${cleanIdea}`, status: "backlog", priority: "medium", dependencies: [issueIds[1]!], assignedAgentId: "qa-ci-runner", linkedPrdId: prdId, seeded: true },
   ];
 
   const workflow: AutomationWorkflowItem = {
@@ -135,6 +136,7 @@ export function generateLocalBlueprint(
     triggerSpec: `blueprint.commit (${slug})`,
     lastRunStatus: "ready",
     tokenBudget: 30_000,
+    seeded: true,
     nodes: [
       { id: `${slug}-n1`, label: "Scaffold UI & API schema", agentId: "nocode-app-builder", dependsOn: [], status: "passed" },
       { id: `${slug}-n2`, label: "Automated QA & security scan", agentId: "qa-ci-runner", dependsOn: [`${slug}-n1`], status: "ready" },
@@ -150,8 +152,8 @@ export function generateLocalBlueprint(
     workflow,
     assignedTeamId: "team-idea-to-prod",
     assignedTeamName: "Idea-to-Production Squad",
-    previewUrl: `http://127.0.0.1:7420/preview/${slug}`,
     generatedAt: "just now",
+    seeded: true,
   };
 }
 

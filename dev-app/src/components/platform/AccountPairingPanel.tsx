@@ -106,7 +106,7 @@ export function AccountPairingPanel(): React.JSX.Element {
             enables the mobile companion on your local network.
           </p>
         </div>
-        <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+        <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
           Local-first
         </span>
       </div>
@@ -119,9 +119,9 @@ export function AccountPairingPanel(): React.JSX.Element {
 
       {runtimeFingerprint ? (
         <div className="flex items-center gap-2 rounded-xs border border-border bg-chrome px-3 py-2">
-          <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-fg-dim">runtime fp</span>
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-fg-dim">runtime fp</span>
           <code className="font-mono text-[11px] text-fg">{runtimeFingerprint}</code>
-          <span className="text-[10px] text-fg-dim">— the paired phone shows the same value; compare before trusting a device</span>
+          <span className="text-[11px] text-fg-dim">— the paired phone shows the same value; compare before trusting a device</span>
         </div>
       ) : null}
 
@@ -143,7 +143,7 @@ export function AccountPairingPanel(): React.JSX.Element {
 
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-fg-dim">Paired devices</h3>
+          <h3 className="font-mono text-[11px] uppercase tracking-[0.12em] text-fg-dim">Paired devices</h3>
           <Button size="sm" variant="secondary" disabled={pairingBusy} onClick={() => void handleStartPairing()}>
             {pairingBusy ? "Minting code…" : "Start pairing"}
           </Button>
@@ -175,17 +175,17 @@ export function AccountPairingPanel(): React.JSX.Element {
                         labelOverride={status}
                       />
                     </div>
-                    <p className="font-mono text-[10px] text-fg-dim">
+                    <p className="font-mono text-[11px] text-fg-dim">
                       paired {formatWhen(token.createdAt)}
                       {token.lastUsedAt ? ` · last seen ${formatWhen(token.lastUsedAt)}` : " · never connected"}
                       {token.expiresAt ? ` · expires ${formatWhen(token.expiresAt)}` : ""}
                     </p>
                     <div className="flex flex-wrap items-center gap-1 pt-0.5">
-                      <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-fg-dim">grants</span>
+                      <span className="font-mono text-[11px] uppercase tracking-[0.1em] text-fg-dim">grants</span>
                       {(ROLE_GRANTS[token.role] ?? [token.role || "unknown"]).map((grant) => (
                         <span
                           key={grant}
-                          className="rounded-xs border border-border bg-surface px-1.5 py-px font-mono text-[9px] text-fg-muted"
+                          className="rounded-xs border border-border bg-surface px-1.5 py-px font-mono text-[11px] text-fg-muted"
                         >
                           {grant}
                         </span>
@@ -215,7 +215,7 @@ export function AccountPairingPanel(): React.JSX.Element {
         ) : null}
       </div>
 
-      <p className="border-t border-border pt-2 text-[10px] text-fg-dim">
+      <p className="border-t border-border pt-2 text-[11px] text-fg-dim">
         Remote egress requires posture approval — a paired phone can never widen the air-gap boundary, and
         revoking a device takes effect on its next request.
       </p>

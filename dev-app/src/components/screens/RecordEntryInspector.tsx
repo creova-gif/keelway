@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { CalloutBanner } from "@/components/ui/CalloutBanner";
+import { HashCode } from "@/components/ui/HashCode";
 import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import type {
   AuditMerkleProof,
@@ -15,12 +16,12 @@ export interface ExportBundleReceipt {
   jsonlLines: number;
   csvRows: number;
   hasPythonVerifier: boolean;
-  chainStatus: "verified" | "broken";
+  chainStatus: "verified" | "broken" | "unverified";
   anchor?: {
     headHash: string;
     signature: string;
     anchoredAt: string;
-    entriesCount: number;
+    entriesCount: number | null;
   } | null;
 }
 
@@ -68,13 +69,19 @@ export function RecordChainCallouts({
           title={`Chain broken at entry #${brokenSeq}: hash doesn't match the previous entry`}
           description={`Entries after #${brokenSeq} can't be trusted.`}
           safeStateNote={
-            chainState.expectedPrevHash && chainState.actualPrevHash
-              ? `Expected prev ${chainState.expectedPrevHash.slice(0, 12)}… · recorded ${chainState.actualPrevHash.slice(0, 12)}…`
-              : undefined
+            chainState.expectedPrevHash && chainState.actualPrevHash ? (
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span>Expected prev</span>
+                <HashCode value={chainState.expectedPrevHash} className="max-w-[240px] text-fg" />
+                <span aria-hidden="true">·</span>
+                <span>recorded</span>
+                <HashCode value={chainState.actualPrevHash} className="max-w-[240px] text-fg" />
+              </span>
+            ) : undefined
           }
           actions={
             <>
-              <Button size="sm" variant="danger" onClick={() => onOpenBrokenEntry(brokenSeq)}>
+              <Button size="sm" variant="secondary" onClick={() => onOpenBrokenEntry(brokenSeq)}>
                 {`Open entry #${brokenSeq}`}
               </Button>
               <Button size="sm" variant="secondary" loading={isExporting} onClick={onExportBundle}>
@@ -89,15 +96,13 @@ export function RecordChainCallouts({
           title={`Chain verified · ${verifiedTotal} entries · no gaps`}
           description={
             chainState.merkleRoot ? (
-              <span>
+              <span className="flex flex-wrap items-center gap-1.5">
                 Merkle root{" "}
-                <code dir="ltr" className="unicode-bidi-isolate font-mono text-fg">
-                  {`${chainState.merkleRoot.slice(0, 16)}…`}
-                </code>
+                <HashCode value={chainState.merkleRoot} className="max-w-[260px] text-fg" />
               </span>
             ) : undefined
           }
-          safeStateNote={chainState.verifiedAt ? `Verified at ${chainState.verifiedAt}` : undefined}
+          safeStateNote={chainState.verifiedAt && chainState.verifiedAt !== "unreported" ? `Verified at ${chainState.verifiedAt}` : undefined}
         />
       ) : (
         <div className="rounded-md border border-border-strong bg-surface px-3.5 py-2 font-mono text-xs text-fg-muted">
@@ -121,9 +126,16 @@ export function RecordChainCallouts({
               {`JSONL (${exportReceipt.jsonlLines} lines) + CSV (${exportReceipt.csvRows} rows) + standalone Python SHA-256 verifier · chain=${exportReceipt.chainStatus} · ${exportReceipt.generatedAt}`}
             </div>
             <div className="font-mono text-[11px] tabular-nums text-fg-muted" data-testid="export-anchor-line">
-              {exportReceipt.anchor
-                ? `signed head anchor · head ${exportReceipt.anchor.headHash.slice(0, 12)}… · ${exportReceipt.anchor.entriesCount} entries · sig ${exportReceipt.anchor.signature.slice(0, 12)}…`
-                : "unsigned export — runtime did not return a signed head anchor"}
+              {exportReceipt.anchor ? (
+                <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                  <span>signed head anchor · head</span>
+                  <HashCode value={exportReceipt.anchor.headHash} className="max-w-[220px] text-fg" />
+                  <span>{`· ${exportReceipt.anchor.entriesCount ?? "unreported"} entries · sig`}</span>
+                  <HashCode value={exportReceipt.anchor.signature} className="max-w-[220px] text-fg" />
+                </span>
+              ) : (
+                "unsigned export — runtime did not return a signed head anchor"
+              )}
             </div>
           </div>
           <Button size="sm" variant="ghost" onClick={onDismissExportReceipt}>
@@ -141,13 +153,15 @@ export function RecordOutcomeBadge({
   outcome: RecordOutcomeKind;
 }): React.JSX.Element {
   const spec =
-    outcome === "passed"
-      ? { dot: "bg-ok", text: "text-ok", label: "Passed" }
-      : outcome === "ready"
-        ? { dot: "bg-fg-muted", text: "text-fg-muted", label: "Ready" }
-        : outcome === "allowed"
-          ? { dot: "bg-fg-muted", text: "text-fg", label: "Allowed" }
-          : { dot: "bg-danger", text: "text-danger", label: outcome === "denied" ? "Denied" : outcome === "blocked" ? "Blocked" : "Failed" };
+    outcome === "unreported"
+      ? { dot: "bg-fg-muted", text: "text-fg-muted", label: "Unreported" }
+      : outcome === "passed"
+        ? { dot: "bg-ok", text: "text-ok", label: "Passed" }
+        : outcome === "ready"
+          ? { dot: "bg-fg-muted", text: "text-fg-muted", label: "Ready" }
+          : outcome === "allowed"
+            ? { dot: "bg-fg-muted", text: "text-fg", label: "Allowed" }
+            : { dot: "bg-danger", text: "text-danger", label: outcome === "denied" ? "Denied" : outcome === "blocked" ? "Blocked" : "Failed" };
   return (
     <span className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${spec.text}`}>
       <span aria-hidden="true" className={`inline-block h-1.5 w-1.5 rounded-full ${spec.dot}`} />
@@ -178,10 +192,10 @@ export function RecordEntryInspector({
   fetchMerkleProofFn,
 }: RecordEntryInspectorProps): React.JSX.Element {
   const [proofState, setProofState] = useState<{
-    seq: number;
+    seq: number | null;
     status: "loading" | "ready" | "error";
     proof: AuditMerkleProof | null;
-  }>(() => ({ seq: entry.seq, status: "loading", proof: null }));
+  }>(() => ({ seq: entry.seq, status: entry.seq === null ? "error" : "loading", proof: null }));
 
   const fetchProofRef = useRef(fetchMerkleProofFn);
   fetchProofRef.current = fetchMerkleProofFn;
@@ -189,6 +203,12 @@ export function RecordEntryInspector({
   useEffect(() => {
     let cancelled = false;
     const targetSeq = entry.seq;
+    // No ledger seq reported — there is nothing to verify; show the honest
+    // "verification unavailable" state instead of a fabricated proof lookup.
+    if (targetSeq === null) {
+      setProofState({ seq: null, status: "error", proof: null });
+      return undefined;
+    }
     setProofState({ seq: targetSeq, status: "loading", proof: null });
 
     Promise.resolve()
@@ -218,6 +238,7 @@ export function RecordEntryInspector({
   const isAfterBrokenEntry =
     chainState.status === "broken" &&
     typeof chainState.brokenAtSeq === "number" &&
+    entry.seq !== null &&
     entry.seq > chainState.brokenAtSeq;
 
   const route = entry.fourDRoute;
@@ -300,7 +321,7 @@ export function RecordEntryInspector({
               <dt className="text-fg-muted">Who</dt>
               <dd className="text-end text-fg">
                 <span>{entry.actorLabel}</span>{" "}
-                <span className="rounded-xs border border-border-control bg-surface-elevated px-1 font-mono text-[10px] text-fg-muted">
+                <span className="rounded-xs border border-border-control bg-surface-elevated px-1 font-mono text-[11px] text-fg-muted">
                   {entry.actorKind}
                 </span>
               </dd>
@@ -323,9 +344,9 @@ export function RecordEntryInspector({
             <div className="flex items-baseline justify-between gap-2 pt-0.5">
               <dt className="text-fg-muted">Approval</dt>
               <dd className="text-end text-fg">
-                <span className="font-medium">{entry.approvalLabel}</span>
-                <span className="ms-1.5 font-mono text-[10px] text-fg-muted">
-                  {entry.approvedByHuman ? "· Human P-10" : "· Policy"}
+                <span className="font-medium">{entry.approvalLabel ?? "not recorded"}</span>
+                <span className="ms-1.5 font-mono text-[11px] text-fg-muted">
+                  {entry.approvedByHuman === true ? "· Human P-10" : entry.approvedByHuman === false ? "· Policy" : ""}
                 </span>
               </dd>
             </div>
@@ -337,7 +358,9 @@ export function RecordEntryInspector({
             Model & Prompt Provenance
           </h3>
           <div className="font-mono text-xs tabular-nums text-fg">
-            {`${entry.modelId} ${entry.modelVersion} · prompt ${entry.promptVersion}`}
+            {entry.modelId
+              ? `${entry.modelId}${entry.modelVersion ? ` ${entry.modelVersion}` : ""}${entry.promptVersion ? ` · prompt ${entry.promptVersion}` : ""}`
+              : "not recorded"}
           </div>
           <div className="space-y-0.5">
             <div className="text-[11px] text-fg-muted">System prompt hash</div>
@@ -345,7 +368,7 @@ export function RecordEntryInspector({
               dir="ltr"
               className="unicode-bidi-isolate block break-all rounded-xs border border-border bg-code px-2 py-1 font-mono text-[11px] text-fg"
             >
-              {entry.systemPromptHash}
+              {entry.systemPromptHash ?? "not recorded"}
             </code>
           </div>
         </div>
@@ -453,7 +476,9 @@ export function RecordEntryInspector({
               Merkle Inclusion Proof
             </h3>
             {effectiveProofStatus === "ready" && effectiveProof ? (
-              effectiveProof.verified ? (
+              effectiveProof.verified === null ? (
+                <SemanticBadge kind="unmeasured" labelOverride="Verification unavailable" />
+              ) : effectiveProof.verified ? (
                 <SemanticBadge kind="passed" labelOverride="Verified" />
               ) : (
                 <SemanticBadge kind="failed" labelOverride="Unverified" />
@@ -493,9 +518,7 @@ export function RecordEntryInspector({
                       className="flex items-center justify-between gap-2 rounded-xs border border-border bg-code px-2 py-1 font-mono text-[11px]"
                     >
                       <span className="text-fg-muted">{`${idx + 1}. ${sibling.position}`}</span>
-                      <code dir="ltr" className="unicode-bidi-isolate text-fg-muted">
-                        {`${sibling.hash.slice(0, 16)}…`}
-                      </code>
+                      <HashCode value={sibling.hash} className="max-w-[220px] text-fg-muted" />
                     </li>
                   ))}
                 </ul>
@@ -510,9 +533,9 @@ export function RecordEntryInspector({
           size="sm"
           variant="secondary"
           className="w-full"
-          disabled={!entry.diffPath}
+          disabled={!entry.diffPath || entry.seq === null}
           onClick={() => {
-            if (entry.diffPath) {
+            if (entry.diffPath && entry.seq !== null) {
               onOpenDiffInReview?.(entry.diffPath, entry.seq);
             }
           }}

@@ -112,7 +112,7 @@ function CyclicReflectionColumn({
 
             <ol aria-label="Cyclic reflection iteration trace" className="space-y-1 border-t border-border pt-1.5">
               {activeRun.iteration_trace.map((step, idx) => (
-                <li key={`${step.iteration}-${step.node_id}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-fg">
+                <li key={`${step.iteration}-${step.node_id}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-fg">
                   <span>{`[iter ${step.iteration}] ${step.node_id} (${step.model ?? step.agent_id}) · ${step.shard_count}sh`}</span>
                   <span className="text-fg-muted">{`critic ${step.critic_score.toFixed(2)} · ${step.status}`}</span>
                 </li>
@@ -121,10 +121,10 @@ function CyclicReflectionColumn({
 
             {activeRun.compensation_log.length > 0 ? (
               <div className="space-y-1 border-t border-danger/40 pt-1.5">
-                <div className="text-[10px] font-semibold text-danger">Saga Reverse-Order Compensation Rollback</div>
+                <div className="text-[11px] font-semibold text-danger">Saga Reverse-Order Compensation Rollback</div>
                 <ul aria-label="Saga compensation rollback log" className="space-y-1">
                   {activeRun.compensation_log.map((comp, idx) => (
-                    <li key={`${comp.node_id}-${comp.handler}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-danger/35 bg-danger-subtle px-2 py-1 text-[10px] text-fg">
+                    <li key={`${comp.node_id}-${comp.handler}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-danger/35 bg-danger-subtle px-2 py-1 text-[11px] text-fg">
                       <span className="font-semibold">{`${comp.node_id} -> ${comp.handler}`}</span>
                       <span className="text-danger">{`${comp.reason} · ${comp.status}`}</span>
                     </li>
@@ -186,15 +186,15 @@ function AutopilotPlannerColumn({
         <div className="space-y-2 rounded-xs border border-border bg-canvas p-2.5 font-mono text-[11px]">
           <div className="grid gap-2 sm:grid-cols-3">
             <div>
-              <div className="text-[10px] text-fg-muted">Baseline P95 vs Autopilot P95</div>
+              <div className="text-[11px] text-fg-muted">Baseline P95 vs Autopilot P95</div>
               <div className="font-semibold text-fg">{`$${simulation.baseline_p95_usd.toFixed(3)} -> $${simulation.optimized_p95_usd.toFixed(3)}`}</div>
             </div>
             <div>
-              <div className="text-[10px] text-fg-muted">Savings % &amp; Violations Resolved</div>
+              <div className="text-[11px] text-fg-muted">Savings % &amp; Violations Resolved</div>
               <div className="font-semibold text-accent">{`${simulation.savings_pct.toFixed(1)}% saved · ${simulation.violations_resolved} resolved`}</div>
             </div>
             <div>
-              <div className="text-[10px] text-fg-muted">Expected TTFT</div>
+              <div className="text-[11px] text-fg-muted">Expected TTFT</div>
               <div className="font-semibold text-fg">{`${simulation.baseline_ttft_ms}ms -> ${simulation.optimized_ttft_ms}ms`}</div>
             </div>
           </div>
@@ -206,7 +206,7 @@ function AutopilotPlannerColumn({
                   <span className="font-semibold text-fg">{`${item.node_id}: ${item.original_model} -> ${item.selected_model}`}</span>
                   <SemanticBadge kind={item.rewritten ? "opencore" : "ready"} labelOverride={item.rewritten ? "REWRITTEN" : "RETAINED"} />
                 </div>
-                <div className="mt-0.5 text-[10px] text-fg-muted">{`${item.data_boundary} · $${item.p95_cost_usd.toFixed(2)} egress · ${item.reason}`}</div>
+                <div className="mt-0.5 text-[11px] text-fg-muted">{`${item.data_boundary} · $${item.p95_cost_usd.toFixed(2)} egress · ${item.reason}`}</div>
               </li>
             ))}
           </ul>
@@ -236,6 +236,7 @@ export function CyclicKflowAndAutopilotPanel({
   const [errorAlert, setErrorAlert] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!workflowId) return;
     let cancelled = false;
     void listCyclicKflowRuns(workspaceId, workflowId, activeRbacRole).then((runs) => { if (!cancelled && runs.length > 0) setActiveRun(runs[0] ?? null); }).catch((err) => { if (!cancelled) setErrorAlert(formatError(err, "Failed to load cyclic KFlow runs.")); });
     void listKflowAutopilotSimulations(workspaceId, workflowId, activeRbacRole).then((sims) => { if (!cancelled && sims.length > 0) setSimulation(sims[0] ?? null); }).catch((err) => { if (!cancelled) setErrorAlert(formatError(err, "Failed to load autopilot simulations.")); });
@@ -262,6 +263,7 @@ export function CyclicKflowAndAutopilotPanel({
     setErrorAlert(null);
     try {
       const { loopEdges } = parseLoopControls();
+      if (!workflowId) { setErrorAlert("Select a workflow before validating cyclic edges."); return; }
       setValidation(await validateCyclicKflow({ workspace_id: workspaceId, workflow_id: workflowId, loop_edges: loopEdges }, activeRbacRole));
     } catch (err) {
       setErrorAlert(formatError(err, "Failed to validate cyclic KFlow graph."));
@@ -274,6 +276,7 @@ export function CyclicKflowAndAutopilotPanel({
     setBusyAction(simulateTimeout ? "compensate" : "execute");
     setErrorAlert(null);
     try {
+      if (!workflowId) { setErrorAlert("Select a workflow before executing a cyclic loop."); return; }
       const { maxIterations, criticThreshold, shards, loopEdges } = parseLoopControls();
       const run = await executeCyclicKflow(
         { workspace_id: workspaceId, workflow_id: workflowId, nodes: customNodes, loop_edges: loopEdges, max_iterations_override: maxIterations, critic_threshold: criticThreshold, fan_out_shards: shards, simulate_timeout: simulateTimeout },
@@ -291,6 +294,7 @@ export function CyclicKflowAndAutopilotPanel({
     setBusyAction("simulate");
     setErrorAlert(null);
     try {
+      if (!workflowId) { setErrorAlert("Select a workflow before running autopilot simulation."); return; }
       const parsedCap = Number.parseFloat(budgetCapInput);
       const sim = await simulateKflowAutopilot(
         { workspace_id: workspaceId, workflow_id: workflowId, privacy_policy: privacyPolicy, budget_cap_usd: Number.isFinite(parsedCap) ? parsedCap : -1 },
@@ -308,6 +312,7 @@ export function CyclicKflowAndAutopilotPanel({
     setBusyAction("apply_autopilot");
     setErrorAlert(null);
     try {
+      if (!workflowId) { setErrorAlert("Select a workflow before applying autopilot rewrites."); return; }
       const parsedCap = Number.parseFloat(budgetCapInput);
       const targetCap = Number.isFinite(parsedCap) ? parsedCap : 0.15;
       const activeSim =
@@ -328,23 +333,23 @@ export function CyclicKflowAndAutopilotPanel({
     }
   };
 
-  const badgeSpec = resolveCyclicStatusBadge(activeRun?.status ?? "IDLE");
+  const badgeSpec = resolveCyclicStatusBadge(activeRun ? activeRun.status : "IDLE");
 
   return (
-    <section id="cyclic-kflow-autopilot-panel" aria-label="Bounded Cyclic KFlow and Cost Privacy Autopilot" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
+    <section id="cyclic-kflow-autopilot-panel" aria-labelledby="cyclic-kflow-autopilot-title" className="space-y-4 rounded-md border border-border-strong bg-surface p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold text-fg">Bounded Cyclic KFlow &amp; Cost/Privacy Autopilot</h2>
+            <h2 id="cyclic-kflow-autopilot-title" className="text-sm font-semibold text-fg">Cyclic KFlow &amp; Autopilot</h2>
             <SemanticBadge kind={badgeSpec.kind} labelOverride={badgeSpec.labelOverride} />
             {!canMutate ? (
-              <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+              <span className="rounded-xs border border-border-strong bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
                 {`RBAC: ${activeRbacRole} (read-only)`}
               </span>
             ) : null}
           </div>
           <p className="text-xs text-fg-muted">
-            Bounded critic reflection loops, dynamic map-reduce shards, reverse-order saga compensation, and pre-run 4D cost/privacy autopilot.
+            Bounded reflection loops with compensation and a pre-run cost/privacy gate.
           </p>
         </div>
 

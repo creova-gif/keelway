@@ -65,9 +65,9 @@ export function KHubAirgapMirrorPanel({
   };
 
   const skills = catalog?.skills ?? [];
-  const builtinCount = catalog?.builtin_verified_count ?? skills.length;
-  const isAirGapCompliant = catalog?.air_gap_compliant !== false;
-  const catalogDigest = catalog?.catalog_digest_sha256 ?? "sha256:pending";
+  const builtinCount = catalog?.builtin_verified_count ?? null;
+  const airGapCompliant = catalog == null ? null : catalog.air_gap_compliant === true ? true : catalog.air_gap_compliant === false ? false : null;
+  const catalogDigest = catalog?.catalog_digest_sha256 ?? "unreported";
 
   return (
     <section
@@ -80,14 +80,14 @@ export function KHubAirgapMirrorPanel({
             KHub Air-Gapped Skill Registry &amp; Bundle Mirror Verifier
           </h2>
           <p className="text-xs text-fg-muted">
-            Offline-verified <code className="font-mono text-accent">kstack_builtin</code> role skill bundles with deterministic SHA-256 tar roundtrip attestation and zero external egress.
+            Offline-verified <code className="font-mono text-accent">kstack_builtin</code> role skill bundles with deterministic digest tar roundtrip attestation and zero external egress.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <SemanticBadge kind="opencore" detail={`kstack_builtin · ${builtinCount} Verified`} />
+          <SemanticBadge kind={catalog?.simulated ? "seeded" : "opencore"} detail={catalog?.simulated ? "kstack_builtin · local fixture" : builtinCount != null ? `kstack_builtin · ${builtinCount} Verified` : "kstack_builtin · verified count unreported"} />
           <SemanticBadge
-            kind={isAirGapCompliant ? "passed" : "reconfirm"}
-            labelOverride={isAirGapCompliant ? "air_gap_compliant" : "egress_required"}
+            kind={catalog?.simulated ? "unmeasured" : airGapCompliant === true ? "passed" : airGapCompliant === false ? "reconfirm" : "unmeasured"}
+            labelOverride={catalog?.simulated ? "local fixture — compliance unverified" : airGapCompliant === true ? "air_gap_compliant" : airGapCompliant === false ? "egress_required" : "compliance unverified"}
           />
         </div>
       </div>
@@ -112,7 +112,7 @@ export function KHubAirgapMirrorPanel({
 
         <div className="flex flex-wrap items-center gap-2">
           {!canVerify ? (
-            <span className="font-mono text-[10px] text-fg-muted">
+            <span className="font-mono text-[11px] text-fg-muted">
               {`RBAC Lock (${activeRbacRole}): non-viewer role required`}
             </span>
           ) : null}
@@ -137,15 +137,15 @@ export function KHubAirgapMirrorPanel({
         >
           <span>
             <strong className="text-ok">
-              {`${verification.mirror_format} · ${verification.verified ? "Verified" : "Failed"}`}
+              {`${verification.mirror_format} · ${verification.verified ? "Verified" : "Failed"}${verification.simulated ? " · simulated" : ""}`}
             </strong>
-            {` · skills_verified: ${verification.skills_verified} · air_gap_compliant`}
+            {` · skills_verified: ${verification.skills_verified ?? "unreported"} · air_gap_compliant: ${verification.air_gap_compliant ? "yes" : "unverified"}`}
           </span>
           <code
             className="max-w-[240px] truncate font-mono text-xs text-accent"
-            title={verification.mirror_digest_sha256}
+            title={verification.mirror_digest_sha256 ?? "unreported"}
           >
-            {verification.mirror_digest_sha256}
+            {verification.mirror_digest_sha256 ?? "digest unreported"}
           </code>
         </div>
       ) : null}
@@ -162,7 +162,7 @@ export function KHubAirgapMirrorPanel({
                   {skill.skill_id}
                 </code>
                 {skill.source_type !== "kstack_builtin" ? (
-                  <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+                  <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 font-mono text-[11px] text-fg-muted">
                     {skill.source_type}
                   </span>
                 ) : null}
@@ -171,10 +171,10 @@ export function KHubAirgapMirrorPanel({
             </div>
             <div className="border-t border-border pt-1.5">
               <code
-                className="block max-w-[220px] truncate font-mono text-[10px] text-fg-muted"
-                title={skill.bundle_digest_sha256}
+                className="block max-w-[220px] truncate font-mono text-[11px] text-fg-muted"
+                title={skill.bundle_digest_sha256 ?? "unreported"}
               >
-                {skill.bundle_digest_sha256}
+                {skill.bundle_digest_sha256 ?? "digest unreported"}
               </code>
             </div>
           </article>

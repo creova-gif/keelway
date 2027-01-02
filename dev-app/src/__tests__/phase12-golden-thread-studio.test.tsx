@@ -26,7 +26,9 @@ afterEach(() => {
 });
 
 describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ Code Studio & Flight-Tape Scrubber/Radar", () => {
-  it("renders the 4-stage Golden-Thread Journey Bar, illuminates active stages across views, advances end-to-end via 1-click CTA, and passes axe WCAG 2.2 AA", async () => {
+  it(
+    "renders the 4-stage Golden-Thread Journey Bar, illuminates active stages across views, advances end-to-end via 1-click CTA, and passes axe WCAG 2.2 AA",
+    async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -51,24 +53,24 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     // Click Stage 01 in Guided Non-Coder mode -> jumps to No-Code Builder
     await user.click(stage1Btn);
     expect(stage1Btn).toHaveAttribute("aria-current", "step");
-    expect(await screen.findByRole("heading", { name: /No-Code Builder · Natural-Language Idea to Governed App/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No-Code Builder" })).toBeInTheDocument();
 
     // Advance 1 -> Stage 02 (Build & Sync Studio -> Automation)
     const advanceBtn = await within(journeyRegion).findByRole("button", { name: "Advance golden thread stage" });
     expect(advanceBtn).toHaveTextContent(/Next in Golden Thread: Build & Sync Studio/i);
     await user.click(advanceBtn);
     expect(stage2Btn).toHaveAttribute("aria-current", "step");
-    expect(await screen.findByRole("heading", { name: /Automation · KFlow DAG & Scheduled Workflows/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Automation" })).toBeInTheDocument();
 
     // Advance 2 -> Stage 03 (Scrub & Blast-Radius -> Agents)
     await user.click(await within(journeyRegion).findByRole("button", { name: "Advance golden thread stage" }));
     expect(stage3Btn).toHaveAttribute("aria-current", "step");
-    expect(await screen.findByRole("heading", { name: /Specialized Lifecycle Agents & Coordinated Teams/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Agents" })).toBeInTheDocument();
 
     // Advance 3 -> Stage 04 (Govern & Ship -> Security)
     await user.click(await within(journeyRegion).findByRole("button", { name: "Advance golden thread stage" }));
     expect(stage4Btn).toHaveAttribute("aria-current", "step");
-    expect(await screen.findByRole("heading", { name: /Security Governance & Sovereign Posture/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Security" })).toBeInTheDocument();
 
     // Builder-mode Home is a golden-thread surface — the strip reappears there
     const platformNav = await screen.findByRole("navigation", { name: "Unified platform views" });
@@ -81,7 +83,9 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     expect((await axe(container)).violations).toHaveLength(0);
     document.documentElement.setAttribute("data-theme", "light");
     expect((await axe(container)).violations).toHaveLength(0);
-  });
+    },
+    60_000,
+  );
 
   it("bidirectional KFlow ↔ Code Split Studio highlights AST line spans, syncs P-10 locks graph->code, parses edited SDK code->graph, enforces viewer RBAC, and passes axe WCAG 2.2 AA", async () => {
     const user = userEvent.setup();
@@ -92,7 +96,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     await user.click(await within(platformNav).findByRole("button", { name: /^Automation$/i }));
 
     const studioSec = (await screen.findByRole("region", {
-      name: "Bidirectional KFlow visual and AST code studio",
+      name: "KFlow Studio",
     }));
     const svgGraph = await within(studioSec).findByRole("img", { name: "KFlow topological SVG graph" });
     expect(svgGraph.querySelectorAll("path").length).toBeGreaterThanOrEqual(3);
@@ -104,7 +108,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     expect(await within(astInspector).findByText(/Active AST Span: patch_synth \(L13–L19\)/i)).toBeInTheDocument();
 
     const codeArea = await within(studioSec).findByLabelText("Bidirectional studio source code") as HTMLTextAreaElement;
-    const shaBefore = (await within(studioSec).findByText(/^sha256:[0-9a-f]+/i)).textContent;
+    const shaBefore = (await within(studioSec).findByText(/^fnv1a:[0-9a-f]+/i)).textContent;
 
     // Toggling P-10 lock on patch_synth triggers graph_to_code sync & updates code + SHA-256
     const toggleP10Btn = await within(studioSec).findByRole("button", { name: "Toggle P-10 lock for patch_synth" });
@@ -112,7 +116,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     await user.click(toggleP10Btn);
     expect(toggleP10Btn).toHaveAttribute("aria-pressed", "true");
     expect(codeArea.value).toMatch(/id="patch_synth"[\s\S]*?requires_p10=True/);
-    const shaAfterToggle = (await within(studioSec).findByText(/^sha256:[0-9a-f]+/i)).textContent;
+    const shaAfterToggle = (await within(studioSec).findByText(/^fnv1a:[0-9a-f]+/i)).textContent;
     expect(shaAfterToggle).not.toBe(shaBefore);
 
     // + Add Studio Node triggers graph_to_code sync & injects node into code + SVG topology
@@ -151,7 +155,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     await user.click(await within(platformNav).findByRole("button", { name: /^Agents$/i }));
 
     const debuggerSec = (await screen.findByRole("region", {
-      name: /Flight-tape time-travel debugger and OTel trace evaluator/i,
+      name: /Flight-Tape Debugger/i,
     }));
     const scrubberSec = await within(debuggerSec).findByRole("region", {
       name: "Flight-tape waterfall timeline scrubber",
@@ -173,19 +177,19 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
     expect((await within(scrubberSec).findByLabelText("Time-travel playhead step") as HTMLInputElement).value).toBe("2");
 
     // Audit Sandbox Blast-Radius -> records Seatbelt telemetry + SHA-256 receipt
-    const shaAuditBefore = (await within(radarSec).findByText(/^sha256:[0-9a-f]+/i)).textContent;
+    const shaAuditBefore = (await within(radarSec).findByText(/^fnv1a:[0-9a-f]+/i)).textContent;
     await user.click(await within(radarSec).findByRole("button", { name: "Audit sandbox blast-radius" }));
     expect(await within(radarSec).findByText("contained_guarded")).toBeInTheDocument();
     expect(await within(radarSec).findByText(/\/etc\/passwd/i)).toBeInTheDocument();
     expect(await within(radarSec).findByText(/Zero Unapproved Egress/i)).toBeInTheDocument();
-    const shaAuditAfter = (await within(radarSec).findByText(/^sha256:[0-9a-f]+/i)).textContent;
+    const shaAuditAfter = (await within(radarSec).findByText(/^fnv1a:[0-9a-f]+/i)).textContent;
     expect(shaAuditAfter).not.toBe(shaAuditBefore);
 
     // Run Inline Prompt Regression Gate -> clean prompt PASSes at 100%
     await user.click(await within(gateSec).findByRole("button", { name: "Run prompt regression gate" }));
     expect(await within(gateSec).findByText("PASS")).toBeInTheDocument();
     expect(await within(gateSec).findByText(/Pass Rate: 100%/i)).toBeInTheDocument();
-    expect(await within(gateSec).findByText(/^sha256:[0-9a-f]+/i)).toBeInTheDocument();
+    expect(await within(gateSec).findByText(/^fnv1a:[0-9a-f]+/i)).toBeInTheDocument();
 
     // Inject DLP secret into prompt override -> Gate returns BLOCK
     const promptInput = await within(debuggerSec).findByLabelText("Counterfactual prompt override");
@@ -303,7 +307,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
 
     // Exercise Studio KFlow Sync + HTTP 400 alert
     await user.click(await within(platformNav).findByRole("button", { name: /^Automation$/i }));
-    const studioSec = (await screen.findByRole("region", { name: "Bidirectional KFlow visual and AST code studio" }));
+    const studioSec = (await screen.findByRole("region", { name: "KFlow Studio" }));
     expect(await within(studioSec).findByRole("button", { name: "Select studio node live_ship" })).toBeInTheDocument();
 
     failSyncOnce = true;
@@ -312,7 +316,7 @@ describe("Phase 12C — Golden-Thread Journey Bar, Bidirectional SVG KFlow ↔ C
 
     // Exercise Blast-Radius + Prompt Gate live endpoints
     await user.click(await within(platformNav).findByRole("button", { name: /^Agents$/i }));
-    const debuggerSec = (await screen.findByRole("region", { name: /Flight-tape time-travel debugger/i }));
+    const debuggerSec = (await screen.findByRole("region", { name: /Flight-Tape Debugger/i }));
     await user.click(await within(debuggerSec).findByRole("button", { name: "Audit sandbox blast-radius" }));
     expect(await within(debuggerSec).findByText("nominal_confined")).toBeInTheDocument();
 

@@ -45,6 +45,9 @@ export function isSettingsSubSection(value: string | null | undefined): value is
     value === "models" ||
     value === "governance" ||
     value === "network" ||
+    value === "agents" ||
+    value === "infrastructure" ||
+    value === "compliance" ||
     value === "appearance" ||
     value === "labs" ||
     value === "billing" ||
@@ -212,12 +215,15 @@ export function consoleDocumentTitle(route: {
   view?: string;
   section?: string;
   pane?: string;
+  pendingGates?: number;
 }): string {
-  if (route.view === "home" || route.view === "ide") {
-    return `Keelway — ${DESTINATION_META[destinationForRoute(route)].label}`;
-  }
-  if (route.view && isPlatformViewId(route.view)) {
-    return routeDocumentTitle(route.view);
-  }
-  return `Keelway — ${DESTINATION_META.overview.label}`;
+  const destination = destinationForRoute(route);
+  const base =
+    route.view === "home" || route.view === "ide"
+      ? `Keelway — ${DESTINATION_META[destination ?? "overview"].label}`
+      : route.view && isPlatformViewId(route.view)
+        ? routeDocumentTitle(route.view)
+        : `Keelway — ${DESTINATION_META.overview.label}`;
+  const gates = route.pendingGates ?? 0;
+  return gates > 0 ? `${base} · ${gates} gate${gates === 1 ? "" : "s"}` : base;
 }

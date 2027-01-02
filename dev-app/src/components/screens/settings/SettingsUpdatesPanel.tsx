@@ -177,7 +177,7 @@ export function SettingsUpdatesPanel(): React.JSX.Element {
             </p>
           ) : check.phase === "up-to-date" ? (
             <p className="flex items-center gap-2 text-xs text-fg-muted">
-              <SemanticBadge kind="passed" />
+              <SemanticBadge kind="passed" bare />
               You are on the latest release.
             </p>
           ) : check.phase === "error" ? (
@@ -265,7 +265,7 @@ export function SettingsUpdatesPanel(): React.JSX.Element {
 
                 {install.phase === "done" ? (
                   <p className="mt-4 flex items-center gap-2 text-xs text-fg-muted" aria-live="polite">
-                    <SemanticBadge kind="passed" />
+                    <SemanticBadge kind="passed" bare />
                     Update installed — restart Keelway to run v{check.update.version}.
                   </p>
                 ) : null}

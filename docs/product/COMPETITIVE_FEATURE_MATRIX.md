@@ -74,3 +74,43 @@ the standard rather than claim a proprietary moat.
   (b) agent vendors shipping cross-vendor governance; (c) SCITT standard
   landing — converts Keelway's receipts from moat to compliance feature.
   Recheck quarterly.
+
+## §3. Supervision-console UX patterns (2026-12 teardown)
+
+Interaction patterns observed across agent-supervision tools — Antigravity,
+Devin, Qoder, Capy, Conductor, Cursor 2.0, OpenCode, VS Code agent mode —
+ranked by fit for this console. Already-implemented rows are marked; the rest
+are design-direction candidates, not commitments.
+
+| Pattern | Source | Keelway status |
+|---|---|---|
+| "Needs you" flag orthogonal to run status + decisions anchored to the asking context | Capy | ✅ pending-gate count on rail/nav/header; held-gate rows deep-link to owning surface |
+| Two-axis approval taxonomy (specificity × scope: exact/prefix/all × session/workspace/always) | VS Code | 🟡 scoped rules bind path+model+prompt-version; scope axis partial |
+| Keyboard decision queue (y/n per gate, auto-advance, remaining count) | Antigravity CLI, Capy, Conductor | ✅ operand-model triage `a/s/d`, decide-and-advance, `N pending gates` |
+| Typed gate cards (different chrome per action class) + "always" second-confirm | OpenCode | ✅ KIND_LABEL + risk-tier + regulated badges; click-only Variant C |
+| Merge-readiness aggregator (checks+CI+comments as ship blockers) | Conductor Checks | 🟡 Evidence ledger is tape-side; no single "can this ship?" panel |
+| Findings with severity + confidence + per-file reviewed checkboxes | Capy Review | ⬜ Review changes count only |
+| Artifacts as review unit (plan → proceed → walkthrough) vs tool-call stream | Antigravity | ⬜ tape granularity; no milestone artifact cards |
+| Pending-comments batch (annotate artifacts, ship as one review payload) | Antigravity | ⬜ |
+| Sandbox-aware prompting — gate only on sandbox escape, log the rest | Antigravity, VS Code | ⬜ every gated action prompts |
+| Approval card carrying cost/blast-radius/proof plan | Capy Captain | ⬜ gate card shows action + model, not spend estimate |
+| Machine snapshot / environment contract as onboarding artifact | Devin | 🟡 onboarding verifies runtime + workspace bind, no snapshot concept |
+| Playbooks — reusable policy+guardrail docs per org | Devin | 🟡 scoped rules are per-workspace, not shareable documents |
+| Derived run status (working/waiting/failed/idle; never user-set) | Capy | ✅ agent states derived from runtime |
+| Multi-agent same-prompt fan-out with result picker | Cursor 2.0 | ⬜ |
+
+Anti-patterns confirmed by teardowns — avoid:
+
+1. Approval fatigue: ~93% of prompts get rubber-stamped; fix is fewer,
+   higher-signal prompts (sandbox + exact-match memory + hard blocks),
+   never more prompts.
+2. Blocking single-keystroke approvals: OpenCode's `enter/a/esc` gets
+   fat-fingered while typing — modifier chords (⌘⇧Y/N) were the right call.
+3. Auto-proceed countdowns on plans (Devin 30s default): opt-out gating
+   is anti-governance.
+4. Unverified success claims: agent claims must reconcile against tape —
+   keep claims tape-derived (Qoder's honesty gap is the warning).
+5. Policy scattered across surfaces (Antigravity app-vs-CLI stores):
+   one policy store, one source of truth — holds for scoped rules.
+6. Unbindable supervision navigation (Cursor 2.0 agent switching): every
+   decision-loop action must have a keyboard binding.

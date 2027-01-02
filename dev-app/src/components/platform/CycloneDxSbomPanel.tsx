@@ -33,14 +33,14 @@ export function CycloneDxSbomPanel({
 
   return (
     <section
-      aria-label="CycloneDX 1.5 SBOM and supply-chain provenance"
+      aria-labelledby="cyclonedx-sbom-title"
       className="space-y-3 rounded-md border border-border-strong bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div>
-          <h2 className="text-sm font-semibold text-fg">CycloneDX 1.5 SBOM &amp; Supply-Chain Provenance</h2>
+          <h2 id="cyclonedx-sbom-title" className="text-sm font-semibold text-fg">CycloneDX SBOM &amp; Provenance</h2>
           <p className="text-xs text-fg-muted">
-            Generate deterministic Software Bill of Materials manifests and verify cryptographic SHA-256 Merkle component provenance.
+            Generate SBOM manifests and verify component provenance.
           </p>
         </div>
         <Button size="sm" variant="primary" loading={loading} onClick={() => { void handleGenerateAndVerify(); }}>
@@ -58,11 +58,11 @@ export function CycloneDxSbomPanel({
         <div className="space-y-3">
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-sm border border-border bg-chrome px-3 py-2">
-              <div className="font-mono text-[10px] uppercase text-fg-muted">Format &amp; Spec</div>
-              <div className="mt-0.5 font-mono text-xs font-semibold text-fg">{`${sbom.bom_format} · v${sbom.spec_version}`}</div>
+              <div className="font-mono text-[11px] uppercase text-fg-muted">Format &amp; Spec</div>
+              <div className="mt-0.5 font-mono text-xs font-semibold text-fg">{sbom.bom_format != null ? `${sbom.bom_format} · v${sbom.spec_version ?? "?"}` : "format unreported"}</div>
             </div>
             <div className="rounded-sm border border-border bg-chrome px-3 py-2">
-              <div className="font-mono text-[10px] uppercase text-fg-muted">Provenance Status</div>
+              <div className="font-mono text-[11px] uppercase text-fg-muted">Provenance Status</div>
               <div className="mt-0.5">
                 <SemanticBadge
                   kind={sbom.verified ? "passed" : "failed"}
@@ -71,20 +71,20 @@ export function CycloneDxSbomPanel({
               </div>
             </div>
             <div className="rounded-sm border border-border bg-chrome px-3 py-2">
-              <div className="font-mono text-[10px] uppercase text-fg-muted">Component Inventory</div>
-              <div className="mt-0.5 font-mono text-xs font-semibold text-accent">{`${sbom.component_count} components`}</div>
+              <div className="font-mono text-[11px] uppercase text-fg-muted">Component Inventory</div>
+              <div className="mt-0.5 font-mono text-xs font-semibold text-accent">{sbom.component_count != null ? `${sbom.component_count} components` : "count unreported"}</div>
             </div>
             <div className="rounded-sm border border-border bg-chrome px-3 py-2">
-              <div className="font-mono text-[10px] uppercase text-fg-muted">Root Merkle Digest</div>
+              <div className="font-mono text-[11px] uppercase text-fg-muted">Root Merkle Digest</div>
               <code className="mt-0.5 block max-w-[260px] truncate font-mono text-xs font-semibold text-accent">
-                {sbom.root_digest_sha256}
+                {sbom.root_digest_sha256 ?? "unreported"}
               </code>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xs border border-border bg-canvas px-3 py-2 font-mono text-[11px] text-fg-muted">
-            <span className="truncate">{`Serial: ${sbom.serial_number}`}</span>
-            <code className="max-w-[260px] truncate text-fg">{sbom.provenance_signature}</code>
+            <span className="truncate">{sbom.serial_number ? `Serial: ${sbom.serial_number}` : "Serial: unreported"}</span>
+            <code className="max-w-[260px] truncate text-fg">{sbom.provenance_signature ?? "no provenance signature returned"}</code>
           </div>
         </div>
       ) : (

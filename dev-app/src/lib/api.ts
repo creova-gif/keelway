@@ -6,6 +6,7 @@ import type {
   ManifestInspectResult, MintedScopedApiKeyResult, OpenCoreWeightItem,
   RecordLedgerEntry, RoutingExplainRequest, RoutingExplainResult,
   ScopedApiKeyItem, ScopedKeyVerifyResult, StudioWsEvent, TenantGovernancePolicy, WorkspaceFileNode,
+  GovernanceSpendSnapshot,
   BackendTierSpec,
   SettlementSummary,
   AuditMerkleRoot,
@@ -20,6 +21,7 @@ import {
   getFallbackAuditEntries, getFallbackChainVerification, getFallbackDiffHunks,
   getFallbackDoctorChecks, getFallbackFileContent, getFallbackFilesTree,
   getFallbackGitProposal, getFallbackGovernancePersistence, getFallbackGovernancePolicy,
+  getFallbackGovernanceSpend,
   getFallbackManifests, getFallbackMerkleProof, getFallbackOpenCoreWeights,
   getFallbackRoutingExplanation, getFallbackScopedKeys, getFallbackSymbols,
   inferLanguageFromPath, inspectManifestLocally, mintFallbackScopedKey,
@@ -35,7 +37,7 @@ import {
   decodeAgentRegistry, decodeGovernancePersistence, decodeRegistryToggle, decodeManifestInspectResult, decodeManifestItem,
   decodeManifestList, decodeMerkleProof, decodeMintedScopedKey, decodeOpenCoreWeights,
   decodeRoutingExplanation, decodeScopedKey, decodeStudioDiff, decodeSymbols,
-  decodeTenantPolicy, isRecord,
+  decodeTenantPolicy, decodeGovernanceSpend, isRecord,
   decodeSubscriptionTiers,
   decodeSettlementSummary,
   decodeAuditMerkleRoot,
@@ -192,6 +194,60 @@ export class ApiRequestError extends Error {
   }
 }
 
+export interface ApiFailureDescription {
+  /** Plain-language diagnosis + recovery for user-facing copy. */
+  sentence: string;
+  /** Whether a bare retry can plausibly succeed — false affordances are worse
+   *  than no affordance. */
+  retryable: boolean;
+  /** Transport truth for mono detail lines — never the headline. */
+  detail: string;
+}
+
+/** Status → sentence mapping: transport codes are never user copy. */
+export function describeApiFailure(err: {
+  status: number;
+  kind: "http" | "decode" | "network" | string;
+  path: string;
+}): ApiFailureDescription {
+  const detail = `${err.kind} error${err.status ? ` · HTTP ${err.status}` : ""} · ${err.path}`;
+  if (err.status === 401) {
+    return {
+      sentence: "Session token rejected — re-authenticate the local API",
+      retryable: false,
+      detail,
+    };
+  }
+  if (err.status === 403) {
+    return {
+      sentence: "Permission denied for this role — check RBAC grants",
+      retryable: false,
+      detail,
+    };
+  }
+  if (err.status === 404) {
+    return { sentence: "Not found on the local runtime", retryable: false, detail };
+  }
+  if (err.status >= 500) {
+    return {
+      sentence: "Local runtime error — the request can be retried",
+      retryable: true,
+      detail,
+    };
+  }
+  if (err.kind === "network") {
+    return {
+      sentence: "Local runtime unreachable — check the API is running",
+      retryable: true,
+      detail,
+    };
+  }
+  if (err.status > 0) {
+    return { sentence: `Request failed · HTTP ${err.status}`, retryable: true, detail };
+  }
+  return { sentence: `${err.kind} error`, retryable: true, detail };
+}
+
 let lastApiError: ApiRequestError | null = null;
 const apiErrorListeners = new Set<(err: ApiRequestError | null) => void>();
 
@@ -337,7 +393,7 @@ export async function fetchWorkspaceRegistry(): Promise<WorkspaceRegistryItem[]>
 
 export async function openWorkspace(
   path: string,
-): Promise<{ ok: boolean; path: string; branch: string; filesCount: number }> {
+): Promise<{ ok: boolean; path: string; branch: string | null; filesCount: number | null }> {
   return requestSameOriginDecoded(
     "/v1/workspace/open",
     { method: "POST", body: JSON.stringify({ path }) },
@@ -350,15 +406,15 @@ export async function openWorkspace(
       return {
         ok,
         path: resolvedPath,
-        branch: asString(raw.branch || project.git_branch, "feat/unified-dev-app"),
-        filesCount: asNumber(raw.filesCount ?? project.file_count, 42),
+        branch: asString(raw.branch || project.git_branch) || null,
+        filesCount: typeof (raw.filesCount ?? project.file_count) === "number" ? Number(raw.filesCount ?? project.file_count) : null,
       };
     },
     () => ({
       ok: path.trim().length > 0,
       path: path.trim(),
-      branch: "feat/unified-dev-app",
-      filesCount: 42,
+      branch: null,
+      filesCount: null,
     }),
   );
 }
@@ -401,7 +457,7 @@ export async function fetchFileContent(
 export async function saveFileContent(
   path: string,
   content: string,
-): Promise<{ ok: boolean; path: string; bytesWritten: number; error?: string }> {
+): Promise<{ ok: boolean; path: string; bytesWritten: number | null; error?: string }> {
   return requestSameOriginDecoded(
     "/v1/files/save",
     { method: "POST", body: JSON.stringify({ path, content }) },
@@ -410,10 +466,7 @@ export async function saveFileContent(
       return {
         ok: typeof raw.ok === "boolean" ? raw.ok : raw.status === "saved",
         path: asString(raw.path, path),
-        bytesWritten: asNumber(
-          raw.bytesWritten ?? raw.size,
-          new TextEncoder().encode(content).byteLength,
-        ),
+        bytesWritten: typeof (raw.bytesWritten ?? raw.size) === "number" ? (raw.bytesWritten ?? raw.size) as number : null,
         error: typeof raw.error === "string" ? raw.error : undefined,
       };
     },
@@ -445,28 +498,27 @@ export async function createGitCommit(message: string, files?: string[]): Promis
 
 export async function openInExternalEditor(
   path: string,
-  line: number = 1,
 ): Promise<{ ok: boolean; editor: string; target: string }> {
   return requestSameOriginDecoded(
     "/v1/editor-sync/open-in-editor",
-    { method: "POST", body: JSON.stringify({ path, line }) },
+    { method: "POST", body: JSON.stringify({ relative_path: path }) },
     (raw) => {
       if (!isRecord(raw)) return null;
       return {
-        ok: typeof raw.ok === "boolean" ? raw.ok : raw.status !== "error",
-        editor: asString(raw.editor, "vscode"),
-        target: asString(raw.target, `${path}:${line}`),
+        ok: typeof raw.ok === "boolean" ? raw.ok : raw.status === "launched",
+        editor: asString(raw.editor, "unreported"),
+        target: asString(raw.target, path),
       };
     },
-    () => ({ ok: true, editor: "vscode", target: `${path}:${line}` }),
+    () => ({ ok: true, editor: "vscode", target: path }),
   );
 }
 
 export async function execSandboxTerminal(command: string): Promise<{
   stdout: string;
   stderr: string;
-  exitCode: number;
-  sandboxed: boolean;
+  exitCode: number | null;
+  sandboxed: boolean | null;
   durationMs: number;
 }> {
   return requestSameOriginDecoded(
@@ -477,8 +529,8 @@ export async function execSandboxTerminal(command: string): Promise<{
       return {
         stdout: asString(raw.stdout),
         stderr: asString(raw.stderr),
-        exitCode: asNumber(raw.exitCode ?? raw.exit_code ?? raw.returncode, 0),
-        sandboxed: typeof raw.sandboxed === "boolean" ? raw.sandboxed : true,
+        exitCode: typeof (raw.exitCode ?? raw.exit_code ?? raw.returncode) === "number" ? Number(raw.exitCode ?? raw.exit_code ?? raw.returncode) : null,
+        sandboxed: typeof raw.sandboxed === "boolean" ? raw.sandboxed : null,
         durationMs: asNumber(raw.durationMs ?? raw.duration_ms, 0),
       };
     },
@@ -505,17 +557,20 @@ export async function toggleAirGap(
           ? raw.airGapEnabled
           : typeof raw.air_gapped === "boolean"
             ? raw.air_gapped
-            : enabled;
+            : typeof raw.air_gap_enabled === "boolean"
+              ? raw.air_gap_enabled
+              : null;
+      if (airGapEnabled === null) return null;
       return {
         airGapEnabled,
-        mode: airGapEnabled ? "air_gapped_verified" : "unmeasured",
-        verifiedAt: asString(raw.verifiedAt || raw.timestamp, new Date().toISOString()),
+        mode: airGapEnabled ? "air_gapped_unverified" : "unmeasured",
+        verifiedAt: asString(raw.verifiedAt ?? raw.verified_at ?? raw.timestamp, "unreported"),
       };
     },
     () => ({
       airGapEnabled: enabled,
-      mode: enabled ? "air_gapped_verified" : "unmeasured",
-      verifiedAt: new Date().toISOString(),
+      mode: enabled ? "air_gapped_unverified" : "unmeasured",
+      verifiedAt: "unreported",
     }),
   );
 }
@@ -779,7 +834,7 @@ function decodeAuditHeadAnchor(raw: unknown): AuditHeadAnchor | null {
   return {
     schema: asString(raw.schema, "keelway.head_anchor/v1"),
     anchoredAt: asString(raw.anchored_at, ""),
-    entriesCount: asNumber(raw.entries_count, 0),
+    entriesCount: typeof raw.entries_count === "number" && Number.isFinite(raw.entries_count) ? raw.entries_count : null,
     headHash,
     signature,
     gitNoteAnchored: raw.git_note_anchored === true ? true : undefined,
@@ -792,7 +847,8 @@ export type KflowNodeStatus =
   | "completed"
   | "failed"
   | "cancelled"
-  | "blocked";
+  | "blocked"
+  | "unreported";
 
 export interface KflowRunNode {
   nodeId: string;
@@ -813,7 +869,7 @@ export interface KflowRun {
   nodes: KflowRunNode[];
 }
 
-const KFLOW_STATUSES = new Set<string>(["pending", "running", "completed", "failed", "cancelled", "blocked"]);
+const KFLOW_STATUSES = new Set<string>(["pending", "running", "completed", "failed", "cancelled", "blocked", "unreported"]);
 
 function decodeKflowRun(raw: unknown): KflowRun | null {
   if (!isRecord(raw)) return null;
@@ -823,22 +879,22 @@ function decodeKflowRun(raw: unknown): KflowRun | null {
   const nodes: KflowRunNode[] = Object.values(rawNodes)
     .map((node): KflowRunNode | null => {
       if (!isRecord(node)) return null;
-      const status = asString(node.status, "pending");
+      const status = asString(node.status, "unreported");
       return {
         nodeId: asString(node.node_id, asString(node.name, "node")),
         name: asString(node.name, "node"),
         assignedRole: asString(node.assigned_role, ""),
-        status: (KFLOW_STATUSES.has(status) ? status : "pending") as KflowNodeStatus,
+        status: (KFLOW_STATUSES.has(status) ? status : "unreported") as KflowNodeStatus,
         startedAtEpoch: typeof node.started_at_epoch === "number" ? node.started_at_epoch : null,
         completedAtEpoch: typeof node.completed_at_epoch === "number" ? node.completed_at_epoch : null,
       };
     })
     .filter((n): n is KflowRunNode => n !== null);
-  const status = asString(raw.status, "pending");
+  const status = asString(raw.status, "unreported");
   return {
     flowId,
     goal: asString(raw.goal, ""),
-    status: (KFLOW_STATUSES.has(status) ? status : "pending") as KflowNodeStatus,
+    status: (KFLOW_STATUSES.has(status) ? status : "unreported") as KflowNodeStatus,
     createdAtEpoch: asNumber(raw.created_at_epoch, 0),
     checkpointSha256: asString(raw.checkpoint_sha256, ""),
     maxFanout: asNumber(raw.max_fanout, 0),
@@ -950,12 +1006,33 @@ export async function createAuditHeadAnchor(): Promise<AuditHeadAnchor | null> {
 }
 
 export async function fetchAuditMerkleProof(seq: number): Promise<AuditMerkleProof> {
-  return requestSameOriginDecoded(
+  const proof = await requestSameOriginDecoded(
     `/v1/audit/merkle/proof/${encodeURIComponent(String(seq))}`,
     { method: "GET" },
     (raw) => decodeMerkleProof(raw, seq),
     () => getFallbackMerkleProof(seq),
   );
+  // The proof payload never carries a verdict — when absent, ask the
+  // dedicated verifier so a "Verified" badge only renders on a real check.
+  if (proof.verified !== null || !proof.leafHash || !proof.merkleRoot) return proof;
+  try {
+    const valid = await requestSameOriginDecoded(
+      "/v1/audit/merkle/verify",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          leaf_hash: proof.leafHash,
+          proof: proof.siblings.map((s) => ({ direction: s.position, hash: s.hash })),
+          root_hash: proof.merkleRoot,
+        }),
+      },
+      (raw) => (isRecord(raw) && typeof raw.valid === "boolean" ? raw.valid : null),
+      () => null,
+    );
+    return { ...proof, verified: valid };
+  } catch {
+    return { ...proof, verified: null };
+  }
 }
 
 export async function exportAuditBundle(): Promise<{
@@ -964,7 +1041,7 @@ export async function exportAuditBundle(): Promise<{
   jsonl: string;
   csv: string;
   verifierScript: string;
-  chainStatus: "verified" | "broken";
+  chainStatus: "verified" | "broken" | "unverified";
 }> {
   if (shouldUseOfflineFallbackInTest()) {
     return buildAuditBundleFromEntries(getFallbackAuditEntries());
@@ -978,7 +1055,8 @@ export async function exportAuditBundle(): Promise<{
       headers,
     });
     if (!response.ok) {
-      return buildAuditBundleFromEntries(getFallbackAuditEntries());
+      if (import.meta.env.MODE === "test") return buildAuditBundleFromEntries(getFallbackAuditEntries());
+      throw new Error(`Audit bundle export failed (HTTP ${response.status}).`);
     }
 
     const rawText = await response.text();
@@ -994,14 +1072,14 @@ export async function exportAuditBundle(): Promise<{
         if (isRecord(parsed) && typeof parsed.jsonl === "string" && typeof parsed.csv === "string") {
           return {
             format: asString(parsed.format, "keelway-record-bundle/v1"),
-            generatedAt: asString(parsed.generatedAt, new Date().toISOString()),
+            generatedAt: asString(parsed.generatedAt, "unreported"),
             jsonl: parsed.jsonl,
             csv: parsed.csv,
             verifierScript: asString(
               parsed.verifierScript,
-              "#!/usr/bin/env python3\n# Standalone SHA-256 chain verifier\n",
+              "#!/usr/bin/env python3\n# No verifier script was provided by the runtime for this bundle.\n",
             ),
-            chainStatus: parsed.chainStatus === "broken" ? "broken" : "verified",
+            chainStatus: parsed.chainStatus === "verified" ? "verified" : parsed.chainStatus === "broken" ? "broken" : "unverified",
           };
         }
         if (Array.isArray(parsed)) {
@@ -1023,8 +1101,9 @@ export async function exportAuditBundle(): Promise<{
       .map((line, idx) => decodeAuditEntry(JSON.parse(line) as unknown, idx))
       .filter((e): e is RecordLedgerEntry => e !== null);
     return { ...buildAuditBundleFromEntries(parsedEntries), jsonl: trimmed };
-  } catch {
-    return buildAuditBundleFromEntries(getFallbackAuditEntries());
+  } catch (err) {
+    if (import.meta.env.MODE === "test") return buildAuditBundleFromEntries(getFallbackAuditEntries());
+    throw err instanceof Error ? err : new Error("Audit bundle export failed.");
   }
 }
 
@@ -1073,7 +1152,11 @@ export async function toggleAgentManifest(
 ): Promise<AgentManifestItem> {
   const existing = getFallbackManifests().find((m) => m.id === id || m.name === id);
   const name = existing?.name ?? id.split("@")[0] ?? "agent";
-  const version = existing?.version ?? id.split("@")[1] ?? "1.0.0";
+  const version = existing?.version ?? id.split("@")[1];
+  if (!version) {
+    if (import.meta.env.MODE === "test") return toggleFallbackManifest(id, enabled);
+    throw new Error(`Registry version unreported for ${name} — refusing to toggle a fabricated manifest version.`);
+  }
 
   return requestSameOriginDecoded(
     `/v1/agents/registry/${encodeURIComponent(name)}/${encodeURIComponent(version)}/toggle`,
@@ -1091,7 +1174,7 @@ export async function inspectAgentManifest(jsonText: string): Promise<ManifestIn
       return {
         valid: false,
         schemaVersion: "invalid-json",
-        riskLevel: "high",
+        clientRiskHint: "high",
         requiresHumanP10: true,
         errors: ["Manifest root must be a JSON object"],
         warnings: [],
@@ -1103,7 +1186,7 @@ export async function inspectAgentManifest(jsonText: string): Promise<ManifestIn
     return {
       valid: false,
       schemaVersion: "invalid-json",
-      riskLevel: "high",
+      clientRiskHint: "high",
       requiresHumanP10: true,
       errors: [err instanceof Error ? `Invalid JSON: ${err.message}` : "Invalid JSON syntax"],
       warnings: [],
@@ -1130,7 +1213,7 @@ export async function fetchOpenCoreWeights(): Promise<OpenCoreWeightItem[]> {
 
 export async function explainRouting(req: RoutingExplainRequest): Promise<RoutingExplainResult> {
   const payload: Record<string, unknown> = {
-    prompt: req.taskKind || "Evaluate candidate routing policy.",
+    ...(req.taskKind ? { prompt: req.taskKind } : {}),
     privacy_level: req.privacy,
     max_cost_usd: req.maxCostUsd,
     ...(req.model ? { model: req.model } : {}),
@@ -1161,6 +1244,23 @@ export async function fetchGovernancePolicy(): Promise<TenantGovernancePolicy> {
     decodeTenantPolicy,
     getFallbackGovernancePolicy,
   );
+}
+
+export async function fetchGovernanceSpend(): Promise<GovernanceSpendSnapshot | null> {
+  if (shouldUseOfflineFallbackInTest()) {
+    noteDataFallback();
+    return getFallbackGovernanceSpend();
+  }
+  try {
+    const res = await fetch("/v1/governance/spend/default", {
+      method: "GET",
+      headers: buildAuthHeaders(),
+    });
+    if (!res.ok) return null;
+    return decodeGovernanceSpend(await res.json());
+  } catch {
+    return null;
+  }
 }
 
 export async function updateGovernancePolicy(
@@ -1198,18 +1298,26 @@ export async function verifyScopedKey(apiKey: string): Promise<ScopedKeyVerifyRe
       headers: buildAuthHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ api_key: apiKey }),
     });
-    const raw: unknown = await res.json();
-    if (isRecord(raw) && typeof raw.valid === "boolean") {
+    const raw: unknown = await res.json().catch(() => null);
+    if (res.ok && isRecord(raw) && typeof raw.valid === "boolean") {
       return {
         valid: raw.valid,
         keyId: asString(raw.keyId || raw.key_id) || undefined,
         scopes: Array.isArray(raw.scopes) ? raw.scopes.filter((s): s is string => typeof s === "string") : [],
-        reason: asString(raw.reason, raw.valid ? "Verified" : "Invalid key"),
+        reason: asString(raw.reason, raw.valid ? "Key accepted — no reason reported" : "Key rejected — no reason reported"),
       };
     }
-    return verifyFallbackScopedKey(apiKey);
+    return {
+      valid: false,
+      scopes: [],
+      reason: `Key verification unavailable (HTTP ${res.status || "unreachable"}) — key state unknown, not accepted.`,
+    };
   } catch {
-    return verifyFallbackScopedKey(apiKey);
+    return {
+      valid: false,
+      scopes: [],
+      reason: "Key verification unreachable — key state unknown, not accepted.",
+    };
   }
 }
 
@@ -1222,16 +1330,16 @@ export async function fetchScopedKeys(): Promise<ScopedApiKeyItem[]> {
   );
 }
 
-export async function mintScopedKey(label: string, scopes: string[], capUsd: number): Promise<MintedScopedApiKeyResult> {
+export async function mintScopedKey(label: string, scopes: string[]): Promise<MintedScopedApiKeyResult> {
   return requestSameOriginDecoded(
     "/v1/governance/keys",
-    { method: "POST", body: JSON.stringify({ tenant_id: "default", name: label, scopes, spend_cap_usd: capUsd }) },
-    (raw) => decodeMintedScopedKey(raw, capUsd),
-    () => mintFallbackScopedKey(label, scopes, capUsd),
+    { method: "POST", body: JSON.stringify({ tenant_id: "default", name: label, scopes }) },
+    (raw) => decodeMintedScopedKey(raw),
+    () => mintFallbackScopedKey(label, scopes),
   );
 }
 
-export async function fetchSbom(): Promise<{ spdxVersion: string; packagesCount: number; generatedAt: string; zeroCdnVerified: boolean }> {
+export async function fetchSbom(): Promise<{ spdxVersion: string; packagesCount?: number; generatedAt?: string; zeroCdnVerified: boolean }> {
   return requestSameOriginDecoded(
     "/v1/sbom",
     { method: "GET" },
@@ -1239,41 +1347,43 @@ export async function fetchSbom(): Promise<{ spdxVersion: string; packagesCount:
       if (!isRecord(raw)) return null;
       const meta = isRecord(raw.metadata) ? raw.metadata : {};
       const components = Array.isArray(raw.components) ? raw.components : [];
-      const spdxVersion = raw.bomFormat ? `${String(raw.bomFormat)}-${asString(raw.specVersion, "1.5")}` : asString(raw.spdxVersion, "SPDX-2.3");
+      const spdxVersion = raw.bomFormat ? `${String(raw.bomFormat)}-${asString(raw.specVersion) || "unreported"}` : asString(raw.spdxVersion, "unreported");
       return {
         spdxVersion,
-        packagesCount: asNumber(raw.packagesCount, components.length || 38),
-        generatedAt: asString(raw.generatedAt || meta.timestamp, "2026-11-14T00:00:00Z"),
-        zeroCdnVerified: typeof raw.zeroCdnVerified === "boolean" ? raw.zeroCdnVerified : true,
+        packagesCount: typeof raw.packagesCount === "number" ? raw.packagesCount : components.length > 0 ? components.length : undefined,
+        generatedAt: asString(raw.generatedAt || meta.timestamp) || undefined,
+        zeroCdnVerified: raw.zeroCdnVerified === true,
       };
     },
-    () => ({ spdxVersion: "SPDX-2.3", packagesCount: 38, generatedAt: "2026-11-14T00:00:00Z", zeroCdnVerified: true }),
+    () => ({ spdxVersion: "unreported", packagesCount: undefined, generatedAt: undefined, zeroCdnVerified: false }),
   );
 }
 
 export async function runLabsBenchmark(kind: "benchmark" | "swarm" | "speculative" | "drift"): Promise<{
-  kind: string; epistemicStatus: "live"; metricLabel: string; metricValue: string; completedAt: string;
+  kind: string; epistemicStatus: "live" | "simulated"; metricLabel: string; metricValue: string; completedAt: string;
 }> {
   const endpoint = kind === "swarm" ? "/v1/eval/swarm" : "/v1/eval/benchmark";
-  return requestSameOriginDecoded(
+  return requestSameOriginDecoded<{
+    kind: string; epistemicStatus: "live" | "simulated"; metricLabel: string; metricValue: string; completedAt: string;
+  }>(
     endpoint,
     { method: "POST", body: JSON.stringify({ mode: "mock" }) },
     (raw) => {
       if (!isRecord(raw)) return null;
-      if (raw.epistemicStatus === "live" && typeof raw.metricValue === "string") {
-        return { kind: asString(raw.kind, kind), epistemicStatus: "live", metricLabel: asString(raw.metricLabel, "Measured result"), metricValue: raw.metricValue, completedAt: asString(raw.completedAt, new Date().toISOString()) };
-      }
-      const tel = isRecord(raw.telemetry) ? raw.telemetry : {};
-      const results = Array.isArray(raw.results) ? raw.results : [];
+      // Decode the wire mode verbatim — the request asks for `mock`, so a real
+      // response reports a simulated run, not a live measurement. Only a
+      // self-declared live payload renders "live".
+      const mode = asString(raw.mode ?? raw.epistemicStatus);
+      const epistemicStatus = mode === "live" || raw.epistemicStatus === "live" ? "live" : "simulated";
       return {
-        kind,
-        epistemicStatus: "live",
-        metricLabel: kind === "swarm" ? "Swarm cost & residency audit" : "Measured benchmark",
-        metricValue: kind === "swarm" ? `Savings ${asNumber(tel.savings_pct, 68).toFixed(1)}% · ${asNumber(tel.total_calls, 6)} calls` : `${results.length || 7} benchmark tasks verified`,
-        completedAt: new Date().toISOString(),
+        kind: asString(raw.kind, kind),
+        epistemicStatus,
+        metricLabel: asString(raw.metricLabel, mode === "mock" ? "Mock run — not a live measurement" : "result unlabeled by runtime"),
+        metricValue: typeof raw.metricValue === "string" ? raw.metricValue : "no measured result",
+        completedAt: asString(raw.completedAt, "unreported"),
       };
     },
-    () => ({ kind, epistemicStatus: "live", metricLabel: kind === "swarm" ? "Verified quorum pass rate" : "Measured throughput", metricValue: kind === "swarm" ? "100% (3/3 local agents)" : "48.4 tok/s · p50 182ms", completedAt: new Date().toISOString() }),
+    () => ({ kind, epistemicStatus: "simulated", metricLabel: "Simulated run — backend unreachable", metricValue: "no measured result", completedAt: "unreported" }),
   );
 }
 
@@ -1345,7 +1455,7 @@ export function connectStudioWebSocket(
 
             const type = typeof parsed.type === "string" ? parsed.type : "studio.event";
             const timestamp =
-              typeof parsed.timestamp === "string" ? parsed.timestamp : new Date().toISOString();
+              typeof parsed.timestamp === "string" ? parsed.timestamp : "unreported";
 
             let payload: Record<string, unknown>;
             if (isRecord(parsed.payload)) {
@@ -1396,15 +1506,6 @@ export function connectStudioWebSocket(
   };
 }
 
-export async function fetchPlatformOverviewStatus(): Promise<{ available: boolean; mode: "api" | "local_offline" }> {
-  return requestSameOriginDecoded<{ available: boolean; mode: "api" | "local_offline" }>(
-    "/v1/platform/overview",
-    { method: "GET" },
-    (raw) => (isRecord(raw) ? { available: true, mode: "api" as const } : null),
-    () => ({ available: true, mode: "local_offline" as const }),
-  );
-}
-
 export async function fetchApprovalRules(): Promise<ApprovalRulesListResponse> {
   return requestSameOriginDecoded(
     "/v1/approval-rules",
@@ -1452,6 +1553,7 @@ export async function createApprovalRule(input: CreateApprovalRuleInput): Promis
         boundPromptVersion: input.promptVersion ?? null,
         expiresAtEpoch: input.ttlSeconds ? Math.floor(Date.now() / 1000) + input.ttlSeconds : null,
         expired: false,
+        seeded: true,
       },
     }),
   );
@@ -1490,6 +1592,7 @@ export async function reconfirmApprovalRule(
         boundPromptVersion: binding.promptVersion ?? null,
         expiresAtEpoch: null,
         expired: false,
+        seeded: true,
       };
     },
   );
@@ -1510,6 +1613,7 @@ export async function revokeApprovalRule(ruleId: string): Promise<ApprovalRuleIt
       boundPromptVersion: null,
       expiresAtEpoch: null,
       expired: false,
+      seeded: true,
     },
   );
 }

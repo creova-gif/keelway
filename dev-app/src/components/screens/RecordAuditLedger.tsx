@@ -9,6 +9,8 @@ import {
 import { BrandMark } from "@/components/ui/BrandMark";
 import { RecordTracesTable } from "@/components/screens/RecordTracesTable";
 import { Button } from "@/components/ui/Button";
+import { HashCode } from "@/components/ui/HashCode";
+import { SemanticBadge } from "@/components/ui/SemanticBadge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { FilterBar, FilterSelect, SearchField } from "@/components/ui/FilterBar";
 import {
@@ -52,6 +54,7 @@ const ACTOR_OPTIONS: ReadonlyArray<{ value: "all" | RecordActorKind; label: stri
   { value: "agent", label: "Agent" },
   { value: "policy", label: "Policy" },
   { value: "system", label: "System" },
+  { value: "unreported", label: "Unreported" },
 ];
 
 const OUTCOME_OPTIONS: ReadonlyArray<{ value: "all" | RecordOutcomeKind; label: string }> = [
@@ -127,7 +130,7 @@ export function RecordAuditLedger({
   const [chainState, setChainState] = useState<ChainVerificationState>(
     () =>
       initialChainState ?? {
-        status: initialEntries ? "verified" : "checking",
+        status: "checking",
         totalEntries: initialEntries?.length ?? 0,
       },
   );
@@ -305,7 +308,7 @@ export function RecordAuditLedger({
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         event.defaultPrevented ||
-        document.querySelector('[role="dialog"], [role="alertdialog"]')
+        document.querySelector('[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]')
       ) {
         return;
       }
@@ -337,7 +340,7 @@ export function RecordAuditLedger({
 
   const targetOptions = useMemo(() => buildDistinctOptions("All targets", entries.map((e) => e.target)), [entries]);
   const actionOptions = useMemo(() => buildDistinctOptions("All actions", entries.map((e) => e.action)), [entries]);
-  const modelOptions = useMemo(() => buildDistinctOptions("All models", entries.map((e) => e.modelId)), [entries]);
+  const modelOptions = useMemo(() => buildDistinctOptions("All models", entries.map((e) => e.modelId ?? "")), [entries]);
   const dateOptions = useMemo(
     () =>
       buildDistinctOptions(
@@ -367,8 +370,8 @@ export function RecordAuditLedger({
       if (!q) return true;
 
       const haystack = [
-        `#${entry.seq}`,
-        String(entry.seq),
+        `#${entry.seq ?? "unreported"}`,
+        String(entry.seq ?? ""),
         entry.action,
         entry.target,
         entry.hash,
@@ -379,7 +382,7 @@ export function RecordAuditLedger({
       ]
         .join(" ")
         .toLowerCase();
-      return String(entry.seq).includes(qBareSeq) || haystack.includes(q);
+      return String(entry.seq ?? "").includes(qBareSeq) || haystack.includes(q);
     });
   }, [actionFilter, actorFilter, dateFilter, entries, modelFilter, outcomeFilter, searchQuery, targetFilter]);
 
@@ -396,7 +399,7 @@ export function RecordAuditLedger({
   const selectedEntry = useMemo(
     () =>
       internalSelectedSeq !== null
-        ? entries.find((entry) => entry.seq === internalSelectedSeq) ?? null
+        ? entries.find((entry) => entry.seq !== null && entry.seq === internalSelectedSeq) ?? null
         : null,
     [entries, internalSelectedSeq],
   );
@@ -470,7 +473,7 @@ export function RecordAuditLedger({
     if (delta === 0) return;
     event.preventDefault();
     const neighbor = filteredEntries[rowIndex + delta];
-    if (neighbor) {
+    if (neighbor && neighbor.seq !== null) {
       rowButtonRefs.current[neighbor.seq]?.focus();
       if (inspectorOpen) handleSelectSeq(neighbor.seq);
     }
@@ -496,8 +499,8 @@ export function RecordAuditLedger({
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-chrome px-4 py-2.5">
           <div className="min-w-0">
             <div className="flex items-center gap-3">
-              <h1 className="text-sm font-semibold text-fg">Record</h1>
-              <div role="group" aria-label="Record view" className="flex rounded-xs border border-border">
+              <h1 className="text-sm font-semibold text-fg">Evidence</h1>
+              <div role="group" aria-label="Evidence view" className="flex rounded-xs border border-border">
                 {(["ledger", "traces"] as const).map((view) => (
                   <button
                     key={view}
@@ -590,12 +593,14 @@ export function RecordAuditLedger({
             </div>
           ) : entries.length === 0 ? (
             <EmptyState
+              kicker="Ledger · 0"
               title="No entries recorded yet"
               body="Approved P-10 actions, sandbox test runs, and 4D routing decisions are appended here with SHA-256 chain links."
             />
           ) : filteredEntries.length === 0 ? (
             <EmptyState
               className="gap-2.5"
+              kicker="Filtered · 0"
               title="No Record entries match the current filters"
               action={
                 <Button size="sm" variant="secondary" onClick={clearFilters}>
@@ -626,13 +631,16 @@ export function RecordAuditLedger({
                   const isUntrustedAfterBreak =
                     chainState.status === "broken" &&
                     typeof chainState.brokenAtSeq === "number" &&
+                    entry.seq !== null &&
                     entry.seq > chainState.brokenAtSeq;
 
                   return (
                     <tr
-                      key={entry.seq}
+                      key={entry.seq ?? `noseq-${rowIndex}`}
                       data-selected={isSelected ? "true" : undefined}
-                      onClick={() => handleSelectSeq(entry.seq)}
+                      onClick={() => {
+                        if (entry.seq !== null) handleSelectSeq(entry.seq);
+                      }}
                       className={`h-table-row min-h-table-row cursor-pointer transition-colors duration-fast ease-state ${
                         isSelected
                           ? "border-s-2 border-s-accent bg-accent-subtle"
@@ -647,9 +655,10 @@ export function RecordAuditLedger({
                       <td className="px-3 py-2 whitespace-nowrap">
                         <div className="flex items-baseline gap-1.5">
                           <span className="font-medium text-fg">{entry.actorLabel}</span>
-                          <span className="font-mono text-[10px] text-fg-muted">
+                          <span className="font-mono text-[11px] text-fg-muted">
                             {`· ${entry.actorKind}`}
                           </span>
+                          {entry.seeded ? <SemanticBadge kind="seeded" bare /> : null}
                         </div>
                       </td>
                       <td className="max-w-[280px] px-3 py-2">
@@ -664,7 +673,11 @@ export function RecordAuditLedger({
                         </div>
                       </td>
                       <td className="px-3 py-2 font-mono whitespace-nowrap text-fg">
-                        {`${entry.modelId} ${entry.modelVersion} · ${entry.promptVersion}`}
+                        {entry.modelId ? (
+                          `${entry.modelId}${entry.modelVersion ? ` ${entry.modelVersion}` : ""}${entry.promptVersion ? ` · ${entry.promptVersion}` : ""}`
+                        ) : (
+                          <span className="text-fg-dim">not recorded</span>
+                        )}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1.5 text-fg">
@@ -673,23 +686,26 @@ export function RecordAuditLedger({
                               ✓
                             </span>
                           ) : null}
-                          <span>{entry.approvalLabel}</span>
+                          <span>{entry.approvalLabel ?? <span className="text-fg-dim">not recorded</span>}</span>
                         </span>
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         <RecordOutcomeBadge outcome={entry.outcome} />
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap">
+                        <div className="flex items-center gap-1.5">
                         <button
                           ref={(el) => {
-                            rowButtonRefs.current[entry.seq] = el;
+                            if (entry.seq !== null) rowButtonRefs.current[entry.seq] = el;
                           }}
                           type="button"
                           aria-current={isSelected ? "true" : undefined}
                           aria-expanded={isSelected ? "true" : "false"}
+                          disabled={entry.seq === null}
+                          title={entry.seq === null ? "Ledger seq unreported — inspector unavailable" : undefined}
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleSelectSeq(entry.seq);
+                            if (entry.seq !== null) handleSelectSeq(entry.seq);
                           }}
                           onKeyDown={(e) => handleRowButtonKeyDown(e, rowIndex)}
                           className={`inline-flex items-center gap-1.5 rounded-xs border px-2 py-0.5 font-mono text-[11px] transition-colors duration-fast ease-state ${
@@ -713,12 +729,14 @@ export function RecordAuditLedger({
                               <span className="sr-only">Untrusted · </span>
                             </>
                           ) : null}
-                          <span>{`#${entry.seq}`}</span>
-                          <span aria-hidden="true" className="text-fg-muted">·</span>
-                          <code dir="ltr" className="unicode-bidi-isolate">
-                            {`${entry.hash.slice(0, 8)}…`}
-                          </code>
+                          <span>{entry.seq !== null ? `#${entry.seq}` : "unreported"}</span>
                         </button>
+                        <HashCode
+                          value={entry.hash}
+                          className="min-w-0 max-w-[160px] text-[11px] text-fg-muted"
+                          aria-label={`Record hash ${entry.hash}`}
+                        />
+                        </div>
                       </td>
                     </tr>
                   );

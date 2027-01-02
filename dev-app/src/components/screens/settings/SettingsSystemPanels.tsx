@@ -94,7 +94,7 @@ const INITIAL_LABS_CARDS: LabsCardRecord[] = [
     kind: "benchmark",
     title: "Chain verifier (CLI)",
     summary: "Independent offline SHA-256 & Merkle root audit verification tool.",
-    epistemicStatus: "live",
+    epistemicStatus: "prototype",
     metricLabel: "CLI command",
     metricValue: "python3 cli.py audit verify",
     methodologyNote: "Verifies SQLite WAL and exported NDJSON bundles with zero network access.",
@@ -115,7 +115,7 @@ const INITIAL_LABS_CARDS: LabsCardRecord[] = [
 
 const INITIAL_UNVERIFIED_AUDIT: EgressTelemetryState = {
   mode: "unmeasured",
-  cloudCallsCount: 0,
+  cloudCallsCount: null,
   bytesSent: null,
   airGapLocked: false,
   endpoints: [],
@@ -158,13 +158,16 @@ export function SettingsNetworkPanel({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [airGapEnabled]);
+
+  const lockConfirmed = airGapEnabled && audit.airGapLocked === true;
+  const lockUnverified = airGapEnabled && audit.airGapLocked !== true;
 
   return (
     <div className="space-y-5 text-ui text-fg">
       <SettingsPanelHeader
         title="Network & Egress"
-        status={airGapEnabled ? "Air-Gap locked" : "Egress measured"}
+        status={lockConfirmed ? "Air-Gap locked" : lockUnverified ? "Air-Gap lock unverified" : "Egress measured"}
         purpose="Honest egress telemetry, Tier-3 Air-Gap socket lock, and NIST SP 800-53 SC-7 boundary checks."
       />
 
@@ -176,9 +179,9 @@ export function SettingsNetworkPanel({
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-fg">
-                {airGapEnabled ? "Air-gapped · verified" : "Offline (setting)"}
+                {lockConfirmed ? "Air-gapped · verified" : lockUnverified ? "Air-gapped · unverified" : "Offline (setting)"}
               </span>
-              {airGapEnabled ? (
+              {lockConfirmed ? (
                 <SemanticBadge kind="locked" />
               ) : (
                 <SemanticBadge kind="unmeasured" />
@@ -189,7 +192,7 @@ export function SettingsNetworkPanel({
 
           <Button
             size="md"
-            variant={airGapEnabled ? "primary" : "secondary"}
+            variant={airGapEnabled ? "secondary" : "primary"}
             aria-pressed={airGapEnabled}
             shortcutHint="Alt+A"
             onClick={onToggleAirGap}
@@ -200,9 +203,11 @@ export function SettingsNetworkPanel({
 
         <details className="rounded-sm border border-border bg-canvas px-3 py-2.5 text-xs">
           <summary className="cursor-pointer select-none font-semibold text-fg">
-            {airGapEnabled
+            {lockConfirmed
               ? "Active — what locking is enforcing right now"
-              : "Preview — what locking changes right now"}
+              : lockUnverified
+                ? "Requested — enforcement unverified by the wire audit"
+                : "Preview — what locking changes right now"}
           </summary>
           <ul className="mt-2 space-y-1.5 font-mono text-[11px] text-fg-muted">
             <li>cloud connectors → refused</li>
@@ -248,10 +253,12 @@ export function SettingsNetworkPanel({
                       {chk.detail}
                     </code>
                   ) : null}
-                  {chk.passed ? (
-                    <SemanticBadge kind="passed" labelOverride="Pass" />
+                  {chk.passed === null ? (
+                    <SemanticBadge kind="unmeasured" labelOverride="Unverified" bare />
+                  ) : chk.passed ? (
+                    <SemanticBadge kind="passed" labelOverride="Pass" bare />
                   ) : (
-                    <SemanticBadge kind="reconfirm" labelOverride="Drift" />
+                    <SemanticBadge kind="reconfirm" labelOverride="Drift" bare />
                   )}
                 </div>
               </li>
@@ -305,7 +312,7 @@ export function SettingsNetworkPanel({
                   <span className="text-fg-muted">{` · ${ep.purpose}`}</span>
                 </span>
                 <span className="font-mono tabular-nums text-fg-muted">
-                  {`${ep.calls} ${ep.calls === 1 ? "call" : "calls"}`}
+                  {ep.calls === null ? "calls unreported" : `${ep.calls} ${ep.calls === 1 ? "call" : "calls"}`}
                   {ep.bytesSent !== null ? ` · ${ep.bytesSent} B` : " · bytes unmeasured"}
                 </span>
               </li>
@@ -447,7 +454,7 @@ export function SettingsAppearancePanel({
                   <span className="text-xs font-semibold text-fg">{card.title}</span>
                   {selected ? <SemanticBadge kind="opencore" labelOverride="Active" /> : null}
                 </div>
-                <div className="w-full space-y-1 rounded-xs border border-border bg-surface p-1.5 font-mono text-[11px]">
+                <div className="w-full space-y-1 font-mono text-[11px]">
                   <div
                     style={{ height: `${card.rowPx}px` }}
                     className="flex items-center justify-between rounded-xs bg-chrome px-2 text-fg"
@@ -494,7 +501,7 @@ export function SettingsAppearancePanel({
             </select>
           </div>
 
-          <div className="flex items-center gap-2.5 self-end rounded-sm border border-border bg-canvas px-3 py-2.5">
+          <div className="flex items-center gap-2.5 self-end py-1">
             <input
               id={reduceMotionId}
               type="checkbox"
@@ -607,7 +614,7 @@ export function SettingsLabsPanel({
                 <div className="flex justify-end pt-1">
                   <Button
                     size="sm"
-                    variant={card.epistemicStatus === "live" ? "secondary" : "primary"}
+                    variant="secondary"
                     loading={Boolean(runningIds[card.id])}
                     onClick={() => void handleRunCard(card)}
                   >
@@ -638,7 +645,7 @@ export function SettingsGeneralPanel({
 }): React.JSX.Element {
   const [chain, setChain] = useState<ChainVerificationState | null>(null);
   const [chainFailed, setChainFailed] = useState(false);
-  const [sbom, setSbom] = useState<{ spdxVersion: string; packagesCount: number; generatedAt: string; zeroCdnVerified: boolean } | null>(null);
+  const [sbom, setSbom] = useState<{ spdxVersion: string; packagesCount?: number; generatedAt?: string; zeroCdnVerified: boolean } | null>(null);
   const [sbomFailed, setSbomFailed] = useState(false);
   const verifyChainRef = useRef(verifyChainFn);
   verifyChainRef.current = verifyChainFn;
@@ -661,7 +668,7 @@ export function SettingsGeneralPanel({
     : chain === null
       ? "checking…"
       : chain.status === "verified"
-        ? `tape chain verified · ${chain.totalEntries} entries`
+        ? `tape chain verified · ${chain.totalEntries ?? "unreported"} entries`
         : chain.status === "broken"
           ? `tape chain broken at seq ${chain.brokenAtSeq ?? "?"}`
           : `tape chain ${chain.status}`;
@@ -669,7 +676,7 @@ export function SettingsGeneralPanel({
     ? "unavailable"
     : sbom === null
       ? "checking…"
-      : `${sbom.spdxVersion} · ${sbom.packagesCount} components`;
+      : `${sbom.spdxVersion} · ${sbom.packagesCount != null ? `${sbom.packagesCount} components` : "component count unreported"}`;
 
   return (
     <div className="space-y-5 text-ui text-fg">
@@ -772,6 +779,7 @@ const SHORTCUT_ROWS: ReadonlyArray<{ keys: string; scope: string; behavior: stri
   { keys: "⌘⇧Y / ⌘⇧N", scope: "Local P-10 Variants A/B", behavior: "Allow once / Deny local edit or command (disabled on Variant C network gates)" },
   { keys: "Alt+A", scope: "Non-input shell", behavior: "Toggle Tier-3 Air-Gap socket lock (ignored while typing in inputs)" },
   { keys: "⌘⇧R", scope: "Desktop shell only", behavior: "Open Record SHA-256 ledger (yielded to browser reload in web tabs)" },
+  { keys: "⌘⇧O / Ctrl+Shift+O", scope: "Global shell", behavior: "Open the Fleet overlay (agents and workspaces map)" },
 ];
 
 export function SettingsKeyboardPanel(): React.JSX.Element {

@@ -15,6 +15,7 @@ const LINE_ROW_STYLES: Record<P10DiffLine["type"], { prefix: string; classes: st
   del: { prefix: "-", classes: "text-fg", bg: "var(--diff-del-bg)" },
   hunk: { prefix: "", classes: "text-fg-muted" },
   context: { prefix: " ", classes: "text-fg-muted" },
+  unreported: { prefix: "?", classes: "text-fg-dim" },
 };
 
 /**
@@ -46,8 +47,8 @@ export function DiffView({
               {hunk.path}
             </code>
             <span className="shrink-0 font-mono tabular-nums text-fg-muted">
-              <span className="text-ok">{`+${hunk.additions}`}</span>{" "}
-              <span className="text-danger">{`-${hunk.deletions}`}</span>
+              <span className="text-ok">{`+${hunk.additions ?? "unreported"}`}</span>{" "}
+              <span className="text-danger">{`-${hunk.deletions ?? "unreported"}`}</span>
             </span>
           </div>
           <div

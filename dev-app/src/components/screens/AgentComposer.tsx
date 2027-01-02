@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { fetchCodebaseSymbols, fetchOpenCoreWeights } from "@/lib/api";
 import type { CodeSymbolItem, OpenCoreWeightItem, RoutingExplainResult } from "@/lib/types";
@@ -32,6 +32,7 @@ export interface AgentComposerProps {
   onChange: (value: string) => void;
   onSubmitPrompt: () => void;
   runtimeReachable: boolean;
+  busy?: boolean;
   textareaRef?: React.RefObject<HTMLTextAreaElement | null>;
   slashSkills?: SlashSkillOption[];
   activeModelLabel?: string;
@@ -46,6 +47,7 @@ export function AgentComposer({
   onChange,
   onSubmitPrompt,
   runtimeReachable,
+  busy = false,
   textareaRef,
   slashSkills = DEFAULT_SLASH_SKILLS,
   activeModelLabel,
@@ -63,16 +65,33 @@ export function AgentComposer({
   const [symbols, setSymbols] = useState<CodeSymbolItem[] | null>(null);
   const [models, setModels] = useState<OpenCoreWeightItem[] | null>(null);
   const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [modelActiveIndex, setModelActiveIndex] = useState(0);
+  const modelMenuRef = useRef<HTMLDivElement>(null);
+  const modelListRef = useRef<HTMLUListElement>(null);
+  const modelTriggerRef = useRef<HTMLButtonElement>(null);
 
-  const slashQuery = useMemo(() => {
-    const match = /^\/([^\s]*)$/.exec(value);
-    return match ? match[1]!.toLowerCase() : null;
-  }, [value]);
+  // The active trigger token is the @ or / token that ends at the caret —
+  // not the whole draft — so mentions work mid-message (e.g. "fix this @foo").
+  const triggerToken = useMemo(() => {
+    const caret = textareaRef?.current?.selectionStart ?? value.length;
+    const beforeCaret = value.slice(0, caret);
+    const match = /(?:^|\s)([@/])([^\s]*)$/.exec(beforeCaret);
+    if (!match) return null;
+    const start = beforeCaret.length - match[2].length - 1;
+    return { trigger: match[1]!, query: match[2]!, start, end: caret };
+    // textareaRef is stable; recompute keyed on value/caret edits.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, textareaRef]);
 
-  const symbolQuery = useMemo(() => {
-    const match = /^@([^\s]*)$/.exec(value);
-    return match ? match[1]!.toLowerCase() : null;
-  }, [value]);
+  const slashQuery = useMemo(
+    () => (triggerToken?.trigger === "/" ? triggerToken.query.toLowerCase() : null),
+    [triggerToken],
+  );
+
+  const symbolQuery = useMemo(
+    () => (triggerToken?.trigger === "@" ? triggerToken.query.toLowerCase() : null),
+    [triggerToken],
+  );
 
   const filteredSkills = useMemo(() => {
     if (slashQuery === null) return [];
@@ -135,21 +154,108 @@ export function AgentComposer({
     };
   }, [modelMenuOpen, models, fetchModelsFn]);
 
-  const insertSlashSkill = (skillName: string) => {
-    onChange(`${skillName} `);
+  // Model menu: Escape + outside-click close, focus returns to the trigger.
+  useEffect(() => {
+    if (!modelMenuOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (modelMenuRef.current && event.target instanceof Node && !modelMenuRef.current.contains(event.target)) {
+        setModelMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        setModelMenuOpen(false);
+        modelTriggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [modelMenuOpen]);
+
+  useEffect(() => {
+    if (!modelMenuOpen) return;
+    setModelActiveIndex(0);
+    requestAnimationFrame(() => modelListRef.current?.focus());
+  }, [modelMenuOpen]);
+
+  const modelListKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {
+    if (!models || models.length === 0) return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setModelActiveIndex((prev) => (prev + 1) % models.length);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setModelActiveIndex((prev) => (prev - 1 + models.length) % models.length);
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      const chosen = models[Math.min(modelActiveIndex, models.length - 1)];
+      if (chosen && onSelectActiveModel) {
+        onSelectActiveModel(chosen.id, `${chosen.name} v${chosen.version}`);
+        setModelMenuOpen(false);
+        modelTriggerRef.current?.focus();
+      }
+    }
+  };
+
+  const insertTrigger = (trigger: string) => {
+    const el = textareaRef?.current;
+    if (!el) {
+      onChange(trigger);
+      return;
+    }
+    const start = el.selectionStart ?? value.length;
+    const end = el.selectionEnd ?? start;
+    const next = value.slice(0, start) + trigger + value.slice(end);
+    onChange(next);
+    const focusedAtCall = document.activeElement;
+    requestAnimationFrame(() => {
+      // Focus may have moved on purpose before this frame ran (another
+      // surface mounted, a different field was clicked) — never steal it back.
+      if (document.activeElement !== focusedAtCall) return;
+      el.focus();
+      el.setSelectionRange(start + trigger.length, start + trigger.length);
+    });
+  };
+
+  // Splice a completion into the token range instead of overwriting the
+  // draft — preserves text before and after the caret.
+  const spliceToken = (completion: string) => {
+    const el = textareaRef?.current;
+    const caret = el?.selectionStart ?? value.length;
+    const beforeCaret = value.slice(0, caret);
+    const match = /(?:^|\s)([@/])([^\s]*)$/.exec(beforeCaret);
+    const start = match ? beforeCaret.length - match[2].length - 1 : caret;
+    const next = value.slice(0, start) + completion + " " + value.slice(caret);
+    onChange(next);
+    // Close the menu on this completed value — the DOM caret still sits inside
+    // the old token until the rAF below runs, which would re-match the trigger.
+    setDismissedForValue(next);
+    const focusedAtCall = document.activeElement;
+    requestAnimationFrame(() => {
+      // Focus may have moved on purpose before this frame ran (another
+      // surface mounted, a different field was clicked) — never steal it back.
+      if (document.activeElement !== focusedAtCall) return;
+      el?.focus();
+      const pos = start + completion.length + 1;
+      el?.setSelectionRange(pos, pos);
+    });
     setActiveIndex(0);
-    setDismissedForValue(null);
-    textareaRef?.current?.focus();
+  };
+
+  const insertSlashSkill = (skillName: string) => {
+    spliceToken(skillName);
   };
 
   const insertSymbol = (item: CodeSymbolItem) => {
-    onChange(`@${item.path} `);
-    setActiveIndex(0);
-    setDismissedForValue(null);
-    textareaRef?.current?.focus();
+    spliceToken(`@${item.path}`);
   };
 
-  const isSendSoftDisabled = !runtimeReachable || value.trim().length === 0;
+  const isSendSoftDisabled = !runtimeReachable || busy || value.trim().length === 0;
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key === "Enter") {
@@ -300,31 +406,15 @@ export function AgentComposer({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => {
-              onChange("@");
-              textareaRef?.current?.focus();
-            }}
-            className="rounded-sm border border-border-strong px-2 py-1 font-mono text-[10px] font-semibold text-fg-muted hover:bg-surface-elevated hover:text-fg"
-          >
-            + Attach files
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              onChange("@");
-              textareaRef?.current?.focus();
-            }}
-            className="rounded-sm border border-border-strong px-2 py-1 font-mono text-[10px] font-semibold text-fg-muted hover:bg-surface-elevated hover:text-fg"
+            onClick={() => insertTrigger("@")}
+            className="rounded-sm border border-border-strong px-2 py-1 font-mono text-[11px] font-semibold text-fg-muted hover:bg-surface-elevated hover:text-fg"
           >
             @ file / symbol
           </button>
           <button
             type="button"
-            onClick={() => {
-              onChange("/");
-              textareaRef?.current?.focus();
-            }}
-            className="rounded-sm border border-border-strong px-2 py-1 font-mono text-[10px] font-semibold text-fg-muted hover:bg-surface-elevated hover:text-fg"
+            onClick={() => insertTrigger("/")}
+            className="rounded-sm border border-border-strong px-2 py-1 font-mono text-[11px] font-semibold text-fg-muted hover:bg-surface-elevated hover:text-fg"
           >
             / command
           </button>
@@ -334,22 +424,33 @@ export function AgentComposer({
         </div>
         <div className="flex items-center gap-2">
           {activeModelLabel ? (
-            <div className="relative">
+            <div className="relative" ref={modelMenuRef}>
               <button
                 type="button"
+                ref={modelTriggerRef}
                 onClick={() => setModelMenuOpen((v) => !v)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowDown" && onSelectActiveModel) {
+                    e.preventDefault();
+                    setModelMenuOpen(true);
+                  }
+                }}
                 disabled={!onSelectActiveModel}
                 aria-haspopup="listbox"
                 aria-expanded={modelMenuOpen}
-                className="font-mono text-[10px] text-fg-muted hover:text-fg disabled:cursor-default"
+                className="font-mono text-[11px] text-fg-muted hover:text-fg disabled:cursor-default"
               >
-                local · {activeModelLabel} <span className="text-fg-muted">Model ▾</span>
+                {activeModelLabel} <span className="text-fg-muted">Model ▾</span>
               </button>
               {modelMenuOpen && onSelectActiveModel ? (
                 <ul
+                  ref={modelListRef}
                   role="listbox"
                   aria-label="Model"
-                  className="absolute bottom-full end-0 z-popover mb-1 max-h-44 w-56 overflow-y-auto rounded-sm border border-border-strong bg-surface-elevated p-1 shadow-popover"
+                  aria-activedescendant={models && models.length > 0 ? `${listboxId}-model-${Math.min(modelActiveIndex, models.length - 1)}` : undefined}
+                  tabIndex={-1}
+                  onKeyDown={modelListKeyDown}
+                  className="absolute bottom-full end-0 z-popover mb-1 max-h-44 w-56 overflow-y-auto rounded-sm border border-border-strong bg-surface-elevated p-1 shadow-popover focus:outline-none"
                 >
                   {models === null ? (
                     <li className="px-2.5 py-1.5 text-[11px] text-fg-muted">Loading weights…</li>
@@ -358,20 +459,24 @@ export function AgentComposer({
                       No weights listed — model picker unavailable.
                     </li>
                   ) : (
-                    models.map((w) => (
+                    models.map((w, wi) => (
                       <li
                         key={w.id}
+                        id={`${listboxId}-model-${wi}`}
                         role="option"
                         aria-selected={`${w.name} v${w.version}` === activeModelLabel}
                         onMouseDown={(e) => e.preventDefault()}
                         onClick={() => {
                           onSelectActiveModel(w.id, `${w.name} v${w.version}`);
                           setModelMenuOpen(false);
+                          modelTriggerRef.current?.focus();
                         }}
-                        className="flex cursor-pointer items-center justify-between gap-2 rounded-xs px-2.5 py-1.5 text-xs text-fg hover:bg-surface"
+                        className={`flex cursor-pointer items-center justify-between gap-2 rounded-xs px-2.5 py-1.5 text-xs text-fg hover:bg-surface ${
+                          wi === modelActiveIndex ? "ring-1 ring-accent" : ""
+                        }`}
                       >
                         <span className="font-mono font-semibold">{w.name} v{w.version}</span>
-                        <span className="text-[10px] text-fg-muted">{w.status}</span>
+                        <span className="text-[11px] text-fg-muted">{w.status}</span>
                       </li>
                     ))
                   )}
@@ -384,23 +489,36 @@ export function AgentComposer({
             variant="primary"
             shortcutHint="⌘↵"
             aria-disabled={isSendSoftDisabled ? "true" : undefined}
-            onClick={onSubmitPrompt}
+            title={
+              !runtimeReachable
+                ? "Runtime unreachable — nothing will be sent"
+                : busy
+                  ? "Run in progress — wait for it to settle"
+                  : value.trim().length === 0
+                    ? "Type a message to send"
+                    : undefined
+            }
+            onClick={() => {
+              if (!isSendSoftDisabled) onSubmitPrompt();
+            }}
           >
             Send
           </Button>
         </div>
       </div>
 
-      {preflight ? (
+      {preflight && value.trim().length === 0 ? (
         <div className="mt-3 rounded-sm border border-border bg-canvas px-3 py-2">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-xs font-semibold text-fg">Pre-flight strip</span>
-            <span className="font-mono text-[10px] text-fg-muted">simulated, zero tokens</span>
+            <span className="font-mono text-[11px] text-fg-muted">simulated, zero tokens</span>
           </div>
           {preflight.status === "simulated" ? (
             <p className="mt-1 font-mono text-[11px] text-fg-muted">
-              Route: {routeLabel(preflight.result)} · {preflight.result.selectedModel} · est. $
-              {preflight.result.estimatedCostUsd.toFixed(2)} / ~{preflight.result.estimatedLatencyMs}ms
+              Route: {routeLabel(preflight.result)} · {preflight.result.selectedModel} ·{" "}
+              {preflight.result.estimatedCostUsd != null && preflight.result.estimatedLatencyMs != null
+                ? `est. $${preflight.result.estimatedCostUsd.toFixed(2)} / ~${preflight.result.estimatedLatencyMs}ms`
+                : "cost/latency unreported"}
               {preflight.result.decision === "blocked_fail_closed" && preflight.result.blockedReason
                 ? ` — ${preflight.result.blockedReason}`
                 : ""}
@@ -410,7 +528,7 @@ export function AgentComposer({
               Routing simulation unavailable — the run still starts; no estimates shown.
             </p>
           )}
-          <p className="mt-1 text-[10px] text-fg-muted">
+          <p className="mt-1 text-[11px] text-fg-muted">
             Estimates are labeled estimates. If routing can&apos;t be simulated, the strip says so —
             never guesses.
           </p>

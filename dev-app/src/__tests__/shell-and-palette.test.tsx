@@ -61,9 +61,9 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
     const primaryNav = screen.getByRole("navigation", { name: /Primary/i });
     expect(primaryNav).toHaveClass("w-rail");
 
-    const tasksRailBtn = within(primaryNav).getByRole("button", { name: "Tasks" });
+    const tasksRailBtn = within(primaryNav).getByRole("button", { name: /^Runs/i });
     const filesRailBtn = within(primaryNav).getByRole("button", { name: "Files" });
-    const recordRailBtn = within(primaryNav).getByRole("button", { name: "Record" });
+    const recordRailBtn = within(primaryNav).getByRole("button", { name: "Evidence" });
     const settingsRailBtn = within(primaryNav).getByRole("button", { name: "Settings" });
 
     expect(tasksRailBtn).toHaveAttribute("aria-current", "page");
@@ -76,7 +76,7 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
     expect(screen.queryByRole("complementary", { name: /Gate/i })).toBeNull();
 
     // Needs approval queue pinning inside <aside aria-label="Tasks">
-    const tasksSidebar = screen.getByRole("complementary", { name: "Tasks" });
+    const tasksSidebar = screen.getByRole("complementary", { name: "Runs" });
     expect(tasksSidebar).toHaveClass("w-sidebar");
 
     const taskButtons = within(tasksSidebar).getAllByRole("button", {
@@ -120,9 +120,9 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
         <div>Full-width SHA-256 Record table</div>
       </DevAppShell>,
     );
-    expect(screen.queryByRole("complementary", { name: "Tasks" })).toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Runs" })).toBeNull();
     expect(screen.queryByRole("complementary", { name: "Should not render" })).toBeNull();
-    expect(within(primaryNav).getByRole("button", { name: "Record" })).toHaveAttribute(
+    expect(within(primaryNav).getByRole("button", { name: "Evidence" })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -166,7 +166,7 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
     fireEvent.keyDown(window, { key: "j", metaKey: true });
     expect(onToggleLogsDrawer).toHaveBeenCalledWith(true);
 
-    const sidebar = screen.getByRole("complementary", { name: "Tasks" });
+    const sidebar = screen.getByRole("complementary", { name: "Runs" });
     const main = screen.getByRole("main", { name: "Agent workspace" });
     const review = screen.getByRole("complementary", { name: "Review" });
     const logs = screen.getByRole("region", { name: /Logs and terminal/i });
@@ -276,8 +276,10 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
 
     const bar = screen.getByRole("contentinfo", { name: /Workspace status bar/i });
     expect(bar).toHaveAttribute("id", "keelway-status-bar");
-    expect(bar).toHaveAttribute("aria-live", "polite");
-    expect(bar).toHaveAttribute("aria-atomic", "false");
+    // No live region on the bar itself — the 30s runtime probe mutates it
+    // constantly and re-announced the whole strip. Announcements go through
+    // shell-polite-announcer + per-element status roles instead.
+    expect(bar).not.toHaveAttribute("aria-live");
     expect(bar).toHaveClass("h-statusbar");
     expect(bar).toHaveTextContent("Offline (setting)");
     expect(bar).toHaveTextContent("sent: unmeasured");
@@ -543,7 +545,7 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
     expect(politeRegion).toHaveTextContent("New approval proposal arrived for core/main.py");
 
     const companionNav = screen.getByRole("navigation", { name: "Companion navigation" });
-    for (const label of ["Approvals", "Tasks", "Record", "Status"]) {
+    for (const label of ["Approvals", "Runs", "Evidence", "Status"]) {
       const btn = within(companionNav).getByRole("button", { name: new RegExp(`^${label}`, "i") });
       expect(btn).toHaveClass("min-h-11");
     }
@@ -666,7 +668,7 @@ describe("Task 2 — 4-Rail DevAppShell, Honest 24px Status Bar, Cmd+K Palette &
 });
 
 describe("InboxPopover — what needs you (Paper 19.3)", () => {
-  it("lists needs_approval P-10 rows and run outcomes from real task state, Review jumps to gate, Tape opens Record", async () => {
+  it("lists needs_approval P-10 rows and run outcomes from real task state, Review jumps to gate, tape link opens latest Record", async () => {
     const user = userEvent.setup();
     const onSelectTask = vi.fn();
     const onJump = vi.fn();
@@ -688,7 +690,7 @@ describe("InboxPopover — what needs you (Paper 19.3)", () => {
     const p10Rows = within(dialog).getAllByText(/^P-10 · /);
     expect(p10Rows).toHaveLength(2);
     expect(within(dialog).getByText(/Run finished — Refactor loopback token middleware/i)).toBeInTheDocument();
-    expect(within(dialog).getByText(/No marketing pings, ever/i)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Gates, run outcomes, and denied actions land here/i)).toBeInTheDocument();
 
     await user.click(within(dialog).getAllByRole("button", { name: "Review" })[0]);
     expect(onSelectTask).toHaveBeenCalledWith("task-approval-1");
@@ -696,7 +698,7 @@ describe("InboxPopover — what needs you (Paper 19.3)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: /Inbox — 2 pending approvals/i }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Tape ↗" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Latest tape →" }));
     expect(onOpenRecord).toHaveBeenCalledTimes(1);
   });
 
@@ -767,9 +769,9 @@ describe("InboxPopover — what needs you (Paper 19.3)", () => {
     );
 
     const bar = screen.getByRole("contentinfo", { name: /Workspace status bar/i });
-    // Offline-fallback test mode: health probe resolves ok, chain resolves verified.
+    // Offline-fallback test mode: health probe resolves ok, chain resolves unverified.
     expect(await within(bar).findByText("runtime ok")).toBeInTheDocument();
-    expect(await within(bar).findByText("chain verified")).toBeInTheDocument();
+    expect(await within(bar).findByText("chain unverified")).toBeInTheDocument();
     expect(within(bar).getByText("1 running")).toBeInTheDocument();
 
     // Bosun mini glyph derives from real signals: needs_approval task present → awaiting_approval.

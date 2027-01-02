@@ -314,7 +314,7 @@ export function OperatorHelpCenter(): React.JSX.Element {
   return (
     <section aria-label="Operator help center" className="space-y-5">
       <div className="space-y-1">
-        <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">Help · Operator Documentation</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-accent">Help · Operator Documentation</p>
         <h2 className="text-base font-semibold text-fg">Find the right procedure before you touch the runtime.</h2>
       </div>
 
@@ -349,7 +349,7 @@ export function OperatorHelpCenter(): React.JSX.Element {
             if (entries.length === 0) return null;
             return (
               <div key={section} className="space-y-1.5">
-                <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-fg-dim">{section}</h3>
+                <h3 className="font-mono text-[11px] uppercase tracking-[0.12em] text-fg-dim">{section}</h3>
                 <ul className="space-y-1">
                   {entries.map((guide) => {
                     const isActive = guide.id === activeGuide.id;
@@ -391,10 +391,10 @@ export function OperatorHelpCenter(): React.JSX.Element {
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <div>
-              <span className="font-mono text-[10px] uppercase tracking-wide text-accent">{activeGuide.section}</span>
+              <span className="font-mono text-[11px] uppercase tracking-wide text-accent">{activeGuide.section}</span>
               <h3 className="text-sm font-semibold text-fg">{activeGuide.title}</h3>
             </div>
-            <span className="font-mono text-[10px] text-fg-dim">{activeGuide.id}</span>
+            <span className="font-mono text-[11px] text-fg-dim">{activeGuide.id}</span>
           </div>
           <div aria-label="Guide content" className="space-y-2.5">
             {renderMarkdownPreview(activeGuide.body.replace(/^# [^\n]*\n/, ""))}
@@ -403,11 +403,11 @@ export function OperatorHelpCenter(): React.JSX.Element {
 
         <aside aria-label="Help reference" className="space-y-4 lg:col-span-3">
           <section aria-label="Keyboard shortcuts" className="space-y-2 rounded-md border border-border-strong bg-surface p-3.5">
-            <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-fg-dim">Keyboard shortcuts</h3>
+            <h3 className="font-mono text-[11px] uppercase tracking-[0.12em] text-fg-dim">Keyboard shortcuts</h3>
             <dl className="space-y-1.5">
               {KEYBOARD_SHORTCUTS.map((s) => (
                 <div key={s.keys} className="flex items-baseline justify-between gap-2">
-                  <dt className="font-mono text-[10px] text-accent">{s.keys}</dt>
+                  <dt className="font-mono text-[11px] text-accent">{s.keys}</dt>
                   <dd className="text-right text-[11px] text-fg-muted">{s.action}</dd>
                 </div>
               ))}
@@ -415,7 +415,7 @@ export function OperatorHelpCenter(): React.JSX.Element {
           </section>
 
           <section aria-label="Report an issue" className="space-y-2 rounded-md border border-border-strong bg-surface p-3.5">
-            <h3 className="font-mono text-[10px] uppercase tracking-[0.12em] text-fg-dim">Report an issue</h3>
+            <h3 className="font-mono text-[11px] uppercase tracking-[0.12em] text-fg-dim">Report an issue</h3>
             <p className="text-[11px] text-fg-muted">
               Builds a diagnostic bundle locally — counts and public digests only. Secrets, PII, prompts, and
               file paths are removed before anything is written.
@@ -436,7 +436,7 @@ export function OperatorHelpCenter(): React.JSX.Element {
             {bundlePreview !== null ? (
               <pre
                 aria-label="Diagnostic bundle preview"
-                className="max-h-56 overflow-auto rounded-xs border border-border bg-code p-2 font-mono text-[10px] text-fg-muted"
+                className="max-h-56 overflow-auto rounded-xs border border-border bg-code p-2 font-mono text-[11px] text-fg-muted"
               >
                 {bundlePreview}
               </pre>

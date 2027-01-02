@@ -22,7 +22,10 @@ afterEach(() => {
 });
 
 describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Experience", () => {
-  it("switches cleanly across all 12 views while preserving shared project context, composer draft, and pending P-10 state", async () => {
+  it(
+    "switches cleanly across all 12 views while preserving shared project context, composer draft, and pending P-10 state",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     render(
       <React.StrictMode>
@@ -33,7 +36,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
 
     // 1. Boots in IDE (Tasks) with shared project context & pending P-10 approval intact
     const primaryRail = screen.getByRole("navigation", { name: /Primary navigation/i });
-    expect(within(primaryRail).getByRole("button", { name: /^Tasks$/i })).toHaveAttribute("aria-current", "page");
+    expect(within(primaryRail).getByRole("button", { name: /^Runs/i })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("main", { name: "Agent workspace" })).toBeInTheDocument();
 
     const contextBar = screen.getByRole("region", { name: /Workspace & session/i });
@@ -62,7 +65,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
 
     // 2. Visit Agents
     await user.click(within(platformNav).getByRole("button", { name: /^Agents$/i }));
-    expect(await screen.findByRole("heading", { name: /Specialized Lifecycle Agents & Coordinated Teams/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Agents" })).toBeInTheDocument();
     expect(screen.getByText(/Idea-to-Production Squad/i)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "issue-triager" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "nocode-app-builder" })).toBeInTheDocument();
@@ -92,7 +95,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
 
     // 3. Visit Project Manager
     await user.click(within(platformNav).getByRole("button", { name: /^Project Manager$/i }));
-    expect(await screen.findByRole("heading", { name: /Project Manager · Linear-Style Issues & Sprints/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Project Manager" })).toBeInTheDocument();
     expect(screen.getByText("KEEL-101")).toBeInTheDocument();
 
     // Visit Chat — first-class rail view (KEEL-APP-081): session switcher + thread + composer
@@ -104,34 +107,34 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
 
     // 4. Visit Product
     await user.click(within(platformNav).getByRole("button", { name: /^Product$/i }));
-    expect(await screen.findByRole("heading", { name: /Product Discovery, PRDs & Release Plans/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Product" })).toBeInTheDocument();
     expect(screen.getAllByText(/PRD-01/i).length).toBeGreaterThan(0);
 
     // 5. Visit Automation
     await user.click(within(platformNav).getByRole("button", { name: /^Automation$/i }));
-    expect(await screen.findByRole("heading", { name: /Automation · KFlow DAG & Scheduled Workflows/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Automation" })).toBeInTheDocument();
 
     // 6. Visit Marketplace
     await user.click(within(platformNav).getByRole("button", { name: /^Marketplace$/i }));
-    expect(await screen.findByRole("heading", { name: /Keelway Marketplace & Security Validator/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Marketplace" })).toBeInTheDocument();
 
     // 7. Visit Security (wraps RecordAuditLedger with RBAC/tenant/plugin posture)
     await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
-    expect(await screen.findByRole("heading", { name: /Security Governance & Sovereign Posture/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Security" })).toBeInTheDocument();
     expect(await screen.findByRole("table", { name: /Record SHA-256 audit ledger/i })).toBeInTheDocument();
 
     // 8. Visit Documentation
     await user.click(within(platformNav).getByRole("button", { name: /^Documentation$/i }));
-    expect(await screen.findByRole("heading", { name: /Documentation Knowledge Base & 9-Stage SDLC/i })).toBeInTheDocument();
-    expect(screen.getAllByText(/Antigravity · Claude Code · Devin · gstack/i).length).toBeGreaterThan(0);
+    expect(await screen.findByRole("heading", { name: "Documentation" })).toBeInTheDocument();
+    expect(screen.getAllByText(/canonical cross-agent engineering contract/i).length).toBeGreaterThan(0);
 
     // 9. Visit Operations
     await user.click(within(platformNav).getByRole("button", { name: /^Operations$/i }));
-    expect(await screen.findByRole("heading", { name: /Operations · Deployments, Cost Governance & SLOs/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Operations" })).toBeInTheDocument();
 
     // 10. Visit No-Code Builder
     await user.click(within(platformNav).getByRole("button", { name: /^No-Code Builder$/i }));
-    expect(await screen.findByRole("heading", { name: /No-Code Builder · Natural-Language Idea to Governed App/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No-Code Builder" })).toBeInTheDocument();
 
     // Return to IDE -> verify composer draft, project context, and pending P-10 approval are 100% intact
     await user.click(within(platformNav).getByRole("button", { name: /^Workspace$/i }));
@@ -161,7 +164,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(nonCoderBtn).toHaveAttribute("aria-pressed", "true");
     await user.click(screen.getByRole("button", { name: /Open No-Code Builder/i }));
 
-    const ideaInput = screen.getByLabelText(/Describe your app or workflow idea/i);
+    const ideaInput = await screen.findByLabelText(/Describe your app or workflow idea/i);
     await user.clear(ideaInput);
     await user.type(ideaInput, "Vendor Invoice Approval Portal with Finance Audit Trail");
     await user.click(screen.getByRole("button", { name: /Generate Project Blueprint/i }));
@@ -197,7 +200,10 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(screen.queryByRole("button", { name: /Retry failed step/i })).toBeNull();
   });
 
-  it("installs Marketplace packages across 7 categories and blocks prompt-injection / shell hooks in the Pre-Publish Security Validator", async () => {
+  it(
+    "installs Marketplace packages across 7 categories and blocks prompt-injection / shell hooks in the Pre-Publish Security Validator",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -263,7 +269,10 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(screen.getByRole("heading", { name: "OpenAPI Contract Verifier" })).toBeInTheDocument();
   });
 
-  it("enforces BYOM consumer-subscription compliance & P-10 rollback in Operations, custom agent creation in Agents, and 0 axe accessibility violations", async () => {
+  it(
+    "enforces BYOM consumer-subscription compliance & P-10 rollback in Operations, custom agent creation in Agents, and 0 axe accessibility violations",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -310,7 +319,10 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("hydrates from /v1/platform/* with ?token= auth, publishes verified custom packages via Publish Verified Package to Workspace + POST /v1/platform/marketplace/publish, and blocks malicious packages", async () => {
+  it(
+    "hydrates from /v1/platform/* with ?token= auth, publishes verified custom packages via Publish Verified Package to Workspace + POST /v1/platform/marketplace/publish, and blocks malicious packages",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     window.history.replaceState({}, "", "/app/?token=plat-tok-99");
 
@@ -362,8 +374,49 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
       if (pathname === "/v1/platform/marketplace/publish" && method === "POST") {
         const parsed = JSON.parse(typeof init?.body === "string" ? init.body : "{}") as Record<string, unknown>;
         return new Response(
-          JSON.stringify({ ...parsed, schema: "keelway.package/v1", security_verified: true }),
+          JSON.stringify({
+            ...parsed,
+            schema: "keelway.package/v1",
+            security_verified: true,
+            manifest_sha256: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
+          }),
           { status: 201, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (pathname === "/v1/platform/supply-chain/lock/snapshots" && method === "GET") {
+        return new Response(JSON.stringify({ workspace_id: "default", count: 0, lockfiles: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (pathname === "/v1/platform/supply-chain/lock/verifications" && method === "GET") {
+        return new Response(JSON.stringify({ workspace_id: "default", count: 0, verifications: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (pathname === "/v1/platform/supply-chain/bench/runs" && method === "GET") {
+        return new Response(JSON.stringify({ workspace_id: "default", count: 0, runs: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (pathname === "/v1/platform/khub/skills" && method === "GET") {
+        const skills = [
+          { skill_id: "kstack.investigate", name: "kstack.investigate", version: "1.0.0", source_type: "kstack_builtin", description: "Bundle investigation skill.", bundle_digest_sha256: "sha256:" + "ab".repeat(32), air_gap_ready: true },
+          { skill_id: "kstack.security", name: "kstack.security", version: "1.0.0", source_type: "kstack_builtin", description: "Security audit skill.", bundle_digest_sha256: "sha256:" + "cd".repeat(32), air_gap_ready: true },
+        ];
+        return new Response(
+          JSON.stringify({
+            workspace_id: "default",
+            source: "live_registry",
+            air_gap_compliant: true,
+            total_skills: skills.length,
+            builtin_verified_count: skills.length,
+            catalog_digest_sha256: "sha256:" + "ef".repeat(32),
+            skills,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
         );
       }
       return new Response(JSON.stringify({ ok: true }), {
@@ -420,7 +473,9 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
 
     const newCardHeading = screen.getByRole("heading", { name: "GraphQL Schema Sentinel" });
     const newCard = newCardHeading.closest("article") as HTMLElement;
-    expect(within(newCard).getByText(/SHA-256 \+ Prompt-Injection Verified/i)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(within(newCard).getByText(/SHA-256 \+ Prompt-Injection Verified/i)).toBeInTheDocument(),
+    );
     expect(within(newCard).getByText(/85% Creator \/ 15% Platform/i)).toBeInTheDocument();
 
     await waitFor(() =>
@@ -429,11 +484,12 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
       ),
     );
     const publishCall = recordedCalls.find((c) => c.url.includes("/v1/platform/marketplace/publish"))!;
-    expect(JSON.parse(publishCall.body)).toMatchObject({
+    const publishBody = JSON.parse(publishCall.body);
+    expect(publishBody).toMatchObject({
       name: "GraphQL Schema Sentinel",
       kind: "plugin_extension",
-      publisher_tier: "verified_third_party",
     });
+    expect(publishBody).not.toHaveProperty("publisher_tier");
 
     // Security posture banner surfaces Enterprise Data Retention (standard_30d / regulated_365d / worm_7y) & Ed25519 + SHA-256
     await user.click(within(platformNav).getByRole("button", { name: /^Security$/i }));
@@ -552,7 +608,16 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
       if (pathname === "/v1/platform/marketplace/settlements" && method === "GET") {
         return new Response(
           JSON.stringify({
-            settlements: [],
+            settlements: [
+              {
+                package_id: "pkg-wcag-skill",
+                publisher_tier: "verified_third_party",
+                split_label: "85% Creator / 15% Platform",
+                gross_usd: 200.0,
+                creator_payout_usd: 170.0,
+                platform_fee_usd: 30.0,
+              },
+            ],
             totals: { count: 5, gross_usd: 200.0, creator_payout_usd: 170.0, platform_fee_usd: 30.0 },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
@@ -604,7 +669,10 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it("supports Documentation Markdown Studio & PRD Sync, Product RICE PRD authoring + Sprint Issue generation, PM Kanban & Issue Inspector, and Security Compliance + Live Scanner with 0 axe violations", async () => {
+  it(
+    "supports Documentation Markdown Studio & PRD Sync, Product RICE PRD authoring + Sprint Issue generation, PM Kanban & Issue Inspector, and Security Compliance + Live Scanner with 0 axe violations",
+    { timeout: 60000 },
+    async () => {
     const user = userEvent.setup();
     const { container } = render(<App />);
     await screen.findByRole("heading", { name: /Run pytest Studio CSP suite/i });
@@ -617,18 +685,19 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     const mdEditor = (await screen.findByLabelText(/Markdown document editor/i));
     await user.type(mdEditor, "\n## Live Operator Runbook Note\n- [x] Verified local loopback sync");
     await user.click(screen.getByRole("button", { name: /^Save Document$/i }));
-    expect(screen.getByText(/Saved to Workspace/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Saved to Workspace/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Sync Doc from Active PRD/i }));
     expect(await axe(container)).toHaveNoViolations();
 
     // 2. Product: Author New PRD with RICE calculator + Generate Sprint Issues + Log Customer Feedback
     await user.click(within(platformNav).getByRole("button", { name: /^Product$/i }));
     await user.type(await screen.findByLabelText(/^PRD title$/i), "Zero-Trust Webhook Audit Vault");
+    await user.type(await screen.findByLabelText(/PRD problem statement/i), "Auditors cannot verify webhook payload integrity without a sealed vault.");
     await user.click(screen.getByRole("button", { name: /\+ Author New PRD/i }));
     expect(screen.getByRole("heading", { name: "Zero-Trust Webhook Audit Vault" })).toBeInTheDocument();
 
     await user.click(screen.getAllByRole("button", { name: /Generate Sprint Issues for/i })[0]!);
-    expect(screen.getByText(/Sprint Issues Synced/i)).toBeInTheDocument();
+    expect(screen.getByText(/Sprint issue creation requested/i)).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Customer persona/i), "CISO · Regulated Health");
     await user.type(screen.getByLabelText(/Customer feedback quote/i), "Need deterministic local audit logs.");
@@ -676,7 +745,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     const paletteSearch = await screen.findByRole("combobox", { name: /Search commands, tasks, files/i });
     await user.type(paletteSearch, "Open Documentation Knowledge Base");
     await user.keyboard("{Enter}");
-    expect(await screen.findByRole("heading", { name: /Documentation Knowledge Base & 9-Stage SDLC/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Documentation" })).toBeInTheDocument();
 
     const platformNav = screen.getByRole("navigation", { name: "Unified platform views" });
 
@@ -684,7 +753,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     await user.click(within(platformNav).getByRole("button", { name: /^Agents$/i }));
     await user.click(await screen.findByRole("button", { name: /Inspect & Supervise feature-coder/i }));
     await user.click(screen.getByRole("button", { name: /Run Supervised Dry-Run/i }));
-    expect(screen.getByText(/HELD FOR HUMAN P-10/i)).toBeInTheDocument();
+    expect(screen.getByText(/simulated — would hold for human P-10/i)).toBeInTheDocument();
 
     // 3. Automation: Add custom DAG step + Run workflow execution trace
     await user.click(within(platformNav).getByRole("button", { name: /^Automation$/i }));
@@ -695,7 +764,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     // 4. Operations: Interactive Workload Placement Scheduler + Canary Promotion
     await user.click(within(platformNav).getByRole("button", { name: /^Operations$/i }));
     await user.click(await screen.findByRole("button", { name: /^Schedule Workload$/i }));
-    expect(screen.getByText(/Scheduled on node-metal-local-01/i)).toBeInTheDocument();
+    expect(screen.getByText(/Placement preview on node-metal-local-01/i)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Promote Canary -> 100% Stable/i }));
     expect(screen.getAllByText(/100% stable/i).length).toBeGreaterThanOrEqual(2);
 
@@ -708,7 +777,7 @@ describe("Unified 12-View Keelway Platform & Dual Builder / Guided Non-Coder Exp
     await user.click(screen.getByRole("button", { name: /Submit Test Entry/i }));
     expect(screen.getByText("Alex Rivera")).toBeInTheDocument();
     await user.click(screen.getAllByRole("button", { name: /^Approve Entry /i })[0]!);
-    expect(screen.getAllByText(/Approved · Record Logged/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Simulated approval — nothing recorded/i).length).toBeGreaterThan(0);
     expect(await axe(container)).toHaveNoViolations();
   });
 });

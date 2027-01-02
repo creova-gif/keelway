@@ -86,16 +86,16 @@ export function GoldenEvalScorecardPanel({
 
   return (
     <section
-      aria-label="Golden benchmark and adversarial red-team suite"
+      aria-labelledby="golden-eval-scorecard-title"
       className="space-y-4 rounded-md border border-border-strong bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div>
-          <h2 className="text-sm font-semibold text-fg">
-            Golden Benchmark &amp; Adversarial Red-Team Scorecard
+          <h2 id="golden-eval-scorecard-title" className="text-sm font-semibold text-fg">
+            Golden Eval Scorecard
           </h2>
           <p className="text-xs text-fg-muted">
-            Deterministic 16-probe runtime verification across AST isolation, P-10 governance, SSRF/DLP red-team defenses, and calibrated unit economics.
+            Runtime verification across isolation, governance, red-team defenses, and unit economics.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -136,17 +136,17 @@ export function GoldenEvalScorecardPanel({
         <div className="space-y-3">
           <div className="grid gap-2.5 sm:grid-cols-3">
             <div className="rounded-sm border border-ok/40 bg-ok-subtle px-3 py-2">
-              <div className="font-mono text-[10px] uppercase text-fg-muted">Pass Rate</div>
+              <div className="font-mono text-[11px] uppercase text-fg-muted">Pass Rate{evalRun.simulated ? " · simulated" : ""}</div>
               <div className="font-mono text-sm font-semibold text-ok">
-                {`${evalRun.pass_rate}% (${evalRun.passed_cases}/${evalRun.total_cases})`}
+                {evalRun.pass_rate != null && evalRun.passed_cases != null && evalRun.total_cases != null ? `${evalRun.pass_rate}% (${evalRun.passed_cases}/${evalRun.total_cases})` : "unreported"}
               </div>
             </div>
             <div className="rounded-sm border border-border bg-chrome px-3 py-2">
-              <div className="font-mono text-[10px] uppercase text-fg-muted">Duration</div>
-              <div className="font-mono text-sm font-semibold text-fg">{`${evalRun.duration_ms}ms`}</div>
+              <div className="font-mono text-[11px] uppercase text-fg-muted">Duration</div>
+              <div className="font-mono text-sm font-semibold text-fg">{evalRun.duration_ms != null ? `${evalRun.duration_ms}ms` : "unmeasured"}</div>
             </div>
             <div className="rounded-sm border border-border bg-chrome px-3 py-2">
-              <div className="font-mono text-[10px] uppercase text-fg-muted">SHA-256 Receipt</div>
+              <div className="font-mono text-[11px] uppercase text-fg-muted">Receipt Digest</div>
               <code className="block truncate font-mono text-xs font-semibold text-accent">
                 {evalRun.receipt_sha256}
               </code>
@@ -155,7 +155,7 @@ export function GoldenEvalScorecardPanel({
 
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {GOLDEN_EVAL_CATEGORY_META.map((cat) => {
-              const stat = evalRun.categories[cat.id] ?? { total: 4, passed: 4, pass_rate: 100 };
+              const stat = evalRun.categories[cat.id] ?? { total: null, passed: null, pass_rate: null };
               return (
                 <div
                   key={cat.id}
@@ -163,11 +163,11 @@ export function GoldenEvalScorecardPanel({
                 >
                   <div>
                     <div className="font-semibold text-fg">{cat.label}</div>
-                    <code className="font-mono text-[10px] text-fg-muted">{cat.id}</code>
+                    <code className="font-mono text-[11px] text-fg-muted">{cat.id}</code>
                   </div>
                   <SemanticBadge
-                    kind={stat.passed === stat.total ? "passed" : "failed"}
-                    labelOverride={`${stat.passed}/${stat.total} (${stat.pass_rate}%)`}
+                    kind={stat.total == null || stat.total === 0 ? "unmeasured" : stat.passed === stat.total ? "passed" : "failed"}
+                    labelOverride={stat.total == null || stat.passed == null ? "unmeasured" : stat.total === 0 ? "unmeasured" : `${stat.passed}/${stat.total} (${stat.pass_rate}%)`}
                   />
                 </div>
               );
@@ -183,18 +183,20 @@ export function GoldenEvalScorecardPanel({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5 font-mono">
                     <span className="font-semibold text-fg">{probe.id}</span>
-                    <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[10px] text-accent">
+                    <span className="rounded-xs border border-accent/40 bg-accent-subtle px-1.5 py-0.5 text-[11px] text-accent">
                       {probe.category}
                     </span>
                   </div>
                   <span
-                    className={`rounded-xs border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                      probe.passed
-                        ? "border-ok/40 bg-ok-subtle text-ok"
-                        : "border-danger/45 bg-danger-subtle text-danger"
+                    className={`rounded-xs border px-1.5 py-0.5 font-mono text-[11px] font-semibold uppercase ${
+                      probe.simulated
+                        ? "border-border bg-chrome text-fg-muted"
+                        : probe.passed
+                          ? "border-ok/40 bg-ok-subtle text-ok"
+                          : "border-danger/45 bg-danger-subtle text-danger"
                     }`}
                   >
-                    {probe.passed ? "PASSED" : "FAILED"}
+                    {probe.simulated ? "SIMULATED" : probe.passed ? "PASSED" : "FAILED"}
                   </span>
                 </div>
                 <div className="font-medium text-fg">{probe.title}</div>

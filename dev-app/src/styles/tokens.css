@@ -44,7 +44,7 @@
 
   --fg-primary: #f4f5f5;
   --fg-muted: #9ba1a6;
-  --fg-dim: #5d6268;
+  --fg-dim: #84898f;
   --fg-disabled: #4a4f55;
 
   --accent: #c9a45c;
@@ -83,7 +83,7 @@
   --status-running: #6f87a3;
   --status-running-subtle: rgba(111, 135, 163, 0.12);
 
-  --red-danger: #b0564e;
+  --red-danger: #c0655d;
   --red-surface: rgba(176, 86, 78, 0.14);
   --red-ink: #f4f5f5;
 
@@ -137,7 +137,7 @@
 
   --fg-primary: #09090b;
   --fg-muted: #52525b;
-  --fg-dim: #71717a;
+  --fg-dim: #6b6f76;
   --fg-disabled: #a1a1aa;
 
   --accent: #a8854a;
@@ -357,9 +357,16 @@
     background-color: var(--bg-canvas);
     color: var(--fg-primary);
     font-family: var(--font-sans);
-    font-size: var(--font-size-ui);
     line-height: var(--line-height-ui);
     font-feature-settings: "cv01", "ss03";
+  }
+
+  /* font-size stays off <html> — setting it to a rem value shrinks the
+     root (16px → 13px) and silently scales every rem-based size down:
+     text-xs rendered 9.75px and the h1 rendered 13px. The density token
+     applies to body text; rem keeps its 16px anchor. */
+  body {
+    font-size: var(--font-size-ui);
   }
 
   code,
@@ -749,7 +756,7 @@
 /* --- Bosun terminal (ASCII) variant — semantic classes only, no ANSI escapes --- */
 .bosun-ascii {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0;
   white-space: pre;
   color: var(--fg-dim);

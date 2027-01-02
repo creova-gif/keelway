@@ -30,9 +30,9 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
     render(<StructuredOutputAndSelfHealingPanel workspaceId="default" activeRbacRole="owner" />);
 
     const panel = screen.getByRole("region", {
-      name: "Structured-output normalizer and self-healing root-causer",
+      name: "Structured Output & Self-Healing",
     });
-    expect(within(panel).getByRole("heading", { name: "Structured-Output Normalizer & Self-Healing Root-Causer" })).toBeInTheDocument();
+    expect(within(panel).getByRole("heading", { name: "Structured Output & Self-Healing" })).toBeInTheDocument();
 
     const providerSelect = within(panel).getByLabelText("Provider Wire Format");
     await user.click(within(panel).getByRole("button", { name: "Normalize Content Blocks" }));
@@ -47,7 +47,7 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
     expect(within(blockList).getByText("text")).toBeInTheDocument();
     expect(within(blockList).getByText(/\[REDACTED_SECRET\]/)).toBeInTheDocument();
     expect(within(blockList).queryByText(/sk-live-/)).not.toBeInTheDocument();
-    expect(within(panel).getByTestId("healing-envelope-sha256").textContent).toMatch(/^[0-9a-f]{64}$/);
+    expect(within(panel).getByTestId("healing-envelope-sha256").textContent).toMatch(/^fnv1a:[0-9a-f]+$/);
 
     // Verify anthropic, openai, and gemini wire formats normalize cleanly
     for (const fmt of ["anthropic", "openai", "gemini"] as const) {
@@ -65,7 +65,7 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
     const preview = within(panel).getByLabelText("Validated JSON contract preview");
     expect(preview).toHaveTextContent('"confidence": 0.94');
     expect(preview).toHaveTextContent('"retry_budget": 2');
-    expect(within(panel).getByTestId("structured-run-sha256").textContent).toMatch(/^[0-9a-f]{64}$/);
+    expect(within(panel).getByTestId("structured-run-sha256").textContent).toMatch(/^fnv1a:[0-9a-f]+$/);
 
     // Toggle Strict Schema Mode (No Repair) -> SCHEMA_REJECTED
     await user.click(within(panel).getByLabelText("Strict Schema Mode (No Repair)"));
@@ -79,7 +79,7 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
     render(<StructuredOutputAndSelfHealingPanel workspaceId="default" activeRbacRole="owner" />);
 
     const panel = screen.getByRole("region", {
-      name: "Structured-output normalizer and self-healing root-causer",
+      name: "Structured Output & Self-Healing",
     });
 
     const scenarioSelect = within(panel).getByLabelText("Failure Trace Scenario");
@@ -93,11 +93,11 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
     const diffPre = within(panel).getByLabelText("Proposed self-healing unified diff");
     expect(diffPre).toHaveTextContent("+Enforce JSON Schema AgentDecisionContract");
     const firstDiagSha = within(panel).getByTestId("healing-diagnosis-sha256").textContent;
-    expect(firstDiagSha).toMatch(/^[0-9a-f]{64}$/);
+    expect(firstDiagSha).toMatch(/^fnv1a:[0-9a-f]+$/);
 
     await user.click(within(panel).getByRole("button", { name: "Apply Patch & Promote Golden Eval" }));
-    expect((await within(panel).findAllByText("VERIFIED_HEALED")).length).toBeGreaterThanOrEqual(1);
-    expect(within(panel).getByText(/\$0\.00 cached replay/)).toBeInTheDocument();
+    expect((await within(panel).findAllByText(/SIMULATED_HEAL/)).length).toBeGreaterThanOrEqual(1);
+    expect(within(panel).getByText(/cost unmeasured cached replay \(steps unmeasured\)/)).toBeInTheDocument();
     const caseIdEl = within(panel).getByTestId("promoted-healing-eval-case-id");
     expect(caseIdEl.textContent).toMatch(/^evalcase-heal-[0-9a-f]+$/);
   });
@@ -113,7 +113,7 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
     render(<StructuredOutputAndSelfHealingPanel workspaceId="default" activeRbacRole="auditor" />);
 
     const panel = screen.getByRole("region", {
-      name: "Structured-output normalizer and self-healing root-causer",
+      name: "Structured Output & Self-Healing",
     });
     expect(within(panel).getByText("RBAC: auditor (read-only)")).toBeInTheDocument();
 
@@ -187,7 +187,7 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
         agents={[]}
         teams={[]}
         onCreateCustomAgent={() => {}}
-        onDispatchTeam={() => {}}
+        onDispatchTeam={async () => true}
         onUpdateAgentModel={() => {}}
         onJumpToIdeTask={() => {}}
         workspaceId="default"
@@ -195,8 +195,8 @@ describe("Phase 16C — Structured-Output Normalizer & Autonomous Self-Healing R
       />,
     );
 
-    const flightPanel = await screen.findByRole("region", { name: "Flight-tape time-travel debugger and OTel trace evaluator" });
-    const healingPanel = await screen.findByRole("region", { name: "Structured-output normalizer and self-healing root-causer" });
+    const flightPanel = await screen.findByRole("region", { name: "Flight-Tape Debugger" });
+    const healingPanel = await screen.findByRole("region", { name: "Structured Output & Self-Healing" });
     expect(flightPanel.compareDocumentPosition(healingPanel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await user.click(within(healingPanel).getByRole("button", { name: "Diagnose Root Cause" }));

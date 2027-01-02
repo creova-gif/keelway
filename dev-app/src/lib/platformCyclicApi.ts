@@ -8,20 +8,20 @@ export type AutopilotPrivacyPolicy = "hybrid_balanced" | "airgap_strict" | "eu_r
 
 export interface CyclicNodeSpec { id: string; agent_id: string; model: string; depends_on: string[]; fan_out_items: number; timeout_ms: number; compensation_handler: string; base_cost_usd: number; ttft_ms: number; requires_p10: boolean; }
 export interface CyclicLoopEdgeSpec { from_node: string; to_node: string; condition: CyclicLoopCondition; threshold: number; max_iterations: number; }
-export interface CyclicValidationResult { workspace_id: string; workflow_id: string; valid: boolean; node_count: number; loop_edge_count: number; max_worst_case_steps: number; topological_spine: string[]; compensation_handlers: string[]; spec_sha256: string; }
+export interface CyclicValidationResult { workspace_id: string; workflow_id: string; valid: boolean; node_count: number; loop_edge_count: number; max_worst_case_steps: number; topological_spine: string[]; compensation_handlers: string[]; spec_sha256: string; simulated?: boolean; }
 export interface CyclicIterationTraceItem { iteration: number; node_id: string; agent_id: string; model?: string; critic_score: number; shard_count: number; status: string; cost_usd: number; latency_ms: number; }
 export interface CyclicCompensationItem { node_id: string; handler: string; reason: string; status: string; }
 export interface CyclicKflowRunRecord {
   run_id: string; workspace_id: string; workflow_id: string; status: CyclicRunStatus; iterations_executed: number; max_iterations: number;
   converged: boolean; final_critic_score: number; critic_threshold: number; fan_out_shards: number; total_cost_usd: number; total_latency_ms: number;
-  iteration_trace: CyclicIterationTraceItem[]; compensation_log: CyclicCompensationItem[]; held_node_id: string | null; run_sha256: string; created_at: string;
+  iteration_trace: CyclicIterationTraceItem[]; compensation_log: CyclicCompensationItem[]; held_node_id: string | null; run_sha256: string; created_at: string; simulated?: boolean;
 }
 export interface AutopilotNodePlanItem { node_id: string; original_model: string; selected_model: string; rewritten: boolean; reason: string; p50_cost_usd: number; p95_cost_usd: number; data_boundary: string; }
 export interface AutopilotSimulationRecord {
   simulation_id: string; workspace_id: string; workflow_id: string; privacy_policy: AutopilotPrivacyPolicy; budget_cap_usd: number;
   baseline_p50_usd: number; baseline_p95_usd: number; optimized_p50_usd: number; optimized_p95_usd: number; savings_pct: number;
   baseline_ttft_ms: number; optimized_ttft_ms: number; privacy_compliant: boolean; violations_resolved: number;
-  node_plan: AutopilotNodePlanItem[]; simulation_sha256: string; created_at: string;
+  node_plan: AutopilotNodePlanItem[]; simulation_sha256: string; created_at: string; simulated?: boolean;
 }
 export interface ValidateCyclicKflowRequest { workspace_id?: string; workflow_id?: string; nodes?: CyclicNodeSpec[]; loop_edges?: CyclicLoopEdgeSpec[]; }
 export interface ExecuteCyclicKflowRequest { workspace_id?: string; workflow_id?: string; nodes?: CyclicNodeSpec[]; loop_edges?: CyclicLoopEdgeSpec[]; max_iterations_override?: number; critic_threshold?: number; fan_out_shards?: number; simulate_timeout?: boolean; initial_state?: Record<string, unknown>; approved_node_ids?: string[]; }
@@ -35,8 +35,13 @@ export class PlatformCyclicHttpError extends Error {
 const INITIAL_FETCH_FN = typeof globalThis.fetch === "function" ? globalThis.fetch : undefined;
 const DLP_SECRET_RE = /sk-[A-Za-z0-9_-]{12,}|AKIA[0-9A-Z]{12,}|ghp_[A-Za-z0-9]{16,}|BEGIN [A-Z ]*PRIVATE KEY/;
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const wireHas = (raw: Record<string, unknown>, fields: readonly string[]): boolean => fields.every((k) => raw[k] !== undefined);
+const WIRE_CYCLIC_VALIDATION = ["workspace_id", "workflow_id", "valid", "node_count", "loop_edge_count", "max_worst_case_steps", "topological_spine", "compensation_handlers", "spec_sha256"] as const;
+const WIRE_CYCLIC_RUN = ["run_id", "workspace_id", "workflow_id", "status", "iterations_executed", "max_iterations", "converged", "final_critic_score", "critic_threshold", "fan_out_shards", "total_cost_usd", "total_latency_ms", "iteration_trace", "compensation_log", "held_node_id", "run_sha256", "created_at"] as const;
+const WIRE_AUTOPILOT_SIM = ["simulation_id", "workspace_id", "workflow_id", "privacy_policy", "budget_cap_usd", "baseline_p50_usd", "baseline_p95_usd", "optimized_p50_usd", "optimized_p95_usd", "savings_pct", "baseline_ttft_ms", "optimized_ttft_ms", "privacy_compliant", "violations_resolved", "node_plan", "simulation_sha256", "created_at"] as const;
 export const canRbacRunCyclicKflow = (role: WorkspaceRbacRole): boolean => role !== "viewer";
-const computeCyclicSha256 = (seed: string): string => [1, 2, 3, 4].map((i) => computeLocalFingerprintHex(`cyc:${i}:${seed}`)).join("");
+// Locally computed digests are FNV-1a fingerprints, never SHA-256 — label them fnv1a:.
+const computeCyclicSha256 = (seed: string): string => `fnv1a:${computeLocalFingerprintHex(seed)}`;
 const isOpenCoreModel = (m: string): boolean => /^(keelway-|qwen|llama)/i.test(m.trim());
 const skipTestFetch = (): boolean =>
   import.meta.env.MODE === "test" &&
@@ -109,8 +114,9 @@ function resolvePolicyRewriteReason(policy: AutopilotPrivacyPolicy): string | nu
 export async function validateCyclicKflow(req: ValidateCyclicKflowRequest = {}, role: WorkspaceRbacRole = "owner"): Promise<CyclicValidationResult> {
   const ws = req.workspace_id ?? "default";
   const wf = req.workflow_id ?? "WF-CYCLIC-01";
-  const res = await apiRequest("/v1/platform/kflow/cyclic/validate", { method: "POST", body: JSON.stringify({ ...req, workspace_id: ws, workflow_id: wf }) }, undefined, role);
-  if (res.ok && isRecord(res.data) && typeof res.data.spec_sha256 === "string") return res.data as unknown as CyclicValidationResult;
+  const res = await apiRequest("/v1/platform/kflow/cyclic/validate", { method: "POST", body: JSON.stringify(req) }, undefined, role);
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_CYCLIC_VALIDATION)) return res.data as unknown as CyclicValidationResult;
+  if (!skipTestFetch()) throw new PlatformCyclicHttpError(503, "Cyclic KFlow runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const nodes = req.nodes ?? DEFAULT_CYCLIC_NODES.map((n) => ({ ...n, depends_on: [...n.depends_on] }));
   const edges = req.loop_edges ?? DEFAULT_CYCLIC_LOOP_EDGES.map((e) => ({ ...e }));
   validateBoundsOrThrow(nodes, edges);
@@ -119,15 +125,16 @@ export async function validateCyclicKflow(req: ValidateCyclicKflowRequest = {}, 
     workspace_id: ws, workflow_id: wf, valid: true, node_count: nodes.length, loop_edge_count: edges.length,
     max_worst_case_steps: Math.max(nodes.length, (nodes.length - 1) * loopMax + 1),
     topological_spine: nodes.map((n) => n.id), compensation_handlers: nodes.map((n) => n.compensation_handler),
-    spec_sha256: computeCyclicSha256(`val:${ws}:${wf}:${JSON.stringify(nodes)}:${JSON.stringify(edges)}`),
+    spec_sha256: computeCyclicSha256(`val:${ws}:${wf}:${JSON.stringify(nodes)}:${JSON.stringify(edges)}`), simulated: true,
   };
 }
 
 export async function executeCyclicKflow(req: ExecuteCyclicKflowRequest = {}, role: WorkspaceRbacRole = "owner"): Promise<CyclicKflowRunRecord> {
   const ws = req.workspace_id ?? "default";
   const wf = req.workflow_id ?? "WF-CYCLIC-01";
-  const res = await apiRequest("/v1/platform/kflow/cyclic/execute", { method: "POST", body: JSON.stringify({ ...req, workspace_id: ws, workflow_id: wf }) }, undefined, role);
-  if (res.ok && isRecord(res.data) && typeof res.data.run_id === "string") return res.data as unknown as CyclicKflowRunRecord;
+  const res = await apiRequest("/v1/platform/kflow/cyclic/execute", { method: "POST", body: JSON.stringify(req) }, undefined, role);
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_CYCLIC_RUN)) return res.data as unknown as CyclicKflowRunRecord;
+  if (!skipTestFetch()) throw new PlatformCyclicHttpError(503, "Cyclic KFlow runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertRunRbac(role);
   const nodes = req.nodes ?? DEFAULT_CYCLIC_NODES.map((n) => ({ ...n, depends_on: [...n.depends_on] }));
   const edges = req.loop_edges ?? DEFAULT_CYCLIC_LOOP_EDGES.map((e) => ({ ...e }));
@@ -183,7 +190,7 @@ export async function executeCyclicKflow(req: ExecuteCyclicKflowRequest = {}, ro
     total_cost_usd: Number(trace.reduce((s, t) => s + t.cost_usd, 0).toFixed(6)),
     total_latency_ms: trace.reduce((s, t) => s + t.latency_ms, 0),
     iteration_trace: trace, compensation_log: compLog, held_node_id: unapprovedP10?.id ?? null,
-    run_sha256: computeCyclicSha256(`${runId}:${status}:${iterExec}:${finalScore}:${JSON.stringify(trace)}:${JSON.stringify(compLog)}`),
+    run_sha256: computeCyclicSha256(`${runId}:${status}:${iterExec}:${finalScore}:${JSON.stringify(trace)}:${JSON.stringify(compLog)}`), simulated: true,
     created_at: new Date().toISOString(),
   };
   runsByWs.set(ws, [record, ...(runsByWs.get(ws) ?? [])]);
@@ -193,7 +200,8 @@ export async function executeCyclicKflow(req: ExecuteCyclicKflowRequest = {}, ro
 export async function listCyclicKflowRuns(workspaceId = "default", workflowId?: string, role: WorkspaceRbacRole = "owner"): Promise<CyclicKflowRunRecord[]> {
   const res = await apiRequest("/v1/platform/kflow/cyclic/runs", { method: "GET" }, { workspace_id: workspaceId, workflow_id: workflowId }, role);
   const list = Array.isArray(res.data) ? res.data : isRecord(res.data) && Array.isArray(res.data.runs) ? res.data.runs : null;
-  if (res.ok && list) return list as CyclicKflowRunRecord[];
+  if (res.ok && list && list.every((r: unknown) => isRecord(r) && wireHas(r, WIRE_CYCLIC_RUN))) return list as CyclicKflowRunRecord[];
+  if (!skipTestFetch()) throw new PlatformCyclicHttpError(503, "Cyclic KFlow runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const stored = runsByWs.get(workspaceId) ?? [];
   return workflowId ? stored.filter((r) => r.workflow_id === workflowId) : [...stored];
 }
@@ -203,8 +211,9 @@ export async function simulateKflowAutopilot(req: SimulateKflowAutopilotRequest 
   const wf = req.workflow_id ?? "WF-CYCLIC-01";
   const policy: AutopilotPrivacyPolicy = req.privacy_policy ?? "hybrid_balanced";
   const cap = req.budget_cap_usd ?? 0.15;
-  const res = await apiRequest("/v1/platform/kflow/autopilot/simulate", { method: "POST", body: JSON.stringify({ ...req, workspace_id: ws, workflow_id: wf, privacy_policy: policy, budget_cap_usd: cap }) }, undefined, role);
-  if (res.ok && isRecord(res.data) && typeof res.data.simulation_id === "string") return res.data as unknown as AutopilotSimulationRecord;
+  const res = await apiRequest("/v1/platform/kflow/autopilot/simulate", { method: "POST", body: JSON.stringify(req) }, undefined, role);
+  if (res.ok && isRecord(res.data) && wireHas(res.data, WIRE_AUTOPILOT_SIM)) return res.data as unknown as AutopilotSimulationRecord;
+  if (!skipTestFetch()) throw new PlatformCyclicHttpError(503, "Cyclic KFlow runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   assertRunRbac(role);
   if (!Number.isFinite(cap) || cap < 0) throw new PlatformCyclicHttpError(422, "budget_cap_usd must be >= 0.0.");
   const nodes = req.nodes ?? DEFAULT_CYCLIC_NODES.map((n) => ({ ...n, depends_on: [...n.depends_on] }));
@@ -245,7 +254,7 @@ export async function simulateKflowAutopilot(req: SimulateKflowAutopilotRequest 
     savings_pct: baseP95 > 0 ? Number((((baseP95 - optP95) / baseP95) * 100).toFixed(2)) : 0,
     baseline_ttft_ms: baseTtft, optimized_ttft_ms: drafts.reduce((s, d) => s + (d.rewritten ? 135 : d.node.ttft_ms), 0),
     privacy_compliant: true, violations_resolved: violations, node_plan: nodePlan,
-    simulation_sha256: computeCyclicSha256(`${simId}:${policy}:${cap}:${optP95}:${JSON.stringify(nodePlan)}`),
+    simulation_sha256: computeCyclicSha256(`${simId}:${policy}:${cap}:${optP95}:${JSON.stringify(nodePlan)}`), simulated: true,
     created_at: new Date().toISOString(),
   };
   simsByWs.set(ws, [sim, ...(simsByWs.get(ws) ?? [])]);
@@ -255,7 +264,8 @@ export async function simulateKflowAutopilot(req: SimulateKflowAutopilotRequest 
 export async function listKflowAutopilotSimulations(workspaceId = "default", workflowId?: string, role: WorkspaceRbacRole = "owner"): Promise<AutopilotSimulationRecord[]> {
   const res = await apiRequest("/v1/platform/kflow/autopilot/simulations", { method: "GET" }, { workspace_id: workspaceId, workflow_id: workflowId }, role);
   const list = Array.isArray(res.data) ? res.data : isRecord(res.data) && Array.isArray(res.data.simulations) ? res.data.simulations : null;
-  if (res.ok && list) return list as AutopilotSimulationRecord[];
+  if (res.ok && list && list.every((s: unknown) => isRecord(s) && wireHas(s, WIRE_AUTOPILOT_SIM))) return list as AutopilotSimulationRecord[];
+  if (!skipTestFetch()) throw new PlatformCyclicHttpError(503, "Cyclic KFlow runtime unreachable — no local fallback is permitted outside the test environment. Start the Keelway runtime and retry.");
   const stored = simsByWs.get(workspaceId) ?? [];
   return workflowId ? stored.filter((s) => s.workflow_id === workflowId) : [...stored];
 }

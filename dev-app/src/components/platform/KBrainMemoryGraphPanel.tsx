@@ -42,6 +42,7 @@ export function KBrainMemoryGraphPanel({
   const [resolveBusyId, setResolveBusyId] = useState<string | null>(null);
 
   const [facts, setFacts] = useState<KbrainMemoryFact[]>([]);
+  const [searchSource, setSearchSource] = useState<"live" | "local_fallback" | null>(null);
   const [alertMessage, setAlertMessage] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -51,7 +52,10 @@ export function KBrainMemoryGraphPanel({
     setStatusMessage(null);
     void searchKbrainFacts(workspaceId, "", maxScope, true, activeRbacRole)
       .then((res) => {
-        if (!cancelled) setFacts(res.results);
+        if (!cancelled) {
+          setFacts(res.results);
+          setSearchSource(res.source);
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled) {
@@ -111,6 +115,7 @@ export function KBrainMemoryGraphPanel({
     try {
       const res = await searchKbrainFacts(workspaceId, searchQuery.trim(), maxScope, true, activeRbacRole);
       setFacts(res.results);
+      setSearchSource(res.source);
     } catch (err) {
       setAlertMessage(err instanceof Error ? err.message : "Failed to query KBrain hybrid search.");
     } finally {
@@ -140,7 +145,7 @@ export function KBrainMemoryGraphPanel({
           })
           .filter((item) => item.status !== "corrected" && item.status !== "withdrawn"),
       );
-      setStatusMessage(`P-10 Conflict Resolved · Approved "${resolved.key}" (rev ${resolved.revision})`);
+      setStatusMessage(`P-10 Conflict Resolved · Approved "${resolved.key}" (rev ${resolved.revision ?? "unreported"})`);
     } catch (err) {
       setAlertMessage(err instanceof Error ? err.message : "Failed to resolve KBrain conflict.");
     } finally {
@@ -152,16 +157,16 @@ export function KBrainMemoryGraphPanel({
 
   return (
     <section
-      aria-label="KBrain scope-governed memory graph and hybrid BM25 search"
+      aria-labelledby="kbrain-memory-graph-title"
       className="space-y-3 rounded-md border border-border-strong bg-surface p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div>
-          <h2 className="text-sm font-semibold text-fg">
-            KBrain Scope-Governed Memory Graph &amp; Hybrid BM25 + 3-Gram Search
+          <h2 id="kbrain-memory-graph-title" className="text-sm font-semibold text-fg">
+            KBrain Memory Graph
           </h2>
           <p className="text-xs text-fg-muted">
-            Enforce hierarchical ACL boundaries (local_session &rarr; project &rarr; team &rarr; org), pre-storage DLP secret blocking, and P-10 conflict resolution.
+            Hierarchical ACL scoping, pre-storage secret blocking, and P-10 conflict resolution.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -194,7 +199,7 @@ export function KBrainMemoryGraphPanel({
                 Scans for raw secrets (sk- / ghp_) &amp; detects same-key statement drift
               </p>
             </div>
-            <SemanticBadge kind="passed" labelOverride="DLP Guard Active" />
+            <SemanticBadge kind="unmeasured" labelOverride="DLP guard" />
           </div>
 
           <form onSubmit={(e) => { void handleRecordFact(e); }} className="space-y-2.5">
@@ -237,7 +242,7 @@ export function KBrainMemoryGraphPanel({
             </label>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[10px] text-fg-muted">
+              <span className="font-mono text-[11px] text-fg-muted">
                 {canRecord
                   ? `Active author role: ${activeRbacRole}`
                   : `RBAC Lock (${activeRbacRole}): Viewer role is read-only`}
@@ -257,7 +262,10 @@ export function KBrainMemoryGraphPanel({
                 Lexical BM25 + character 3-gram similarity gated by max scope ACL
               </p>
             </div>
-            <SemanticBadge kind="live" labelOverride={`Max Scope · ${maxScope}`} />
+            <SemanticBadge
+              kind={searchSource === "local_fallback" ? "simulated" : "live"}
+              labelOverride={searchSource === "local_fallback" ? `Local Seed · ${maxScope}` : `Max Scope · ${maxScope}`}
+            />
           </div>
 
           <form onSubmit={(e) => { void handleSearch(e); }} className="grid gap-2 sm:grid-cols-12">
@@ -286,7 +294,7 @@ export function KBrainMemoryGraphPanel({
               </select>
             </label>
             <div className="flex items-center justify-between gap-2 sm:col-span-12">
-              <span className="font-mono text-[10px] text-fg-muted">
+              <span className="font-mono text-[11px] text-fg-muted">
                 {`${facts.length} matching fact${facts.length === 1 ? "" : "s"}`}
               </span>
               <Button type="submit" size="sm" variant="secondary" loading={searchBusy}>
@@ -311,16 +319,17 @@ export function KBrainMemoryGraphPanel({
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
                       <div className="flex flex-wrap items-center gap-1.5 font-mono">
                         <span className="font-semibold text-accent">{fact.key}</span>
-                        <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 text-[10px] text-fg-muted">
+                        <span className="rounded-xs border border-border bg-chrome px-1.5 py-0.5 text-[11px] text-fg-muted">
                           {fact.scope}
                         </span>
                         <SemanticBadge
                           kind={isConflict ? "needs-approval" : fact.status === "approved" ? "passed" : "ready"}
                           labelOverride={fact.status}
                         />
+                        {fact.simulated ? <SemanticBadge kind="simulated" labelOverride="simulated" /> : null}
                       </div>
                       <span className="font-mono text-[11px] text-fg-muted">
-                        {`score: ${fact.hybrid_score.toFixed(2)}`}
+                        {fact.hybrid_score != null ? `score: ${fact.hybrid_score.toFixed(2)}` : "score: unreported"}
                       </span>
                     </div>
 
@@ -329,9 +338,9 @@ export function KBrainMemoryGraphPanel({
                     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-1.5">
                       <code
                         className="max-w-[220px] truncate font-mono text-[11px] text-accent"
-                        title={fact.fact_sha256}
+                        title={fact.fact_sha256 ?? "unreported"}
                       >
-                        {fact.fact_sha256}
+                        {fact.fact_sha256 ?? "unreported"}
                       </code>
                       {isConflict ? (
                         <Button

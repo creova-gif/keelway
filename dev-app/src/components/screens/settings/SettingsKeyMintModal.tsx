@@ -13,8 +13,6 @@ export interface SettingsKeyMintModalProps {
   onKeyLabelChange: (val: string) => void;
   selectedScopes: string[];
   onSelectedScopesChange: React.Dispatch<React.SetStateAction<string[]>>;
-  keySpendCap: number;
-  onKeySpendCapChange: (val: number) => void;
   minting: boolean;
   mintedResult: MintedScopedApiKeyResult | null;
   savedKeyChecked: boolean;
@@ -32,8 +30,6 @@ export function SettingsKeyMintModal({
   onKeyLabelChange,
   selectedScopes,
   onSelectedScopesChange,
-  keySpendCap,
-  onKeySpendCapChange,
   minting,
   mintedResult,
   savedKeyChecked,
@@ -44,7 +40,6 @@ export function SettingsKeyMintModal({
 }: SettingsKeyMintModalProps): React.JSX.Element {
   const mintDescId = useId();
   const keyLabelId = useId();
-  const keyCapId = useId();
   const savedKeyId = useId();
   const doneHelperId = useId();
 
@@ -129,21 +124,6 @@ export function SettingsKeyMintModal({
                   })}
                 </div>
               </fieldset>
-
-              <div className="space-y-1">
-                <label htmlFor={keyCapId} className="block font-medium text-fg">
-                  Spend cap ($ USD)
-                </label>
-                <input
-                  id={keyCapId}
-                  type="number"
-                  min={1}
-                  step="any"
-                  value={keySpendCap}
-                  onChange={(e) => onKeySpendCapChange(Math.max(1, Number(e.target.value) || 1))}
-                  className="min-h-ctrl-sm w-40 rounded-xs border border-border-control bg-canvas px-2.5 py-1 font-mono text-xs tabular-nums text-fg"
-                />
-              </div>
 
               <div className="flex items-center justify-end gap-2 pt-2">
                 <Button
